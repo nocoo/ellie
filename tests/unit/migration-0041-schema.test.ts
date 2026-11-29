@@ -38,7 +38,6 @@ describe("migration 0041 — admin analytics trend indexes drift guard", () => {
 	const repoRoot = join(import.meta.dir, "..", "..");
 	const migrationPath = join(repoRoot, "apps/worker/migrations/0041_idx_analytics_trend.sql");
 	const baselinePath = join(repoRoot, "apps/worker/migrations/0000_init_schema.sql");
-	const dbSchemaPath = join(repoRoot, "packages/db/src/schema.ts");
 	const migrateLoaderPath = join(repoRoot, "packages/migrate/src/load/schema.ts");
 	const scriptsLoaderPath = join(repoRoot, "scripts/migrate/load/schema.ts");
 
@@ -73,7 +72,6 @@ describe("migration 0041 — admin analytics trend indexes drift guard", () => {
 	const mirrorPaths: Array<{ label: string; path: string }> = [
 		{ label: "migration 0041", path: migrationPath },
 		{ label: "0000_init_schema.sql", path: baselinePath },
-		{ label: "packages/db/src/schema.ts", path: dbSchemaPath },
 		{ label: "packages/migrate/src/load/schema.ts", path: migrateLoaderPath },
 		{ label: "scripts/migrate/load/schema.ts", path: scriptsLoaderPath },
 	];

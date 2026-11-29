@@ -207,16 +207,6 @@ describe("custom display reads", () => {
 		f.thread(1);
 		seedLogin(1);
 		seedLogin(2, { ok: 0, ip: "2001:db8:cafe::1", error_code: "INVALID_CREDENTIALS" });
-		f.insert("analytics_daily_targets", {
-			date_local: DATE,
-			path_kind: "thread",
-			target_id: 1,
-			user_id: 10,
-			bot_class: "human",
-			count: 4,
-			first_seen_at: 1,
-			last_seen_at: 2,
-		});
 		f.insert("user_checkins", {
 			user_id: 10,
 			total_days: 3,

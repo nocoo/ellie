@@ -285,12 +285,6 @@ describe("monitor metrics source read", () => {
 				op: "d1-rows-read",
 				count: 10,
 			});
-			f.insert("kv_cache_metrics_minute", {
-				family: "application:d1",
-				ts_minute: hour * 60 - 1,
-				op: "d1-rows-read",
-				count: 9000,
-			});
 			const key = await monitorCacheKey(f.env, descriptor);
 			f.values.set(
 				key,

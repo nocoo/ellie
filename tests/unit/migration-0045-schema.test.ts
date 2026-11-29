@@ -63,12 +63,10 @@ describe("migration 0045 — forum_recommended_threads drift guard", () => {
 		"apps/worker/migrations/0045_create_forum_recommended_threads.sql",
 	);
 	const baselinePath = join(repoRoot, "apps/worker/migrations/0000_init_schema.sql");
-	const dbSchemaPath = join(repoRoot, "packages/db/src/schema.ts");
 
 	const mirrorPaths: Array<{ label: string; path: string }> = [
 		{ label: "migration 0045", path: migrationPath },
 		{ label: "0000_init_schema.sql", path: baselinePath },
-		{ label: "packages/db/src/schema.ts", path: dbSchemaPath },
 	];
 
 	// Match the table body across all three mirror styles. 0045 / 0000

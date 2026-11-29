@@ -29,11 +29,9 @@ describe("migration 0036 — checkin_history drift guard", () => {
 	const repoRoot = join(import.meta.dir, "..", "..");
 	const migrationPath = join(repoRoot, "apps/worker/migrations/0036_create_checkin_history.sql");
 	const baselinePath = join(repoRoot, "apps/worker/migrations/0000_init_schema.sql");
-	const schemaPath = join(repoRoot, "packages/db/src/schema.ts");
 
 	const migrationSql = readFileSync(migrationPath, "utf8");
 	const baselineSql = readFileSync(baselinePath, "utf8");
-	const schemaSrc = readFileSync(schemaPath, "utf8");
 
 	test("migration creates checkin_history with composite PK (user_id, date_local)", () => {
 		expect(migrationSql).toMatch(
@@ -56,16 +54,7 @@ describe("migration 0036 — checkin_history drift guard", () => {
 		);
 	});
 
-	test("packages/db/src/schema.ts mirrors checkin_history table + PK + index", () => {
-		expect(schemaSrc).toMatch(
-			/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?checkin_history[\s\S]*?PRIMARY\s+KEY\s*\(\s*user_id\s*,\s*date_local\s*\)/i,
-		);
-		expect(schemaSrc).toMatch(
-			/CREATE\s+INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?idx_checkin_history_date[\s\S]*?ON\s+checkin_history\s*\(\s*date_local\s*\)/i,
-		);
-	});
-
-	test("date_local column typed as TEXT in all three places (Asia/Shanghai YYYY-MM-DD)", () => {
+	test("date_local column typed as TEXT in all places (Asia/Shanghai YYYY-MM-DD)", () => {
 		// Storing day as TEXT keeps the unique constraint trivial and
 		// timezone-stable. A regression to INTEGER would break the
 		// `ON CONFLICT(user_id, date_local) DO NOTHING` contract relied on
@@ -73,6 +62,5 @@ describe("migration 0036 — checkin_history drift guard", () => {
 		const dateLocalText = /date_local\s+TEXT\s+NOT\s+NULL/i;
 		expect(migrationSql).toMatch(dateLocalText);
 		expect(baselineSql).toMatch(dateLocalText);
-		expect(schemaSrc).toMatch(dateLocalText);
 	});
 });

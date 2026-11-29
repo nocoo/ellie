@@ -8,8 +8,6 @@
 	"references": [
 		{ "path": "./apps/web" },
 		{ "path": "./apps/worker" },
-		{ "path": "./packages/cli" },
-		{ "path": "./packages/db" },
 		{ "path": "./packages/test-mocks" },
 		{ "path": "./packages/types" }
 	]

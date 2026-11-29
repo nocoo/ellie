@@ -48,12 +48,10 @@ describe("migration 0043 — analytics_daily_targets drift guard", () => {
 		"apps/worker/migrations/0043_create_analytics_daily_targets.sql",
 	);
 	const baselinePath = join(repoRoot, "apps/worker/migrations/0000_init_schema.sql");
-	const dbSchemaPath = join(repoRoot, "packages/db/src/schema.ts");
 
 	const mirrorPaths: Array<{ label: string; path: string }> = [
 		{ label: "migration 0043", path: migrationPath },
 		{ label: "0000_init_schema.sql", path: baselinePath },
-		{ label: "packages/db/src/schema.ts", path: dbSchemaPath },
 	];
 
 	const tableBody =

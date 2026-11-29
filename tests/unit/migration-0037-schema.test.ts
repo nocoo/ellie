@@ -33,7 +33,6 @@ describe("migration 0037 — idx_threads_sticky drift guard", () => {
 	const repoRoot = join(import.meta.dir, "..", "..");
 	const migrationPath = join(repoRoot, "apps/worker/migrations/0037_idx_threads_sticky.sql");
 	const baselinePath = join(repoRoot, "apps/worker/migrations/0000_init_schema.sql");
-	const dbSchemaPath = join(repoRoot, "packages/db/src/schema.ts");
 	const migrateLoaderPath = join(repoRoot, "packages/migrate/src/load/schema.ts");
 	const scriptsLoaderPath = join(repoRoot, "scripts/migrate/load/schema.ts");
 
@@ -53,11 +52,6 @@ describe("migration 0037 — idx_threads_sticky drift guard", () => {
 	test("baseline 0000_init_schema.sql mirrors the same index", () => {
 		const sql = readFileSync(baselinePath, "utf8");
 		expect(sql).toMatch(indexShape);
-	});
-
-	test("packages/db/src/schema.ts mirrors the same index", () => {
-		const src = readFileSync(dbSchemaPath, "utf8");
-		expect(src).toMatch(indexShape);
 	});
 
 	test("packages/migrate/src/load/schema.ts mirrors the same index", () => {
@@ -82,13 +76,7 @@ describe("migration 0037 — idx_threads_sticky drift guard", () => {
 		// 0038 idx_threads_forum_type) cannot satisfy the regex.
 		const stickyStmt =
 			/CREATE\s+INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?idx_threads_sticky\b[^;)]*?ON\s+threads\s*\(([^)]*)\)/i;
-		for (const path of [
-			migrationPath,
-			baselinePath,
-			dbSchemaPath,
-			migrateLoaderPath,
-			scriptsLoaderPath,
-		]) {
+		for (const path of [migrationPath, baselinePath, migrateLoaderPath, scriptsLoaderPath]) {
 			const src = readFileSync(path, "utf8");
 			const m = src.match(stickyStmt);
 			expect(m).not.toBeNull();

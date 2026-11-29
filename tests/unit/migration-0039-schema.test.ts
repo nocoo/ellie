@@ -38,11 +38,10 @@ describe("migration 0039 — synthetic-id correction drift guard", () => {
 	const repoRoot = join(import.meta.dir, "..", "..");
 	const migrationsDir = join(repoRoot, "apps/worker/migrations");
 	const migrationPath = join(migrationsDir, "0039_thread_categories_synthetic_id.sql");
-	const dbSchemaPath = join(repoRoot, "packages/db/src/schema.ts");
 	const migrateLoaderPath = join(repoRoot, "packages/migrate/src/load/schema.ts");
 	const scriptsLoaderPath = join(repoRoot, "scripts/migrate/load/schema.ts");
 
-	const bootstrapPaths = [dbSchemaPath, migrateLoaderPath, scriptsLoaderPath];
+	const bootstrapPaths = [migrateLoaderPath, scriptsLoaderPath];
 
 	test("migration 0039 file exists and adds source_typeid column", () => {
 		const sql = readFileSync(migrationPath, "utf8");
@@ -308,57 +307,6 @@ describe("migration 0039 — synthetic-id correction drift guard", () => {
 			expect(idxCols.map((c) => c.name)).toEqual(["forum_id", "source_typeid"]);
 		} finally {
 			db.close();
-		}
-	});
-
-	test("CI replay matches packages/db bootstrap shape (no drift between paths)", () => {
-		// Cross-check: a fresh DB built from packages/db/src/schema.ts
-		// must produce the same forum_thread_types shape as a DB built by
-		// replaying the migration chain. Otherwise newly-bootstrapped
-		// test/dev DBs would differ from prod after replay.
-		const replay = new Database(":memory:");
-		const bootstrap = new Database(":memory:");
-		try {
-			const files = readdirSync(migrationsDir)
-				.filter((f) => /^\d{4}_.*\.sql$/.test(f))
-				.sort();
-			for (const f of files) {
-				replay.exec(readFileSync(join(migrationsDir, f), "utf8"));
-			}
-
-			// packages/db/src/schema.ts is a TS module exporting CREATE
-			// TABLE strings. Pull the forum_thread_types block via regex
-			// to avoid a dynamic import in a unit test, then exec it.
-			const schemaSrc = readFileSync(dbSchemaPath, "utf8");
-			const blockMatch = schemaSrc.match(
-				/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?forum_thread_types\s*\([\s\S]*?\)\s*;/i,
-			);
-			expect(blockMatch).not.toBeNull();
-			bootstrap.exec(blockMatch?.[0] ?? "");
-
-			const replayCols = (
-				replay.prepare("PRAGMA table_info(forum_thread_types)").all() as Array<{
-					name: string;
-					type: string;
-					notnull: number;
-				}>
-			)
-				.map((c) => `${c.name}:${c.type.toUpperCase()}:${c.notnull}`)
-				.sort();
-			const bootstrapCols = (
-				bootstrap.prepare("PRAGMA table_info(forum_thread_types)").all() as Array<{
-					name: string;
-					type: string;
-					notnull: number;
-				}>
-			)
-				.map((c) => `${c.name}:${c.type.toUpperCase()}:${c.notnull}`)
-				.sort();
-
-			expect(bootstrapCols).toEqual(replayCols);
-		} finally {
-			replay.close();
-			bootstrap.close();
 		}
 	});
 });

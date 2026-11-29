@@ -44,14 +44,13 @@ import { join } from "node:path";
 describe("migration 0038 — thread categories drift guard", () => {
 	const repoRoot = join(import.meta.dir, "..", "..");
 	const migrationPath = join(repoRoot, "apps/worker/migrations/0038_thread_categories.sql");
-	const dbSchemaPath = join(repoRoot, "packages/db/src/schema.ts");
 	const migrateLoaderPath = join(repoRoot, "packages/migrate/src/load/schema.ts");
 	const scriptsLoaderPath = join(repoRoot, "scripts/migrate/load/schema.ts");
 
 	// Schema materializations that must mirror the migration's final
 	// shape via inline CREATE TABLE form. The baseline 0000 migration
 	// is excluded deliberately — see header comment.
-	const bootstrapPaths = [dbSchemaPath, migrateLoaderPath, scriptsLoaderPath];
+	const bootstrapPaths = [migrateLoaderPath, scriptsLoaderPath];
 
 	test("migration 0038 declares threads.type_id ALTER", () => {
 		const sql = readFileSync(migrationPath, "utf8");

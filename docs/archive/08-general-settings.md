@@ -10,13 +10,13 @@
 
 当前 Ellie 存在大量 hardcode 配置值分散在多个文件中：
 
-| 类别 | 现状 | 问题 |
-|------|------|------|
-| 站点名称 | `"Ellie"` 出现在 8+ 个文件 | 无单一数据源 |
-| 版权信息 | `"同济网"` 写死在 footer | 不可配置 |
-| OG 元数据 | 零配置 | 社交分享无法优化 |
-| 分页大小 | 前后端不一致（20 vs 100） | 管理员无法调整 |
-| 头像 CDN | `"https://t.no.mt/avatar"` 写死 | 迁移困难 |
+| 类别      | 现状                            | 问题             |
+| --------- | ------------------------------- | ---------------- |
+| 站点名称  | `"Ellie"` 出现在 8+ 个文件      | 无单一数据源     |
+| 版权信息  | `"同济网"` 写死在 footer        | 不可配置         |
+| OG 元数据 | 零配置                          | 社交分享无法优化 |
+| 分页大小  | 前后端不一致（20 vs 100）       | 管理员无法调整   |
+| 头像 CDN  | `"https://t.no.mt/avatar"` 写死 | 迁移困难         |
 
 本方案新增 `settings` 表 + KV 缓存 + 管理页面，实现统一配置管理。
 
@@ -39,14 +39,15 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_settings_key ON settings(key);
 ```
 
-| 列 | 说明 |
-|----|------|
-| `key` | 命名空间格式，如 `general.site.name`，按 `.` 分隔归类 |
-| `value` | 统一 TEXT 存储，前端/后端按 `type` 字段解析 |
-| `type` | **存储类型**元数据，指导后端解析（`"number"` → `Number()`，`"boolean"` → `=== "true"`）。前端渲染控件由 `SETTING_GROUPS` 的 `inputType` 独立决定（见 §6.3） |
-| `updated_at` | Unix 时间戳，记录最后修改时间 |
+| 列           | 说明                                                                                                                                                        |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`        | 命名空间格式，如 `general.site.name`，按 `.` 分隔归类                                                                                                       |
+| `value`      | 统一 TEXT 存储，前端/后端按 `type` 字段解析                                                                                                                 |
+| `type`       | **存储类型**元数据，指导后端解析（`"number"` → `Number()`，`"boolean"` → `=== "true"`）。前端渲染控件由 `SETTING_GROUPS` 的 `inputType` 独立决定（见 §6.3） |
+| `updated_at` | Unix 时间戳，记录最后修改时间                                                                                                                               |
 
 **设计决策**：
+
 - `id` 仅为 schema 一致性保留，实际查询以 `key` 为主键
 - 不设 `description` 列——所有字段描述由前端 `SETTING_GROUPS` 常量维护，避免 DB 与 UI 同步问题
 - 仅 `UPDATE` 不 `INSERT`——所有 key 由 migration seed，白名单防注入
@@ -56,48 +57,48 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_settings_key ON settings(key);
 
 #### general.site — 站点品牌
 
-| Key | 默认值 | Type | 说明 |
-|-----|--------|------|------|
-| `general.site.name` | `Ellie` | string | 站点名称 |
-| `general.site.subtitle` | `Ellie admin console` | string | 站点副标题/描述 |
-| `general.site.copyright` | `同济网` | string | 版权持有者 |
-| `general.site.powered_by` | `Powered by Ellie` | string | 页脚署名文本 |
-| `general.site.version` | `v0.1` | string | 站点版本号 |
+| Key                       | 默认值                | Type   | 说明            |
+| ------------------------- | --------------------- | ------ | --------------- |
+| `general.site.name`       | `Ellie`               | string | 站点名称        |
+| `general.site.subtitle`   | `Ellie admin console` | string | 站点副标题/描述 |
+| `general.site.copyright`  | `同济网`              | string | 版权持有者      |
+| `general.site.powered_by` | `Powered by Ellie`    | string | 页脚署名文本    |
+| `general.site.version`    | `v0.1`                | string | 站点版本号      |
 
 #### general.og — Open Graph / 社交媒体
 
-| Key | 默认值 | Type | 说明 |
-|-----|--------|------|------|
-| `general.og.title` | *(空)* | string | og:title |
-| `general.og.description` | *(空)* | string | og:description |
-| `general.og.site_name` | *(空)* | string | og:site_name |
-| `general.og.image` | *(空)* | string | og:image URL |
-| `general.og.url` | *(空)* | string | og:url |
-| `general.og.twitter_card` | `summary` | string | twitter:card 类型 |
-| `general.og.twitter_site` | *(空)* | string | twitter:site @handle |
+| Key                       | 默认值    | Type   | 说明                 |
+| ------------------------- | --------- | ------ | -------------------- |
+| `general.og.title`        | _(空)_    | string | og:title             |
+| `general.og.description`  | _(空)_    | string | og:description       |
+| `general.og.site_name`    | _(空)_    | string | og:site_name         |
+| `general.og.image`        | _(空)_    | string | og:image URL         |
+| `general.og.url`          | _(空)_    | string | og:url               |
+| `general.og.twitter_card` | `summary` | string | twitter:card 类型    |
+| `general.og.twitter_site` | _(空)_    | string | twitter:site @handle |
 
 #### general.pagination — 分页与限制
 
-| Key | 默认值 | Type | 说明 |
-|-----|--------|------|------|
-| `general.pagination.threads_per_page` | `100` | number | 版块主题列表每页数 |
-| `general.pagination.posts_per_page` | `20` | number | 帖子详情每页回帖数 |
-| `general.pagination.user_history_per_page` | `20` | number | 用户历史记录每页数 |
-| `general.pagination.max_post_length` | `50000` | number | 帖子内容最大字数 |
-| `general.pagination.admin_page_size` | `20` | number | 管理列表默认每页数 |
+| Key                                        | 默认值  | Type   | 说明               |
+| ------------------------------------------ | ------- | ------ | ------------------ |
+| `general.pagination.threads_per_page`      | `100`   | number | 版块主题列表每页数 |
+| `general.pagination.posts_per_page`        | `20`    | number | 帖子详情每页回帖数 |
+| `general.pagination.user_history_per_page` | `20`    | number | 用户历史记录每页数 |
+| `general.pagination.max_post_length`       | `50000` | number | 帖子内容最大字数   |
+| `general.pagination.admin_page_size`       | `20`    | number | 管理列表默认每页数 |
 
 #### general.assets — 资源配置
 
-| Key | 默认值 | Type | 说明 |
-|-----|--------|------|------|
+| Key                              | 默认值                   | Type   | 说明                              |
+| -------------------------------- | ------------------------ | ------ | --------------------------------- |
 | `general.assets.avatar_cdn_base` | `https://t.no.mt/avatar` | string | 头像 CDN 基础 URL（不含尾部斜杠） |
 
 ### 2.3 文件清单
 
-| 文件 | 操作 |
-|------|------|
-| `packages/db/src/schema.ts` | `TABLES` + `INDEXES` 追加 `settings` |
-| `apps/worker/migrations/0007_create_settings.sql` | 建表 + 建索引 + seed 18 行 |
+| 文件                                              | 操作                                 |
+| ------------------------------------------------- | ------------------------------------ |
+| `packages/db/src/schema.ts`                       | `TABLES` + `INDEXES` 追加 `settings` |
+| `apps/worker/migrations/0007_create_settings.sql` | 建表 + 建索引 + seed 18 行           |
 
 ---
 
@@ -111,23 +112,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_settings_key ON settings(key);
 
 ### 3.2 设计决策
 
-| 决策 | 理由 |
-|------|------|
-| **按相同权限与更新频率批量读取** | 复用设置快照，减少单 key 查询；公开返回值使用字段白名单 |
+| 决策                             | 理由                                                     |
+| -------------------------------- | -------------------------------------------------------- |
+| **按相同权限与更新频率批量读取** | 复用设置快照，减少单 key 查询；公开返回值使用字段白名单  |
 | **缓存参数与失效来自统一登记表** | 使用三档契约及统一并发、故障和更新规则，避免独立常量漂移 |
-| **UPDATE only** | 所有 key 由 migration seed，禁止运行时新增 key |
-| **D1 batch** | 批量 UPDATE 在单一事务中执行，保证原子性 |
+| **UPDATE only**                  | 所有 key 由 migration seed，禁止运行时新增 key           |
+| **D1 batch**                     | 批量 UPDATE 在单一事务中执行，保证原子性                 |
 
 ### 3.3 设置访问入口
 
 现有 `apps/worker/src/lib/settings.ts` 的业务入口在迁移时复用，内部缓存行为改由统一模块承担：
 
-| 导出函数 | 签名 | 用途 |
-|---------|------|------|
-| `getSettings` | `(env: Env) → Promise<SettingsMap>` | 返回 typed map（number 已解析），供 handler 和公共端点使用 |
-| `getSetting` | `(env: Env, key: string, defaultValue: T) → Promise<T>` | 获取单个值，带类型默认值 |
-| `getSettingsDetailed` | `(env: Env) → Promise<SettingsDetailMap>` | 返回完整元数据（value + type + updatedAt），供管理页面 |
-| `upsertSettings` | `(env: Env, entries: Record<string, string>) → Promise<void>` | 批量 UPDATE，完成后调用统一失效规则 |
+| 导出函数              | 签名                                                          | 用途                                                       |
+| --------------------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| `getSettings`         | `(env: Env) → Promise<SettingsMap>`                           | 返回 typed map（number 已解析），供 handler 和公共端点使用 |
+| `getSetting`          | `(env: Env, key: string, defaultValue: T) → Promise<T>`       | 获取单个值，带类型默认值                                   |
+| `getSettingsDetailed` | `(env: Env) → Promise<SettingsDetailMap>`                     | 返回完整元数据（value + type + updatedAt），供管理页面     |
+| `upsertSettings`      | `(env: Env, entries: Record<string, string>) → Promise<void>` | 批量 UPDATE，完成后调用统一失效规则                        |
 
 **类型定义**：
 
@@ -135,9 +136,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_settings_key ON settings(key);
 type SettingsMap = Record<string, string | number | boolean | object>;
 
 interface SettingEntry {
-    value: string;
-    type: "string" | "number" | "boolean" | "json";
-    updatedAt: number;
+	value: string;
+	type: "string" | "number" | "boolean" | "json";
+	updatedAt: number;
 }
 type SettingsDetailMap = Record<string, SettingEntry>;
 ```
@@ -152,12 +153,13 @@ Settings 的操作模式是"获取全部 + 批量更新"，与标准 CRUD（分�
 
 ### 4.2 管理端点（Key B 鉴权）
 
-| # | Method | Path | Handler | 说明 |
-|---|--------|------|---------|------|
-| #62 | `GET` | `/api/admin/settings` | `list` | 返回 `SettingsDetailMap`（含 type/updatedAt），支持 `?prefix=general.site` 按命名空间过滤 |
-| #63 | `PUT` | `/api/admin/settings` | `bulkUpdate` | 接受 `{ "general.site.name": "新名字", ... }`，批量更新 |
+| #   | Method | Path                  | Handler      | 说明                                                                                      |
+| --- | ------ | --------------------- | ------------ | ----------------------------------------------------------------------------------------- |
+| #62 | `GET`  | `/api/admin/settings` | `list`       | 返回 `SettingsDetailMap`（含 type/updatedAt），支持 `?prefix=general.site` 按命名空间过滤 |
+| #63 | `PUT`  | `/api/admin/settings` | `bulkUpdate` | 接受 `{ "general.site.name": "新名字", ... }`，批量更新                                   |
 
 **安全措施**：
+
 - Handler 内维护 `ALLOWED_KEYS: Set<string>` 白名单（18 个 key）
 - 请求中包含未知 key → 400 拒绝
 - `number` 类型 key 验证值为正数
@@ -166,9 +168,9 @@ Settings 的操作模式是"获取全部 + 批量更新"，与标准 CRUD（分�
 
 ### 4.3 公共端点（Key A 鉴权，只读）
 
-| # | Method | Path | Handler | 说明 |
-|---|--------|------|---------|------|
-| #12b | `GET` | `/api/v1/settings` | `list` | 返回 `SettingsMap`（typed 值），支持 `?prefix=` |
+| #    | Method | Path               | Handler | 说明                                            |
+| ---- | ------ | ------------------ | ------- | ----------------------------------------------- |
+| #12b | `GET`  | `/api/v1/settings` | `list`  | 返回 `SettingsMap`（typed 值），支持 `?prefix=` |
 
 **文件**: `apps/worker/src/handlers/settings.ts`
 
@@ -200,10 +202,10 @@ Admin routes (#18-#61)
 
 本项目有两条独立的 server-side 读取链路（均为 Server Component 直连 Worker，不经浏览器）：
 
-| 链路 | Client | Next.js 环境变量 | 用途 |
-|------|--------|-----------------|------|
-| `adminApi`（`admin-api.ts`） | Key B，server-only | `ADMIN_API_KEY` | Admin Server Component 读取（如 `dashboard.server.ts`） |
-| `forumApi`（`forum-api.ts`） | Key A，server-only | `FORUM_API_KEY` | Forum Server Component 读取（如 `thread-list.server.ts`） |
+| 链路                         | Client             | Next.js 环境变量 | 用途                                                      |
+| ---------------------------- | ------------------ | ---------------- | --------------------------------------------------------- |
+| `adminApi`（`admin-api.ts`） | Key B，server-only | `ADMIN_API_KEY`  | Admin Server Component 读取（如 `dashboard.server.ts`）   |
+| `forumApi`（`forum-api.ts`） | Key A，server-only | `FORUM_API_KEY`  | Forum Server Component 读取（如 `thread-list.server.ts`） |
 
 > **Key A 命名说明**：Worker 端环境变量为 `API_KEY`，Next.js 端为了与 `ADMIN_API_KEY` 对称而命名为 `FORUM_API_KEY`，实际是同一个密钥值。部署时需确保 `FORUM_API_KEY` = Worker 的 `API_KEY`。
 
@@ -220,8 +222,8 @@ import "server-only";
 import { adminApi } from "@/lib/admin-api";
 
 export async function fetchSettingsDetailed(): Promise<SettingsDetailMap> {
-    const res = await adminApi.get<SettingsDetailMap>("/api/admin/settings");
-    return res.data;
+	const res = await adminApi.get<SettingsDetailMap>("/api/admin/settings");
+	return res.data;
 }
 ```
 
@@ -236,8 +238,8 @@ import "server-only";
 import { forumApi } from "@/lib/forum-api";
 
 export async function fetchPublicSettings(): Promise<SettingsMap> {
-    const res = await forumApi.get<SettingsMap>("/api/v1/settings");
-    return res.data;
+	const res = await forumApi.get<SettingsMap>("/api/v1/settings");
+	return res.data;
 }
 ```
 
@@ -249,9 +251,9 @@ export async function fetchPublicSettings(): Promise<SettingsMap> {
 
 新建 `apps/web/src/app/api/admin/settings/route.ts`：
 
-| Method | 逻辑 |
-|--------|------|
-| `PUT` | `createProxyHandler` → `adminApi.raw("PUT", "/api/admin/settings", body)` → `passthrough` |
+| Method | 逻辑                                                                                      |
+| ------ | ----------------------------------------------------------------------------------------- |
+| `PUT`  | `createProxyHandler` → `adminApi.raw("PUT", "/api/admin/settings", body)` → `passthrough` |
 
 > 此文件**只需 PUT**（写入代理）。Admin 端的 GET 由 Server Component 通过 `adminApi` 直连完成，不经代理。
 
@@ -273,10 +275,10 @@ async put<T>(path: string, body: unknown): Promise<ApiResponse<T>>
 
 修改 `apps/web/src/lib/navigation.ts`：
 
-| 变更 | 内容 |
-|------|------|
-| `NAV_GROUPS` 追加 | `{ label: "设置", items: [{ href: "/admin/settings", label: "通用设置", icon: "Settings" }] }` |
-| `ROUTE_LABELS` 追加 | `settings: "通用设置"` |
+| 变更                | 内容                                                                                           |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| `NAV_GROUPS` 追加   | `{ label: "设置", items: [{ href: "/admin/settings", label: "通用设置", icon: "Settings" }] }` |
+| `ROUTE_LABELS` 追加 | `settings: "通用设置"`                                                                         |
 
 > `Settings` icon 已在 `sidebar.tsx` 的 `ICON_MAP` 中注册，无需修改。
 
@@ -284,40 +286,40 @@ async put<T>(path: string, body: unknown): Promise<ApiResponse<T>>
 
 **`apps/web/src/viewmodels/admin/settings.ts`**（纯类型 + 纯函数 + client API，非 server-only）：
 
-| 导出 | 类型 | 说明 |
-|------|------|------|
-| `SettingEntry` | interface | `{ value, type, updatedAt }` |
-| `SettingsDetailMap` | type | `Record<string, SettingEntry>` |
-| `SettingsUpdatePayload` | type | `Record<string, string>` |
-| `SETTING_GROUPS` | const | 4 组表单字段定义 |
-| `toFormValues()` | function | `SettingsDetailMap → Record<string, string>` |
-| `getChangedSettings()` | function | diff formValues vs saved → payload |
-| `updateSettings()` | async | `PUT /api/admin/settings`（通过 `apiClient.put`） |
+| 导出                    | 类型      | 说明                                              |
+| ----------------------- | --------- | ------------------------------------------------- |
+| `SettingEntry`          | interface | `{ value, type, updatedAt }`                      |
+| `SettingsDetailMap`     | type      | `Record<string, SettingEntry>`                    |
+| `SettingsUpdatePayload` | type      | `Record<string, string>`                          |
+| `SETTING_GROUPS`        | const     | 4 组表单字段定义                                  |
+| `toFormValues()`        | function  | `SettingsDetailMap → Record<string, string>`      |
+| `getChangedSettings()`  | function  | diff formValues vs saved → payload                |
+| `updateSettings()`      | async     | `PUT /api/admin/settings`（通过 `apiClient.put`） |
 
 **`apps/web/src/viewmodels/admin/settings.server.ts`**（server-only 读取）：
 
-| 导出 | 说明 |
-|------|------|
+| 导出                      | 说明                                       |
+| ------------------------- | ------------------------------------------ |
 | `fetchSettingsDetailed()` | 通过 `adminApi.get` 直连 Worker（见 §5.2） |
 
 ### 6.3 SETTING_GROUPS 定义
 
 ```ts
 interface SettingFieldDef {
-    key: string;        // 对应 DB 的 settings.key，如 "general.site.name"
-    label: string;      // 中文标签
-    placeholder?: string;
-    inputType?: "text" | "number" | "url" | "textarea";
-        // UI 渲染控件类型，与 DB 的 type 列独立
-        // 默认 "text"；"url" 仍对应 DB type="string"
-    hint?: string;      // 字段下方提示
+	key: string; // 对应 DB 的 settings.key，如 "general.site.name"
+	label: string; // 中文标签
+	placeholder?: string;
+	inputType?: "text" | "number" | "url" | "textarea";
+	// UI 渲染控件类型，与 DB 的 type 列独立
+	// 默认 "text"；"url" 仍对应 DB type="string"
+	hint?: string; // 字段下方提示
 }
 
 interface SettingGroupDef {
-    title: string;       // 卡片标题
-    description: string; // 卡片描述
-    prefix: string;      // 命名空间前缀
-    fields: SettingFieldDef[];
+	title: string; // 卡片标题
+	description: string; // 卡片描述
+	prefix: string; // 命名空间前缀
+	fields: SettingFieldDef[];
 }
 ```
 
@@ -334,14 +336,15 @@ import { fetchSettingsDetailed } from "@/viewmodels/admin/settings.server";
 import { SettingsForm } from "@/components/admin/settings-form";
 
 export default async function SettingsPage() {
-    const settings = await fetchSettingsDetailed();
-    return <SettingsForm initialSettings={settings} />;
+	const settings = await fetchSettingsDetailed();
+	return <SettingsForm initialSettings={settings} />;
 }
 ```
 
 **`apps/web/src/components/admin/settings-form.tsx`**（`"use client"`）：
 
 接收 `initialSettings` 作为 props（Server Component 已完成数据读取，无首屏 loading），负责：
+
 - 表单状态管理（formValues、dirty、saving）
 - 用户交互（编辑、重置、保存）
 - 写操作走 `apiClient.put("/api/admin/settings", changed)` → BFF 代理
@@ -390,13 +393,13 @@ export default async function SettingsPage() {
 
 ### 6.6 交互行为
 
-| 行为 | 说明 |
-|------|------|
-| 加载 | Server Component 读取 settings → 作为 props 传入表单（**无首屏 loading**） |
-| 编辑 | 修改任意字段 → `dirty = true` → 激活"保存"和"重置" |
+| 行为 | 说明                                                                                                                    |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- |
+| 加载 | Server Component 读取 settings → 作为 props 传入表单（**无首屏 loading**）                                              |
+| 编辑 | 修改任意字段 → `dirty = true` → 激活"保存"和"重置"                                                                      |
 | 保存 | Client Component 仅发送变更 key（diff）→ BFF 代理 → Worker → 成功后用 `router.refresh()` 触发 Server Component 重新读取 |
-| 重置 | 恢复为 `initialSettings` 的值 |
-| 反馈 | 成功绿色提示 / 失败红色提示 |
+| 重置 | 恢复为 `initialSettings` 的值                                                                                           |
+| 反馈 | 成功绿色提示 / 失败红色提示                                                                                             |
 
 **UI 组件**：复用 `Button`, `Input`, `Label`（from `@/components/ui/`），每组 `rounded-xl border bg-card p-6`。
 
@@ -406,14 +409,14 @@ export default async function SettingsPage() {
 
 按依赖顺序，每步一个原子化 commit：
 
-| Step | 任务 | 关键文件 |
-|------|------|---------|
-| 1 | DB schema + migration | `packages/db/src/schema.ts`, `apps/worker/migrations/0007_create_settings.sql` | ✅ 5799418 |
-| 2 | KV 缓存辅助模块 | `apps/worker/src/lib/settings.ts` | ✅ 3357aa6 |
-| 3 | Worker 管理端点 + 公共端点 + 路由注册 | `handlers/admin/settings.ts`, `handlers/settings.ts`, `index.ts` | ✅ 8b8e410 |
-| 4 | BFF 写入代理 + apiClient.put | `app/api/admin/settings/route.ts`, `api-client.ts` | ✅ c352b92 |
-| 5 | ViewModel（types + server reader + client writer） | `viewmodels/admin/settings.ts`, `viewmodels/admin/settings.server.ts` | ✅ 8bf44ed |
-| 6 | 导航 + Server Page + Client Form | `navigation.ts`, `settings/page.tsx`, `components/admin/settings-form.tsx` | ✅ 8bf44ed |
+| Step | 任务                                               | 关键文件                                                                       |
+| ---- | -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 1    | DB schema + migration                              | `packages/db/src/schema.ts`, `apps/worker/migrations/0007_create_settings.sql` | ✅ 5799418 |
+| 2    | KV 缓存辅助模块                                    | `apps/worker/src/lib/settings.ts`                                              | ✅ 3357aa6 |
+| 3    | Worker 管理端点 + 公共端点 + 路由注册              | `handlers/admin/settings.ts`, `handlers/settings.ts`, `index.ts`               | ✅ 8b8e410 |
+| 4    | BFF 写入代理 + apiClient.put                       | `app/api/admin/settings/route.ts`, `api-client.ts`                             | ✅ c352b92 |
+| 5    | ViewModel（types + server reader + client writer） | `viewmodels/admin/settings.ts`, `viewmodels/admin/settings.server.ts`          | ✅ 8bf44ed |
+| 6    | 导航 + Server Page + Client Form                   | `navigation.ts`, `settings/page.tsx`, `components/admin/settings-form.tsx`     | ✅ 8bf44ed |
 
 ```
 Step 1 → Step 2 → Step 3 → Step 4 ─┐
@@ -443,8 +446,8 @@ Step 1 → Step 2 → Step 3 → Step 4 ─┐
 
 ## 9. 不在本次范围
 
-| 后续工作 | 说明 |
-|---------|------|
-| 替换前端 hardcode 值 | sidebar 站点名、footer 版权、avatar CDN 等 → 通过 `fetchPublicSettings()` 在 forum Server Component 中读取后 prop drilling |
-| 替换 worker handler 分页值 | thread.ts / post.ts 的 `DEFAULT_PAGE_SIZE` → 改为 `getSetting(env, ...)` 动态读取 |
-| 更多设置 namespace | `security.*`, `email.*`, `notification.*` 等 → 按需扩展 |
+| 后续工作                   | 说明                                                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 替换前端 hardcode 值       | sidebar 站点名、footer 版权、avatar CDN 等 → 通过 `fetchPublicSettings()` 在 forum Server Component 中读取后 prop drilling |
+| 替换 worker handler 分页值 | thread.ts / post.ts 的 `DEFAULT_PAGE_SIZE` → 改为 `getSetting(env, ...)` 动态读取                                          |
+| 更多设置 namespace         | `security.*`, `email.*`, `notification.*` 等 → 按需扩展                                                                    |

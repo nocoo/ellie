@@ -40,12 +40,10 @@ describe("migration 0042 — login_history drift guard", () => {
 	const repoRoot = join(import.meta.dir, "..", "..");
 	const migrationPath = join(repoRoot, "apps/worker/migrations/0042_create_login_history.sql");
 	const baselinePath = join(repoRoot, "apps/worker/migrations/0000_init_schema.sql");
-	const dbSchemaPath = join(repoRoot, "packages/db/src/schema.ts");
 
 	const mirrorPaths: Array<{ label: string; path: string }> = [
 		{ label: "migration 0042", path: migrationPath },
 		{ label: "0000_init_schema.sql", path: baselinePath },
-		{ label: "packages/db/src/schema.ts", path: dbSchemaPath },
 	];
 
 	for (const { label, path } of mirrorPaths) {

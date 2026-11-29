@@ -8,13 +8,13 @@ Ellie 的 Cloudflare D1 数据库 schema，从 Discuz! X3.4 映射而来。
 
 Discuz X3.4 有 200+ 张表。Ellie 只迁移核心论坛数据：
 
-| Ellie Table | Discuz Source | Purpose |
-|-------------|---------------|---------|
-| `users` | `uc_members` + `pre_common_member` + `pre_common_member_count` | 用户账号 |
-| `forums` | `pre_forum_forum` + `pre_forum_forumfield` | 论坛分区和版块 |
-| `threads` | `pre_forum_thread` | 帖子（主题）元数据 |
-| `posts` | `pre_forum_post` + `pre_forum_post_1~4` | 帖子内容（首帖 + 回复） |
-| `attachments` | `pre_forum_attachment`（索引表）+ `pre_forum_attachment_0~9`（分片表） | 文件附件 |
+| Ellie Table   | Discuz Source                                                          | Purpose                 |
+| ------------- | ---------------------------------------------------------------------- | ----------------------- |
+| `users`       | `uc_members` + `pre_common_member` + `pre_common_member_count`         | 用户账号                |
+| `forums`      | `pre_forum_forum` + `pre_forum_forumfield`                             | 论坛分区和版块          |
+| `threads`     | `pre_forum_thread`                                                     | 帖子（主题）元数据      |
+| `posts`       | `pre_forum_post` + `pre_forum_post_1~4`                                | 帖子内容（首帖 + 回复） |
+| `attachments` | `pre_forum_attachment`（索引表）+ `pre_forum_attachment_0~9`（分片表） | 文件附件                |
 
 > 所有 DZ 表的完整 schema 见 `reference/db/schema_all.sql.gz`，仅供参考。
 
@@ -85,21 +85,21 @@ CREATE TABLE users (
 
 **字段映射：**
 
-| Field | Discuz Table | Discuz Field | Type | Notes |
-|-------|-------------|--------------|------|-------|
-| `id` | `pre_common_member` | `uid` | mediumint unsigned PK | 同时也是 `uc_members` 的 PK（共享 uid 空间） |
-| `username` | `uc_members` | `username` | char(15) | 位于 `db_tongji_ucenter`。`pre_common_member` 也有 `username` |
-| `email` | — | — | char(32) | 迁移时丢弃旧系统未验证邮箱，置空；新系统要求用户重新验证后写入 |
-| `password_hash` | `uc_members` | `password` | char(32) | `md5(md5(password) + salt)` — 详见下方 |
-| `password_salt` | `uc_members` | `salt` | char(6) | 6 位随机字符串 |
-| `avatar_path` | Explicit verified R2 key | Object inventory | Empty | Sole avatar identity; no UID-derived fallback. See [normalization](37-avatar-path-normalization.md). |
-| `status` | `pre_common_member` | `status` | tinyint(1) | `0`=正常，`-1`=封禁，`-2`=归档，`-3`=占位（迁移中 FK 断裂时自动创建）。见下方迁移策略 |
-| `role` | `pre_common_member` | `adminid` | tinyint(1) | `0`=用户，`1`=管理员，`2`=超级版主，`3`=版主。实际数据还包含 `-1` 和 `7`（DZ 扩展角色） |
-| `reg_date` | `pre_common_member` | `regdate` | int unsigned | Unix 时间戳 |
-| `last_login` | `uc_members` | `lastlogintime` | int unsigned | Unix 时间戳 |
-| `threads` | `pre_common_member_count` | `threads` | mediumint unsigned | ⚠️ 不在 `pre_common_member` 中 — 独立表，通过 `uid` 关联 |
-| `posts` | `pre_common_member_count` | `posts` | mediumint unsigned | ⚠️ 不在 `pre_common_member` 中 — 独立表，通过 `uid` 关联 |
-| `credits` | `pre_common_member` | `credits` | int | |
+| Field           | Discuz Table              | Discuz Field     | Type                  | Notes                                                                                                |
+| --------------- | ------------------------- | ---------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `id`            | `pre_common_member`       | `uid`            | mediumint unsigned PK | 同时也是 `uc_members` 的 PK（共享 uid 空间）                                                         |
+| `username`      | `uc_members`              | `username`       | char(15)              | 位于 `db_tongji_ucenter`。`pre_common_member` 也有 `username`                                        |
+| `email`         | —                         | —                | char(32)              | 迁移时丢弃旧系统未验证邮箱，置空；新系统要求用户重新验证后写入                                       |
+| `password_hash` | `uc_members`              | `password`       | char(32)              | `md5(md5(password) + salt)` — 详见下方                                                               |
+| `password_salt` | `uc_members`              | `salt`           | char(6)               | 6 位随机字符串                                                                                       |
+| `avatar_path`   | Explicit verified R2 key  | Object inventory | Empty                 | Sole avatar identity; no UID-derived fallback. See [normalization](37-avatar-path-normalization.md). |
+| `status`        | `pre_common_member`       | `status`         | tinyint(1)            | `0`=正常，`-1`=封禁，`-2`=归档，`-3`=占位（迁移中 FK 断裂时自动创建）。见下方迁移策略                |
+| `role`          | `pre_common_member`       | `adminid`        | tinyint(1)            | `0`=用户，`1`=管理员，`2`=超级版主，`3`=版主。实际数据还包含 `-1` 和 `7`（DZ 扩展角色）              |
+| `reg_date`      | `pre_common_member`       | `regdate`        | int unsigned          | Unix 时间戳                                                                                          |
+| `last_login`    | `uc_members`              | `lastlogintime`  | int unsigned          | Unix 时间戳                                                                                          |
+| `threads`       | `pre_common_member_count` | `threads`        | mediumint unsigned    | ⚠️ 不在 `pre_common_member` 中 — 独立表，通过 `uid` 关联                                             |
+| `posts`         | `pre_common_member_count` | `posts`          | mediumint unsigned    | ⚠️ 不在 `pre_common_member` 中 — 独立表，通过 `uid` 关联                                             |
+| `credits`       | `pre_common_member`       | `credits`        | int                   |                                                                                                      |
 
 **迁移查询（全量——以 `uc_members` 为基准）：**
 
@@ -136,11 +136,11 @@ WHERE a.uid NOT IN (SELECT uid FROM db_tongji_main.pre_common_member);
 
 **辅助过滤字段（不作为列迁移，但在迁移过程中使用）：**
 
-| Field | Table | Notes |
-|-------|-------|-------|
+| Field          | Table               | Notes                                                                    |
+| -------------- | ------------------- | ------------------------------------------------------------------------ |
 | `avatarstatus` | `pre_common_member` | Historical source only; not persisted or used to infer object existence. |
-| `freeze` | `pre_common_member` | `0`=正常，`1`=冻结 — 可过滤或标记 |
-| `groupid` | `pre_common_member` | 用户组 ID — 在 DZ 中决定权限等级 |
+| `freeze`       | `pre_common_member` | `0`=正常，`1`=冻结 — 可过滤或标记                                        |
+| `groupid`      | `pre_common_member` | 用户组 ID — 在 DZ 中决定权限等级                                         |
 
 **密码验证（旧版）：**
 
@@ -184,21 +184,21 @@ CREATE INDEX idx_forums_visibility ON forums(visibility);
 
 **字段映射：**
 
-| Field | Discuz Table | Discuz Field | Type | Notes |
-|-------|-------------|--------------|------|-------|
-| `id` | `pre_forum_forum` | `fid` | mediumint unsigned PK | |
-| `parent_id` | `pre_forum_forum` | `fup` | mediumint unsigned | `0` = 顶级分类 |
-| `name` | `pre_forum_forum` | `name` | char(50) | |
-| `description` | `pre_forum_forumfield` | `description` | text | 独立表，通过 `fid` 关联 |
-| `icon` | `pre_forum_forumfield` | `icon` | varchar(255) | 版块图标路径 |
-| `display_order` | `pre_forum_forum` | `displayorder` | smallint | |
-| `threads` | `pre_forum_forum` | `threads` | mediumint unsigned | |
-| `posts` | `pre_forum_forum` | `posts` | mediumint unsigned | |
-| `type` | `pre_forum_forum` | `type` | enum('group','forum','sub') | `group`=分类，`forum`=版块，`sub`=子版块 |
-| `status` | `pre_forum_forum` | `status` | tinyint(1) | `0`=隐藏，`1`=正常，`3`=群组，`-1`=占位（迁移中 FK 断裂时自动创建）。**全量迁移，不过滤** |
-| `last_thread_id` | `pre_forum_forum` | `lastpost` | char(110) | 从 `lastpost` 字段解析（格式：`tid\tsubject\ttimestamp\tposter`） |
-| `last_post_at` | `pre_forum_forum` | `lastpost` | char(110) | `lastpost` 中的时间戳部分 |
-| `last_poster` | `pre_forum_forum` | `lastpost` | char(110) | `lastpost` 中的发帖人部分 |
+| Field            | Discuz Table           | Discuz Field   | Type                        | Notes                                                                                     |
+| ---------------- | ---------------------- | -------------- | --------------------------- | ----------------------------------------------------------------------------------------- |
+| `id`             | `pre_forum_forum`      | `fid`          | mediumint unsigned PK       |                                                                                           |
+| `parent_id`      | `pre_forum_forum`      | `fup`          | mediumint unsigned          | `0` = 顶级分类                                                                            |
+| `name`           | `pre_forum_forum`      | `name`         | char(50)                    |                                                                                           |
+| `description`    | `pre_forum_forumfield` | `description`  | text                        | 独立表，通过 `fid` 关联                                                                   |
+| `icon`           | `pre_forum_forumfield` | `icon`         | varchar(255)                | 版块图标路径                                                                              |
+| `display_order`  | `pre_forum_forum`      | `displayorder` | smallint                    |                                                                                           |
+| `threads`        | `pre_forum_forum`      | `threads`      | mediumint unsigned          |                                                                                           |
+| `posts`          | `pre_forum_forum`      | `posts`        | mediumint unsigned          |                                                                                           |
+| `type`           | `pre_forum_forum`      | `type`         | enum('group','forum','sub') | `group`=分类，`forum`=版块，`sub`=子版块                                                  |
+| `status`         | `pre_forum_forum`      | `status`       | tinyint(1)                  | `0`=隐藏，`1`=正常，`3`=群组，`-1`=占位（迁移中 FK 断裂时自动创建）。**全量迁移，不过滤** |
+| `last_thread_id` | `pre_forum_forum`      | `lastpost`     | char(110)                   | 从 `lastpost` 字段解析（格式：`tid\tsubject\ttimestamp\tposter`）                         |
+| `last_post_at`   | `pre_forum_forum`      | `lastpost`     | char(110)                   | `lastpost` 中的时间戳部分                                                                 |
+| `last_poster`    | `pre_forum_forum`      | `lastpost`     | char(110)                   | `lastpost` 中的发帖人部分                                                                 |
 
 **层级结构：** `group`（分类）→ `forum`（版块）→ `sub`（子版块）。`parent_id` 指向父级 `fid`。
 
@@ -251,25 +251,25 @@ CREATE INDEX idx_threads_last_poster_id ON threads(last_poster_id);
 
 **字段映射：**
 
-| Field | Discuz Table | Discuz Field | Type | Notes |
-|-------|-------------|--------------|------|-------|
-| `id` | `pre_forum_thread` | `tid` | mediumint unsigned PK | |
-| `forum_id` | `pre_forum_thread` | `fid` | mediumint unsigned | |
-| `author_id` | `pre_forum_thread` | `authorid` | mediumint unsigned | |
-| `author_name` | `pre_forum_thread` | `author` | char(15) | 反范式化的用户名 |
-| `subject` | `pre_forum_thread` | `subject` | char(80) | |
-| `created_at` | `pre_forum_thread` | `dateline` | int unsigned | Unix 时间戳 |
-| `last_post_at` | `pre_forum_thread` | `lastpost` | int unsigned | Unix 时间戳 |
-| `last_poster` | `pre_forum_thread` | `lastposter` | char(15) | 最后回复者用户名 |
-| `replies` | `pre_forum_thread` | `replies` | mediumint unsigned | |
-| `views` | `pre_forum_thread` | `views` | int unsigned | |
-| `closed` | `pre_forum_thread` | `closed` | mediumint unsigned | `0`=开放，`1`=关闭，`>1`=已合并到 tid=closed 的帖子 |
-| `sticky` | `pre_forum_thread` | `displayorder` | tinyint(1) | 负值=隐藏，`0`=普通，`1`=置顶，`2`=全局置顶，`3`=分类置顶，`-99`=占位（迁移中 FK 断裂时自动创建） |
-| `digest` | `pre_forum_thread` | `digest` | tinyint(1) | `0`=否，`1~3`=精华等级 |
-| `special` | `pre_forum_thread` | `special` | tinyint(1) | `0`=普通，`1`=投票，`2`=交易，`3`=悬赏，`4`=活动，`5`=辩论 |
-| `highlight` | `pre_forum_thread` | `highlight` | tinyint(1) | 标题样式编码（颜色/加粗/斜体） |
-| `recommends` | `pre_forum_thread` | `recommends` | smallint | 净推荐数（recommend_add - recommend_sub） |
-| `post_table_id` | `pre_forum_thread` | `posttableid` | smallint unsigned | ⚠️ 该主题的回复存储在哪个 `pre_forum_post_N` 分片中。`0` = 主表 |
+| Field           | Discuz Table       | Discuz Field   | Type                  | Notes                                                                                             |
+| --------------- | ------------------ | -------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
+| `id`            | `pre_forum_thread` | `tid`          | mediumint unsigned PK |                                                                                                   |
+| `forum_id`      | `pre_forum_thread` | `fid`          | mediumint unsigned    |                                                                                                   |
+| `author_id`     | `pre_forum_thread` | `authorid`     | mediumint unsigned    |                                                                                                   |
+| `author_name`   | `pre_forum_thread` | `author`       | char(15)              | 反范式化的用户名                                                                                  |
+| `subject`       | `pre_forum_thread` | `subject`      | char(80)              |                                                                                                   |
+| `created_at`    | `pre_forum_thread` | `dateline`     | int unsigned          | Unix 时间戳                                                                                       |
+| `last_post_at`  | `pre_forum_thread` | `lastpost`     | int unsigned          | Unix 时间戳                                                                                       |
+| `last_poster`   | `pre_forum_thread` | `lastposter`   | char(15)              | 最后回复者用户名                                                                                  |
+| `replies`       | `pre_forum_thread` | `replies`      | mediumint unsigned    |                                                                                                   |
+| `views`         | `pre_forum_thread` | `views`        | int unsigned          |                                                                                                   |
+| `closed`        | `pre_forum_thread` | `closed`       | mediumint unsigned    | `0`=开放，`1`=关闭，`>1`=已合并到 tid=closed 的帖子                                               |
+| `sticky`        | `pre_forum_thread` | `displayorder` | tinyint(1)            | 负值=隐藏，`0`=普通，`1`=置顶，`2`=全局置顶，`3`=分类置顶，`-99`=占位（迁移中 FK 断裂时自动创建） |
+| `digest`        | `pre_forum_thread` | `digest`       | tinyint(1)            | `0`=否，`1~3`=精华等级                                                                            |
+| `special`       | `pre_forum_thread` | `special`      | tinyint(1)            | `0`=普通，`1`=投票，`2`=交易，`3`=悬赏，`4`=活动，`5`=辩论                                        |
+| `highlight`     | `pre_forum_thread` | `highlight`    | tinyint(1)            | 标题样式编码（颜色/加粗/斜体）                                                                    |
+| `recommends`    | `pre_forum_thread` | `recommends`   | smallint              | 净推荐数（recommend_add - recommend_sub）                                                         |
+| `post_table_id` | `pre_forum_thread` | `posttableid`  | smallint unsigned     | ⚠️ 该主题的回复存储在哪个 `pre_forum_post_N` 分片中。`0` = 主表                                   |
 
 **`closed` 字段的关键语义：**
 
@@ -307,36 +307,36 @@ CREATE INDEX idx_posts_author ON posts(author_id, created_at DESC);
 
 **字段映射：**
 
-| Field | Discuz Table | Discuz Field | Type | Notes |
-|-------|-------------|--------------|------|-------|
-| `id` | `pre_forum_post[_N]` | `pid` | int unsigned | UNIQUE KEY（在 DZ 中不是 PK — DZ 的 PK 是 `(tid, position)`） |
-| `thread_id` | `pre_forum_post[_N]` | `tid` | mediumint unsigned | |
-| `forum_id` | `pre_forum_post[_N]` | `fid` | mediumint unsigned | |
-| `author_id` | `pre_forum_post[_N]` | `authorid` | mediumint unsigned | |
-| `author_name` | `pre_forum_post[_N]` | `author` | varchar(15) | |
-| `content` | `pre_forum_post[_N]` | `message` | mediumtext | ⚠️ 需要进行 BBCode → HTML 转换 — 详见下方内容格式 |
-| `created_at` | `pre_forum_post[_N]` | `dateline` | int unsigned | Unix 时间戳 |
-| `is_first` | `pre_forum_post[_N]` | `first` | tinyint(1) | `1`=主题首帖，`0`=回复 |
-| `position` | `pre_forum_post[_N]` | `position` | int unsigned | 楼层号（从 1 开始，AUTO_INCREMENT） |
-| `invisible` | `pre_forum_post[_N]` | `invisible` | tinyint(1) | `0`=可见，`1`=待审核，`-1`=已删除，`-5`=已忽略。**全量迁移，状态透传** |
+| Field         | Discuz Table         | Discuz Field | Type               | Notes                                                                  |
+| ------------- | -------------------- | ------------ | ------------------ | ---------------------------------------------------------------------- |
+| `id`          | `pre_forum_post[_N]` | `pid`        | int unsigned       | UNIQUE KEY（在 DZ 中不是 PK — DZ 的 PK 是 `(tid, position)`）          |
+| `thread_id`   | `pre_forum_post[_N]` | `tid`        | mediumint unsigned |                                                                        |
+| `forum_id`    | `pre_forum_post[_N]` | `fid`        | mediumint unsigned |                                                                        |
+| `author_id`   | `pre_forum_post[_N]` | `authorid`   | mediumint unsigned |                                                                        |
+| `author_name` | `pre_forum_post[_N]` | `author`     | varchar(15)        |                                                                        |
+| `content`     | `pre_forum_post[_N]` | `message`    | mediumtext         | ⚠️ 需要进行 BBCode → HTML 转换 — 详见下方内容格式                      |
+| `created_at`  | `pre_forum_post[_N]` | `dateline`   | int unsigned       | Unix 时间戳                                                            |
+| `is_first`    | `pre_forum_post[_N]` | `first`      | tinyint(1)         | `1`=主题首帖，`0`=回复                                                 |
+| `position`    | `pre_forum_post[_N]` | `position`   | int unsigned       | 楼层号（从 1 开始，AUTO_INCREMENT）                                    |
+| `invisible`   | `pre_forum_post[_N]` | `invisible`  | tinyint(1)         | `0`=可见，`1`=待审核，`-1`=已删除，`-5`=已忽略。**全量迁移，状态透传** |
 
 **辅助标志位（迁移时使用，不存储为列）：**
 
-| Field | Type | Notes |
-|-------|------|-------|
-| `htmlon` | tinyint(1) | `1`=该帖启用 HTML。如果开启，`message` 可能包含原始 HTML |
+| Field       | Type       | Notes                                                                    |
+| ----------- | ---------- | ------------------------------------------------------------------------ |
+| `htmlon`    | tinyint(1) | `1`=该帖启用 HTML。如果开启，`message` 可能包含原始 HTML                 |
 | `bbcodeoff` | tinyint(1) | `1`=BBCode 已禁用。如果开启，`message` 中的 `[tags]` 是纯文本而非 BBCode |
 
 **帖子表数据分布（本实例）：**
 
-| Table | Rows | posttableid |
-|-------|------|-------------|
-| `pre_forum_post`（主表） | 6,234,374 | `0` |
-| `pre_forum_post_1` | 716,601 | `1` |
-| `pre_forum_post_2` | 823,776 | `2` |
-| `pre_forum_post_3` | 862,397 | `3` |
-| `pre_forum_post_4` | 873,734 | `4` |
-| **合计** | **9,510,882** | |
+| Table                    | Rows          | posttableid |
+| ------------------------ | ------------- | ----------- |
+| `pre_forum_post`（主表） | 6,234,374     | `0`         |
+| `pre_forum_post_1`       | 716,601       | `1`         |
+| `pre_forum_post_2`       | 823,776       | `2`         |
+| `pre_forum_post_3`       | 862,397       | `3`         |
+| `pre_forum_post_4`       | 873,734       | `4`         |
+| **合计**                 | **9,510,882** |             |
 
 > 实际迁移后含 14 条占位帖子（invisible=-1），posts 总计 9,510,896 行。
 
@@ -353,39 +353,40 @@ FROM pre_forum_post;
 **内容格式：**
 
 DZ 在 `message` 中存储 BBCode。转换前需检查每条帖子的标志位：
+
 - 如果 `bbcodeoff = 1`：将 `message` 视为纯文本（不进行 BBCode 解析）
 - 如果 `htmlon = 1`：`message` 可能包含原始 HTML 与 BBCode 混合的内容
 
 BBCode → HTML 转换对照表：
 
-| BBCode | HTML |
-|--------|------|
-| `[b]text[/b]` | `<strong>text</strong>` |
-| `[i]text[/i]` | `<em>text</em>` |
-| `[u]text[/u]` | `<u>text</u>` |
-| `[s]text[/s]` | `<s>text</s>` |
-| `[url=href]text[/url]` | `<a href="href">text</a>` |
-| `[img]src[/img]` | `<img src="src">` |
-| `[quote]text[/quote]` | `<blockquote>text</blockquote>` |
-| `[code]text[/code]` | `<pre><code>text</code></pre>` |
-| `[color=red]text[/color]` | `<span style="color:red">text</span>` |
-| `[size=4]text[/size]` | `<span style="font-size:...">text</span>` |
-| `[align=center]text[/align]` | `<div style="text-align:center">text</div>` |
-| `[hr]` | `<hr>` |
-| `[attach]aid[/attach]` | `<attachment data-aid="aid"></attachment>` — 运行时由前端解析为 R2 附件 URL |
-| `[list][*]item[/list]` | `<ul><li>item</ul>` |
-| `[list=1][*]item[/list]` | `<ol><li>item</ol>` |
+| BBCode                       | HTML                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `[b]text[/b]`                | `<strong>text</strong>`                                                     |
+| `[i]text[/i]`                | `<em>text</em>`                                                             |
+| `[u]text[/u]`                | `<u>text</u>`                                                               |
+| `[s]text[/s]`                | `<s>text</s>`                                                               |
+| `[url=href]text[/url]`       | `<a href="href">text</a>`                                                   |
+| `[img]src[/img]`             | `<img src="src">`                                                           |
+| `[quote]text[/quote]`        | `<blockquote>text</blockquote>`                                             |
+| `[code]text[/code]`          | `<pre><code>text</code></pre>`                                              |
+| `[color=red]text[/color]`    | `<span style="color:red">text</span>`                                       |
+| `[size=4]text[/size]`        | `<span style="font-size:...">text</span>`                                   |
+| `[align=center]text[/align]` | `<div style="text-align:center">text</div>`                                 |
+| `[hr]`                       | `<hr>`                                                                      |
+| `[attach]aid[/attach]`       | `<attachment data-aid="aid"></attachment>` — 运行时由前端解析为 R2 附件 URL |
+| `[list][*]item[/list]`       | `<ul><li>item</ul>`                                                         |
+| `[list=1][*]item[/list]`     | `<ol><li>item</ol>`                                                         |
 
 **⚠️ 尚未转换的 DZ 特有标签（存量数据中存在）：**
 
-| BBCode | 说明 | 处理状态 |
-|--------|------|---------|
-| `[font=宋体]text[/font]` | 字体设置 | ❌ 保留原始 BBCode |
-| `[backcolor=yellow]text[/backcolor]` | 背景色 | ❌ 保留原始 BBCode |
-| `[table][tr][td]...[/td][/tr][/table]` | 表格 | ❌ 保留原始 BBCode |
-| `[email]addr[/email]` | 邮件链接 | ❌ 保留原始 BBCode |
-| `[p=30, 2, left]text[/p]` | DZ 段落格式 | ❌ 保留原始 BBCode |
-| `[i=s]text[/i]` | DZ 特殊斜体 | ❌ 保留原始 BBCode |
+| BBCode                                 | 说明        | 处理状态           |
+| -------------------------------------- | ----------- | ------------------ |
+| `[font=宋体]text[/font]`               | 字体设置    | ❌ 保留原始 BBCode |
+| `[backcolor=yellow]text[/backcolor]`   | 背景色      | ❌ 保留原始 BBCode |
+| `[table][tr][td]...[/td][/tr][/table]` | 表格        | ❌ 保留原始 BBCode |
+| `[email]addr[/email]`                  | 邮件链接    | ❌ 保留原始 BBCode |
+| `[p=30, 2, left]text[/p]`              | DZ 段落格式 | ❌ 保留原始 BBCode |
+| `[i=s]text[/i]`                        | DZ 特殊斜体 | ❌ 保留原始 BBCode |
 
 > 这些标签在早期帖子（2002-2010 年）中较常见。未来可按需扩展 BBCode 转换器，或在前端渲染时处理剩余 BBCode 标签。
 
@@ -415,20 +416,20 @@ CREATE INDEX idx_attachments_thread ON attachments(thread_id);
 
 **字段映射：**
 
-| Field | Discuz Table | Discuz Field | Type | Notes |
-|-------|-------------|--------------|------|-------|
-| `id` | `pre_forum_attachment` | `aid` | mediumint unsigned PK | 来自**索引表** |
-| `thread_id` | `pre_forum_attachment_N` | `tid` | mediumint unsigned | |
-| `post_id` | `pre_forum_attachment_N` | `pid` | int unsigned | |
-| `author_id` | `pre_forum_attachment_N` | `uid` | mediumint unsigned | |
-| `filename` | `pre_forum_attachment_N` | `filename` | varchar(255) | 原始上传文件名 |
-| `file_path` | `pre_forum_attachment_N` | `attachment` | varchar(255) | DZ 相对路径 → R2 key |
-| `file_size` | `pre_forum_attachment_N` | `filesize` | int unsigned | 字节 |
-| `is_image` | `pre_forum_attachment_N` | `isimage` | tinyint(1) | `-1`=未知，`0`=否，`1`=是 |
-| `width` | `pre_forum_attachment_N` | `width` | smallint unsigned | 图片宽度（px），非图片为 `0` |
-| `has_thumb` | `pre_forum_attachment_N` | `thumb` | tinyint unsigned | `0`=无缩略图，`1`=有缩略图 |
-| `downloads` | `pre_forum_attachment` | `downloads` | mediumint | ⚠️ 在**索引表**上，不在分片表上 |
-| `created_at` | `pre_forum_attachment_N` | `dateline` | int unsigned | Unix 时间戳 |
+| Field        | Discuz Table             | Discuz Field | Type                  | Notes                           |
+| ------------ | ------------------------ | ------------ | --------------------- | ------------------------------- |
+| `id`         | `pre_forum_attachment`   | `aid`        | mediumint unsigned PK | 来自**索引表**                  |
+| `thread_id`  | `pre_forum_attachment_N` | `tid`        | mediumint unsigned    |                                 |
+| `post_id`    | `pre_forum_attachment_N` | `pid`        | int unsigned          |                                 |
+| `author_id`  | `pre_forum_attachment_N` | `uid`        | mediumint unsigned    |                                 |
+| `filename`   | `pre_forum_attachment_N` | `filename`   | varchar(255)          | 原始上传文件名                  |
+| `file_path`  | `pre_forum_attachment_N` | `attachment` | varchar(255)          | DZ 相对路径 → R2 key            |
+| `file_size`  | `pre_forum_attachment_N` | `filesize`   | int unsigned          | 字节                            |
+| `is_image`   | `pre_forum_attachment_N` | `isimage`    | tinyint(1)            | `-1`=未知，`0`=否，`1`=是       |
+| `width`      | `pre_forum_attachment_N` | `width`      | smallint unsigned     | 图片宽度（px），非图片为 `0`    |
+| `has_thumb`  | `pre_forum_attachment_N` | `thumb`      | tinyint unsigned      | `0`=无缩略图，`1`=有缩略图      |
+| `downloads`  | `pre_forum_attachment`   | `downloads`  | mediumint             | ⚠️ 在**索引表**上，不在分片表上 |
+| `created_at` | `pre_forum_attachment_N` | `dateline`   | int unsigned          | Unix 时间戳                     |
 
 **附件分片架构：**
 
@@ -468,11 +469,11 @@ WHERE a.tableid = 0;
 
 **迁移逻辑中使用的辅助字段（不存储为列）：**
 
-| Field | Table | Notes |
-|-------|-------|-------|
-| `remote` | `_N` 分片 | `0`=本地文件系统，`1`/`2`=远程存储。决定文件路径的解析方式 |
-| `sha1` | `_N` 分片 | char(40)。上传到 R2 前用于去重 |
-| `description` | `_N` 分片 | 附件描述文本 |
+| Field         | Table     | Notes                                                      |
+| ------------- | --------- | ---------------------------------------------------------- |
+| `remote`      | `_N` 分片 | `0`=本地文件系统，`1`/`2`=远程存储。决定文件路径的解析方式 |
+| `sha1`        | `_N` 分片 | char(40)。上传到 R2 前用于去重                             |
+| `description` | `_N` 分片 | 附件描述文本                                               |
 
 **文件存储：** DZ 将本地文件存储在 `data/attachment/forum/` 下。`attachment` 字段包含相对路径（如 `202301/01/12345_abc.jpg`）。迁移到 Cloudflare R2 后，将 R2 对象 key 存储在 `file_path` 中。
 
@@ -540,17 +541,17 @@ CREATE UNIQUE INDEX idx_settings_key ON settings(key);
 
 **Settings 命名空间：**
 
-| Namespace | Description |
-|-----------|-------------|
-| `general.site.*` | 站点基本信息（名称、副标题、版权等） |
-| `general.og.*` | Open Graph 元标签 |
-| `general.pagination.*` | 分页设置 |
-| `general.assets.*` | 静态资源配置 |
-| `general.navigation.*` | 导航链接配置 |
-| `features.access.*` | 访问控制（登录要求、维护模式） |
-| `features.content.*` | 内容控制（发帖/回复开关） |
-| `features.posting.*` | 发帖限制（新用户限制） |
-| `features.registration.*` | 注册控制 |
+| Namespace                 | Description                          |
+| ------------------------- | ------------------------------------ |
+| `general.site.*`          | 站点基本信息（名称、副标题、版权等） |
+| `general.og.*`            | Open Graph 元标签                    |
+| `general.pagination.*`    | 分页设置                             |
+| `general.assets.*`        | 静态资源配置                         |
+| `general.navigation.*`    | 导航链接配置                         |
+| `features.access.*`       | 访问控制（登录要求、维护模式）       |
+| `features.content.*`      | 内容控制（发帖/回复开关）            |
+| `features.posting.*`      | 发帖限制（新用户限制）               |
+| `features.registration.*` | 注册控制                             |
 
 ### reports
 
@@ -655,18 +656,18 @@ CREATE INDEX idx_messages_unread ON messages(receiver_id, is_read, receiver_dele
 
 ## 数据量（Legacy MySQL Source）
 
-| Table | Rows | Data Size | Compressed Dump |
-|-------|------|-----------|-----------------|
-| `uc_members` | 1,140,438 | 551 MB | 66 MB |
-| `pre_common_member` | 70,853 | 31 MB | （在 main_small 中） |
-| `pre_common_member_count` | 70,860 | 7 MB | （在 main_small 中） |
-| `pre_forum_forum` + `forumfield` | ~213 | < 1 MB | （在 main_small 中） |
-| `pre_forum_thread` | 790,115 | 984 MB | 44 MB |
-| `pre_forum_post`（主表） | 6,234,374 | 3,228 MB | 924 MB |
-| `pre_forum_post_1~4`（分片表） | 3,276,508 | 1,484 MB | 440 MB |
-| `pre_forum_attachment`（索引表） | 78,178 | 5 MB | （在 main_small 中） |
-| `pre_forum_attachment_0~9`（分片表） | ~76,721 | ~9 MB | （在 main_small 中） |
-| **合计** | **~11.7M 行** | **~6.3 GB** | **~1.4 GB** |
+| Table                                | Rows          | Data Size   | Compressed Dump      |
+| ------------------------------------ | ------------- | ----------- | -------------------- |
+| `uc_members`                         | 1,140,438     | 551 MB      | 66 MB                |
+| `pre_common_member`                  | 70,853        | 31 MB       | （在 main_small 中） |
+| `pre_common_member_count`            | 70,860        | 7 MB        | （在 main_small 中） |
+| `pre_forum_forum` + `forumfield`     | ~213          | < 1 MB      | （在 main_small 中） |
+| `pre_forum_thread`                   | 790,115       | 984 MB      | 44 MB                |
+| `pre_forum_post`（主表）             | 6,234,374     | 3,228 MB    | 924 MB               |
+| `pre_forum_post_1~4`（分片表）       | 3,276,508     | 1,484 MB    | 440 MB               |
+| `pre_forum_attachment`（索引表）     | 78,178        | 5 MB        | （在 main_small 中） |
+| `pre_forum_attachment_0~9`（分片表） | ~76,721       | ~9 MB       | （在 main_small 中） |
+| **合计**                             | **~11.7M 行** | **~6.3 GB** | **~1.4 GB**          |
 
 注意：`uc_members` 有 114 万条记录，`pre_common_member` 只有 7 万条。差异来自 `pre_common_member_archive` 中的 107 万条归档记录（长期不登录被 DZ 自动归档）。**全量迁移 114 万用户**，归档用户标记 `status = -2`。
 
@@ -676,31 +677,31 @@ CREATE INDEX idx_messages_unread ON messages(receiver_id, is_read, receiver_dele
 
 ### 实际数据测量（迁移结果，全量数据含占位记录）
 
-| D1 Table | Rows | Content Size | Est. D1 Size (with indexes) |
-|----------|------|-------------|---------------------------|
-| posts | 9,510,896 | ~3,600 MB | ~4,500 MB |
-| threads | 982,598 | ~220 MB | ~400 MB |
-| users | 1,141,586 | ~230 MB | ~280 MB |
-| attachments | 76,721 | ~22 MB | ~35 MB |
-| forums | 218 | < 1 MB | < 1 MB |
-| **合计** | **11,712,019** | **~4,070 MB** | **~5,200 MB** |
+| D1 Table    | Rows           | Content Size  | Est. D1 Size (with indexes) |
+| ----------- | -------------- | ------------- | --------------------------- |
+| posts       | 9,510,896      | ~3,600 MB     | ~4,500 MB                   |
+| threads     | 982,598        | ~220 MB       | ~400 MB                     |
+| users       | 1,141,586      | ~230 MB       | ~280 MB                     |
+| attachments | 76,721         | ~22 MB        | ~35 MB                      |
+| forums      | 218            | < 1 MB        | < 1 MB                      |
+| **合计**    | **11,712,019** | **~4,070 MB** | **~5,200 MB**               |
 
 > 实际本地 SQLite 文件大小为 4.32 GB（含索引）。
 > 占位记录分布：forums 5 条（status=-1），users 1,148 条（status=-3），threads 192,483 条（sticky=-99），posts 14 条（invisible=-1）。
 
 ### D1 限制（Workers Paid 计划）
 
-| Limit | Value | Status |
-|-------|-------|--------|
-| 数据库大小 | **10 GB**（硬上限，无法提升） | ~4.3 GB 已用（实测） → ✅ 57% 余量 |
-| 每账号数据库数 | 50,000 | 已用 1 个 |
-| 账号存储总量 | 1 TB | ~5 GB 已用 |
-| 最大查询时长 | 30 秒 | |
-| 最大行大小 | 2 MB | 最大帖子 ~50 KB → ✅ |
-| 最大绑定参数数 | 每次查询 100 个 | |
-| 最大 SQL 长度 | 100 KB | |
-| LIKE/GLOB 模式 | 最长 50 字节 | ⚠️ 限制搜索能力 |
-| 并发 | 每个数据库单线程 | ⚠️ 参见写入优化 |
+| Limit          | Value                         | Status                             |
+| -------------- | ----------------------------- | ---------------------------------- |
+| 数据库大小     | **10 GB**（硬上限，无法提升） | ~4.3 GB 已用（实测） → ✅ 57% 余量 |
+| 每账号数据库数 | 50,000                        | 已用 1 个                          |
+| 账号存储总量   | 1 TB                          | ~5 GB 已用                         |
+| 最大查询时长   | 30 秒                         |                                    |
+| 最大行大小     | 2 MB                          | 最大帖子 ~50 KB → ✅               |
+| 最大绑定参数数 | 每次查询 100 个               |                                    |
+| 最大 SQL 长度  | 100 KB                        |                                    |
+| LIKE/GLOB 模式 | 最长 50 字节                  | ⚠️ 限制搜索能力                    |
+| 并发           | 每个数据库单线程              | ⚠️ 参见写入优化                    |
 
 **单数据库方案可行。** 如果未来增长推进到 8 GB，可按日期范围（热/冷数据）将 `posts` 拆分到独立的 D1 数据库。每账号 50,000 个数据库的限制为水平扩展提供了充足空间。
 
@@ -714,16 +715,16 @@ CREATE INDEX idx_messages_unread ON messages(receiver_id, is_read, receiver_dele
 
 每种常见页面类型都必须命中索引。对 950 万条帖子进行全表扫描会导致 30 秒超时 + 大量行读取计费。
 
-| Page | Query Pattern | Index Used | Rows Scanned | Target Latency |
-|------|--------------|------------|-------------|----------------|
-| **版块列表** | `SELECT * FROM forums` | 全表扫描（213 行 — 可接受） | 213 | <5 ms |
-| **帖子列表** | `WHERE forum_id = ? ORDER BY sticky DESC, last_post_at DESC LIMIT 20` | `idx_threads_forum` ✅ | ~20 | <10 ms |
-| **帖子详情** | `WHERE thread_id = ? ORDER BY position LIMIT 20` | `idx_posts_thread` ✅ | ~20 | <10 ms |
-| **用户主页** | `WHERE author_id = ? ORDER BY created_at DESC LIMIT 20` | `idx_threads_author` / `idx_posts_author` ✅ | ~20 | <10 ms |
-| **首页** | `ORDER BY last_post_at DESC LIMIT 20` | `idx_threads_latest` ✅ | ~20 | <10 ms |
-| **精华列表** | `WHERE digest > 0 ORDER BY last_post_at DESC LIMIT 20` | `idx_threads_digest` ✅（部分索引） | ~20 | <10 ms |
-| **附件解析** | `WHERE id = ?` | PK | 1 | <5 ms |
-| **帖子附件** | `WHERE post_id IN (...)` | `idx_attachments_post` ✅ | ~1-10 | <5 ms |
+| Page         | Query Pattern                                                         | Index Used                                   | Rows Scanned | Target Latency |
+| ------------ | --------------------------------------------------------------------- | -------------------------------------------- | ------------ | -------------- |
+| **版块列表** | `SELECT * FROM forums`                                                | 全表扫描（213 行 — 可接受）                  | 213          | <5 ms          |
+| **帖子列表** | `WHERE forum_id = ? ORDER BY sticky DESC, last_post_at DESC LIMIT 20` | `idx_threads_forum` ✅                       | ~20          | <10 ms         |
+| **帖子详情** | `WHERE thread_id = ? ORDER BY position LIMIT 20`                      | `idx_posts_thread` ✅                        | ~20          | <10 ms         |
+| **用户主页** | `WHERE author_id = ? ORDER BY created_at DESC LIMIT 20`               | `idx_threads_author` / `idx_posts_author` ✅ | ~20          | <10 ms         |
+| **首页**     | `ORDER BY last_post_at DESC LIMIT 20`                                 | `idx_threads_latest` ✅                      | ~20          | <10 ms         |
+| **精华列表** | `WHERE digest > 0 ORDER BY last_post_at DESC LIMIT 20`                | `idx_threads_digest` ✅（部分索引）          | ~20          | <10 ms         |
+| **附件解析** | `WHERE id = ?`                                                        | PK                                           | 1            | <5 ms          |
+| **帖子附件** | `WHERE post_id IN (...)`                                              | `idx_attachments_post` ✅                    | ~1-10        | <5 ms          |
 
 > **性能分层：** 上表为 D1 primary 的裸查询延迟目标。加上网络后，通过 D1 read replica 的 Worker 响应时间：索引命中查询 <50 ms，Cache API 命中 <5 ms。深翻页（keyset 定位到远端数据）允许 <100 ms。
 
@@ -838,23 +839,23 @@ const posts = await session.prepare("SELECT ...").all();
 
 D1 是**单线程**的 — 每个数据库同一时间只能处理一个写入。避免瓶颈的策略：
 
-| Problem | Solution |
-|---------|----------|
-| **浏览量风暴** | 不要每次请求都执行 `UPDATE threads SET views = views + 1`。在 KV 或 Durable Object 中批量聚合，每 30-60 秒刷入 D1 |
-| **突发发帖** | 通过 Cloudflare Queue 写入。Worker 入队，消费者批量插入 D1 |
-| **版块/帖子计数器** | 在帖子创建后异步更新（通过 Queue 消费者） |
-| **索引写放大** | 每个索引增加一次写入。posts 上 2 个索引 = 每条帖子 3 次写入（数据页 + 2 个索引页）。整体 8 个索引在论坛写入规模下可接受 |
+| Problem             | Solution                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **浏览量风暴**      | 不要每次请求都执行 `UPDATE threads SET views = views + 1`。在 KV 或 Durable Object 中批量聚合，每 30-60 秒刷入 D1       |
+| **突发发帖**        | 通过 Cloudflare Queue 写入。Worker 入队，消费者批量插入 D1                                                              |
+| **版块/帖子计数器** | 在帖子创建后异步更新（通过 Queue 消费者）                                                                               |
+| **索引写放大**      | 每个索引增加一次写入。posts 上 2 个索引 = 每条帖子 3 次写入（数据页 + 2 个索引页）。整体 8 个索引在论坛写入规模下可接受 |
 
 ### 搜索策略
 
 D1 对中文内容没有实用的全文搜索能力。`LIKE '%关键词%'` = 对 940 万行全表扫描 → 超时。
 
-| Option | Pros | Cons | Recommendation |
-|--------|------|------|----------------|
-| **Workers AI + Vectorize** | 语义搜索，多语言，无分词问题 | 需要 embedding 流水线，异步索引 | ✅ 第二阶段 |
-| **FTS5** | D1 内置，SQL 原生 | 无中文分词器，增加 ~1-2 GB 数据库体积，虚拟表无法导出 | ❌ 跳过 |
-| **外部服务（Algolia/Meilisearch）** | 最佳搜索体验，CJK 支持 | 额外服务，有成本 | AI 搜索不足时考虑 |
-| **前缀搜索 subject** | 简单的 `WHERE subject LIKE 'keyword%'` 可用索引 | 只能匹配开头，对中文无用 | ❌ 跳过 |
+| Option                              | Pros                                            | Cons                                                  | Recommendation    |
+| ----------------------------------- | ----------------------------------------------- | ----------------------------------------------------- | ----------------- |
+| **Workers AI + Vectorize**          | 语义搜索，多语言，无分词问题                    | 需要 embedding 流水线，异步索引                       | ✅ 第二阶段       |
+| **FTS5**                            | D1 内置，SQL 原生                               | 无中文分词器，增加 ~1-2 GB 数据库体积，虚拟表无法导出 | ❌ 跳过           |
+| **外部服务（Algolia/Meilisearch）** | 最佳搜索体验，CJK 支持                          | 额外服务，有成本                                      | AI 搜索不足时考虑 |
+| **前缀搜索 subject**                | 简单的 `WHERE subject LIKE 'keyword%'` 可用索引 | 只能匹配开头，对中文无用                              | ❌ 跳过           |
 
 建议：搜索功能推迟到第二阶段。先实现帖子标题 + 作者名查找（通过现有索引精确匹配）。后续添加 Workers AI embedding 实现语义搜索。
 
@@ -907,13 +908,13 @@ D1 对中文内容没有实用的全文搜索能力。`LIKE '%关键词%'` = 对
 
 迁移过程中发现大量 FK 断裂（帖子指向已删除的用户/主题/版块），使用占位记录而非跳过：
 
-| 场景 | 占位策略 | 实际数量 |
-|------|---------|---------|
-| 主题 `forum_id` 不在 `forums` 中 | 创建占位版块（name=`[已删除版块{fid}]`, status=-1） | 5 |
-| 主题/帖子 `author_id` 不在 `users` 中 | 创建占位用户（username=`[已删除用户{uid}]`, status=-3） | 1,148 |
-| 帖子 `thread_id` 不在 `threads` 中 | 创建占位主题（subject=`[已删除主题{tid}]`, sticky=-99） | 192,483 |
-| 附件 `post_id` 不在 `posts` 中 | 创建占位帖子（content=`[已删除帖子]`, invisible=-1） | 14 |
-| 附件 `thread_id` 不在 `threads` 中 | 创建占位主题（同上） | 含在上述数量中 |
+| 场景                                  | 占位策略                                                | 实际数量       |
+| ------------------------------------- | ------------------------------------------------------- | -------------- |
+| 主题 `forum_id` 不在 `forums` 中      | 创建占位版块（name=`[已删除版块{fid}]`, status=-1）     | 5              |
+| 主题/帖子 `author_id` 不在 `users` 中 | 创建占位用户（username=`[已删除用户{uid}]`, status=-3） | 1,148          |
+| 帖子 `thread_id` 不在 `threads` 中    | 创建占位主题（subject=`[已删除主题{tid}]`, sticky=-99） | 192,483        |
+| 附件 `post_id` 不在 `posts` 中        | 创建占位帖子（content=`[已删除帖子]`, invisible=-1）    | 14             |
+| 附件 `thread_id` 不在 `threads` 中    | 创建占位主题（同上）                                    | 含在上述数量中 |
 
 > 占位记录在迁移完成后可按 status/invisible/sticky 标记值识别和处理。应用层可选择隐藏或特殊展示。
 
@@ -931,22 +932,22 @@ D1 对中文内容没有实用的全文搜索能力。`LIKE '%关键词%'` = 对
 
 **发现：dump 中两张表数据为空。**
 
-| 表 | 预期 | 实际 | 影响 |
-|---|------|------|------|
-| `pre_common_member_count` | 7 万条（uid + threads + posts 计数） | 0 条 | 所有用户 `threads`/`posts` 字段为 0 |
-| `pre_common_member_archive` | ~107 万条（归档用户详细数据） | 0 条 | 无用户被标记为 `status=-2`（归档） |
+| 表                          | 预期                                 | 实际 | 影响                                |
+| --------------------------- | ------------------------------------ | ---- | ----------------------------------- |
+| `pre_common_member_count`   | 7 万条（uid + threads + posts 计数） | 0 条 | 所有用户 `threads`/`posts` 字段为 0 |
+| `pre_common_member_archive` | ~107 万条（归档用户详细数据）        | 0 条 | 无用户被标记为 `status=-2`（归档）  |
 
 **用户数据完整度分析（迁移后实测）：**
 
-| 用户分类 | 数量 | 说明 |
-|---------|------|------|
-| 有 member 数据 + 发过帖 | 68,512 | 核心活跃用户，数据完整 |
-| 有 member 数据 + 未发帖 | 2,340 | 注册用户，数据完整 |
-| 无 member 数据 + 发过帖 | 102,969 | ⚠️ 真实用户，缺少 status/role/credits/reg_date |
-| 无 member 数据 + 未发帖 | 966,616 | 纯注册用户，缺少 member 元数据 |
-| 占位用户（status=-3） | 1,148 | FK 修复产生 |
-| 封禁用户（status=-1） | 1 | |
-| **合计** | **1,141,586** | |
+| 用户分类                | 数量          | 说明                                           |
+| ----------------------- | ------------- | ---------------------------------------------- |
+| 有 member 数据 + 发过帖 | 68,512        | 核心活跃用户，数据完整                         |
+| 有 member 数据 + 未发帖 | 2,340         | 注册用户，数据完整                             |
+| 无 member 数据 + 发过帖 | 102,969       | ⚠️ 真实用户，缺少 status/role/credits/reg_date |
+| 无 member 数据 + 未发帖 | 966,616       | 纯注册用户，缺少 member 元数据                 |
+| 占位用户（status=-3）   | 1,148         | FK 修复产生                                    |
+| 封禁用户（status=-1）   | 1             |                                                |
+| **合计**                | **1,141,586** |                                                |
 
 "无 member 数据"指仅存在于 `uc_members` 中（有 username/email/password），但在 `pre_common_member` 中无对应记录（role/credits/reg_date/avatarstatus 等均为默认值 0）。这 10.3 万发过帖的用户集中在 2002-2015 年，是论坛早期的真实用户，其 member 数据很可能在历次迁移中丢失。
 
@@ -954,9 +955,9 @@ D1 对中文内容没有实用的全文搜索能力。`LIKE '%关键词%'` = 对
 
 以下字段可在迁移完成后从已有数据中重新计算，无需依赖源表：
 
-| 字段 | 修正方式 | 说明 |
-|------|---------|------|
+| 字段            | 修正方式                                                             | 说明             |
+| --------------- | -------------------------------------------------------------------- | ---------------- |
 | `users.threads` | `SELECT COUNT(*) FROM threads WHERE author_id = ? AND sticky != -99` | 用户发起的主题数 |
-| `users.posts` | `SELECT COUNT(*) FROM posts WHERE author_id = ? AND invisible = 0` | 用户的可见帖子数 |
+| `users.posts`   | `SELECT COUNT(*) FROM posts WHERE author_id = ? AND invisible = 0`   | 用户的可见帖子数 |
 
 其他缺失字段（`reg_date`、`credits`、`role`、`avatarstatus`）无法从帖子数据推算，需要从线上数据库补充导出 `pre_common_member_archive` 或通过其他方式恢复。
