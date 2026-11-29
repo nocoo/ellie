@@ -78,12 +78,12 @@
 		"@tiptap/starter-kit": "3.35.0",
 		"@types/bun": "1.4.5",
 		"@types/node": "26.6.11",
-		"@vitest/coverage-v8": "5.1.1",
+		"@vitest/coverage-v8": "5.1.2",
 		"happy-dom": "21.0.4",
 		"husky": "^9.1.7",
 		"lint-staged": "17.6.2",
 		"typescript": "^7.0.2",
-		"vitest": "5.1.1"
+		"vitest": "5.1.2"
 	},
 	"trustedDependencies": [
 		"@biomejs/biome"
