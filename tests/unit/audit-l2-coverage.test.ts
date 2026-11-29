@@ -5,7 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 const SCRIPT = resolve(__dirname, "../../scripts/audit-l2-coverage.ts");
-const FORUM_ROUTE = 'if (path === "/api/v1/forums" && request.method === "GET") {}';
+const FORUM_ROUTE =
+	'{ method: "GET", path: "/api/v1/forums", handle: async () => new Response() },';
 const FORUM_CALL = 'workerFetch(env, "/api/v1/forums", { method: "GET" });';
 const AUTH_PROBE = 'workerFetch(env, "/foo/bar", { method: "GET" });';
 
@@ -29,7 +30,7 @@ beforeEach(() => {
 	mkdirSync(join(root, "scripts"));
 	mkdirSync(join(root, "docs"));
 	copyFileSync(SCRIPT, join(root, "scripts/audit-l2-coverage.ts"));
-	write("apps/worker/src/index.ts", FORUM_ROUTE);
+	write("apps/worker/src/routes.ts", FORUM_ROUTE);
 	write("tests/integration/fast/routes.fast.test.ts", FORUM_CALL);
 });
 
@@ -40,8 +41,8 @@ afterEach(() => {
 describe("L2 audit CLI keeps route coverage strict", () => {
 	test("keeps a fixed GET separate from the adjacent raw POST", () => {
 		write(
-			"apps/worker/src/index.ts",
-			`${FORUM_ROUTE}\nif (path === "/api/admin/visits" && request.method === "GET") {}\nif (path === "/api/v1/analytics" && request.method === "POST") {}`,
+			"apps/worker/src/routes.ts",
+			`${FORUM_ROUTE}\n{ method: "GET", path: "/api/admin/visits", handle: async () => new Response() },\n{ method: "POST", path: "/api/v1/analytics", handle: async () => new Response() },`,
 		);
 		write(
 			"tests/integration/http/analytics.test.ts",
@@ -69,8 +70,8 @@ describe("L2 audit CLI keeps route coverage strict", () => {
 		["adminDelete", "DELETE"],
 	])("%s ignores method fields in payloads", (helper, method) => {
 		write(
-			"apps/worker/src/index.ts",
-			`if (path === "/api/v1/forums" && request.method === "${method}") {}`,
+			"apps/worker/src/routes.ts",
+			`{ method: "${method}", path: "/api/v1/forums", handle: async () => new Response() },`,
 		);
 		write(
 			"tests/integration/fast/routes.fast.test.ts",
@@ -86,8 +87,8 @@ describe("L2 audit CLI keeps route coverage strict", () => {
 		"%s keeps explicit RequestInit method overrides",
 		(helper) => {
 			write(
-				"apps/worker/src/index.ts",
-				'if (path === "/api/v1/forums" && request.method === "PATCH") {}',
+				"apps/worker/src/routes.ts",
+				'{ method: "PATCH", path: "/api/v1/forums", handle: async () => new Response() },',
 			);
 			write(
 				"tests/integration/fast/routes.fast.test.ts",
@@ -120,8 +121,8 @@ describe("L2 audit CLI keeps route coverage strict", () => {
 
 	test("counts rejected snapshot preflight separately without covering GET or POST", () => {
 		write(
-			"apps/worker/src/index.ts",
-			`${FORUM_ROUTE}\nif (path === "/api/internal/statistics/snapshot" && request.method === "POST") {}`,
+			"apps/worker/src/routes.ts",
+			`${FORUM_ROUTE}\n{ method: "POST", path: "/api/internal/statistics/snapshot", handle: async () => new Response() },`,
 		);
 		write(
 			"tests/integration/http/memory-statistics.test.ts",
@@ -135,8 +136,8 @@ describe("L2 audit CLI keeps route coverage strict", () => {
 
 	test("auth probes cannot cover a missing route or remove a route from the denominator", () => {
 		write(
-			"apps/worker/src/index.ts",
-			`${FORUM_ROUTE}\nif (path === "/foo/bar" && request.method === "GET") {}`,
+			"apps/worker/src/routes.ts",
+			`${FORUM_ROUTE}\n{ method: "GET", path: "/foo/bar", handle: async () => new Response() },`,
 		);
 		write("tests/integration/fast/api-key.fast.test.ts", AUTH_PROBE);
 		const result = audit("--strict-coverage");
@@ -163,9 +164,9 @@ describe("L2 audit CLI keeps route coverage strict", () => {
 
 	test("matches numeric resource templates without treating dynamic action names as wildcard routes", () => {
 		write(
-			"apps/worker/src/index.ts",
-			String.raw`if (path.match(/^\/api\/v1\/threads\/\d+$/) && request.method === "PATCH") {}
-if (path.match(/^\/api\/admin\/users\/\d+\/ban$/) && request.method === "POST") {}`,
+			"apps/worker/src/routes.ts",
+			String.raw`{ method: "PATCH", pattern: /^\/api\/v1\/threads\/\d+$/, handle: async () => new Response() },
+{ method: "POST", pattern: /^\/api\/admin\/users\/\d+\/ban$/, handle: async () => new Response() },`,
 		);
 		write(
 			"tests/integration/fast/routes.fast.test.ts",

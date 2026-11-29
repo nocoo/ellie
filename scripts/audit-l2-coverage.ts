@@ -9,7 +9,7 @@
  * target has a single, reproducible source of truth.
  *
  * Inputs (filesystem only — no network, no test execution):
- *   - apps/worker/src/index.ts       : route table (denominator)
+ *   - apps/worker/src/routes.ts      : declarative route table (denominator)
  *   - tests/integration/http/**    : L2 test calls (numerator)
  *   - tests/integration/setup.ts     : helper → method mapping (declared
  *                                     here, validated by name only)
@@ -26,19 +26,9 @@
  *   bun run scripts/audit-l2-coverage.ts --write    # rewrite the markdown
  *   bun run scripts/audit-l2-coverage.ts --strict-coverage   # gate mode
  *
- * The parser is intentionally restrictive: it only accepts the three exact
- * shapes that apps/worker/src/index.ts uses today, plus the same-line
- * `request.method === "..."` check:
- *
- *   Shape A: if (path === "<literal>" && request.method === "<METHOD>") {
- *   Shape B: if (path.match(/<regex>/) && request.method === "<METHOD>") {
- *   Shape C: const m = path.match(/<regex>/);
- *            if (m && request.method === "<METHOD>") {
- *
- * Anything else (e.g. method-less guards, 405 fallbacks) is ignored — those
- * are not routes. If the router file adopts a new shape, this script will
- * under-count and the diff will fail review; that is the desired loud
- * failure.
+ * The parser reads `{ method: "...", path: "..." }` and
+ * `{ method: "...", pattern: /.../ }` entries from `apps/worker/src/routes.ts`.
+ * `INTERNAL_FALLBACKS` method-less entries are intentionally not counted as routes.
  *
  * L2 calls (numerator) are recognized in two forms:
  *
@@ -64,7 +54,7 @@ import { fileURLToPath } from "node:url";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(SCRIPT_DIR, "..");
-const ROUTER_FILE = resolve(REPO_ROOT, "apps/worker/src/index.ts");
+const ROUTER_FILE = resolve(REPO_ROOT, "apps/worker/src/routes.ts");
 const L2_TEST_DIR = resolve(REPO_ROOT, "tests/integration/http");
 const L2_FAST_DIR = resolve(REPO_ROOT, "tests/integration/fast");
 const MATRIX_DOC = resolve(REPO_ROOT, "docs/18-l2-coverage-matrix.md");
@@ -125,66 +115,35 @@ interface L2Call {
 
 // ─── Router parser ────────────────────────────────────────────────
 
+function lineNumberAt(src: string, index: number): number {
+	let line = 1;
+	for (let i = 0; i < index; i += 1) {
+		if (src.charCodeAt(i) === 10) line += 1;
+	}
+	return line;
+}
+
 function parseRouter(): Route[] {
 	const src = readFileSync(ROUTER_FILE, "utf8");
-	const lines = src.split("\n");
 	const routes: Route[] = [];
+	const entryRe =
+		/\{\s*method:\s*"([A-Z]+)"\s*,\s*(?:path:\s*"([^"]+)"|pattern:\s*\/((?:\\\/|\[[^\]]*\]|[^/\n])+)\/)/g;
 
-	// Pre-pass: track `const VAR = path.match(/regex/);` assignments so
-	// Shape C below can resolve the corresponding `if (VAR && request.method
-	// === "...")` block. We don't try to enforce scope — names are reused
-	// rarely enough in this router file that the latest assignment always
-	// wins; if shadowing ever becomes a problem we'll add a depth check.
-	const matchAssign = new Map<string, { patternSrc: string; line: number }>();
-	for (let i = 0; i < lines.length; i++) {
-		const m = lines[i].match(/^\s*const\s+(\w+)\s*=\s*path\.match\(\/(.+?)\/\)\s*;?\s*$/);
-		if (m) matchAssign.set(m[1], { patternSrc: m[2], line: i + 1 });
-	}
-
-	// Collapse multi-line `if (\n   path...\n   && request.method === "..."\n)`
-	// into single-line equivalents anchored at the `if (` line, so both
-	// single-line and split-line router shapes are recognized uniformly.
-	const collapsed: { text: string; line: number }[] = [];
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i];
-		if (!/^\s*if \(/.test(line)) continue;
-		// Walk forward until we balance the parenthesis count, joining lines.
-		let buf = line.trim();
-		let depth = countDelta(buf, "(", ")");
-		let j = i;
-		while (depth > 0 && j + 1 < lines.length) {
-			j += 1;
-			buf += ` ${lines[j].trim()}`;
-			depth += countDelta(lines[j], "(", ")");
-		}
-		collapsed.push({ text: buf, line: i + 1 });
-	}
-
-	for (const { text, line } of collapsed) {
-		// Shape A: if (path === "/api/..." && request.method === "<METHOD>") {
-		const litMatch = text.match(
-			/^if \(\s*path === "([^"]+)"\s*&&\s*request\.method === "([A-Z]+)"\s*\)/,
-		);
-		if (litMatch) {
-			const pattern = litMatch[1];
-			const method = litMatch[2];
+	let m: RegExpExecArray | null = entryRe.exec(src);
+	while (m) {
+		const method = m[1];
+		const literalPath = m[2];
+		const patternSrc = m[3];
+		const line = lineNumberAt(src, m.index);
+		if (literalPath !== undefined) {
 			routes.push({
 				method,
-				pattern,
+				pattern: literalPath,
 				kind: "literal",
-				regex: new RegExp(`^${escapeRegExp(pattern)}$`),
+				regex: new RegExp(`^${escapeRegExp(literalPath)}$`),
 				line,
 			});
-			continue;
-		}
-
-		// Shape B: if (path.match(/REGEX/) && request.method === "<METHOD>") {
-		const reMatch = text.match(
-			/^if \(\s*path\.match\(\/(.+?)\/\)\s*&&\s*request\.method === "([A-Z]+)"\s*\)/,
-		);
-		if (reMatch) {
-			const patternSrc = reMatch[1];
-			const method = reMatch[2];
+		} else if (patternSrc !== undefined) {
 			routes.push({
 				method,
 				pattern: `/${patternSrc}/`,
@@ -192,31 +151,10 @@ function parseRouter(): Route[] {
 				regex: new RegExp(patternSrc),
 				line,
 			});
-			continue;
 		}
-
-		// Shape C: const VAR = path.match(/REGEX/);
-		//          if (VAR && request.method === "<METHOD>") {
-		// Used in apps/worker/src/index.ts:267-268 (post-images) where the
-		// match result is reused inside the body via captured groups.
-		const varMatch = text.match(/^if \(\s*(\w+)\s*&&\s*request\.method === "([A-Z]+)"\s*\)/);
-		if (varMatch) {
-			const varName = varMatch[1];
-			const method = varMatch[2];
-			const assigned = matchAssign.get(varName);
-			if (!assigned) continue;
-			routes.push({
-				method,
-				pattern: `/${assigned.patternSrc}/`,
-				kind: "regex",
-				regex: new RegExp(assigned.patternSrc),
-				line,
-			});
-		}
+		m = entryRe.exec(src);
 	}
 
-	// De-dupe on (method, pattern) — the router shouldn't have dupes, but
-	// guard anyway so the count is canonical.
 	const seen = new Set<string>();
 	const deduped: Route[] = [];
 	for (const r of routes) {
@@ -230,16 +168,6 @@ function parseRouter(): Route[] {
 
 function escapeRegExp(s: string): string {
 	return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** Count net `(` minus `)` outside string/regex literals (best-effort). */
-function countDelta(line: string, open: string, close: string): number {
-	let n = 0;
-	for (const ch of line) {
-		if (ch === open) n += 1;
-		else if (ch === close) n -= 1;
-	}
-	return n;
 }
 
 // ─── L2 test scanner ──────────────────────────────────────────────
@@ -465,7 +393,7 @@ function printSummary(rep: CoverageReport): void {
 	if (rep.missRoutes.length) {
 		console.log("Uncovered (method, pattern):");
 		for (const r of rep.missRoutes) {
-			console.log(`  - ${r.method.padEnd(6)} ${r.pattern}    (index.ts:${r.line})`);
+			console.log(`  - ${r.method.padEnd(6)} ${r.pattern}    (routes.ts:${r.line})`);
 		}
 	}
 	if (rep.unmatchedCalls.length) {
@@ -515,7 +443,7 @@ function renderMarkdown(rep: CoverageReport): string {
 	lines.push("> **Generated by `scripts/audit-l2-coverage.ts`. Do not edit by hand.**");
 	lines.push("> Re-run with `bun run scripts/audit-l2-coverage.ts --write` after any change");
 	lines.push(
-		"> to `apps/worker/src/index.ts`, `tests/integration/http/*.test.ts`, or `tests/integration/fast/*.fast.test.ts`.",
+		"> to `apps/worker/src/routes.ts`, `tests/integration/http/*.test.ts`, or `tests/integration/fast/*.fast.test.ts`.",
 	);
 	lines.push("");
 	lines.push(`Last audit: **${date}**`);
@@ -537,18 +465,15 @@ function renderMarkdown(rep: CoverageReport): string {
 	lines.push("");
 	lines.push("## 2. Parser contract");
 	lines.push("");
-	lines.push("Routes are extracted from `apps/worker/src/index.ts` using three");
-	lines.push("regex shapes:");
+	lines.push("Routes are extracted from `apps/worker/src/routes.ts` using two");
+	lines.push("declarative descriptor shapes:");
 	lines.push("");
 	lines.push("```");
-	lines.push('if (path === "<literal>" && request.method === "<METHOD>") {');
-	lines.push('if (path.match(/<regex>/) && request.method === "<METHOD>") {');
-	lines.push("const m = path.match(/<regex>/);");
-	lines.push('if (m && request.method === "<METHOD>") {');
+	lines.push('{ method: "<METHOD>", path: "<literal>", handle: ... }');
+	lines.push('{ method: "<METHOD>", pattern: /<regex>/, handle: ... }');
 	lines.push("```");
 	lines.push("");
-	lines.push("Method-less guards (e.g. CORS preflight `OPTIONS`, the");
-	lines.push("validateApiKey middleware, the maintenance gate) are intentionally");
+	lines.push("Method-less guards and internal 405 fallbacks are intentionally");
 	lines.push("**not** counted as routes.");
 	lines.push("");
 	lines.push("L2 calls are recognized in two forms:");
@@ -608,7 +533,7 @@ function renderMarkdown(rep: CoverageReport): string {
 	const hits = new Set(rep.hitRoutes.map((r) => `${r.method} ${r.pattern}`));
 	for (const r of sorted) {
 		const status = hits.has(`${r.method} ${r.pattern}`) ? "✅" : "❌";
-		lines.push(`| ${status} | ${r.method} | \`${r.pattern}\` | index.ts:${r.line} |`);
+		lines.push(`| ${status} | ${r.method} | \`${r.pattern}\` | routes.ts:${r.line} |`);
 	}
 	lines.push("");
 	lines.push("## 5. Uncovered queue (Phase 4 backlog)");
@@ -619,7 +544,7 @@ function renderMarkdown(rep: CoverageReport): string {
 		lines.push("| Method | Pattern | Source line |");
 		lines.push("|---|---|---|");
 		for (const r of rep.missRoutes) {
-			lines.push(`| ${r.method} | \`${r.pattern}\` | index.ts:${r.line} |`);
+			lines.push(`| ${r.method} | \`${r.pattern}\` | routes.ts:${r.line} |`);
 		}
 	}
 	lines.push("");

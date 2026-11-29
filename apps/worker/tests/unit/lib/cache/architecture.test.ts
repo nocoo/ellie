@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { KV_REGISTRY } from "../../../../src/lib/cache/kv-registry";
 
 const sourceRoot = resolve(__dirname, "../../../../src");
-const router = readFileSync(join(sourceRoot, "index.ts"), "utf8");
+const router = readFileSync(join(sourceRoot, "routes.ts"), "utf8");
 const docs = readFileSync(resolve(sourceRoot, "../../../docs/20-worker-kv-reference.md"), "utf8");
 const reads = [
 	...router.matchAll(
-		/request\.method === "GET"\s*\)\s*\{\s*return await \(\s*await import\("([^"]+)"\)\s*\)\.(\w+)\(([^;]+)/g,
+		/method:\s*"GET",[\s\S]*?handle:\s*async\s*\([^)]*\)\s*=>\s*\(\s*await import\("([^"]+)"\)\s*\)\.(\w+)\(([^;{}]+)/g,
 	),
 ];
 const documented = [
@@ -44,7 +44,7 @@ function sourceFiles(directory: string): string[] {
 describe("cache architecture boundaries", () => {
 	it("documents every GET entry and forwards the execution context for cached reads", () => {
 		// A new router shape must update this audit instead of silently evading it.
-		expect(reads.length).toBe([...router.matchAll(/request\.method === "GET"/g)].length);
+		expect(reads.length).toBe([...router.matchAll(/method:\s*"GET"/g)].length);
 		const targets = reads.map((match) => `${match[1].replace(/^\.\//, "")}.${match[2]}`);
 		expect(documented.map((row) => row[1]).sort()).toEqual([...targets].sort());
 		for (const read of reads) {
