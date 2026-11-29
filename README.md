@@ -92,7 +92,7 @@ bun run dev:admin
 | `packages/migrate/`                 | Discuz dump 解析、转换与本地 SQLite 输出 |
 | `packages/cli-rs/`                  | Rust API 客户端与 TUI                    |
 
-`main` 的 CI 成功后，Release 工作流部署论坛与后台的 Docker 镜像。Worker 由独立的 `bun run worker:deploy` 流程先迁移再部署，不随 Docker 发布更新。
+`main` 的 CI 成功后，Pipeline 会先执行 `deploy-worker`（`bun run worker:deploy`，先应用 D1 迁移再发布 Worker 并校验 `/api/live`），随后通过 `deploy` 部署论坛与后台的 Docker 镜像。
 
 ## 测试
 

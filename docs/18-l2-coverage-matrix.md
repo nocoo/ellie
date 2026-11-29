@@ -12,7 +12,7 @@ Last audit: **2026-11-29**
 | ------------------------------------------------ | ----------------------------------------------- |
 | Total (route × method)                           | **179**                                         |
 | Method breakdown                                 | GET 76 / POST 64 / PATCH 23 / PUT 1 / DELETE 15 |
-| L2 calls scanned                                 | 422                                             |
+| L2 calls scanned                                 | 427                                             |
 | Routes hit                                       | **179** (100.00%)                               |
 | Routes uncovered                                 | **0**                                           |
 | Exemptions                                       | 0                                               |

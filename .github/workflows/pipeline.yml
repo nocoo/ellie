@@ -30,9 +30,44 @@ jobs:
     uses: ./.github/workflows/quality-slots.yml
     secrets: inherit
 
+  deploy-worker:
+    name: deploy-worker
+    needs: [quality]
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy == true)
+    environment: ellie / production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: nocoo/base-ci/.github/actions/setup-js@9933a7461a312cfaac526ccc5907357a7e3f669a # v2026.25
+        with:
+          package-manager: bun
+          runtime-version: "1.4.4"
+          node-version: "26.12.1"
+          install-policy: project
+      - name: Apply D1 migrations and deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bun run worker:deploy
+      - name: Verify live Worker health
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS --max-time 15 https://ellie.worker.hexly.ai/api/live; then
+              echo "✅ worker responding at https://ellie.worker.hexly.ai/api/live"
+              exit 0
+            fi
+            echo "attempt $i: worker not ready yet"
+            sleep 3
+          done
+          echo "❌ worker edge smoke test failed"
+          exit 1
+
   deploy:
     name: deploy
-    needs: [quality]
+    needs: [quality, deploy-worker]
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy == true)

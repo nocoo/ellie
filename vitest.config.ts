@@ -39,6 +39,7 @@ export default defineConfig({
 						"tests/unit/migration-0042-schema.test.ts",
 						"tests/unit/migration-0043-schema.test.ts",
 						"tests/unit/migration-0045-schema.test.ts",
+						"tests/unit/migration-safety.test.ts",
 					],
 					environment: "node",
 				},
