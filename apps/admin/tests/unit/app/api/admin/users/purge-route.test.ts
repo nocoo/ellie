@@ -13,7 +13,7 @@ vi.mock("@/lib/csrf", () => ({
 	getAllowedOrigins: vi.fn(() => ["http://localhost:3000"]),
 }));
 
-import { POST } from "@/app/api/admin/users/[id]/purge/route";
+import { POST } from "@/app/api/admin/[...path]/route";
 import { auth } from "@/auth";
 import { resolveAdmin } from "@/lib/admin";
 
@@ -53,7 +53,7 @@ describe("admin purge route — F1 actor wiring", () => {
 			headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
 			body: JSON.stringify({ confirm: "ok" }),
 		}) as never;
-		const ctx = { params: Promise.resolve({ id: "42" }) };
+		const ctx = { params: Promise.resolve({ path: ["users", "42", "purge"] }) };
 		const res = await POST(req, ctx);
 		expect(res.status).toBe(200);
 		expect(mockFetchFn).toHaveBeenCalledTimes(1);

@@ -34,7 +34,7 @@ function jsonError(status: number, code: string, message: string) {
 // Route handler types
 // ---------------------------------------------------------------------------
 
-type RouteContext = { params: Promise<Record<string, string>> };
+type RouteContext = { params: Promise<Record<string, string | string[] | undefined>> };
 
 /**
  * Handler function that receives admin info and produces a Response.

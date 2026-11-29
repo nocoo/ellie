@@ -12,9 +12,7 @@ vi.mock("@/lib/csrf", () => ({
 	getAllowedOrigins: vi.fn(() => ["http://localhost:3000"]),
 }));
 
-import { PATCH as PATCH_DAY } from "@/app/api/admin/users/[id]/checkins/[dateLocal]/route";
-import { GET as GET_LIST } from "@/app/api/admin/users/[id]/checkins/route";
-import { PATCH as PATCH_STREAK } from "@/app/api/admin/users/[id]/checkins/streak/route";
+import { GET as GET_LIST, PATCH as PATCH_ROUTE } from "@/app/api/admin/[...path]/route";
 import { auth } from "@/auth";
 import { resolveAdmin } from "@/lib/admin";
 
@@ -50,7 +48,7 @@ afterEach(() => {
 describe("admin checkin BFF routes", () => {
 	it("GET forwards path without query when none provided", async () => {
 		const req = new Request("http://localhost/api/admin/users/42/checkins") as never;
-		const ctx = { params: Promise.resolve({ id: "42" }) };
+		const ctx = { params: Promise.resolve({ path: ["users", "42", "checkins"] }) };
 		const res = await GET_LIST(req, ctx);
 		expect(res.status).toBe(200);
 		const [url, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
@@ -62,7 +60,7 @@ describe("admin checkin BFF routes", () => {
 		const req = new Request(
 			"http://localhost/api/admin/users/42/checkins?from=2026-04-01&to=2026-05-12",
 		) as never;
-		const ctx = { params: Promise.resolve({ id: "42" }) };
+		const ctx = { params: Promise.resolve({ path: ["users", "42", "checkins"] }) };
 		await GET_LIST(req, ctx);
 		const [url] = mockFetchFn.mock.calls[0] as [string, RequestInit];
 		expect(url).toContain("/api/admin/users/42/checkins?from=2026-04-01&to=2026-05-12");
@@ -74,8 +72,8 @@ describe("admin checkin BFF routes", () => {
 			headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
 			body: JSON.stringify({ checkedIn: true }),
 		}) as never;
-		const ctx = { params: Promise.resolve({ id: "42", dateLocal: "2026-05-12" }) };
-		const res = await PATCH_DAY(req, ctx);
+		const ctx = { params: Promise.resolve({ path: ["users", "42", "checkins", "2026-05-12"] }) };
+		const res = await PATCH_ROUTE(req, ctx);
 		expect(res.status).toBe(200);
 		const [url, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
 		expect(url).toContain("/api/admin/users/42/checkins/2026-05-12");
@@ -89,8 +87,8 @@ describe("admin checkin BFF routes", () => {
 			headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
 			body: JSON.stringify({ streakDays: 7 }),
 		}) as never;
-		const ctx = { params: Promise.resolve({ id: "42" }) };
-		const res = await PATCH_STREAK(req, ctx);
+		const ctx = { params: Promise.resolve({ path: ["users", "42", "checkins", "streak"] }) };
+		const res = await PATCH_ROUTE(req, ctx);
 		expect(res.status).toBe(200);
 		const [url, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
 		expect(url).toContain("/api/admin/users/42/checkins/streak");

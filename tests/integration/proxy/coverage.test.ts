@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { matchAdminProxyRoute } from "../../../apps/admin/src/lib/admin-proxy-allowlist";
 
 /**
  * Browser-callable endpoints that need Next.js proxy routes.
@@ -370,22 +371,21 @@ describe("L2: Proxy Coverage — Browser Endpoints", () => {
 	}
 });
 
-describe("L2: Proxy Coverage — Admin Endpoints", () => {
-	// Group tests by unique file
-	const uniqueFiles = new Map<string, { methods: string[]; path: string }>();
-	for (const ep of ADMIN_ENDPOINTS) {
-		const existing = uniqueFiles.get(ep.file);
-		if (existing) {
-			existing.methods.push(ep.method);
-		} else {
-			uniqueFiles.set(ep.file, { methods: [ep.method], path: ep.path });
-		}
-	}
+function adminEndpointToSegments(path: string): string[] {
+	return path
+		.replace(/^\/api\/admin\//, "")
+		.split("/")
+		.map((seg) => (seg.startsWith("[") && seg.endsWith("]") ? "123" : seg));
+}
 
-	for (const [file, { methods, path }] of uniqueFiles) {
-		test(`${methods.join("/")} ${path} → ${file} exists`, () => {
-			const fullPath = resolve(ADMIN_ROUTES_DIR, file);
-			expect(existsSync(fullPath)).toBe(true);
+describe("L2: Proxy Coverage — Admin Endpoints", () => {
+	test("admin catch-all proxy route exists", () => {
+		expect(existsSync(resolve(ADMIN_ROUTES_DIR, "admin/[...path]/route.ts"))).toBe(true);
+	});
+
+	for (const ep of ADMIN_ENDPOINTS) {
+		test(`${ep.method} ${ep.path} matches admin proxy allowlist`, () => {
+			expect(matchAdminProxyRoute(ep.method, adminEndpointToSegments(ep.path))).not.toBeNull();
 		});
 	}
 });
@@ -406,10 +406,10 @@ describe("L2: Proxy Coverage Summary", () => {
 	});
 
 	test("all admin endpoints have proxy routes", () => {
+		expect(existsSync(resolve(ADMIN_ROUTES_DIR, "admin/[...path]/route.ts"))).toBe(true);
 		const missing: string[] = [];
 		for (const ep of ADMIN_ENDPOINTS) {
-			const fullPath = resolve(ADMIN_ROUTES_DIR, ep.file);
-			if (!existsSync(fullPath)) {
+			if (!matchAdminProxyRoute(ep.method, adminEndpointToSegments(ep.path))) {
 				missing.push(`${ep.method} ${ep.path}`);
 			}
 		}

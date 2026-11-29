@@ -20,7 +20,7 @@ vi.mock("@/lib/csrf", () => ({
 	getAllowedOrigins: vi.fn(() => ["http://localhost:3000"]),
 }));
 
-import { GET } from "@/app/api/admin/ip-lookup/route";
+import { GET } from "@/app/api/admin/[...path]/route";
 import { auth } from "@/auth";
 import { resolveAdmin } from "@/lib/admin";
 
@@ -86,7 +86,9 @@ function makeReq(qs: string, ip = "203.0.113.5"): Request {
 
 describe("admin ip-lookup BFF proxy — G.6.2", () => {
 	it("forwards ?ip query to worker and returns envelope verbatim", async () => {
-		const res = await GET(makeReq("?ip=8.8.8.8"), { params: Promise.resolve({}) });
+		const res = await GET(makeReq("?ip=8.8.8.8"), {
+			params: Promise.resolve({ path: ["ip-lookup"] }),
+		});
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as { data: { ip: string; cached: boolean } };
 		expect(body.data.ip).toBe("8.8.8.8");
@@ -103,7 +105,7 @@ describe("admin ip-lookup BFF proxy — G.6.2", () => {
 	});
 
 	it("does not read or forward IP_LOOKUP_API_KEY in URL/headers/body", async () => {
-		await GET(makeReq("?ip=1.1.1.1"), { params: Promise.resolve({}) });
+		await GET(makeReq("?ip=1.1.1.1"), { params: Promise.resolve({ path: ["ip-lookup"] }) });
 		const [url, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
 		const headersJson = JSON.stringify(opts.headers ?? {});
 		const bodyStr = typeof opts.body === "string" ? opts.body : "";
@@ -124,7 +126,7 @@ describe("admin ip-lookup BFF proxy — G.6.2", () => {
 				},
 			),
 		);
-		const res = await GET(makeReq(""), { params: Promise.resolve({}) });
+		const res = await GET(makeReq(""), { params: Promise.resolve({ path: ["ip-lookup"] }) });
 		expect(res.status).toBe(400);
 		const body = (await res.json()) as { error: { code: string; details?: { reason: string } } };
 		expect(body.error.code).toBe("INVALID_IP");
@@ -132,7 +134,9 @@ describe("admin ip-lookup BFF proxy — G.6.2", () => {
 	});
 
 	it("forwards client IP via X-Real-IP", async () => {
-		await GET(makeReq("?ip=8.8.8.8", "198.51.100.7"), { params: Promise.resolve({}) });
+		await GET(makeReq("?ip=8.8.8.8", "198.51.100.7"), {
+			params: Promise.resolve({ path: ["ip-lookup"] }),
+		});
 		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
 		const headers = opts.headers as Record<string, string>;
 		expect(headers["X-Ellie-Client-IP"]).toBe("198.51.100.7");
