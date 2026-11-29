@@ -93,10 +93,7 @@ describe("kv-registry — declarative invariants", () => {
 		}
 	});
 
-	it("thread:list:v2 main refresh is historical none", async () => {
-		const spec = KV_REGISTRY.find((s) => s.family === "thread:list:v2");
-		expect(spec).toBeTruthy();
-		expect(spec?.refresh.kind).toBe("none");
+	it("gen:thread:list:all exposes bump-thread-list-all", async () => {
 		const allGen = KV_REGISTRY.find((s) => s.family === "gen:thread:list:all");
 		expect(allGen?.refresh.kind).toBe("bump-thread-list-all");
 	});
@@ -122,6 +119,14 @@ describe("kv-registry — declarative invariants", () => {
 		"public-stats",
 		"online",
 		"activity_throttle",
+		"monitor:overview",
+		"monitor:metrics:recent",
+		"monitor:metrics:history",
+		"thread:list:v2",
+		"stats:today_posts",
+		"stats:today_date",
+		"user:mini:v2",
+		"settings:all:v2",
 	])("does not register retired family %s", (family) => {
 		expect(KV_REGISTRY.some((entry) => entry.family === family)).toBe(false);
 	});
@@ -165,7 +170,6 @@ describe("kv-registry — declarative invariants", () => {
 		// the admin "when does it expire" answer would otherwise lie.
 		const expected: Record<string, number | "sticky" | "variable"> = {
 			"forum:tree:v2": 3_600, // FORUM_TREE_TTL
-			"thread:list:v2": 60, // THREAD_LIST_TTL
 			"user:mini:v3": 86_400, // USER_CACHE_TTL
 			"digest:stats": 86400, // DIGEST_CACHE_TTL
 			"digest:filters": 86400, // DIGEST_CACHE_TTL

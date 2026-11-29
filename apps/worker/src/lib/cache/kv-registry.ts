@@ -45,7 +45,7 @@ export type KvCategory =
  *   no live caller; reserved for a future v2 schema migration. UI
  *   should not flag count==0 as a regression.
  */
-export type KvStatus = "shipped" | "planned" | "historical" | "dead-builder-reserved";
+export type KvStatus = "shipped";
 
 /**
  * Sensitivity of the KEY NAME itself.
@@ -136,8 +136,7 @@ export interface KvFamilySpec {
 		| "catalog"
 		| "user"
 		| "private"
-		| "admin-report"
-		| "monitor";
+		| "admin-report";
 	nameSensitivity: KvNameSensitivity;
 	valueSensitivity: KvValueSensitivity;
 	refresh: KvRefreshAction;
@@ -200,27 +199,6 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		description:
 			"Latest bounded metadata snapshot; replaced only by an explicit administrator capture.",
 	},
-	businessFamily(
-		"monitor:overview",
-		"缓存运行概览",
-		"MEDIUM",
-		"monitor",
-		"Bounded KV metadata observations; unknown or partial coverage remains explicit.",
-	),
-	businessFamily(
-		"monitor:metrics:recent",
-		"近期缓存与数据库趋势",
-		"SHORT",
-		"monitor",
-		"Completed hourly application observations for the last hour; best-effort, with administrative traffic separate.",
-	),
-	businessFamily(
-		"monitor:metrics:history",
-		"历史缓存与数据库趋势",
-		"MEDIUM",
-		"monitor",
-		"Hourly application observations for longer windows; on-demand reads, without remote platform queries.",
-	),
 	...["user:self", "user:checkin", "user:posting-preview", "pm:list", "pm:entity", "pm:unread"].map(
 		(family): KvFamilySpec => ({
 			...businessFamily(
@@ -438,21 +416,6 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		"reading",
 		"Per-post active rating rows; response author projection stays request-scoped.",
 	),
-	...["digest:stats", "digest:filters", "recommended:threads"].map(
-		(family): KvFamilySpec => ({
-			family: `historical:${family}`,
-			displayName: `${family} (legacy)`,
-			category: "cache",
-			status: "historical",
-			listPrefix: `${family}:`,
-			pattern: `${family}:<legacy>`,
-			ttl: "variable",
-			nameSensitivity: "public",
-			valueSensitivity: "public",
-			refresh: { kind: "none" },
-			description: "Legacy raw payload; replaced by schema 3 membership and aggregate snapshots.",
-		}),
-	),
 	...["post:entity", "post:attachments", "recommended"].map(
 		(family): KvFamilySpec => ({
 			family: `gen:${family}`,
@@ -485,21 +448,6 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		refresh: { kind: "bump-forum-tree" },
 		genKeys: ["forum:tree:gen"],
 		description: "Cached forum hierarchy per visibility bucket. Bumped by forum CRUD.",
-	},
-	{
-		family: "thread:list:v2",
-		displayName: "Thread list (page1, two-gen)",
-		category: "cache",
-		status: "historical",
-		listPrefix: "thread:list:v2:",
-		pattern: "thread:list:v2:<forumId>:default:<limitBucket>:p1:gf<perForumGen>:ga<allGen>",
-		ttl: 60,
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		genKeys: ["thread:list:gen:all"],
-		description:
-			"Page1 thread-list cache, gated by both per-forum and global gen. Default refresh is per-forum bump; the global all-gen sweep lives on the gen:thread:list:all family for cross-forum invalidation.",
 	},
 	// ─── Per-user mini cache (live v1) ─────────────────────────────
 	{
@@ -727,34 +675,6 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		description:
 			"First three pages store membership and order only; current authorization remains a D1 check.",
 	},
-	{
-		family: "stats:today_posts",
-		displayName: "Today's posts counter",
-		category: "stats",
-		status: "historical",
-		listPrefix: "stats:today_posts",
-		keyKind: "exact",
-		pattern: "stats:today_posts",
-		ttl: 86_400,
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description: "Legacy read-modify-write counter, replaced by the daily statistics snapshot.",
-	},
-	{
-		family: "stats:today_date",
-		displayName: "Today's date marker",
-		category: "stats",
-		status: "historical",
-		listPrefix: "stats:today_date",
-		keyKind: "exact",
-		pattern: "stats:today_date",
-		ttl: 86_400,
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description: "Retired date-rollover marker; daily statistics now carry their own Shanghai day.",
-	},
 	// ─── Auth refresh tokens + email verify ────────────────────────
 	{
 		family: "refresh",
@@ -936,20 +856,6 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		description:
 			"Per-thread generation for post:page membership, post:entity and post:attachments.",
 	},
-	// ─── Planned v2 / dead-builder-reserved ────────────────────────
-	{
-		family: "user:mini:v2",
-		displayName: "User mini (v2, planned)",
-		category: "cache",
-		status: "planned",
-		listPrefix: "user:mini:v2:",
-		pattern: "user:mini:v2:<userId>",
-		ttl: 86400,
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description: "Planned v2 user-mini key (Phase 6). Builder exists; no live populator.",
-	},
 	{
 		family: "user:public:v3",
 		displayName: "用户公开资料",
@@ -965,21 +871,6 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		refresh: { kind: "none" },
 		description:
 			"Schema-3 public-user projection, separated into public and staff audiences with the established key name retained.",
-	},
-	{
-		family: "settings:all:v2",
-		displayName: "Settings (v2, dead-builder-reserved)",
-		category: "cache",
-		status: "dead-builder-reserved",
-		listPrefix: "settings:all:v2",
-		keyKind: "exact",
-		pattern: "settings:all:v2",
-		ttl: 600,
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description:
-			"Reserved for the v2 settings schema migration. Builder exists in keys.ts but no live caller — live key remains 'settings:all'.",
 	},
 ];
 
@@ -1050,16 +941,10 @@ export const KV_PUT_PREFIX_ALLOWLIST: readonly string[] = [
 	"reading:v1:page:",
 
 	"forum:tree:v2:",
-	"thread:list:v2:",
 	"user:mini:v3:",
 	"ip-lookup:",
-	"digest:stats:",
-	"digest:filters:",
-	"recommended:threads:",
 	"thread-types:",
 	"settings:all",
-	"stats:today_posts",
-	"stats:today_date",
 	"refresh:",
 	"email_verify:",
 	"email_verify_lock:",

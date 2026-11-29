@@ -79,11 +79,6 @@ describe("administrator-triggered cache snapshot", () => {
 				vi.advanceTimersByTime(3_600_000);
 			}
 			expect(f.calls).toEqual([]);
-			expect(f.sqlite.prepare("SELECT COUNT(*) AS count FROM kv_cache_metrics_hour").get()).toEqual(
-				{
-					count: 0,
-				},
-			);
 		} finally {
 			f.close();
 		}

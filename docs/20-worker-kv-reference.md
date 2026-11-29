@@ -243,12 +243,7 @@ Next.js 到 Worker 的业务读取默认 `no-store`，请求内允许 React `cac
 | `handlers/admin/analytics.getCheckinTrend` | `/api/admin/analytics/checkin` | 整份复用 | `admin:analytics` | T6；完整时间范围，统计任务完成后切换报表版本 |
 | `handlers/admin/loginHistory.getTodayLoginsKpi` | `/api/admin/analytics/today/logins` | 整份复用 | `admin:analytics` | T6；按需读取的 MEDIUM 日期快照，登录明细仍为 SHORT |
 | `handlers/admin/loginHistory.getTodayLoginsList` | `/api/admin/analytics/today/logins/list` | 整份复用 | `admin:display` | T6；规范化筛选、日期、分页；IP 按展示规则脱敏 |
-| `handlers/admin/kv.overview` | `/api/admin/kv/overview` | 整份复用 | `monitor:overview` | T7；有界 metadata 观察，未知和部分覆盖明确显示 |
-| `handlers/admin/kv.listFamily` | `/api/admin/kv/list` | 明确例外 | — | T7；有界 KV metadata 分页，无逐条正文 GET |
-| `handlers/admin/kv.getKey` | `/api/admin/kv/get` | 明确例外 | — | T7；所选条目的实时 KV 诊断，不回源或续期 |
-| `handlers/admin/kv.inspect` | `/api/admin/kv/inspect` | 明确例外 | — | T7；所选条目的实时 KV 诊断，不回源或续期 |
-| `handlers/admin/kv.operations` | `/api/admin/kv/operations` | 明确例外 | — | T7；有界读取最新缓存操作审计，不计入业务命中率 |
-| `handlers/admin/kv.metrics` | `/api/admin/kv/metrics` | 整份复用 | `monitor:metrics:recent`、`monitor:metrics:history` | T7；近期 SHORT，较长区间 MEDIUM，缺失数据留空 |
+| `handlers/admin/kv.overview` | `/api/admin/kv/overview` | 明确例外 | — | T7；读取最近一次管理员手动快照（`admin:kv:snapshot:v1`），不触发回源扫描 |
 | `handlers/admin/ip-lookup.lookup` | `/api/admin/ip-lookup` | 整份复用 | `ip-lookup` | T6；外部查询成本单独计算 |
 | `handlers/admin/attachment.list` | `/api/admin/attachments` | 整份复用 | `admin:entity:list` | T5；管理权限，全部合法筛选分页 |
 | `handlers/admin/attachment.getById` | `/api/admin/attachments/:id` | 整份复用 | `admin:entity:detail` | T5；管理权限，详情字段白名单 |

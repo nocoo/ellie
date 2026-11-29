@@ -161,9 +161,9 @@ export interface MemoryCacheQuery {
 
 export type MemoryCacheMutation =
 	| { instanceId: string; action: "flush" }
-	| { instanceId: string; action: "clear" }
-	| { instanceId: string; action: "clear"; family: MemoryCacheFamilyId }
-	| { instanceId: string; action: "clear"; family: MemoryCacheFamilyId; key: string };
+	| { instanceId?: string; action: "clear" }
+	| { instanceId?: string; action: "clear"; family: MemoryCacheFamilyId }
+	| { instanceId?: string; action: "clear"; family: MemoryCacheFamilyId; key: string };
 
 export interface MemoryCacheError {
 	code: MemoryCacheErrorCode;
@@ -254,13 +254,19 @@ export function parseMemoryCacheMutation(
 		if (!MUTATION_KEYS.has(key)) return fail("BAD_REQUEST", MEMORY_CACHE_MESSAGES.unknownField);
 	}
 
-	const instanceId = body.instanceId;
-	if (typeof instanceId !== "string" || !INSTANCE_ID.test(instanceId)) {
-		return fail("BAD_REQUEST", MEMORY_CACHE_MESSAGES.invalidInstanceId);
-	}
 	const action = body.action;
 	if (typeof action !== "string" || !isMemoryCacheAction(action)) {
 		return fail("BAD_REQUEST", MEMORY_CACHE_MESSAGES.unknownAction);
+	}
+	const rawInstanceId = body.instanceId;
+	let instanceId: string | undefined;
+	if (rawInstanceId !== undefined) {
+		if (typeof rawInstanceId !== "string" || !INSTANCE_ID.test(rawInstanceId)) {
+			return fail("BAD_REQUEST", MEMORY_CACHE_MESSAGES.invalidInstanceId);
+		}
+		instanceId = rawInstanceId;
+	} else if (action === "flush") {
+		return fail("BAD_REQUEST", MEMORY_CACHE_MESSAGES.invalidInstanceId);
 	}
 
 	const familyResult = optionalFamily(body.family);
@@ -272,22 +278,25 @@ export function parseMemoryCacheMutation(
 		if (familyResult.value !== undefined || keyResult.value !== undefined) {
 			return fail("BAD_REQUEST", MEMORY_CACHE_MESSAGES.flushRejectsSelector);
 		}
-		return { ok: true, value: { instanceId, action: "flush" } };
+		return { ok: true, value: { instanceId: instanceId as string, action: "flush" } };
 	}
 	if (keyResult.value !== undefined && familyResult.value === undefined) {
 		return fail("BAD_REQUEST", MEMORY_CACHE_MESSAGES.keyRequiresFamily);
 	}
+	const base =
+		instanceId !== undefined
+			? { instanceId, action: "clear" as const }
+			: { action: "clear" as const };
 	if (familyResult.value === undefined) {
-		return { ok: true, value: { instanceId, action: "clear" } };
+		return { ok: true, value: base };
 	}
 	if (keyResult.value === undefined) {
-		return { ok: true, value: { instanceId, action: "clear", family: familyResult.value } };
+		return { ok: true, value: { ...base, family: familyResult.value } };
 	}
 	return {
 		ok: true,
 		value: {
-			instanceId,
-			action: "clear",
+			...base,
 			family: familyResult.value,
 			key: keyResult.value,
 		},

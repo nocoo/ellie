@@ -69,7 +69,7 @@ describe("adminApi central memory-notify hook", () => {
 
 	it("does not fire for excluded KV-only tools", async () => {
 		await adminApi.post("/api/admin/kv/refresh", { keys: ["a"] });
-		await adminApi.raw("POST", "/api/admin/kv/rebuild", {});
+		await adminApi.raw("POST", "/api/admin/kv/delete", {});
 		expect(notifyWebDisplayInvalidation).not.toHaveBeenCalled();
 	});
 

@@ -146,6 +146,20 @@ describe("parseMemoryCacheMutation", () => {
 			ok: true,
 			value: { instanceId, action: "clear" },
 		});
+		expect(parseMemoryCacheMutation({ action: "clear" })).toEqual({
+			ok: true,
+			value: { action: "clear" },
+		});
+		expect(parseMemoryCacheMutation({ action: "clear", family: "forum-read" })).toEqual({
+			ok: true,
+			value: { action: "clear", family: "forum-read" },
+		});
+		expect(
+			parseMemoryCacheMutation({ action: "clear", family: "forum-summary", key: "forum:9" }),
+		).toEqual({
+			ok: true,
+			value: { action: "clear", family: "forum-summary", key: "forum:9" },
+		});
 		expect(parseMemoryCacheMutation({ instanceId, action: "clear", family: "forum-read" })).toEqual(
 			{
 				ok: true,
@@ -176,6 +190,9 @@ describe("parseMemoryCacheMutation", () => {
 			error: { message: MEMORY_CACHE_MESSAGES.invalidBody },
 		});
 		expect(parseMemoryCacheMutation(Object.create(null))).toMatchObject({
+			error: { message: MEMORY_CACHE_MESSAGES.unknownAction },
+		});
+		expect(parseMemoryCacheMutation({ action: "flush" })).toMatchObject({
 			error: { message: MEMORY_CACHE_MESSAGES.invalidInstanceId },
 		});
 		expect(parseMemoryCacheMutation({ instanceId, action: "flush", drop: true })).toMatchObject({

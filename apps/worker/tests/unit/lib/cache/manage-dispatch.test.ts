@@ -2,7 +2,6 @@ import type { CacheDescriptor } from "@ellie/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ipLookupCacheKey } from "../../../../src/handlers/admin/ip-lookup";
 import { adminEntityCacheKey, readAdminEntity } from "../../../../src/lib/cache/admin-entity-read";
-import { monitorCacheKey } from "../../../../src/lib/cache/admin-monitor-read";
 import { adminReportCacheKey, getAdminReport } from "../../../../src/lib/cache/admin-report-read";
 import {
 	catalogCacheKey,
@@ -250,7 +249,7 @@ describe("manage-dispatch — static manager key/load/validator dispatch per loa
 		expect(rebuiltAdminTt.scope).toBe("admin");
 	});
 
-	it("dispatches admin-report and monitor loaders", async () => {
+	it("dispatches admin-report loader", async () => {
 		// Admin report: display
 		f.insert("reports", {
 			id: 5,
@@ -281,37 +280,6 @@ describe("manage-dispatch — static manager key/load/validator dispatch per loa
 		const rebuiltReport = await rebuildCacheEntry(f.env, undefined, reportKey);
 		expect(rebuiltReport.tier).toBe("SHORT");
 		expect(rebuiltReport.scope).toBe("admin");
-
-		// Admin monitor: metrics:recent
-		const metricsDesc: CacheDescriptor = {
-			family: "monitor:metrics:recent",
-			params: { resource: "metrics", family: null, minutes: 60 },
-			scope: "admin",
-		};
-		const metricsKey = await monitorCacheKey(f.env, metricsDesc);
-		await putCacheEnvelope(
-			f.env,
-			metricsKey,
-			createCacheEnvelope(
-				{
-					family: null,
-					minutes: 60,
-					series: [{ family: "forum:tree:v2", tsMinute: 60, op: "hit", count: 4 }],
-					observedAt: 1_700_000_000,
-					source: "application:kv_cache_metrics_hour",
-					intervalMinutes: 60,
-					sampling: "best-effort",
-					truncated: false,
-					coverage: "complete",
-				},
-				{ ...metricsDesc, tier: "SHORT" },
-			),
-			"admin",
-		);
-		const rebuiltMetrics = await rebuildCacheEntry(f.env, undefined, metricsKey);
-		expect(rebuiltMetrics.tier).toBe("SHORT");
-		expect(rebuiltMetrics.scope).toBe("admin");
-		expect((rebuiltMetrics.data as { series: unknown[] }).series).toBeDefined();
 	});
 
 	it("dispatches ip loader with mocked upstream fetch", async () => {

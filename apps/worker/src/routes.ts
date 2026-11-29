@@ -499,52 +499,16 @@ export const API_STATIC_ROUTES: readonly StaticRoute[] = [
 			(await import("./handlers/admin/kv")).snapshot(request, env, ctx),
 	},
 	{
-		method: "GET",
-		path: "/api/admin/kv/list",
-		handle: async ({ request, env, ctx }) =>
-			(await import("./handlers/admin/kv")).listFamily(request, env, ctx),
-	},
-	{
-		method: "GET",
-		path: "/api/admin/kv/get",
-		handle: async ({ request, env, ctx }) =>
-			(await import("./handlers/admin/kv")).getKey(request, env, ctx),
-	},
-	{
-		method: "GET",
-		path: "/api/admin/kv/inspect",
-		handle: async ({ request, env, ctx }) =>
-			(await import("./handlers/admin/kv")).inspect(request, env, ctx),
-	},
-	{
-		method: "POST",
-		path: "/api/admin/kv/rebuild",
-		handle: async ({ request, env, ctx }) =>
-			(await import("./handlers/admin/kv")).rebuild(request, env, ctx),
-	},
-	{
 		method: "POST",
 		path: "/api/admin/kv/delete",
 		handle: async ({ request, env, ctx }) =>
 			(await import("./handlers/admin/kv")).deleteEntry(request, env, ctx),
 	},
 	{
-		method: "GET",
-		path: "/api/admin/kv/operations",
-		handle: async ({ request, env, ctx }) =>
-			(await import("./handlers/admin/kv")).operations(request, env, ctx),
-	},
-	{
 		method: "POST",
 		path: "/api/admin/kv/refresh",
 		handle: async ({ request, env, ctx }) =>
 			(await import("./handlers/admin/kv")).refresh(request, env, ctx),
-	},
-	{
-		method: "GET",
-		path: "/api/admin/kv/metrics",
-		handle: async ({ request, env, ctx }) =>
-			(await import("./handlers/admin/kv")).metrics(request, env, ctx),
 	},
 	{
 		method: "GET",

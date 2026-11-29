@@ -74,6 +74,15 @@ describe("Web memory management boundary", () => {
 		expect(runtime.snapshot({ page: 1, limit: 50 }).entries).toHaveLength(0);
 	});
 
+	it("clears display caches statelessly without an instanceId", async () => {
+		const runtime = getMemoryRuntime();
+		await runtime.read("forum-summary", "1", async () => 1);
+		const response = await POST(request({ action: "clear" }));
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ data: { ok: true } });
+		expect(runtime.snapshot({ page: 1, limit: 50 }).entries).toHaveLength(0);
+	});
+
 	it("rejects unknown mutations, oversized and malformed streamed bodies", async () => {
 		for (const body of [
 			{ action: "edit" },

@@ -3,7 +3,7 @@
  * Regenerate with: bun run prepare:test-sql
  * Verify in sync : bun run prepare:test-sql --check
  *
- * Source migrations (sha256: d7256b55318aff1d1ba49acf5180bc2d544408b9c876f6cc7d401535dfaf05c6):
+ * Source migrations (sha256: 5627a1da0e561471dcf3671cbbe72c549722cff8ba8fd850698e041a75d7a837):
  *   - 0000_init_schema.sql
  *   - 0023_create_threads_fts.sql
  *   - 0024_add_campus_field.sql
@@ -44,6 +44,7 @@
  *   - 0058_cap_one_time.sql
  *   - 0059_cap_expiry_indexes.sql
  *   - 0060_drop_retired_metrics_tables.sql
+ *   - 0061_drop_kv_cache_metrics_hour.sql
  *
  * IMPORTANT: This SQL is for fresh `:memory:` databases only — it contains
  * ALTER TABLE … ADD COLUMN statements that fail on re-run. L2-http / L3 use
@@ -1788,9 +1789,12 @@ CREATE INDEX idx_cap_challenge_ip_window ON cap_challenge_ip(window_start);
 -- ── 0060_drop_retired_metrics_tables.sql ────────────────────────────────────────────
 DROP TABLE IF EXISTS kv_cache_metrics_minute;
 DROP TABLE IF EXISTS analytics_daily_targets;
+
+-- ── 0061_drop_kv_cache_metrics_hour.sql ────────────────────────────────────────────
+DROP TABLE IF EXISTS kv_cache_metrics_hour;
 `;
 
-export const INIT_SQL_HASH = "d7256b55318aff1d1ba49acf5180bc2d544408b9c876f6cc7d401535dfaf05c6";
+export const INIT_SQL_HASH = "5627a1da0e561471dcf3671cbbe72c549722cff8ba8fd850698e041a75d7a837";
 
 export const INIT_SQL_SOURCE_FILES = [
 	"0000_init_schema.sql",
@@ -1832,5 +1836,6 @@ export const INIT_SQL_SOURCE_FILES = [
 	"0057_avatar_path_only.sql",
 	"0058_cap_one_time.sql",
 	"0059_cap_expiry_indexes.sql",
-	"0060_drop_retired_metrics_tables.sql"
+	"0060_drop_retired_metrics_tables.sql",
+	"0061_drop_kv_cache_metrics_hour.sql"
 ] as const;

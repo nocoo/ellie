@@ -52,7 +52,7 @@ export async function POST(request: Request): Promise<Response> {
 	if (!parsed.ok) return fail(parsed.error.code, parsed.error.message);
 	const memory = getMemoryRuntime();
 	const mutation = parsed.value;
-	if (mutation.instanceId !== memory.id)
+	if (mutation.instanceId !== undefined && mutation.instanceId !== memory.id)
 		return fail("INSTANCE_CONFLICT", MEMORY_CACHE_MESSAGES.instanceConflict);
 	if (mutation.action === "flush") {
 		if (!process.env.WORKER_API_URL || !process.env.WEB_STATISTICS_WRITE_KEY)

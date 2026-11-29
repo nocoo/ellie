@@ -114,14 +114,14 @@ export type MemoryCacheMutation = {
     instanceId: string;
     action: "flush";
 } | {
-    instanceId: string;
+    instanceId?: string;
     action: "clear";
 } | {
-    instanceId: string;
+    instanceId?: string;
     action: "clear";
     family: MemoryCacheFamilyId;
 } | {
-    instanceId: string;
+    instanceId?: string;
     action: "clear";
     family: MemoryCacheFamilyId;
     key: string;

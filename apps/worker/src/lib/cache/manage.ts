@@ -55,8 +55,6 @@ export async function resolveCacheEntryKey(env: Env, descriptor: CacheDescriptor
 			return (await import("./private-read")).privateCacheKey(env, descriptor);
 		case "admin-report":
 			return (await import("./admin-report-read")).adminReportCacheKey(env, descriptor);
-		case "monitor":
-			return (await import("./admin-monitor-read")).monitorCacheKey(env, descriptor);
 		default:
 			throw new CacheManagementError(
 				"NOT_REBUILDABLE",
@@ -90,8 +88,6 @@ async function load(
 			return (await import("./private-read")).rebuildPrivateCache(env, ctx, descriptor);
 		case "admin-report":
 			return (await import("./admin-report-read")).rebuildAdminReportCache(env, ctx, descriptor);
-		case "monitor":
-			return (await import("./admin-monitor-read")).rebuildMonitorCache(env, ctx, descriptor);
 		default:
 			throw new CacheManagementError(
 				"NOT_REBUILDABLE",
@@ -123,9 +119,6 @@ async function dataValidator(
 			break;
 		case "admin-report":
 			test = (await import("./admin-report-read")).isAdminReportCacheData;
-			break;
-		case "monitor":
-			test = (await import("./admin-monitor-read")).isMonitorCacheData;
 			break;
 		case "peripheral":
 			test = (await import("./peripheral-loaders")).isPeripheralCacheData;
