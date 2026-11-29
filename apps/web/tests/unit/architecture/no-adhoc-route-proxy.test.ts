@@ -51,56 +51,8 @@ const V1_ROUTES_DIR = join(SRC_ROOT, "app", "api", "v1");
 // must use `lib/forum-route-proxy.ts`; do not add files here as a workaround.
 // ---------------------------------------------------------------------------
 const ALLOWLIST: Record<string, string> = {
-	// Group A — JWT acquisition emits a distinct `"Failed to get session"`
-	// 500 message that current callers depend on. proxyRoute collapses to
-	// a generic `"Internal server error"`. Will migrate after error-message
-	// unification.
-	"app/api/v1/checkin/route.ts": "JWT try/catch with 'Failed to get session' 500 message",
-	"app/api/v1/messages/route.ts": "JWT try/catch with 'Failed to get session' 500 message",
-	"app/api/v1/messages/mark-all-read/route.ts":
-		"JWT try/catch with 'Failed to get session' 500 message",
-	"app/api/v1/posting-permission/route.ts":
-		"JWT try/catch with 'Failed to get session' 500 message",
-	"app/api/v1/posts/route.ts": "JWT try/catch with 'Failed to get session' 500 message",
-	"app/api/v1/reports/route.ts": "JWT try/catch with 'Failed to get session' 500 message",
-	"app/api/v1/threads/route.ts": "JWT try/catch with 'Failed to get session' 500 message",
-
-	// Group B — DELETE wire body diverges from `body:"empty"`. Worker call
-	// passes `undefined` body (no Content-Type), proxyRoute's "empty"
-	// strategy would send `{}` + `application/json`. Defer until helper
-	// gains `body:"none"` or Worker confirms equivalence.
-	"app/api/v1/messages/[id]/route.ts": "DELETE sends undefined wire body (no Content-Type)",
-	"app/api/v1/posts/[id]/ratings/[ratingId]/revoke/route.ts":
-		"Worker returns 204 no-body; proxyRoute always JSON-encodes the success payload",
-
-	// Group C — optional-auth (forwards JWT only when session exists; falls
-	// back to anonymous Worker call). proxyRoute today is auth=required or
-	// nothing; needs `auth:"optional"` support.
-	"app/api/v1/forums/route.ts": "optional auth (anonymous fallback)",
-	"app/api/v1/users/[id]/route.ts": "optional auth (anonymous fallback)",
-	"app/api/v1/users/search/route.ts":
-		"no-auth GET with query passthrough (Worker call without JWT)",
-	"app/api/v1/posts/[id]/ratings/route.ts":
-		"optional auth (anonymous fallback for per-row canRevoke decision)",
-
-	// Group D — custom error mapping or response transform that does not
-	// fit `onForumApiError` / `transform` defaults yet.
-	"app/api/v1/posts/[id]/attachments/route.ts": "custom error/transform shape",
-	"app/api/v1/settings/route.ts": "custom error/transform shape",
-
-	// Group E — body sanitization or special PATCH-auth wiring that needs
-	// pre-dispatch input mutation not yet exposed by proxyRoute.
-	"app/api/v1/users/me/route.ts": "body sanitization before dispatch",
-	"app/api/v1/users/me/password/route.ts": "body sanitization before dispatch",
-	"app/api/v1/users/me/email/request-code/route.ts": "body sanitization before dispatch",
-	"app/api/v1/users/me/email/verify/route.ts": "body sanitization before dispatch",
-	"app/api/v1/users/me/email/correct/route.ts": "body sanitization before dispatch",
-
-	// Group F — mixed handler shape (multiple methods with divergent
-	// auth/body strategies in one file).
-	"app/api/v1/post-comments/route.ts": "mixed handler shape with divergent auth/body",
-
-	// Group G — multipart upload, raw fetch passthrough; not a JSON proxy.
+	"app/api/v1/settings/route.ts":
+		"local public-settings memory reader with fail-open empty object fallback",
 	"app/api/v1/upload/route.ts": "raw multipart upload passthrough",
 	"app/api/v1/cap/[action]/route.ts":
 		"Cap widget native JSON passthrough (not the Ellie {data,meta} envelope)",

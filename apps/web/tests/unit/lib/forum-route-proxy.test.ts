@@ -31,6 +31,7 @@ const postAuthMock = vi.fn();
 const patchAuthMock = vi.fn();
 const deleteAuthMock = vi.fn();
 const getWorkerJwtMock = vi.fn();
+const authPatchMock = vi.fn();
 const validateOriginMock = vi.fn();
 
 vi.mock("@/lib/forum-api", async () => {
@@ -49,6 +50,7 @@ vi.mock("@/lib/forum-api", async () => {
 
 vi.mock("@/lib/forum-auth", () => ({
 	getWorkerJwt: () => getWorkerJwtMock(),
+	authPatch: (...args: unknown[]) => authPatchMock(...args),
 }));
 
 vi.mock("@/lib/csrf", async () => {
@@ -72,6 +74,7 @@ beforeEach(() => {
 	patchAuthMock.mockReset();
 	deleteAuthMock.mockReset();
 	getWorkerJwtMock.mockReset();
+	authPatchMock.mockReset();
 	validateOriginMock.mockReset();
 	// Default: CSRF passes. Individual tests override for rejection cases.
 	validateOriginMock.mockReturnValue(true);
@@ -562,4 +565,105 @@ it("restricts custom memory reads to authenticated GET dispatch", () => {
 	expect(() =>
 		proxyRoute({ method: "POST", path: () => "/messages", body: "json", read: async () => ({}) }),
 	).toThrow("read is only valid for GET");
+});
+
+describe("extended proxyRoute features", () => {
+	it('validates auth: "optional" / "patch" / "custom" option constraints', () => {
+		expect(() =>
+			proxyRoute({ method: "POST", path: () => "/x", body: "empty", auth: "optional" }),
+		).toThrow(/auth: "optional" is only supported for GET/);
+		expect(() =>
+			proxyRoute({ method: "POST", path: () => "/x", body: "empty", auth: "patch" }),
+		).toThrow(/auth: "patch" is only supported for PATCH/);
+		expect(() =>
+			proxyRoute({ method: "POST", path: () => "/x", body: "empty", auth: "custom" }),
+		).toThrow(/auth: "custom" requires a perform or read handler/);
+	});
+
+	it('auth: "optional" falls back to public getAll when getWorkerJwt throws', async () => {
+		const getAllMock = vi.fn().mockResolvedValue({ data: [] });
+		const { forumApi } = await import("@/lib/forum-api");
+		(forumApi as unknown as { getAll: unknown }).getAll = getAllMock;
+		getWorkerJwtMock.mockRejectedValue(new Error("cookie error"));
+		const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const handler = proxyRoute({
+			method: "GET",
+			path: () => "/forums",
+			auth: "optional",
+			getAllOnPublic: true,
+			query: "none",
+		});
+		const res = await handler(new Request("https://web.example.com/api/v1/forums"));
+		expect(res.status).toBe(200);
+		expect(getAllMock).toHaveBeenCalledWith("/forums");
+		expect(warnSpy).toHaveBeenCalled();
+	});
+
+	it('auth: "patch" dispatches via authPatch and handles 401 + success', async () => {
+		authPatchMock.mockResolvedValueOnce({ error: "NOT_AUTHENTICATED" });
+		const onSuccess = vi.fn();
+		const handler = proxyRoute({
+			method: "PATCH",
+			path: () => "/users/me",
+			auth: "patch",
+			body: "json",
+			onSuccess,
+		});
+		const denied = await handler(
+			makeRequest("https://web.example.com/api/v1/users/me", {
+				method: "PATCH",
+				body: { bio: "hi" },
+			}),
+		);
+		expect(denied.status).toBe(401);
+		expect(onSuccess).not.toHaveBeenCalled();
+
+		authPatchMock.mockResolvedValueOnce({ data: { id: 1 }, meta: { requestId: "r1" } });
+		const ok = await handler(
+			makeRequest("https://web.example.com/api/v1/users/me", {
+				method: "PATCH",
+				body: { bio: "hi" },
+			}),
+		);
+		expect(ok.status).toBe(200);
+		expect(onSuccess).toHaveBeenCalledTimes(1);
+	});
+
+	it('supports body: "none", noContent: true, omitClientOnGet, and validateRequest', async () => {
+		getWorkerJwtMock.mockResolvedValue("jwt-x");
+		deleteAuthMock.mockResolvedValue(undefined);
+		const delHandler = proxyRoute<{ id: string }>({
+			method: "DELETE",
+			path: (p) => `/messages/${p.id}`,
+			body: "none",
+			noContent: true,
+		});
+		const delRes = await delHandler(
+			makeRequest("https://web.example.com/api/v1/messages/7", { method: "DELETE" }),
+			paramsFor({ id: "7" }),
+		);
+		expect(delRes.status).toBe(204);
+		expect(await delRes.text()).toBe("");
+		expect(deleteAuthMock).toHaveBeenCalledWith("/messages/7", undefined, "jwt-x", emptyClient);
+
+		getAuthMock.mockResolvedValue({ data: [] });
+		const { NextResponse } = await import("next/server");
+		const commentsHandler = proxyRoute({
+			method: "GET",
+			path: () => "/post-comments",
+			query: ["postId", "limit"],
+			omitClientOnGet: true,
+			validateRequest: (req) =>
+				new URL(req.url).searchParams.get("postId")
+					? null
+					: NextResponse.json({ error: { code: "INVALID_REQUEST" } }, { status: 400 }),
+		});
+		const bad = await commentsHandler(new Request("https://web.example.com/api/v1/post-comments"));
+		expect(bad.status).toBe(400);
+		const good = await commentsHandler(
+			new Request("https://web.example.com/api/v1/post-comments?postId=5"),
+		);
+		expect(good.status).toBe(200);
+		expect(getAuthMock).toHaveBeenCalledWith("/post-comments", "jwt-x", { postId: "5" });
+	});
 });

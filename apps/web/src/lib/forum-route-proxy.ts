@@ -1,38 +1,8 @@
 /**
  * Server-only Next.js route-handler proxy for the Worker forum API.
  *
- * Phase C (route-layer abstraction): collapses the boilerplate that was
- * being repeated across `apps/web/src/app/api/v1/**\/route.ts` —
- * Origin/Referer CSRF gate, NextAuth → Worker JWT acquisition,
- * `forumApi.<verb>` forwarding, `ForumApiError` translation,
- * unknown-error 500. Routes that fit this shape become a single
- * `proxyRoute(...)` declaration.
- *
- * Scope is intentionally conservative for the first batch:
- *   - `auth`: `"required"` (default) | `"none"`. The optional-auth
- *     fallback used by `forums/route.ts` and `users/[id]/route.ts` is
- *     NOT supported here yet — those routes stay hand-written.
- *   - `body`: must be declared explicitly for non-GET methods. No
- *     auto-detection from the HTTP method, so a PATCH-with-empty-body
- *     and a POST-with-JSON-body cannot accidentally swap shapes.
- *   - `query`: pass-through `URLSearchParams` to a flat `Record<string,
- *     string>` (the shape `forumApi.get*` already accepts). Empty
- *     search yields `undefined` — no key is added. We do not invent
- *     repeat-key semantics.
- *   - `csrf`: defaults to `"auto"` (mutating methods are gated). Can
- *     be forced or disabled.
- *   - `successStatus`: lets POST routes that semantically create a
- *     resource keep their existing 201 status.
- *   - `transform` / `onForumApiError` are exposed for future-batch
- *     migrations of routes with non-standard response/error shaping.
- *     The first batch never sets them, so the defaults are the
- *     contract under test.
- *
- * This file is the ONLY allowed home for `forumApi.*` /
- * `getWorkerJwt` / CSRF / proxy-error wiring inside
- * `apps/web/src/app/api/v1/**\/route.ts` — enforced by a Phase C
- * architecture guard. New route handlers must go through here unless
- * they appear on the guard's documented allowlist.
+ * Enforces Origin/Referer CSRF gate, NextAuth -> Worker JWT acquisition,
+ * `forumApi.<verb>` forwarding, `ForumApiError` translation, and unknown-error 500.
  */
 
 import "server-only";
@@ -41,58 +11,55 @@ import { type NextRequest, NextResponse } from "next/server";
 import { extractClientIp } from "@/lib/client-ip";
 import { isMutatingMethod, validateOrigin } from "@/lib/csrf";
 import { type ClientContext, ForumApiError, forumApi } from "@/lib/forum-api";
-import { getWorkerJwt } from "@/lib/forum-auth";
+import { authPatch, getWorkerJwt } from "@/lib/forum-auth";
 import { forumApiErrorToProxyResponse } from "@/lib/proxy-error";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export type ProxyVerb = "GET" | "POST" | "PATCH" | "DELETE";
-
-export type ProxyAuthMode = "required" | "none";
-
+export type ProxyAuthMode = "required" | "optional" | "none" | "patch" | "custom";
 export type ProxyCsrfMode = "auto" | "always" | "never";
-
-/** Body strategy for non-GET methods. */
-export type ProxyBodyMode = "json" | "empty" | ((req: Request) => Promise<unknown>);
-
-/** Query-string strategy for GET methods. */
+export type ProxyBodyMode = "json" | "empty" | "none" | ((req: Request) => Promise<unknown>);
 export type ProxyQueryMode = "passthrough" | "none" | readonly string[];
+
+export interface ProxyDispatchInput {
+	method: ProxyVerb;
+	path: string;
+	jwt: string | null;
+	body: unknown;
+	query: Record<string, string> | undefined;
+	client: ClientContext;
+}
 
 export interface ProxyRouteOptions<P> {
 	method: ProxyVerb;
-	/** Worker path (under `/api/v1/...`). May derive from route params. */
 	path: (params: P) => string;
-	/** Default `"required"`. `"none"` calls the unauthenticated `forumApi.get` for GET. */
 	auth?: ProxyAuthMode;
-	/** Default `"auto"` — mutating methods (non-GET/HEAD) are CSRF-gated. */
 	csrf?: ProxyCsrfMode;
-	/**
-	 * Required for non-GET methods. `"json"` reads `request.json()`,
-	 * `"empty"` forwards `{}`, function escape hatch for special bodies.
-	 */
 	body?: ProxyBodyMode;
-	/** GET only. Default `"passthrough"`. */
 	query?: ProxyQueryMode;
-	/** Default 200. Set 201 for create endpoints. */
 	successStatus?: number;
-	read?: () => Promise<unknown>;
+	noContent?: boolean;
+	getAllOnPublic?: boolean;
+	omitClientOnGet?: boolean;
+	validateRequest?: (request: NextRequest | Request, params: P) => Response | null;
+	read?: (
+		ctx: ProxyDispatchInput & { params: P; request: NextRequest | Request },
+	) => Promise<unknown>;
+	perform?: (
+		ctx: ProxyDispatchInput & { params: P; request: NextRequest | Request },
+	) => Promise<unknown>;
+	onSuccess?: (
+		result: unknown,
+		ctx: { params: P; request: NextRequest | Request; body: unknown },
+	) => Promise<void> | void;
 	transform?: (result: unknown, ctx: { params: P }) => unknown;
-	/** Future-batch hook; default `forumApiErrorToProxyResponse`. */
 	onForumApiError?: (err: ForumApiError) => Response;
-	/** Diagnostic tag in console.error. Defaults to the templated path. */
 	debugTag?: string;
 }
 
 export type ProxyRouteHandler<P> = (
-	request: NextRequest,
-	ctx: { params: Promise<P> },
+	request: NextRequest | Request,
+	ctx?: { params: Promise<P> },
 ) => Promise<Response>;
-
-// ---------------------------------------------------------------------------
-// Error helpers (private)
-// ---------------------------------------------------------------------------
 
 function csrfRejected(): Response {
 	return NextResponse.json(
@@ -115,10 +82,6 @@ function internalError(): Response {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// CSRF
-// ---------------------------------------------------------------------------
-
 function csrfBlocks(request: Request, mode: ProxyCsrfMode): boolean {
 	if (mode === "never") return false;
 	const required = mode === "always" || isMutatingMethod(request.method);
@@ -126,22 +89,15 @@ function csrfBlocks(request: Request, mode: ProxyCsrfMode): boolean {
 	return !validateOrigin(request);
 }
 
-// ---------------------------------------------------------------------------
-// Query
-// ---------------------------------------------------------------------------
-
 type FlatQuery = Record<string, string>;
 
-function pickQuery(request: NextRequest, mode: ProxyQueryMode): FlatQuery | undefined {
+function pickQuery(request: NextRequest | Request, mode: ProxyQueryMode): FlatQuery | undefined {
 	if (mode === "none") return undefined;
-	const sp = request.nextUrl.searchParams;
+	const sp = new URL(request.url).searchParams;
 	if (mode === "passthrough") {
 		const out: FlatQuery = {};
 		let any = false;
 		sp.forEach((value, key) => {
-			// Last-wins on duplicate keys — matches `Object.fromEntries`
-			// behavior used by hand-written routes today; we don't invent
-			// repeat-key semantics in this helper.
 			out[key] = value;
 			any = true;
 		});
@@ -159,44 +115,48 @@ function pickQuery(request: NextRequest, mode: ProxyQueryMode): FlatQuery | unde
 	return any ? allowed : undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Body
-// ---------------------------------------------------------------------------
-
 async function readBody(request: Request, mode: ProxyBodyMode): Promise<unknown> {
+	if (mode === "none") return undefined;
 	if (mode === "empty") return {};
 	if (mode === "json") return request.json();
 	return mode(request);
 }
 
-// ---------------------------------------------------------------------------
-// Worker dispatch
-// ---------------------------------------------------------------------------
-
-interface DispatchInput {
-	method: ProxyVerb;
-	path: string;
-	jwt: string | null;
-	body: unknown;
-	query: FlatQuery | undefined;
-	client: ClientContext;
-}
-
-async function dispatch(input: DispatchInput): Promise<unknown> {
+async function dispatch(
+	input: ProxyDispatchInput,
+	opts: {
+		getAllOnPublic?: boolean;
+		omitClientOnGet?: boolean;
+		queryMode: ProxyQueryMode;
+		auth: ProxyAuthMode;
+	},
+): Promise<unknown> {
 	const { method, path, jwt, body, query, client } = input;
 	if (method === "GET") {
-		if (jwt) return forumApi.getAuth<unknown>(path, jwt, query, client);
+		if (jwt) {
+			return opts.omitClientOnGet
+				? forumApi.getAuth<unknown>(path, jwt, query)
+				: forumApi.getAuth<unknown>(path, jwt, query, client);
+		}
+		if (opts.getAllOnPublic) return forumApi.getAll<unknown>(path);
+		if (opts.queryMode === "none") return forumApi.get<unknown>(path);
 		return forumApi.get<unknown>(path, query);
+	}
+	if (opts.auth === "patch" && method === "PATCH") {
+		const res = await authPatch<unknown>(path, body, client);
+		if ("error" in res) {
+			return NextResponse.json(
+				{ error: { code: res.error, message: "Not authenticated" } },
+				{ status: 401 },
+			);
+		}
+		return { data: res.data, meta: res.meta };
 	}
 	if (!jwt) throw new Error("dispatch: missing jwt for non-GET verb");
 	if (method === "POST") return forumApi.postAuth<unknown>(path, body, jwt, client);
 	if (method === "PATCH") return forumApi.patchAuth<unknown>(path, body, jwt, client);
 	return forumApi.deleteAuth<unknown>(path, body, jwt, client);
 }
-
-// ---------------------------------------------------------------------------
-// Validation (option sanity)
-// ---------------------------------------------------------------------------
 
 function validateOptions<P>(opts: ProxyRouteOptions<P>): void {
 	if (opts.method === "GET") {
@@ -207,98 +167,156 @@ function validateOptions<P>(opts: ProxyRouteOptions<P>): void {
 		if (opts.read) throw new Error("proxyRoute: read is only valid for GET handlers");
 		if (opts.body === undefined) {
 			throw new Error(
-				`proxyRoute: ${opts.method} handlers must declare body: "json" | "empty" | fn`,
+				`proxyRoute: ${opts.method} handlers must declare body: "json" | "empty" | "none" | fn`,
 			);
 		}
 		if (opts.query !== undefined) {
 			throw new Error("proxyRoute: query is only valid for GET handlers");
 		}
 	}
-	if (opts.auth === "none" && opts.method !== "GET") {
-		throw new Error('proxyRoute: auth: "none" is only supported for GET in this batch');
+	if ((opts.auth === "none" || opts.auth === "optional") && opts.method !== "GET") {
+		throw new Error(`proxyRoute: auth: "${opts.auth}" is only supported for GET`);
+	}
+	if (opts.auth === "patch" && opts.method !== "PATCH") {
+		throw new Error('proxyRoute: auth: "patch" is only supported for PATCH');
+	}
+	if (opts.auth === "custom" && !opts.perform && !opts.read) {
+		throw new Error('proxyRoute: auth: "custom" requires a perform or read handler');
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Client context
-// ---------------------------------------------------------------------------
-
-function buildClientContext(request: NextRequest): ClientContext {
+function buildClientContext(request: Request): ClientContext {
 	return {
 		ip: extractClientIp(request) || undefined,
 		userAgent: request.headers.get("User-Agent") || undefined,
 	};
 }
 
-// ---------------------------------------------------------------------------
-// Public factory
-// ---------------------------------------------------------------------------
+async function resolveJwt(
+	auth: ProxyAuthMode,
+	tag: string,
+): Promise<{ jwt: string | null; error?: Response }> {
+	if (auth === "required") {
+		try {
+			const jwt = await getWorkerJwt();
+			return jwt ? { jwt } : { jwt: null, error: notAuthenticated() };
+		} catch (err) {
+			console.error(`[proxyRoute:${tag}] getWorkerJwt error:`, err);
+			return { jwt: null, error: internalError() };
+		}
+	}
+	if (auth === "optional") {
+		try {
+			return { jwt: await getWorkerJwt() };
+		} catch (err) {
+			console.warn(`[proxyRoute:${tag}] getWorkerJwt optional fallback:`, err);
+		}
+	}
+	return { jwt: null };
+}
 
-export function proxyRoute<P>(opts: ProxyRouteOptions<P>): ProxyRouteHandler<P> {
+async function parseBody(
+	request: Request,
+	method: ProxyVerb,
+	mode: ProxyBodyMode | undefined,
+	tag: string,
+): Promise<{ body?: unknown; error?: Response }> {
+	if (method === "GET") return {};
+	try {
+		return { body: await readBody(request, mode as ProxyBodyMode) };
+	} catch (err) {
+		console.error(`[proxyRoute:${tag}] body parse error:`, err);
+		return {
+			error: NextResponse.json(
+				{ error: { code: "BAD_REQUEST", message: "Invalid request body" } },
+				{ status: 400 },
+			),
+		};
+	}
+}
+
+async function executeProxy<P>(
+	opts: ProxyRouteOptions<P>,
+	executor: (
+		ctx: ProxyDispatchInput & { params: P; request: NextRequest | Request },
+	) => Promise<unknown>,
+	input: ProxyDispatchInput & { params: P; request: NextRequest | Request },
+	tag: string,
+): Promise<Response> {
+	const successStatus = opts.successStatus ?? 200;
+	const transform = opts.transform ?? ((x: unknown) => x);
+	const onForumApiError = opts.onForumApiError ?? forumApiErrorToProxyResponse;
+	try {
+		const result = await executor(input);
+		if (result instanceof Response) return result;
+		if (opts.onSuccess) {
+			await opts.onSuccess(result, {
+				params: input.params,
+				request: input.request,
+				body: input.body,
+			});
+		}
+		if (opts.noContent) {
+			return new NextResponse(null, { status: 204 });
+		}
+		return NextResponse.json(transform(result, { params: input.params }), {
+			status: successStatus,
+		});
+	} catch (err) {
+		if (err instanceof ForumApiError) return onForumApiError(err);
+		console.error(`[proxyRoute:${tag}] forumApi error:`, err);
+		return internalError();
+	}
+}
+
+export function proxyRoute<P = Record<string, never>>(
+	opts: ProxyRouteOptions<P>,
+): ProxyRouteHandler<P> {
 	validateOptions(opts);
 
 	const auth = opts.auth ?? "required";
 	const csrf = opts.csrf ?? "auto";
 	const query = opts.query ?? (opts.method === "GET" ? "passthrough" : "none");
-	const successStatus = opts.successStatus ?? 200;
-	const transform = opts.transform ?? ((x: unknown) => x);
-	const onForumApiError = opts.onForumApiError ?? forumApiErrorToProxyResponse;
-	const perform = opts.read ?? dispatch;
+	const executor =
+		opts.perform ??
+		opts.read ??
+		((input: ProxyDispatchInput) =>
+			dispatch(input, {
+				getAllOnPublic: opts.getAllOnPublic,
+				omitClientOnGet: opts.omitClientOnGet,
+				queryMode: query,
+				auth,
+			}));
 
 	return async function handler(request, ctx) {
-		// 1. CSRF
 		if (csrfBlocks(request, csrf)) return csrfRejected();
 
-		// 2. Extract client context for Worker forwarding
-		const client = buildClientContext(request);
+		const params = (ctx ? await ctx.params : {}) as P;
+		const invalid = opts.validateRequest?.(request, params);
+		if (invalid) return invalid;
 
-		// 3. Auth
-		let jwt: string | null = null;
-		if (auth === "required") {
-			try {
-				jwt = await getWorkerJwt();
-			} catch (err) {
-				console.error(`[proxyRoute:${opts.debugTag ?? opts.method}] getWorkerJwt error:`, err);
-				return internalError();
-			}
-			if (!jwt) return notAuthenticated();
-		}
-
-		// 4. Resolve dynamic path
-		const params = await ctx.params;
 		const path = opts.path(params);
+		const tag = opts.debugTag ?? path;
+		const jwtState = await resolveJwt(auth, opts.debugTag ?? opts.method);
+		if (jwtState.error) return jwtState.error;
 
-		// 5. Body / query
-		let body: unknown;
-		if (opts.method !== "GET") {
-			try {
-				body = await readBody(request, opts.body as ProxyBodyMode);
-			} catch (err) {
-				console.error(`[proxyRoute:${opts.debugTag ?? path}] body parse error:`, err);
-				return NextResponse.json(
-					{ error: { code: "BAD_REQUEST", message: "Invalid request body" } },
-					{ status: 400 },
-				);
-			}
-		}
-		const flatQuery = opts.method === "GET" ? pickQuery(request, query) : undefined;
+		const bodyState = await parseBody(request, opts.method, opts.body, tag);
+		if (bodyState.error) return bodyState.error;
 
-		// 6. Dispatch + error mapping
-		try {
-			const result = await perform({
+		return executeProxy(
+			opts,
+			executor,
+			{
 				method: opts.method,
 				path,
-				jwt,
-				body,
-				query: flatQuery,
-				client,
-			});
-			const transformed = transform(result, { params });
-			return NextResponse.json(transformed, { status: successStatus });
-		} catch (err) {
-			if (err instanceof ForumApiError) return onForumApiError(err);
-			console.error(`[proxyRoute:${opts.debugTag ?? path}] forumApi error:`, err);
-			return internalError();
-		}
+				jwt: jwtState.jwt,
+				body: bodyState.body,
+				query: opts.method === "GET" ? pickQuery(request, query) : undefined,
+				client: buildClientContext(request),
+				params,
+				request,
+			},
+			tag,
+		);
 	};
 }
