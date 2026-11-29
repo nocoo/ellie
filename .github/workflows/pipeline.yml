@@ -36,12 +36,12 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy == true)
-    environment: ellie / production
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: nocoo/base-ci/.github/actions/setup-js@9933a7461a312cfaac526ccc5907357a7e3f669a # v2026.25
+      - uses: nocoo/base-ci/.github/actions/setup-js@88a1b548af2b2243e4e5a6b0e9f083868a2f746f # v2026.26
         with:
           package-manager: bun
           runtime-version: "1.4.4"
@@ -71,11 +71,10 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy == true)
-    uses: nocoo/base-ci/.github/workflows/deploy-docker.yml@9933a7461a312cfaac526ccc5907357a7e3f669a # v2026.25
+    uses: nocoo/base-ci/.github/workflows/deploy-docker.yml@88a1b548af2b2243e4e5a6b0e9f083868a2f746f # v2026.26
     with:
       auto-rollback: true
-      tailscale: true
-      environment: ellie / production
+      environment: production
       images: '[{"image":"ghcr.io/nocoo/ellie-web","service":"web","build-args":"APP=web"},{"image":"ghcr.io/nocoo/ellie-admin","service":"admin","build-args":"APP=admin"}]'
       deploy-directory: /opt/ellie
       remote-verify-command: |
@@ -140,13 +139,4 @@ jobs:
         )
       timeout-minutes: 25
     secrets:
-      VPS_HOST: ${{ secrets.VPS_HOST }}
-      VPS_USER: ${{ secrets.VPS_USER }}
-      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-      VPS_PORT: ${{ secrets.VPS_PORT }}
-      VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-      GHCR_PULL_USER: ${{ secrets.GHCR_PULL_USER }}
-      GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
       BUILD_ARGS: ${{ format('NEXT_PUBLIC_CAP_API_ENDPOINT={0}', secrets.NEXT_PUBLIC_CAP_API_ENDPOINT) }}
-      TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-      TS_AUDIENCE: ${{ secrets.TS_AUDIENCE }}
