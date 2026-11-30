@@ -15,7 +15,12 @@ import {
 } from "../../lib/cache/invalidate";
 import { buildDeleteThreadChildStatements } from "../../lib/contentDelete";
 import type { EntityConfig } from "../../lib/crud";
-import { createGetByIdHandler, createListHandler, createUpdateHandler } from "../../lib/crud";
+import {
+	createGetByIdHandler,
+	createListHandler,
+	createUpdateHandler,
+	RECENT_TIME_INDEX_FLOOR,
+} from "../../lib/crud";
 import { confirmedBatch, confirmedRun } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
 import { toThread } from "../../lib/mappers";
@@ -104,7 +109,13 @@ const threadConfig: EntityConfig = {
 		// admin list also exposes a `highlighted=0|1` boolean filter that
 		// translates to `highlight = 0` / `highlight > 0`.
 		{ param: "highlighted", column: "highlight", type: "positive" },
-		{ param: "createdAt", column: "created_at", type: "range", rangeIndex: "idx_threads_created" },
+		{
+			param: "createdAt",
+			column: "created_at",
+			type: "range",
+			rangeIndex: "idx_threads_created",
+			rangeIndexMin: RECENT_TIME_INDEX_FLOOR,
+		},
 	],
 	listSort: "id DESC",
 	updateFields: [

@@ -5,6 +5,7 @@ import type {
 	CheckinHistoryEntry,
 	UserCheckin,
 } from "@ellie/types";
+import { RECENT_TIME_INDEX_FLOOR } from "../crud";
 import type { Env } from "../env";
 import { isValidShanghaiDateLocal } from "../shanghaiTime";
 import { getGen } from "./epoch";
@@ -616,10 +617,17 @@ export async function loadReportDetail(env: Env, d: CacheDescriptor) {
 
 async function loadOverview(env: Env, d: CacheDescriptor) {
 	const nowSec = shanghaiStart(String(d.params.date));
+	const recent = nowSec >= RECENT_TIME_INDEX_FLOOR;
 	const results = await env.DB.batch([
-		env.DB.prepare("SELECT COUNT(*) AS cnt FROM users WHERE reg_date >= ?").bind(nowSec),
-		env.DB.prepare("SELECT COUNT(*) AS cnt FROM threads WHERE created_at >= ?").bind(nowSec),
-		env.DB.prepare("SELECT COUNT(*) AS cnt FROM posts WHERE created_at >= ?").bind(nowSec),
+		env.DB.prepare(
+			`SELECT COUNT(*) AS cnt FROM users WHERE ${recent ? `reg_date >= ${RECENT_TIME_INDEX_FLOOR} AND ` : ""}reg_date >= ?`,
+		).bind(nowSec),
+		env.DB.prepare(
+			`SELECT COUNT(*) AS cnt FROM threads WHERE ${recent ? `created_at >= ${RECENT_TIME_INDEX_FLOOR} AND ` : ""}created_at >= ?`,
+		).bind(nowSec),
+		env.DB.prepare(
+			`SELECT COUNT(*) AS cnt FROM posts WHERE ${recent ? `created_at >= ${RECENT_TIME_INDEX_FLOOR} AND ` : ""}created_at >= ?`,
+		).bind(nowSec),
 		env.DB.prepare("SELECT COUNT(*) AS cnt FROM checkin_history WHERE date_local = ?").bind(
 			d.params.date,
 		),
@@ -656,15 +664,18 @@ async function loadTrend(env: Env, d: CacheDescriptor) {
 	}
 	const column = metric === "users" ? "reg_date" : "created_at";
 	const table = metric === "users" ? "users" : metric === "threads" ? "threads" : "posts";
+	const cutoff = nowSec - (days - 1) * DAY;
+	const floor =
+		cutoff >= RECENT_TIME_INDEX_FLOOR ? `${column} >= ${RECENT_TIME_INDEX_FLOOR} AND ` : "";
 	const rs = await env.DB.prepare(`
 			SELECT ((${column} + ${OFFSET}) / ${DAY}) AS day_local,
 			       COUNT(*) AS count
 			FROM ${table}
-			WHERE ${column} >= ?
+			WHERE ${floor}${column} >= ?
 			GROUP BY day_local
 			ORDER BY day_local ASC
 		`)
-		.bind(nowSec - (days - 1) * DAY)
+		.bind(cutoff)
 		.all<{ day_local: number; count: number }>();
 	return {
 		metric,
@@ -675,19 +686,21 @@ async function loadTrend(env: Env, d: CacheDescriptor) {
 async function loadForumDist(env: Env, d: CacheDescriptor) {
 	const nowSec = shanghaiStart(String(d.params.date));
 	const range = d.params.range as Range;
+	const cutoff = nowSec - (rangeDays(range) - 1) * DAY;
+	const recent = cutoff >= RECENT_TIME_INDEX_FLOOR;
 	const rs = await env.DB.prepare(`
 		SELECT p.forum_id  AS forum_id,
 		       COALESCE(f.name, '') AS forum_name,
 		       COUNT(*)    AS posts
-		FROM posts p INDEXED BY idx_posts_created
+		FROM posts p${recent ? " INDEXED BY idx_posts_created" : ""}
 		LEFT JOIN forums f ON f.id = p.forum_id
-		WHERE p.created_at >= ?
+		WHERE ${recent ? `p.created_at >= ${RECENT_TIME_INDEX_FLOOR} AND ` : ""}p.created_at >= ?
 		  AND COALESCE(f.status, -1) >= 0
 		GROUP BY p.forum_id
 		ORDER BY posts DESC, p.forum_id ASC
 		LIMIT ?
 	`)
-		.bind(nowSec - (rangeDays(range) - 1) * DAY, FORUM_DIST_LIMIT)
+		.bind(cutoff, FORUM_DIST_LIMIT)
 		.all<{ forum_id: number; forum_name: string; posts: number }>();
 	return {
 		range,

@@ -268,9 +268,9 @@ describe("GET /api/admin/analytics/overview", () => {
 		// 4 prepared statements with the expected WHERE shape.
 		const sqls = db._calls.map((c) => normalizeSql(c.sql));
 		expect(sqls).toEqual([
-			"SELECT COUNT(*) AS cnt FROM users WHERE reg_date >= ?",
-			"SELECT COUNT(*) AS cnt FROM threads WHERE created_at >= ?",
-			"SELECT COUNT(*) AS cnt FROM posts WHERE created_at >= ?",
+			"SELECT COUNT(*) AS cnt FROM users WHERE reg_date >= 1704067200 AND reg_date >= ?",
+			"SELECT COUNT(*) AS cnt FROM threads WHERE created_at >= 1704067200 AND created_at >= ?",
+			"SELECT COUNT(*) AS cnt FROM posts WHERE created_at >= 1704067200 AND created_at >= ?",
 			"SELECT COUNT(*) AS cnt FROM checkin_history WHERE date_local = ?",
 		]);
 		// Same local-midnight bound across the three time-based filters.
@@ -489,7 +489,7 @@ describe("GET /api/admin/analytics/forum-dist", () => {
 		const sql = normalizeSql(db._calls[0].sql);
 		expect(sql).toContain("FROM posts p");
 		expect(sql).toContain("LEFT JOIN forums f ON f.id = p.forum_id");
-		expect(sql).toContain("WHERE p.created_at >= ?");
+		expect(sql).toContain("WHERE p.created_at >= 1704067200 AND p.created_at >= ?");
 		// Drop tombstoned forums (status < 0). Missing rows from the
 		// LEFT JOIN are tripped by `COALESCE(f.status, -1)`.
 		expect(sql).toContain("COALESCE(f.status, -1) >= 0");

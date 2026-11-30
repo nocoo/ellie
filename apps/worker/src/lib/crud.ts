@@ -18,6 +18,9 @@ import { loadUserMiniProfilesFromDb } from "./user-cache";
 
 // ─── Types ────────────────────────────────────────────────────────
 
+/** Lower bound (2024-01-01T00:00:00Z) for partial time-trend indexes (migrations 0062/0063). */
+export const RECENT_TIME_INDEX_FLOOR = 1_704_067_200;
+
 /** Filter definition for admin list endpoints */
 export interface FilterDef {
 	/**
@@ -59,6 +62,8 @@ export interface FilterDef {
 	maxParam?: string;
 	/** Existing time index for bounded recent-date list scans. */
 	rangeIndex?: string;
+	/** Partial-index lower bound required in SQL when `INDEXED BY rangeIndex` is used. */
+	rangeIndexMin?: number;
 	/**
 	 * `expr` only — SQL fragment emitted verbatim when raw is `true`/`1`.
 	 * MUST be a self-contained boolean expression (wrap in parens if it
@@ -407,13 +412,20 @@ function entityListSql(config: EntityConfig, query: string) {
 		const rawMax = url.searchParams.get(filter.maxParam ?? `${filter.param}Max`);
 		const min = rawMin ? parseRangeBound(rawMin, filter.parse) : null;
 		const max = rawMax ? parseRangeBound(rawMax, filter.parse) : Math.floor(Date.now() / 1000);
-		return min !== null && max !== null && min > 0 && max >= min && max - min <= 90 * 86400;
+		const floor = filter.rangeIndexMin ?? 1;
+		return min !== null && max !== null && min >= floor && max >= min && max - min <= 90 * 86400;
 	});
+	const effectiveWhere =
+		indexedRange?.rangeIndexMin !== undefined
+			? whereClause
+				? `${whereClause} AND ${indexedRange.column} >= ${indexedRange.rangeIndexMin}`
+				: `WHERE ${indexedRange.column} >= ${indexedRange.rangeIndexMin}`
+			: whereClause;
 	const from = config.useSubqueryWrapper
 		? `(SELECT ${config.columns} FROM ${config.table}) AS _t`
 		: `${config.table}${indexedRange ? ` INDEXED BY ${indexedRange.rangeIndex}` : ""}`;
 	const select = config.useSubqueryWrapper ? "*" : config.columns;
-	return { url, whereClause, params, from, select, sort };
+	return { url, whereClause: effectiveWhere, params, from, select, sort };
 }
 
 export async function loadEntityCount(

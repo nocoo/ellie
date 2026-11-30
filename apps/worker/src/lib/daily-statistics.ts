@@ -8,6 +8,7 @@ import {
 	type StatisticsDelta,
 	statisticsDay,
 } from "@ellie/types";
+import { RECENT_TIME_INDEX_FLOOR } from "./crud";
 import type { Env } from "./env";
 import { markStatisticsForums, readChangedForums, refreshRecentActivity } from "./recent-activity";
 
@@ -99,7 +100,7 @@ export async function refreshDailyStatistics(env: Env, now = Date.now()): Promis
 		env.DB.prepare(`SELECT
 			COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS today,
 			COALESCE(SUM(CASE WHEN created_at < ? THEN 1 ELSE 0 END), 0) AS yesterday
-			FROM posts INDEXED BY idx_posts_created WHERE created_at >= ? AND created_at < ?`)
+			FROM posts${start - 86_400 >= RECENT_TIME_INDEX_FLOOR ? ` INDEXED BY idx_posts_created WHERE created_at >= ${RECENT_TIME_INDEX_FLOOR} AND` : " WHERE"} created_at >= ? AND created_at < ?`)
 			.bind(start, start, start - 86_400, start + 86_400)
 			.all<{ today: number; yesterday: number }>(),
 		env.DB.prepare(

@@ -564,7 +564,9 @@ export const merge = withEntityAuth(
 			env.DB.prepare("SELECT id, sticky FROM threads WHERE forum_id = ?")
 				.bind(sourceId)
 				.all<{ id: number; sticky: number }>(),
-			env.DB.prepare("SELECT COUNT(*) as cnt FROM posts WHERE forum_id = ?")
+			env.DB.prepare(
+				"SELECT COUNT(*) as cnt FROM posts WHERE thread_id IN (SELECT id FROM threads WHERE forum_id = ?)",
+			)
 				.bind(sourceId)
 				.first<{ cnt: number }>(),
 		]);
@@ -586,11 +588,10 @@ export const merge = withEntityAuth(
 			env.DB.prepare(
 				"DELETE FROM forum_recommended_threads WHERE forum_id = ? OR thread_id IN (SELECT value FROM json_each(?))",
 			).bind(sourceId, JSON.stringify(movedThreadIds)),
+			env.DB.prepare(
+				"UPDATE posts SET forum_id = ? WHERE thread_id IN (SELECT id FROM threads WHERE forum_id = ?)",
+			).bind(targetForumId, sourceId),
 			env.DB.prepare("UPDATE threads SET forum_id = ? WHERE forum_id = ?").bind(
-				targetForumId,
-				sourceId,
-			),
-			env.DB.prepare("UPDATE posts SET forum_id = ? WHERE forum_id = ?").bind(
 				targetForumId,
 				sourceId,
 			),

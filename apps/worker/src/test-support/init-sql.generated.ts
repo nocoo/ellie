@@ -3,7 +3,7 @@
  * Regenerate with: bun run prepare:test-sql
  * Verify in sync : bun run prepare:test-sql --check
  *
- * Source migrations (sha256: 5627a1da0e561471dcf3671cbbe72c549722cff8ba8fd850698e041a75d7a837):
+ * Source migrations (sha256: ebae23cb0505d5405fe37debe5c525e6c195192b91997e16b33ec694b999ead3):
  *   - 0000_init_schema.sql
  *   - 0023_create_threads_fts.sql
  *   - 0024_add_campus_field.sql
@@ -45,6 +45,9 @@
  *   - 0059_cap_expiry_indexes.sql
  *   - 0060_drop_retired_metrics_tables.sql
  *   - 0061_drop_kv_cache_metrics_hour.sql
+ *   - 0062_slim_indexes.sql
+ *   - 0063_slim_posts_created_index.sql
+ *   - 0064_threads_fts_external_content.sql
  *
  * IMPORTANT: This SQL is for fresh `:memory:` databases only — it contains
  * ALTER TABLE … ADD COLUMN statements that fail on re-run. L2-http / L3 use
@@ -1792,9 +1795,93 @@ DROP TABLE IF EXISTS analytics_daily_targets;
 
 -- ── 0061_drop_kv_cache_metrics_hour.sql ────────────────────────────────────────────
 DROP TABLE IF EXISTS kv_cache_metrics_hour;
+
+-- ── 0062_slim_indexes.sql ────────────────────────────────────────────
+-- 0062_slim_indexes.sql — Drop unused indexes and convert high-selectivity /
+-- time-trend indexes to partial indexes to reclaim D1 storage.
+
+DROP INDEX IF EXISTS idx_posts_forum_created;
+DROP INDEX IF EXISTS idx_threads_last_poster_id;
+
+DROP INDEX IF EXISTS idx_threads_sticky;
+CREATE INDEX idx_threads_sticky
+  ON threads(sticky, last_post_at DESC, id DESC)
+  WHERE sticky > 0;
+
+DROP INDEX IF EXISTS idx_threads_forum_type;
+CREATE INDEX idx_threads_forum_type
+  ON threads(forum_id, type_id, last_post_at DESC, id DESC)
+  WHERE sticky >= 0 AND type_id > 0;
+
+DROP INDEX IF EXISTS idx_threads_created;
+CREATE INDEX idx_threads_created
+  ON threads(created_at DESC)
+  WHERE created_at >= 1704067200;
+
+DROP INDEX IF EXISTS idx_users_reg_date;
+CREATE INDEX idx_users_reg_date
+  ON users(reg_date)
+  WHERE reg_date >= 1704067200;
+
+PRAGMA optimize;
+
+-- ── 0063_slim_posts_created_index.sql ────────────────────────────────────────────
+-- 0063_slim_posts_created_index.sql — Convert idx_posts_created to a partial
+-- index starting at 2024-01-01T00:00:00Z (1704067200). Separated from 0062 so
+-- scanning the posts table runs in its own migration step on D1.
+
+DROP INDEX IF EXISTS idx_posts_created;
+CREATE INDEX idx_posts_created
+  ON posts(created_at DESC)
+  WHERE created_at >= 1704067200;
+
+PRAGMA optimize;
+
+-- ── 0064_threads_fts_external_content.sql ────────────────────────────────────────────
+-- 0064_threads_fts_external_content.sql — Rebuild threads_fts as an
+-- external-content FTS5 table indexing only visible threads (sticky >= 0).
+-- Eliminates threads_fts_content duplication and excludes hidden/placeholder
+-- threads from the inverted index.
+
+DROP TRIGGER IF EXISTS threads_fts_ai;
+DROP TRIGGER IF EXISTS threads_fts_ad;
+DROP TRIGGER IF EXISTS threads_fts_au;
+DROP TRIGGER IF EXISTS threads_fts_au_del;
+DROP TRIGGER IF EXISTS threads_fts_au_ins;
+DROP TABLE IF EXISTS threads_fts;
+
+CREATE VIRTUAL TABLE threads_fts USING fts5(
+  subject,
+  content='threads',
+  content_rowid='id',
+  tokenize='unicode61'
+);
+
+INSERT INTO threads_fts(rowid, subject)
+  SELECT id, subject FROM threads WHERE sticky >= 0;
+
+CREATE TRIGGER threads_fts_ai AFTER INSERT ON threads WHEN new.sticky >= 0 BEGIN
+  INSERT INTO threads_fts(rowid, subject) VALUES (new.id, new.subject);
+END;
+
+CREATE TRIGGER threads_fts_ad AFTER DELETE ON threads WHEN old.sticky >= 0 BEGIN
+  INSERT INTO threads_fts(threads_fts, rowid, subject) VALUES ('delete', old.id, old.subject);
+END;
+
+CREATE TRIGGER threads_fts_au_del AFTER UPDATE OF subject, sticky ON threads
+  WHEN old.sticky >= 0 AND (new.sticky < 0 OR new.subject != old.subject)
+BEGIN
+  INSERT INTO threads_fts(threads_fts, rowid, subject) VALUES ('delete', old.id, old.subject);
+END;
+
+CREATE TRIGGER threads_fts_au_ins AFTER UPDATE OF subject, sticky ON threads
+  WHEN new.sticky >= 0 AND (old.sticky < 0 OR new.subject != old.subject)
+BEGIN
+  INSERT INTO threads_fts(rowid, subject) VALUES (new.id, new.subject);
+END;
 `;
 
-export const INIT_SQL_HASH = "5627a1da0e561471dcf3671cbbe72c549722cff8ba8fd850698e041a75d7a837";
+export const INIT_SQL_HASH = "ebae23cb0505d5405fe37debe5c525e6c195192b91997e16b33ec694b999ead3";
 
 export const INIT_SQL_SOURCE_FILES = [
 	"0000_init_schema.sql",
@@ -1837,5 +1924,8 @@ export const INIT_SQL_SOURCE_FILES = [
 	"0058_cap_one_time.sql",
 	"0059_cap_expiry_indexes.sql",
 	"0060_drop_retired_metrics_tables.sql",
-	"0061_drop_kv_cache_metrics_hour.sql"
+	"0061_drop_kv_cache_metrics_hour.sql",
+	"0062_slim_indexes.sql",
+	"0063_slim_posts_created_index.sql",
+	"0064_threads_fts_external_content.sql"
 ] as const;

@@ -18,7 +18,12 @@ import {
 } from "../../lib/cache/invalidate";
 import { buildDeletePostStatements } from "../../lib/contentDelete";
 import type { EntityConfig } from "../../lib/crud";
-import { createGetByIdHandler, createListHandler, createUpdateHandler } from "../../lib/crud";
+import {
+	createGetByIdHandler,
+	createListHandler,
+	createUpdateHandler,
+	RECENT_TIME_INDEX_FLOOR,
+} from "../../lib/crud";
 import { confirmedBatch } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
 import { toPost } from "../../lib/mappers";
@@ -48,7 +53,13 @@ const postConfig: EntityConfig = {
 			scopeParams: ["threadId", "authorId", "authorName"],
 		},
 		{ param: "isFirst", column: "is_first", type: "exact", parse: "int" },
-		{ param: "createdAt", column: "created_at", type: "range", rangeIndex: "idx_posts_created" },
+		{
+			param: "createdAt",
+			column: "created_at",
+			type: "range",
+			rangeIndex: "idx_posts_created",
+			rangeIndexMin: RECENT_TIME_INDEX_FLOOR,
+		},
 	],
 	allowedSorts: {
 		position_asc: "position ASC",

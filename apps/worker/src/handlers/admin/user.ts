@@ -20,7 +20,7 @@ import {
 	invalidateUserCaches,
 } from "../../lib/cache/invalidate";
 import type { EntityConfig } from "../../lib/crud";
-import { createListHandler, createUpdateHandler } from "../../lib/crud";
+import { createListHandler, createUpdateHandler, RECENT_TIME_INDEX_FLOOR } from "../../lib/crud";
 import { confirmedBatch, confirmedRun } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
 import { toUser } from "../../lib/mappers";
@@ -78,7 +78,13 @@ const userConfig: EntityConfig = {
 		// `lastLoginMin=0` filter selects users with `last_login >= 0`
 		// (i.e. everyone, including never-logged-in `last_login = 0`),
 		// and `creditsMin=0` selects everyone with non-negative credits.
-		{ param: "regDate", column: "reg_date", type: "range", rangeIndex: "idx_users_reg_date" },
+		{
+			param: "regDate",
+			column: "reg_date",
+			type: "range",
+			rangeIndex: "idx_users_reg_date",
+			rangeIndexMin: RECENT_TIME_INDEX_FLOOR,
+		},
 		{ param: "lastLogin", column: "last_login", type: "range" },
 		{ param: "threads", column: "threads", type: "range" },
 		{ param: "posts", column: "posts", type: "range" },

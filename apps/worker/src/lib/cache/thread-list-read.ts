@@ -202,7 +202,7 @@ export async function rebuildThreadListCache(
 	const where =
 		p.typeId === null
 			? `t.forum_id = ? AND t.sticky >= 0 AND t.sticky != ${STICKY_GLOBAL}`
-			: "t.forum_id = ? AND t.type_id = ? AND t.sticky >= 0";
+			: "t.forum_id = ? AND t.type_id = ? AND t.type_id > 0 AND t.sticky >= 0";
 	const bindings = p.typeId === null ? [p.forumId] : [p.forumId, p.typeId];
 	const from = `threads t${p.typeId === null ? "" : " INDEXED BY idx_threads_forum_type"}`;
 	// Untyped membership excludes global pins. Native order stops after the

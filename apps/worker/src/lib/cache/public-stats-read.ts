@@ -1,5 +1,6 @@
 import { EMPTY_HOME_STATS } from "@ellie/types";
 import type { PublicStats } from "../../handlers/stats";
+import { RECENT_TIME_INDEX_FLOOR } from "../crud";
 import { readDailyStatistics } from "../daily-statistics";
 import type { Env } from "../env";
 import { shanghaiTodayStartUnix } from "../shanghaiTime";
@@ -8,8 +9,10 @@ const ONLINE_WINDOW_SECONDS = 30 * 60;
 
 /** The created_at index bounds this query to committed records for one day. */
 export async function countPostsInDay(env: Env, start = shanghaiTodayStartUnix()): Promise<number> {
+	const floor =
+		start >= RECENT_TIME_INDEX_FLOOR ? `created_at >= ${RECENT_TIME_INDEX_FLOOR} AND ` : "";
 	const row = await env.DB.prepare(
-		"SELECT COUNT(*) AS count FROM posts WHERE created_at >= ? AND created_at < ?",
+		`SELECT COUNT(*) AS count FROM posts WHERE ${floor}created_at >= ? AND created_at < ?`,
 	)
 		.bind(start, start + 86400)
 		.first<{ count: number }>();

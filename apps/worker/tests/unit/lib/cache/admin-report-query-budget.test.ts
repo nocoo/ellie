@@ -58,7 +58,9 @@ describe("admin forum distribution query budget", () => {
 			expect(f.env.KV.put).not.toHaveBeenCalled();
 			const plan = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${call.sql}`).all(...call.params);
 			const legacyPlan = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${legacySql}`).all(...call.params);
-			expect(legacyPlan.map((row) => String(row.detail)).join("\n")).toContain("SCAN p");
+			expect(legacyPlan.map((row) => String(row.detail)).join("\n")).toContain(
+				"SEARCH p USING INDEX idx_posts_created (created_at>?)",
+			);
 			expect(plan.map((row) => String(row.detail)).join("\n")).toContain(
 				"SEARCH p USING INDEX idx_posts_created (created_at>?)",
 			);

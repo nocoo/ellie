@@ -50,13 +50,68 @@ describe("migration safety guardrails", () => {
 
 			const expectedIndexes = db
 				.prepare(
-					"SELECT name FROM sqlite_master WHERE type='index' AND name IN ('users_email_normalized_uniq', 'idx_threads_forum_latest')",
+					"SELECT name, sql FROM sqlite_master WHERE type='index' AND name IN ('users_email_normalized_uniq', 'idx_threads_forum_latest', 'idx_threads_sticky', 'idx_threads_forum_type', 'idx_threads_created', 'idx_users_reg_date', 'idx_posts_created')",
 				)
-				.all() as { name: string }[];
-			expect(expectedIndexes.map((row) => row.name).sort()).toEqual([
+				.all() as { name: string; sql: string }[];
+			const byName = new Map(expectedIndexes.map((row) => [row.name, row.sql]));
+			expect([...byName.keys()].sort()).toEqual([
+				"idx_posts_created",
+				"idx_threads_created",
 				"idx_threads_forum_latest",
+				"idx_threads_forum_type",
+				"idx_threads_sticky",
+				"idx_users_reg_date",
 				"users_email_normalized_uniq",
 			]);
+			expect(byName.get("idx_threads_sticky")).toContain("WHERE sticky > 0");
+			expect(byName.get("idx_threads_forum_type")).toContain("WHERE sticky >= 0 AND type_id > 0");
+			expect(byName.get("idx_threads_created")).toContain("WHERE created_at >= 1704067200");
+			expect(byName.get("idx_users_reg_date")).toContain("WHERE reg_date >= 1704067200");
+			expect(byName.get("idx_posts_created")).toContain("WHERE created_at >= 1704067200");
+
+			const droppedIndexes = db
+				.prepare(
+					"SELECT name FROM sqlite_master WHERE type='index' AND name IN ('idx_posts_forum_created', 'idx_threads_last_poster_id')",
+				)
+				.all() as { name: string }[];
+			expect(droppedIndexes).toEqual([]);
+
+			const ftsContentTable = db
+				.prepare(
+					"SELECT name FROM sqlite_master WHERE type='table' AND name = 'threads_fts_content'",
+				)
+				.all() as { name: string }[];
+			expect(ftsContentTable).toEqual([]);
+
+			// Verify external-content FTS5 triggers keep visible threads in sync and exclude sticky < 0.
+			db.exec(
+				"INSERT INTO forums (id, name) VALUES (1, 'F'); INSERT INTO users (id, username) VALUES (1, 'u1');",
+			);
+			db.exec(
+				"INSERT INTO threads (id, forum_id, author_id, subject, sticky) VALUES (1, 1, 1, 'visible alpha', 0), (2, 1, 1, 'hidden alpha', -99);",
+			);
+			const matchIds = (q: string) =>
+				(
+					db
+						.prepare("SELECT rowid FROM threads_fts WHERE threads_fts MATCH ? ORDER BY rowid")
+						.all(q) as { rowid: number }[]
+				).map((r) => r.rowid);
+			expect(matchIds("alpha")).toEqual([1]);
+
+			db.exec("UPDATE threads SET subject = 'visible beta' WHERE id = 1;");
+			expect(matchIds("alpha")).toEqual([]);
+			expect(matchIds("beta")).toEqual([1]);
+
+			db.exec("UPDATE threads SET sticky = -1 WHERE id = 1;");
+			expect(matchIds("beta")).toEqual([]);
+
+			db.exec("UPDATE threads SET sticky = 0 WHERE id = 1;");
+			expect(matchIds("beta")).toEqual([1]);
+
+			db.exec("DELETE FROM threads WHERE id = 1;");
+			expect(matchIds("beta")).toEqual([]);
+			db.exec("DELETE FROM threads WHERE id = 2;");
+			expect(matchIds("alpha")).toEqual([]);
 		} finally {
 			db.close();
 		}
