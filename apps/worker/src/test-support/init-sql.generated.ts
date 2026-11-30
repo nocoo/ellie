@@ -3,7 +3,7 @@
  * Regenerate with: bun run prepare:test-sql
  * Verify in sync : bun run prepare:test-sql --check
  *
- * Source migrations (sha256: ebae23cb0505d5405fe37debe5c525e6c195192b91997e16b33ec694b999ead3):
+ * Source migrations (sha256: 1bbd04483a38d5d9a4ab1bb227ea1414fdc2e79fcc0e33a6ab141d36239f429c):
  *   - 0000_init_schema.sql
  *   - 0023_create_threads_fts.sql
  *   - 0024_add_campus_field.sql
@@ -48,6 +48,7 @@
  *   - 0062_slim_indexes.sql
  *   - 0063_slim_posts_created_index.sql
  *   - 0064_threads_fts_external_content.sql
+ *   - 0065_stats_offsets.sql
  *
  * IMPORTANT: This SQL is for fresh `:memory:` databases only — it contains
  * ALTER TABLE … ADD COLUMN statements that fail on re-run. L2-http / L3 use
@@ -1879,9 +1880,34 @@ CREATE TRIGGER threads_fts_au_ins AFTER UPDATE OF subject, sticky ON threads
 BEGIN
   INSERT INTO threads_fts(rowid, subject) VALUES (new.id, new.subject);
 END;
+
+-- ── 0065_stats_offsets.sql ────────────────────────────────────────────
+-- 0065_stats_offsets.sql — Persist historical counter offsets so calibrate
+-- run_stats / apply_real preserve archived/purged counts automatically.
+
+INSERT OR IGNORE INTO settings (key, value, type, updated_at)
+VALUES
+  (
+    'stats.offset.total_threads',
+    CAST(MAX(0, COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'stats.total_threads'), 0) - (SELECT COUNT(*) FROM threads)) AS TEXT),
+    'number',
+    CAST(strftime('%s', 'now') AS INTEGER)
+  ),
+  (
+    'stats.offset.total_posts',
+    CAST(MAX(0, COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'stats.total_posts'), 0) - (SELECT COUNT(*) FROM posts)) AS TEXT),
+    'number',
+    CAST(strftime('%s', 'now') AS INTEGER)
+  ),
+  (
+    'stats.offset.total_members',
+    CAST(MAX(0, COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'stats.total_members'), 0) - (SELECT COUNT(*) FROM users)) AS TEXT),
+    'number',
+    CAST(strftime('%s', 'now') AS INTEGER)
+  );
 `;
 
-export const INIT_SQL_HASH = "ebae23cb0505d5405fe37debe5c525e6c195192b91997e16b33ec694b999ead3";
+export const INIT_SQL_HASH = "1bbd04483a38d5d9a4ab1bb227ea1414fdc2e79fcc0e33a6ab141d36239f429c";
 
 export const INIT_SQL_SOURCE_FILES = [
 	"0000_init_schema.sql",
@@ -1927,5 +1953,6 @@ export const INIT_SQL_SOURCE_FILES = [
 	"0061_drop_kv_cache_metrics_hour.sql",
 	"0062_slim_indexes.sql",
 	"0063_slim_posts_created_index.sql",
-	"0064_threads_fts_external_content.sql"
+	"0064_threads_fts_external_content.sql",
+	"0065_stats_offsets.sql"
 ] as const;

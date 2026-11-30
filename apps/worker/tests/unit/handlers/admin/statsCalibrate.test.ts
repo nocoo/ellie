@@ -26,6 +26,7 @@ function createAdminRequest(method: string, path: string, body?: Record<string, 
 interface CounterRow {
 	key: string;
 	stored: number;
+	offset: number;
 	real: number | null;
 }
 
@@ -98,11 +99,13 @@ describe("admin/statsCalibrate", () => {
 			expect(body.data.counters[0]).toEqual({
 				key: "stats.total_threads",
 				stored: 100,
+				offset: 0,
 				real: null,
 			});
 			expect(body.data.counters[1]).toEqual({
 				key: "stats.total_posts",
 				stored: 500,
+				offset: 0,
 				real: null,
 			});
 			expect(body.data.todayPosts).toBe(10);
@@ -148,16 +151,19 @@ describe("admin/statsCalibrate", () => {
 			expect(body.data.counters?.[0]).toEqual({
 				key: "stats.total_threads",
 				stored: 90,
+				offset: 0,
 				real: 1,
 			});
 			expect(body.data.counters?.[1]).toEqual({
 				key: "stats.total_posts",
 				stored: 450,
+				offset: 0,
 				real: 2,
 			});
 			expect(body.data.counters?.[2]).toEqual({
 				key: "stats.total_members",
 				stored: 45,
+				offset: 0,
 				real: 5,
 			});
 			// yesterday_posts has no real COUNT
@@ -227,7 +233,57 @@ describe("admin/statsCalibrate", () => {
 			expect(Number(threads.value)).toBe(15);
 			expect(Number(posts.value)).toBe(10);
 
+			const threadOffset = f.sqlite
+				.prepare("SELECT value FROM settings WHERE key = 'stats.offset.total_threads'")
+				.get() as { value: string };
+			const postOffset = f.sqlite
+				.prepare("SELECT value FROM settings WHERE key = 'stats.offset.total_posts'")
+				.get() as { value: string };
+			expect(Number(threadOffset.value)).toBe(5);
+			expect(Number(postOffset.value)).toBe(-10);
+
 			expect(f.env.KV.delete).not.toHaveBeenCalledWith("public-stats");
+		});
+
+		it("persists offsets so subsequent run_stats and apply_real preserve archived totals", async () => {
+			f.sqlite
+				.prepare("UPDATE settings SET value = '3514635' WHERE key = 'stats.offset.total_posts'")
+				.run();
+			f.sqlite
+				.prepare("UPDATE settings SET value = '384556' WHERE key = 'stats.offset.total_threads'")
+				.run();
+			f.post(20, { created_at: 100 });
+			f.post(21, { created_at: 200 });
+
+			const runRes = await handleCalibratePost(
+				createAdminRequest("POST", "/api/admin/stats/calibrate", { action: "run_stats" }),
+				f.env,
+			);
+			const runBody = (await runRes.json()) as CalibratePostResponse;
+			expect(runBody.data.counters?.[0]).toMatchObject({
+				key: "stats.total_threads",
+				offset: 384556,
+				real: 1 + 384556,
+			});
+			expect(runBody.data.counters?.[1]).toMatchObject({
+				key: "stats.total_posts",
+				offset: 3514635,
+				real: 2 + 3514635,
+			});
+
+			const applyRes = await handleCalibratePost(
+				createAdminRequest("POST", "/api/admin/stats/calibrate", { action: "apply_real" }),
+				f.env,
+			);
+			expect(applyRes.status).toBe(200);
+			const storedPosts = f.sqlite
+				.prepare("SELECT value FROM settings WHERE key = 'stats.total_posts'")
+				.get() as { value: string };
+			const storedThreads = f.sqlite
+				.prepare("SELECT value FROM settings WHERE key = 'stats.total_threads'")
+				.get() as { value: string };
+			expect(storedPosts.value).toBe(String(2 + 3514635));
+			expect(storedThreads.value).toBe(String(1 + 384556));
 		});
 
 		it("rejects invalid offsets", async () => {
@@ -321,7 +377,7 @@ describe("admin/statsCalibrate", () => {
 			async (kind) => {
 				await handleCalibrateGet(createAdminRequest("GET", "/api/admin/stats/calibrate"), f.env);
 				const cached = new Map(f.values);
-				const resultCount = action === "apply_real" ? 3 : 2;
+				const resultCount = action === "apply_real" ? 3 : 4;
 				const results = Array.from({ length: resultCount }, (_, index) => ({
 					success: kind !== "failed" || index !== 0,
 					results: [],

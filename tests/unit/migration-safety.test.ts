@@ -83,6 +83,15 @@ describe("migration safety guardrails", () => {
 				.all() as { name: string }[];
 			expect(ftsContentTable).toEqual([]);
 
+			const offsetRows = db
+				.prepare("SELECT key, value FROM settings WHERE key LIKE 'stats.offset.%' ORDER BY key")
+				.all() as { key: string; value: string }[];
+			expect(offsetRows).toEqual([
+				{ key: "stats.offset.total_members", value: "0" },
+				{ key: "stats.offset.total_posts", value: "0" },
+				{ key: "stats.offset.total_threads", value: "0" },
+			]);
+
 			// Verify external-content FTS5 triggers keep visible threads in sync and exclude sticky < 0.
 			db.exec(
 				"INSERT INTO forums (id, name) VALUES (1, 'F'); INSERT INTO users (id, username) VALUES (1, 'u1');",

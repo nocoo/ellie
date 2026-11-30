@@ -1,14 +1,5 @@
-import { invalidateStatisticsReports } from "../../lib/cache/invalidate";
-// Admin stats calibration handler — GET/POST /api/admin/stats/calibrate
-// Allows admin to view stored counter values, run COUNT(*) queries,
-// and apply offsets or real values to the stored counters.
-//
-// SEMANTIC NOTE: These counters represent HISTORICAL CUMULATIVE totals.
-// The "real" values from COUNT(*) are full table counts (not filtered by
-// visibility/status). This matches the counter semantics — "total ever
-// created" rather than "currently visible".
-
 import { withEntityAuth } from "../../lib/adminHelpers";
+import { invalidateStatisticsReports } from "../../lib/cache/invalidate";
 import { loadPublicStats } from "../../lib/cache/public-stats-read";
 import type { EntityConfig } from "../../lib/crud";
 import { confirmedBatch } from "../../lib/d1-write";
@@ -17,11 +8,16 @@ import { jsonNoStoreResponse } from "../../lib/response";
 import { shanghaiDateLocal } from "../../lib/shanghaiTime";
 import { errorResponse } from "../../middleware/error";
 
+// Admin stats calibration handler — GET/POST /api/admin/stats/calibrate
+// Allows admin to view stored counter values, run COUNT(*) + persistent offset
+// queries, and apply offsets or calibrated real values to the stored counters.
+
 // ─── Types ───────────────────────────────────────────────────
 
 interface CounterRow {
 	key: string;
 	stored: number;
+	offset: number;
 	real: number | null; // null until "Run Statistics" is clicked
 }
 
@@ -55,9 +51,48 @@ const COUNTER_KEYS = [
 	"stats.yesterday_posts",
 ] as const;
 
+type CounterKey = (typeof COUNTER_KEYS)[number];
+
+const OFFSET_KEYS: Partial<Record<CounterKey, string>> = {
+	"stats.total_threads": "stats.offset.total_threads",
+	"stats.total_posts": "stats.offset.total_posts",
+	"stats.total_members": "stats.offset.total_members",
+};
+
+const ALL_SETTING_KEYS = [...COUNTER_KEYS, ...(Object.values(OFFSET_KEYS) as string[])];
+
 // ─── Action handlers ─────────────────────────────────────────
 
-async function loadRealCounts(env: Env): Promise<Map<string, number>> {
+async function loadCounterSettings(env: Env): Promise<{
+	stored: Map<string, number>;
+	offsets: Map<string, number>;
+}> {
+	const settingsResult = await env.DB.prepare(
+		`SELECT key, value FROM settings WHERE key IN (${ALL_SETTING_KEYS.map(() => "?").join(", ")})`,
+	)
+		.bind(...ALL_SETTING_KEYS)
+		.all<{ key: string; value: string }>();
+	if (!settingsResult.success) throw new Error("Statistics counters could not be loaded");
+
+	const raw = new Map<string, number>();
+	for (const row of settingsResult.results) {
+		raw.set(row.key, Number.parseInt(row.value, 10) || 0);
+	}
+
+	const stored = new Map<string, number>();
+	const offsets = new Map<string, number>();
+	for (const key of COUNTER_KEYS) {
+		stored.set(key, raw.get(key) ?? 0);
+		const offsetKey = OFFSET_KEYS[key];
+		offsets.set(key, offsetKey ? (raw.get(offsetKey) ?? 0) : 0);
+	}
+	return { stored, offsets };
+}
+
+async function loadRealCounts(
+	env: Env,
+	offsets: Map<string, number>,
+): Promise<Map<string, number>> {
 	const tables = [
 		["stats.total_threads", "threads"],
 		["stats.total_posts", "posts"],
@@ -72,7 +107,7 @@ async function loadRealCounts(env: Env): Promise<Map<string, number>> {
 				if (!row || !Number.isSafeInteger(row.cnt) || row.cnt < 0) {
 					throw new Error("Statistics count could not be loaded");
 				}
-				return [key, row.cnt] as const;
+				return [key, row.cnt + (offsets.get(key) ?? 0)] as const;
 			}),
 		),
 	);
@@ -87,23 +122,13 @@ async function writeCounters(env: Env, statements: D1PreparedStatement[]): Promi
 }
 
 async function handleRunStats(env: Env, origin?: string): Promise<Response> {
-	const real = await loadRealCounts(env);
-
-	const settingsResult = await env.DB.prepare(
-		`SELECT key, value FROM settings WHERE key IN (${COUNTER_KEYS.map(() => "?").join(", ")})`,
-	)
-		.bind(...COUNTER_KEYS)
-		.all<{ key: string; value: string }>();
-	if (!settingsResult.success) throw new Error("Statistics counters could not be loaded");
-
-	const storedMap = new Map<string, number>();
-	for (const row of settingsResult.results) {
-		storedMap.set(row.key, Number.parseInt(row.value, 10) || 0);
-	}
+	const { stored, offsets } = await loadCounterSettings(env);
+	const real = await loadRealCounts(env, offsets);
 
 	const counters: CounterRow[] = COUNTER_KEYS.map((key) => ({
 		key,
-		stored: storedMap.get(key) ?? 0,
+		stored: stored.get(key) ?? 0,
+		offset: offsets.get(key) ?? 0,
 		real: real.get(key) ?? null,
 	}));
 
@@ -111,7 +136,8 @@ async function handleRunStats(env: Env, origin?: string): Promise<Response> {
 }
 
 async function handleApplyReal(env: Env, origin?: string): Promise<Response> {
-	const real = await loadRealCounts(env);
+	const { offsets } = await loadCounterSettings(env);
+	const real = await loadRealCounts(env, offsets);
 	const now = Math.floor(Date.now() / 1000);
 	await writeCounters(
 		env,
@@ -136,7 +162,7 @@ async function handleApplyOffsets(env: Env, offsets: unknown, origin?: string): 
 
 	for (const [key, offset] of Object.entries(offsets)) {
 		if (
-			!COUNTER_KEYS.includes(key as (typeof COUNTER_KEYS)[number]) ||
+			!COUNTER_KEYS.includes(key as CounterKey) ||
 			typeof offset !== "number" ||
 			!Number.isSafeInteger(offset)
 		) {
@@ -149,12 +175,14 @@ async function handleApplyOffsets(env: Env, offsets: unknown, origin?: string): 
 		}
 		if (offset === 0) continue;
 
-		updates.push(
-			env.DB.prepare(
-				`INSERT INTO settings (key, value, type, updated_at) VALUES (?, ?, 'number', ?)
-				 ON CONFLICT(key) DO UPDATE SET value = CAST(settings.value AS INTEGER) + CAST(excluded.value AS INTEGER), type = excluded.type, updated_at = excluded.updated_at`,
-			).bind(key, String(offset), now),
-		);
+		const upsertDelta = `INSERT INTO settings (key, value, type, updated_at) VALUES (?, ?, 'number', ?)
+				 ON CONFLICT(key) DO UPDATE SET value = CAST(settings.value AS INTEGER) + CAST(excluded.value AS INTEGER), type = excluded.type, updated_at = excluded.updated_at`;
+		updates.push(env.DB.prepare(upsertDelta).bind(key, String(offset), now));
+
+		const offsetKey = OFFSET_KEYS[key as CounterKey];
+		if (offsetKey) {
+			updates.push(env.DB.prepare(upsertDelta).bind(offsetKey, String(offset), now));
+		}
 	}
 
 	if (updates.length > 0) {
@@ -168,22 +196,12 @@ async function handleApplyOffsets(env: Env, offsets: unknown, origin?: string): 
 
 async function handleGet(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
-
-	const settingsResult = await env.DB.prepare(
-		`SELECT key, value FROM settings WHERE key IN (${COUNTER_KEYS.map(() => "?").join(", ")})`,
-	)
-		.bind(...COUNTER_KEYS)
-		.all<{ key: string; value: string }>();
-	if (!settingsResult.success) throw new Error("Statistics counters could not be loaded");
-
-	const storedMap = new Map<string, number>();
-	for (const row of settingsResult.results) {
-		storedMap.set(row.key, Number.parseInt(row.value, 10) || 0);
-	}
+	const { stored, offsets } = await loadCounterSettings(env);
 
 	const counters: CounterRow[] = COUNTER_KEYS.map((key) => ({
 		key,
-		stored: storedMap.get(key) ?? 0,
+		stored: stored.get(key) ?? 0,
+		offset: offsets.get(key) ?? 0,
 		real: null,
 	}));
 

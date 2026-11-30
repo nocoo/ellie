@@ -20,6 +20,12 @@ const initialCounters = {
 	"stats.total_members": "45",
 	"stats.yesterday_posts": "20",
 };
+const initialOffsets = {
+	"stats.offset.total_threads": "0",
+	"stats.offset.total_posts": "0",
+	"stats.offset.total_members": "0",
+};
+const initialStats = { ...initialCounters, ...initialOffsets };
 
 beforeEach(() => {
 	setSystemTime(new Date("2026-09-17T04:00:00Z"));
@@ -258,7 +264,7 @@ describe("L2-fast: statistics calibration routing", () => {
 				expect(response.status).toBe(401);
 				expect((await response.json()).error.code).toBe("UNAUTHORIZED");
 			}
-			expect(counters()).toEqual(initialCounters);
+			expect(counters()).toEqual(initialStats);
 			expect(await env.KV.get(statsReportsGenKey())).toBeNull();
 		},
 	);
@@ -303,6 +309,7 @@ describe("L2-fast: statistics calibration routing", () => {
 			counters: Object.entries(initialCounters).map(([key, value]) => ({
 				key,
 				stored: Number(value),
+				offset: 0,
 				real: null,
 			})),
 			todayPosts: 2,
@@ -313,6 +320,7 @@ describe("L2-fast: statistics calibration routing", () => {
 		expect((await fresh.json()).data.counters[0]).toEqual({
 			key: "stats.total_threads",
 			stored: 91,
+			offset: 0,
 			real: null,
 		});
 	});
@@ -328,13 +336,13 @@ describe("L2-fast: statistics calibration routing", () => {
 		expect((await response.json()).data).toEqual({
 			success: true,
 			counters: [
-				{ key: "stats.total_threads", stored: 90, real: 2 },
-				{ key: "stats.total_posts", stored: 450, real: 4 },
-				{ key: "stats.total_members", stored: 45, real: 4 },
-				{ key: "stats.yesterday_posts", stored: 20, real: null },
+				{ key: "stats.total_threads", stored: 90, offset: 0, real: 2 },
+				{ key: "stats.total_posts", stored: 450, offset: 0, real: 4 },
+				{ key: "stats.total_members", stored: 45, offset: 0, real: 4 },
+				{ key: "stats.yesterday_posts", stored: 20, offset: 0, real: null },
 			],
 		});
-		expect(counters()).toEqual(initialCounters);
+		expect(counters()).toEqual(initialStats);
 		expect(await env.KV.get(statsReportsGenKey())).toBeNull();
 	});
 
@@ -364,6 +372,7 @@ describe("L2-fast: statistics calibration routing", () => {
 		expect(response.status).toBe(200);
 		expect((await response.json()).data).toEqual({ success: true });
 		expect(counters()).toEqual({
+			...initialOffsets,
 			"stats.total_threads": "2",
 			"stats.total_posts": "4",
 			"stats.total_members": "4",
@@ -432,9 +441,11 @@ describe("L2-fast: statistics calibration routing", () => {
 		expect(response.status).toBe(200);
 		expect((await response.json()).data).toEqual({ success: true });
 		expect(counters()).toEqual({
-			...initialCounters,
+			...initialStats,
 			"stats.total_threads": "95",
 			"stats.total_posts": "440",
+			"stats.offset.total_threads": "5",
+			"stats.offset.total_posts": "-10",
 		});
 		expect(
 			env._sqlite.query("SELECT value FROM settings WHERE key = 'routing.marker'").get(),
@@ -464,7 +475,7 @@ describe("L2-fast: statistics calibration routing", () => {
 				}),
 			});
 			expect(response.status).toBe(400);
-			expect(counters()).toEqual(initialCounters);
+			expect(counters()).toEqual(initialStats);
 			expect(await env.KV.get(statsReportsGenKey())).toBeNull();
 		},
 	);
@@ -506,7 +517,7 @@ describe("L2-fast: statistics calibration routing", () => {
 			body: JSON.stringify({ action: "apply_real" }),
 		});
 		expect(response.status).toBe(500);
-		expect(counters()).toEqual(initialCounters);
+		expect(counters()).toEqual(initialStats);
 		expect(await env.KV.get(DAILY_STATISTICS_KEY, "json")).toEqual(dailyBefore);
 		expect(await env.KV.get(statsReportsGenKey())).toBeNull();
 		const publicAfter = await workerFetch(env, "/api/v1/stats", {

@@ -29,6 +29,7 @@ import { AdminMetrics } from "@/components/admin/admin-metrics";
 interface CounterRow {
 	key: string;
 	stored: number;
+	offset: number;
 	real: number | null;
 }
 
@@ -280,7 +281,7 @@ export default function StatsCalibratePage() {
 						</div>
 					</div>
 					<p className="text-xs text-basalt-muted-foreground">
-						偏差 = 真实值 − 存储值；最终值预览本次手动偏移后的结果。
+						真实值 = 表内记录数 + 历史偏移；偏差 = 真实值 − 存储值；应用偏移会同步累加入历史偏移。
 					</p>
 				</LayerCard.Header>
 				<LayerCard.Well className="p-0">
@@ -301,6 +302,7 @@ export default function StatsCalibratePage() {
 								<TableRow>
 									<TableHead className="w-[180px]">计数器</TableHead>
 									<TableHead className="text-right">存储值</TableHead>
+									<TableHead className="text-right">历史偏移</TableHead>
 									<TableHead className="text-right">真实值</TableHead>
 									<TableHead className="text-right">偏差</TableHead>
 									<TableHead className="text-right w-[120px]">调整偏移</TableHead>
@@ -311,7 +313,7 @@ export default function StatsCalibratePage() {
 								{loading && counters.length === 0 && (
 									<TableRow>
 										<TableCell
-											colSpan={6}
+											colSpan={7}
 											className="h-24 text-center text-basalt-muted-foreground"
 										>
 											加载计数器…
@@ -330,6 +332,13 @@ export default function StatsCalibratePage() {
 											</TableCell>
 											<TableCell className="text-right tabular-nums">
 												{formatNumber(row.stored)}
+											</TableCell>
+											<TableCell className="text-right tabular-nums text-basalt-muted-foreground">
+												{row.key === "stats.yesterday_posts"
+													? "—"
+													: row.offset > 0
+														? `+${formatNumber(row.offset)}`
+														: formatNumber(row.offset)}
 											</TableCell>
 											<TableCell className="text-right tabular-nums">
 												{row.real !== null ? formatNumber(row.real) : "—"}
