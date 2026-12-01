@@ -148,6 +148,24 @@ describe("L2: Worker Public API", () => {
 		});
 	});
 
+	describe("GET /api/v1/posts/:id/locate", () => {
+		test("locates an existing public post", async () => {
+			const res = await workerFetch("/api/v1/posts/1/locate");
+			expect(res.status).toBe(200);
+			const body = (await res.json()) as {
+				data: { postId: number; threadId: number; position: number; page: number };
+			};
+			expect(body.data.postId).toBe(1);
+			expect(body.data.threadId).toBeGreaterThan(0);
+			expect(body.data.page).toBeGreaterThanOrEqual(1);
+		});
+
+		test("returns 404 for non-existent post", async () => {
+			const res = await workerFetch("/api/v1/posts/999999/locate");
+			expect(res.status).toBe(404);
+		});
+	});
+
 	describe("GET /api/v1/posts/:id/attachments", () => {
 		test("returns empty array for post without attachments", async () => {
 			// Post id=1 exists but has no attachments

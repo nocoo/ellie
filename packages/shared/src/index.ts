@@ -5,6 +5,18 @@ export type { ApiErrorData } from "./api-error";
 export { ApiError } from "./api-error";
 
 export {
+	isCanonicalInternalHref,
+	type LegacyDiscuzTarget,
+	MAX_LEGACY_URL_LENGTH,
+	parseLegacyPidHash,
+	parseStrictPageGte2,
+	parseStrictPositiveId,
+	type ResolveLegacyDiscuzOptions,
+	resolveLegacyDiscuzPath,
+	rewriteLegacyInternalHref,
+} from "./legacy-url";
+
+export {
 	ADMIN_LOGO,
 	FORUM_ART_BASE,
 	FORUM_LOGOS,

@@ -2,11 +2,19 @@
 import type { Thread, UserRole } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
 import { MessageSquarePlus } from "@nocoo/basalt/icons";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { FloatingToolbar } from "@/components/forum/floating-toolbar";
 import { PostCard } from "@/components/forum/post-card";
 import { ReplyDialog } from "@/components/forum/reply-dialog";
 import { ThreadModMenu } from "@/components/forum/thread-mod-menu";
+import { apiClient } from "@/lib/api-client";
+import {
+	buildLocatedThreadUrl,
+	type PostLocateResult,
+	resolveHashPostAction,
+	shouldNavigateToLocatedUrl,
+} from "@/lib/post-locate";
 import { buildQuoteSnippet } from "@/lib/text";
 import type { EnrichedPost } from "@/viewmodels/forum/thread-detail";
 import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
@@ -78,6 +86,7 @@ export function ThreadPostsClient({
 	backHref,
 	jumpPage,
 }: ThreadPostsClientProps) {
+	const router = useRouter();
 	const [replyOpen, setReplyOpen] = useState(false);
 	const [quotedPost, setQuotedPost] = useState<{
 		content: string;
@@ -114,12 +123,36 @@ export function ThreadPostsClient({
 	}, [selfEmailVerifiedAt]);
 
 	useEffect(() => {
-		const hash = window.location.hash;
-		if (/^#post-\d+$/.test(hash)) {
-			const el = document.querySelector(hash);
+		const postIdSet = new Set(posts.map((p) => p.id));
+		const action = resolveHashPostAction(window.location.hash, postIdSet);
+		if (action.type === "none") return;
+
+		if (action.type === "scroll") {
+			if (action.needsHashNormalize) {
+				window.history.replaceState(null, "", action.normalizedHash);
+			}
+			const el = document.getElementById(`post-${action.postId}`);
 			el?.scrollIntoView({ behavior: "smooth", block: "center" });
+			return;
 		}
-	}, []);
+
+		let cancelled = false;
+		apiClient
+			.get<PostLocateResult>(`/api/v1/posts/${action.postId}/locate`)
+			.then((res) => {
+				if (cancelled) return;
+				const target = buildLocatedThreadUrl(res.data);
+				if (shouldNavigateToLocatedUrl(window.location.pathname, target)) {
+					router.replace(target);
+				}
+			})
+			.catch(() => {
+				// Deleted or inaccessible post — stay on current thread page silently.
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [posts, router]);
 
 	return (
 		<>

@@ -228,3 +228,69 @@ describe("proxy() legacy 301 — runs BEFORE auth() / analytics", () => {
 		expect(status).toBe(301);
 	});
 });
+
+describe("proxy() Discuz 6/7/X extended legacy redirects & /posts/:id public access", () => {
+	it("/viewthread.php?tid=671274&page=17&fromuid=75110 → 301 /threads/671274/17", async () => {
+		const res = (await proxy(makeRequest("/viewthread.php?tid=671274&page=17&fromuid=75110"))) as {
+			url: URL;
+			status: number;
+		};
+		expect(res.status).toBe(301);
+		expect(res.url.pathname + res.url.search).toBe("/threads/671274/17");
+		expect(mocks.auth).not.toHaveBeenCalled();
+	});
+
+	it("/forumdisplay.php?fid=228&page=2 → 301 /forums/228/2", async () => {
+		const res = (await proxy(makeRequest("/forumdisplay.php?fid=228&page=2"))) as {
+			url: URL;
+			status: number;
+		};
+		expect(res.status).toBe(301);
+		expect(res.url.pathname + res.url.search).toBe("/forums/228/2");
+	});
+
+	it("/redirect.php?goto=findpost&pid=7095419&ptid=482718 → 302 /posts/7095419?tid=482718", async () => {
+		const res = (await proxy(
+			makeRequest("/redirect.php?goto=findpost&pid=7095419&ptid=482718"),
+		)) as { url: URL; status: number };
+		expect(res.status).toBe(302);
+		expect(res.url.pathname + res.url.search).toBe("/posts/7095419?tid=482718");
+	});
+
+	it("/forum.php?mod=redirect&goto=findpost&pid=9121951&ptid=809947 → 302 /posts/9121951?tid=809947", async () => {
+		const res = (await proxy(
+			makeRequest("/forum.php?mod=redirect&goto=findpost&pid=9121951&ptid=809947"),
+		)) as { url: URL; status: number };
+		expect(res.status).toBe(302);
+		expect(res.url.pathname + res.url.search).toBe("/posts/9121951?tid=809947");
+	});
+
+	it("/space-uid-157812.html → 301 /users/157812", async () => {
+		const res = (await proxy(makeRequest("/space-uid-157812.html"))) as {
+			url: URL;
+			status: number;
+		};
+		expect(res.status).toBe(301);
+		expect(res.url.pathname + res.url.search).toBe("/users/157812");
+	});
+
+	it("/frame.php same-host referer → 301 /threads/481468; off-site referer falls through", async () => {
+		const ok = (await proxy(
+			makeRequest("/frame.php?frameon=yes&referer=http%3A//bbs.tongji.net/thread-481468-1-1.html"),
+		)) as { url: URL; status: number };
+		expect(ok.status).toBe(301);
+		expect(ok.url.pathname + ok.url.search).toBe("/threads/481468");
+
+		mocks.redirect.mockClear();
+		await proxy(makeRequest("/frame.php?referer=https%3A//evil.com/thread-1-1-1.html"));
+		expect(mocks.redirect).not.toHaveBeenCalledWith(
+			expect.objectContaining({ hostname: "evil.com" }),
+			expect.anything(),
+		);
+	});
+
+	it("/posts/8729611 is public (does not bounce anonymous users to /login)", async () => {
+		const res = await proxy(makeRequest("/posts/8729611"));
+		expect(res).toEqual({ type: "next" });
+	});
+});

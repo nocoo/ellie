@@ -104,6 +104,7 @@ The Worker is the **single source of truth** for all data operations.
 - `GET /api/v1/forums` - List forums; optional `view=names` returns only visible `{ id, name }` entries without thread summaries
 - `GET /api/v1/threads?forumId=X` - List threads
 - `GET /api/v1/posts?threadId=X` - List posts
+- `GET /api/v1/posts/:id/locate` - Locate a visible post's canonical `{ postId, threadId, position, page }` under current `posts_per_page` (enforces the same visibility & forum auth gate as `GET /api/v1/posts/:id`)
 - `POST /api/v1/auth/login` - Login, returns JWT
 - `POST /api/v1/cap/challenge` - Cap.js challenge (Key A, Cap-native JSON)
 - `POST /api/v1/cap/redeem` - Cap.js redeem; stores a one-time token in D1
@@ -122,13 +123,14 @@ Next.js routes act as **proxies** that:
 
 **Critical rule:** Every endpoint that the browser calls MUST have a corresponding Next.js route.
 
-| Browser calls      | Next.js route                  | Proxies to Worker  |
-| ------------------ | ------------------------------ | ------------------ |
-| `/api/v1/settings` | `app/api/v1/settings/route.ts` | `/api/v1/settings` |
-| `/api/v1/users/me` | `app/api/v1/users/me/route.ts` | `/api/v1/users/me` |
-| `/api/v1/upload`   | `app/api/v1/upload/route.ts`   | `/api/v1/upload`   |
-| `/api/admin/*`     | `app/api/admin/*/route.ts`     | `/api/admin/*`     |
-| `/api/auth/*`      | NextAuth handlers              | N/A (NextAuth)     |
+| Browser calls              | Next.js route                           | Proxies to Worker          |
+| -------------------------- | --------------------------------------- | -------------------------- |
+| `/api/v1/settings`         | `app/api/v1/settings/route.ts`          | `/api/v1/settings`         |
+| `/api/v1/users/me`         | `app/api/v1/users/me/route.ts`          | `/api/v1/users/me`         |
+| `/api/v1/upload`           | `app/api/v1/upload/route.ts`            | `/api/v1/upload`           |
+| `/api/v1/posts/:id/locate` | `app/api/v1/posts/[id]/locate/route.ts` | `/api/v1/posts/:id/locate` |
+| `/api/admin/*`             | `app/api/admin/*/route.ts`              | `/api/admin/*`             |
+| `/api/auth/*`              | NextAuth handlers                       | N/A (NextAuth)             |
 
 Avatar uploads from the forum accept JPG/PNG originals up to 5 MB. Before forwarding to the Worker, the Next.js upload route decodes the image, applies EXIF orientation, fits it inside 360×360 without upscaling or cropping, flattens transparency onto white, and encodes JPEG at quality 80. The Worker validates the resulting file against its 200 KB limit, stores it in R2 under a unique `.jpg` path with `image/jpeg`, updates only `avatar_path`, and invalidates the user cache. Post images retain their original bytes; existing stored avatars are unchanged.
 

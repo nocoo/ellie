@@ -66,6 +66,12 @@ describe("L2-fast: public reads — 4xx edges", () => {
 		expect(res.status).toBe(404);
 	});
 
+	test("GET /api/v1/posts/:id/locate 404 for non-existent post", async () => {
+		const env = createTestEnv();
+		const res = await workerFetch(env, "/api/v1/posts/999999/locate", { headers: headers(env) });
+		expect(res.status).toBe(404);
+	});
+
 	test("GET /api/v1/users/:id 404 for non-existent user", async () => {
 		const env = createTestEnv();
 		const res = await workerFetch(env, "/api/v1/users/999999", { headers: headers(env) });

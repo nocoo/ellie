@@ -633,6 +633,57 @@ describe.skipIf(!canRunIntegration)("worker router integration", () => {
 	});
 
 	describe("Attachment routes", () => {
+		it("GET /api/v1/posts/:id/locate should route to handler", async () => {
+			const env = makeEnv({
+				prepare: vi.fn((sql: string) => {
+					if (sql.includes("FROM posts WHERE id = ?")) {
+						return {
+							bind: vi.fn(() =>
+								mockReadRows([{ id: 42, thread_id: 7, position: 25, invisible: 0 }]),
+							),
+						};
+					}
+					if (sql.includes("FROM threads t") && sql.includes("JOIN forums f")) {
+						return {
+							bind: vi.fn(() =>
+								mockReadRows([
+									{
+										id: 7,
+										forum_id: 1,
+										sticky: 0,
+										status: 1,
+										visibility: "public",
+										author_id: 1,
+										anonymous_author: 0,
+										last_poster_id: 1,
+										anonymous_last_poster: 0,
+										moderator_ids: "",
+									},
+								]),
+							),
+						};
+					}
+					if (sql.includes("FROM settings")) {
+						return {
+							all: vi.fn(() => Promise.resolve({ success: true, results: [] })),
+							bind: vi.fn(() => mockReadRows([])),
+						};
+					}
+					return { bind: vi.fn(() => mockReadRows([])) };
+				}),
+			});
+			const response = await (await getWorker()).fetch(
+				makeRequest("https://api.example.com/api/v1/posts/42/locate", withApiKey()),
+				env,
+				makeCtx(),
+			);
+			expect(response.status).toBe(200);
+			const body = (await response.json()) as {
+				data: { postId: number; threadId: number; position: number; page: number };
+			};
+			expect(body.data).toEqual({ postId: 42, threadId: 7, position: 25, page: 2 });
+		});
+
 		it("GET /api/v1/posts/:id/attachments should route to handler", async () => {
 			// Need to mock post, thread, and forum lookups for visibility checks
 			const env = makeEnv({

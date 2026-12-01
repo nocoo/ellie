@@ -200,6 +200,7 @@ Next.js 到 Worker 的业务读取默认 `no-store`，请求内允许 React `cac
 | `handlers/post.list` | `/api/v1/posts` | 部分复用 | `post:page`、`post:entity`、`user:mini:v3` | T2；全部分页、末页，当前帖子及主题权限 |
 | `handlers/post-rating.listByPost` | `/api/v1/posts/:id/ratings` | 部分复用 | `post:ratings`、`post:rating-rows`、`user:mini:v3` | T2；当前访问许可，评分汇总与明细分开 |
 | `handlers/post.getById` | `/api/v1/posts/:id` | 部分复用 | `post:entity`、`user:mini:v3` | T2；当前帖子归属、删除及可见性 |
+| `handlers/post.locate` | `/api/v1/posts/:id/locate` | 部分复用 | `settings:all` | T2；当前帖子归属、删除及主题可见性实时校验，仅分页配置复用 settings 缓存 |
 | `handlers/attachment.listByPost` | `/api/v1/posts/:id/attachments` | 部分复用 | `post:attachments` | T2；当前帖子及主题权限 |
 | `handlers/user.getById` | `/api/v1/users/:id` | 部分复用 | `user:public:v3`、`user:stats` | T4；当前有效用户与公开字段投影 |
 | `handlers/user.listThreads` | `/api/v1/users/:id/threads` | 部分复用 | `user:threads`、`thread:entity`、`user:mini:v3` | T4；当前主题权限与匿名作者投影 |

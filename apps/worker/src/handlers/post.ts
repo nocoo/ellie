@@ -22,6 +22,7 @@ import { parseIdFromPath } from "../lib/parseId";
 import { checkPostingPermission } from "../lib/postingPermission";
 import { jsonResponse } from "../lib/response";
 import { withVerifiedEmail } from "../lib/routeHelpers";
+import { getSetting } from "../lib/settings";
 import { incrementStatsOnPostCreate } from "../lib/stats-counter";
 import { getUserProfiles } from "../lib/user-cache";
 import { isForumActive } from "../lib/visibility";
@@ -155,6 +156,71 @@ export async function getById(
 	post.authorName = profiles.get(post.authorId)?.username ?? post.authorName;
 	post.authorAvatarPath = profiles.get(post.authorId)?.avatarPath ?? "";
 	return jsonResponse(post, origin);
+}
+
+const STRICT_POSITIVE_ID_RE = /^[1-9]\d{0,11}$/;
+const DEFAULT_POSTS_PER_PAGE = 20;
+const MAX_POSTS_PER_PAGE = 100;
+
+function parseLocatePostId(request: Request): number | null {
+	const segments = new URL(request.url).pathname.split("/");
+	const raw = segments[segments.length - 2] ?? "";
+	if (!STRICT_POSITIVE_ID_RE.test(raw)) return null;
+	const id = Number(raw);
+	return validReadingId(id) ? id : null;
+}
+
+/** GET /api/v1/posts/:id/locate - Resolve a visible post's canonical thread and page. */
+export async function locate(
+	request: Request,
+	env: Env,
+	ctx?: ExecutionContext,
+): Promise<Response> {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const id = parseLocatePostId(request);
+	if (id === null) return errorResponse("POST_NOT_FOUND", 404, undefined, origin);
+
+	const [user, row] = await Promise.all([
+		optionalAuthVerified(request, env),
+		env.DB.prepare("SELECT id, thread_id, position, invisible FROM posts WHERE id = ?")
+			.bind(id)
+			.first<{ id: number; thread_id: number; position: number; invisible: number }>(),
+	]);
+	if (row?.invisible !== 0) return errorResponse("POST_NOT_FOUND", 404, undefined, origin);
+
+	const access = await loadThreadAccess(env, row.thread_id);
+	const status = threadAccessStatus(access, user);
+	if (status === 404 || !access) return errorResponse("POST_NOT_FOUND", 404, undefined, origin);
+	if (status === 403)
+		return errorResponse(
+			"FORBIDDEN",
+			403,
+			{ message: "You don't have access to this content" },
+			origin,
+		);
+
+	const rawPerPage = await getSetting<number>(
+		env,
+		"general.pagination.posts_per_page",
+		DEFAULT_POSTS_PER_PAGE,
+		ctx,
+	);
+	const postsPerPage =
+		Number.isSafeInteger(rawPerPage) && rawPerPage > 0
+			? Math.min(rawPerPage, MAX_POSTS_PER_PAGE)
+			: DEFAULT_POSTS_PER_PAGE;
+	const position = Number.isSafeInteger(row.position) && row.position > 0 ? row.position : 1;
+	const page = Math.floor((position - 1) / postsPerPage) + 1;
+
+	return jsonResponse(
+		{
+			postId: row.id,
+			threadId: row.thread_id,
+			position,
+			page,
+		},
+		origin,
+	);
 }
 
 /** POST /api/v1/posts - Reply to a thread (requires auth) */

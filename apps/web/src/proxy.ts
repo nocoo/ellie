@@ -47,6 +47,7 @@ export function isPublicRoute(pathname: string): boolean {
 	if (pathname === "/digest" || pathname === "/search") return true;
 	if (pathname.startsWith("/forums/") || pathname === "/forums") return true;
 	if (pathname.startsWith("/users/") || pathname === "/users") return true;
+	if (pathname.startsWith("/posts/")) return true;
 
 	// Thread pages are public except /threads/new
 	if (pathname.startsWith("/threads/")) {
@@ -225,7 +226,10 @@ export async function proxy(request: NextRequest) {
 	// through to the normal proxy flow.
 	const legacy = resolveLegacyDiscuzRedirect(request.nextUrl);
 	if (legacy) {
-		return NextResponse.redirect(new URL(legacy.destination, request.nextUrl.origin), 301);
+		return NextResponse.redirect(
+			new URL(legacy.destination, request.nextUrl.origin),
+			legacy.status ?? 301,
+		);
 	}
 
 	const forumSession = await auth();

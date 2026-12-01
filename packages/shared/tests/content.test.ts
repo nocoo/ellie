@@ -670,3 +670,49 @@ describe("historical grapeman images", () => {
 		expect(renderContent('<img alt="missing">')).not.toContain('class="smiley"');
 	});
 });
+
+describe("legacy internal link rewriting", () => {
+	it("rewrites Discuz viewthread #pid links to /posts/:pid?tid=:tid and opens in current tab", () => {
+		const html =
+			'<a href="http://bbs.tongji.net/viewthread.php?tid=671274&amp;page=17&amp;fromuid=75110#pid8729611" target="_blank">第26章</a>';
+		const result = renderContent(html);
+		expect(result).toBe('<a href="/posts/8729611?tid=671274">第26章</a>');
+	});
+
+	it("rewrites relative Discuz X quote back-links and Discuz 6/7 redirect.php links", () => {
+		const discuzX =
+			'<a href="forum.php?mod=redirect&amp;goto=findpost&amp;pid=9121951&amp;ptid=809947">回溯</a>';
+		expect(renderContent(discuzX)).toBe('<a href="/posts/9121951?tid=809947">回溯</a>');
+
+		const discuz7 =
+			'<a href="http://bbs.tongji.net/redirect.php?goto=findpost&amp;pid=7095419&amp;ptid=482718">回溯</a>';
+		expect(renderContent(discuz7)).toBe('<a href="/posts/7095419?tid=482718">回溯</a>');
+	});
+
+	it("rewrites thread/forum/user legacy links and keeps external Discuz sites untouched with _blank", () => {
+		expect(renderContent('<a href="http://bbs.tongji.net/thread-63879-1-1.html">原帖</a>')).toBe(
+			'<a href="/threads/63879">原帖</a>',
+		);
+		expect(
+			renderContent('<a href="http://bbs.tongji.net/forumdisplay.php?fid=228&amp;page=2">版块</a>'),
+		).toBe('<a href="/forums/228/2">版块</a>');
+		expect(renderContent('<a href="http://bbs.tongji.net/space-uid-157812.html">空间</a>')).toBe(
+			'<a href="/users/157812">空间</a>',
+		);
+
+		const external = renderContent(
+			'<a href="http://bbs.db.kingsoft.com/viewthread.php?tid=557197">外站</a>',
+		);
+		expect(external).toContain('href="http://bbs.db.kingsoft.com/viewthread.php?tid=557197"');
+		expect(external).toContain('target="_blank"');
+		expect(external).toContain('rel="nofollow noopener noreferrer"');
+	});
+
+	it("remains idempotent on already-rewritten internal links", () => {
+		const first = renderContent(
+			'<a href="http://bbs.tongji.net/viewthread.php?tid=671274&amp;page=17#pid8729611">章</a>',
+		);
+		expect(first).toBe('<a href="/posts/8729611?tid=671274">章</a>');
+		expect(renderContent(first)).toBe(first);
+	});
+});

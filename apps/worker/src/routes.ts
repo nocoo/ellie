@@ -714,6 +714,12 @@ export const API_REGEX_ROUTES: readonly RegexRoute[] = [
 	},
 	{
 		method: "GET",
+		pattern: /^\/api\/v1\/posts\/\d+\/locate$/,
+		handle: async ({ request, env, ctx }) =>
+			(await import("./handlers/post")).locate(request, env, ctx),
+	},
+	{
+		method: "GET",
 		pattern: /^\/api\/v1\/posts\/\d+$/,
 		handle: async ({ request, env, ctx }) =>
 			(await import("./handlers/post")).getById(request, env, ctx),

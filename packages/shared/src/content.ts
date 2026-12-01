@@ -1,6 +1,7 @@
 // Shared display pipeline for forum posts and signatures, on the server and in the browser.
 import { decodeHTML } from "entities";
 import sanitize from "sanitize-html";
+import { isCanonicalInternalHref, rewriteLegacyInternalHref } from "./legacy-url";
 import { replaceSmileyCodesWithImages } from "./smiley";
 
 // ---------------------------------------------------------------------------
@@ -323,7 +324,25 @@ function sanitizeHtml(html: string): string {
 			},
 		},
 		transformTags: {
-			a: sanitize.simpleTransform("a", { target: "_blank", rel: "nofollow noopener noreferrer" }),
+			a: (tagName, attribs) => {
+				const rewritten = rewriteLegacyInternalHref(attribs.href);
+				if (rewritten) {
+					const { target: _target, rel: _rel, ...rest } = attribs;
+					return { tagName, attribs: { ...rest, href: rewritten } };
+				}
+				if (isCanonicalInternalHref(attribs.href)) {
+					const { target: _target, rel: _rel, ...rest } = attribs;
+					return { tagName, attribs: rest };
+				}
+				return {
+					tagName,
+					attribs: {
+						...attribs,
+						target: "_blank",
+						rel: "nofollow noopener noreferrer",
+					},
+				};
+			},
 			img: (tagName, attribs) => {
 				const grapeman = attribs.src?.match(
 					/^https?:\/\/(?:t\.no\.mt|bbs\.tongji\.net|jobs\.tongji\.net)\/static\/image\/smiley\/grapeman\/(0[1-9]|1\d|2[0-4])\.gif$/,
