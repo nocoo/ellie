@@ -69,7 +69,7 @@
 		"@ellie/types": "workspace:*",
 		"@emoji-mart/data": "^1.2.1",
 		"@emoji-mart/react": "^1.1.1",
-		"@playwright/test": "^1.65.0",
+		"@playwright/test": "^1.65.2",
 		"@tiptap/extension-character-count": "3.35.1",
 		"@tiptap/extension-image": "3.35.1",
 		"@tiptap/extension-placeholder": "3.35.1",
@@ -81,7 +81,7 @@
 		"@vitest/coverage-v8": "5.1.2",
 		"happy-dom": "21.0.4",
 		"husky": "^9.1.7",
-		"lint-staged": "17.6.2",
+		"lint-staged": "17.6.3",
 		"typescript": "^7.0.2",
 		"vitest": "5.1.2"
 	},
@@ -101,9 +101,9 @@
 	"dependencies": {
 		"@base-ui/react": "1.9.0",
 		"@cap.js/widget": "0.1.65",
-		"@cloudflare/workers-types": "5.20261120.1",
+		"@cloudflare/workers-types": "5.20261201.1",
 		"fast-uri": "4.2.4",
-		"tailwind-merge": "3.7.1"
+		"tailwind-merge": "3.7.3"
 	},
 	"overrides": {
 		"react": "19.3.1",
@@ -124,8 +124,9 @@
 		"prosemirror-state": "1.4.4",
 		"prosemirror-transform": "1.12.2",
 		"prosemirror-view": "1.42.6",
-		"sharp": "0.35.5",
+		"sharp": "0.35.6",
 		"source-map-js": "1.2.2",
+		"tailwind-merge": "3.7.3",
 		"undici": "7.30.1",
 		"vite": "8.1.6",
 		"ws": "^8.21.0"
