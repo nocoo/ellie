@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.14.36] - 2026-12-04
+
+### Added
+
+- Persist counter offsets for statistics calibration and seed archived counts.
+
+### Changed
+
+- Upgrade `@nocoo/basalt` to `3.6.3` across forum and admin apps, aligning theme colors, admin dialog close controls, and surface ladder.
+- Slim Worker D1 indexes and convert `threads_fts` to an external-content FTS5 table.
+- Refactor Worker routing into a declarative route table, migrate web v1 proxies to `proxyRoute`, consolidate admin Worker proxies into a whitelist catch-all, and simplify web cache invalidation and the KV monitor surface.
+- Migrate CI/CD to unified `pipeline.yml` (`base-ci` `v2026.26`) with zero-secret Tailscale SSH deployment, unified Worker migration/deploy gating, parallel L1/L4 E2E sharding, Docker BuildKit caching, Rust S2 lint gating, and 90/85 L1 coverage thresholds.
+- Upgrade workspace dependencies: `@biomejs/biome` 2.6.9, `@cap.js/widget` 0.1.65, `@cloudflare/workers-types` 5.20261201.1, `@playwright/test` 1.65.2, `@tiptap/*` 3.35.1, `@types/node` 26.6.11, `@types/react` 19.3.3, `capjs-core` 0.1.22, `fast-uri` 4.2.4, `inquirer` 14.3.1, `lint-staged` 17.6.3, `recharts` 3.11.3, `sharp` 0.35.6, `tailwind-merge` 3.7.3, `vitest` & `@vitest/coverage-v8` 5.1.2, and `wrangler` 4.170.0.
+
+### Fixed
+
+- Restore forum homepage group dividers and collapsible layout (`CollapsibleContent unstyled`, wide and 2-column grid `ForumPanel` dividers, and `HomeShowcase` dividers) and migrate remaining legacy CSS tokens across `apps/web` and `packages/shared/src/content.css`.
+- Enforce zero warnings in workspace lint.
+
+### Removed
+
+- Remove dead packages, `/dev/pins`, retired metrics tables, and archived stale docs.
+
+### Security
+
+- Update Rust `cookie` (`RUSTSEC-2026-0594`) and `url` (`RUSTSEC-2026-0592`) crates.
+
 ## [1.14.35] - 2026-11-21
 
 ### Fixed
