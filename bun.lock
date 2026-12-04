@@ -9,7 +9,7 @@
         "@cap.js/widget": "0.1.65",
         "@cloudflare/workers-types": "5.20261201.1",
         "fast-uri": "4.2.4",
-        "tailwind-merge": "3.7.1",
+        "tailwind-merge": "3.7.3",
       },
       "devDependencies": {
         "@auth/core": "0.41.3",
@@ -51,7 +51,7 @@
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "recharts": "^3.11.3",
-        "tailwind-merge": "3.7.1",
+        "tailwind-merge": "3.7.3",
         "tailwindcss": "^4.3.5",
       },
       "devDependencies": {
@@ -88,7 +88,7 @@
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "sharp": "0.35.6",
-        "tailwind-merge": "3.7.1",
+        "tailwind-merge": "3.7.3",
         "tailwindcss": "^4.3.5",
       },
       "devDependencies": {
@@ -175,6 +175,7 @@
     "react-dom": "19.3.1",
     "sharp": "0.35.6",
     "source-map-js": "1.2.2",
+    "tailwind-merge": "3.7.3",
     "undici": "7.30.1",
     "vite": "8.1.6",
     "ws": "^8.21.0",
@@ -1312,7 +1313,7 @@
 
     "tagged-tag": ["tagged-tag@1.0.0", "", {}, "sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng=="],
 
-    "tailwind-merge": ["tailwind-merge@3.7.1", "", {}, "sha512-v7y4BV4FUlO8exj/4M5UXKeoowDiuugVUg3tkMNIyOUCOHy5xp8+5aWQeXCtZ2491sUV1YPsVeM9EveZ6/xuZQ=="],
+    "tailwind-merge": ["tailwind-merge@3.7.3", "", {}, "sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ=="],
 
     "tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="],
 
