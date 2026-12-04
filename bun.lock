@@ -111,7 +111,7 @@
       "dependencies": {
         "@cloudflare/workers-types": "5.20261201.1",
         "@ellie/types": "workspace:*",
-        "capjs-core": "0.1.20",
+        "capjs-core": "0.1.22",
         "crypto-js": "^4.2.0",
       },
       "devDependencies": {
@@ -862,7 +862,7 @@
 
     "caniuse-lite": ["caniuse-lite@1.0.30001826", "", {}, "sha512-wTB+9tIbLro/BCXwLuNV1meHE4L9dS6dArMDwgYfNBPMYScqClHyGunhkCSDtHhe/69Xl0sHlKgBVZ+fNsYtWA=="],
 
-    "capjs-core": ["capjs-core@0.1.20", "", { "dependencies": { "esbuild": "^0.28.0" }, "optionalDependencies": { "javascript-obfuscator": "^4.2.2" } }, "sha512-azvvaFJkzRagpW4jWQ5j2DzvqXNcvbKMlvnrirS/LQwbnYsh2CE+xbSi9YzhRooUB3OF08ZmDG4SWrBpS2omgQ=="],
+    "capjs-core": ["capjs-core@0.1.22", "", { "dependencies": { "esbuild": "^0.28.0" }, "optionalDependencies": { "javascript-obfuscator": "^4.2.2" } }, "sha512-xfKBQTy/5GjNDV30/Ev//1auUa9coowR9pixbXIVYD0XKM3Jf/WqRwFoUaUcCSJRKGI+6JxZ1DVYEjA1muzNyA=="],
 
     "chai": ["chai@6.3.0", "", {}, "sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg=="],
 
