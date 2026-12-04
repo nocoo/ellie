@@ -260,7 +260,7 @@ export function PostComments({
 			</div>
 
 			{/* Comment list */}
-			<div className="divide-y divide-border/50">
+			<div className="divide-y divide-basalt-border/50">
 				{visibleComments.map((comment) => (
 					<div key={comment.id} className="px-3 py-1.5 flex items-center gap-2 text-xs">
 						<Link href={`/users/${comment.authorId}`} prefetch={false} className="flex-shrink-0">

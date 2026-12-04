@@ -128,7 +128,9 @@ export function AvatarUpload({
 				aria-label="头像上传拖放区"
 				className={cn(
 					"relative rounded-lg border-2 border-dashed p-4 transition-colors",
-					isDragging ? "border-basalt-primary bg-basalt-primary/5" : "border-muted-foreground/25",
+					isDragging
+						? "border-basalt-primary bg-basalt-primary/5"
+						: "border-basalt-muted-foreground/25",
 					isDisabled && "pointer-events-none opacity-50",
 				)}
 			>
@@ -138,7 +140,7 @@ export function AvatarUpload({
 						<UserAvatar
 							src={previewUrl}
 							alt="头像预览"
-							className="h-20 w-20 rounded-full object-cover border-2 border-background shadow-sm"
+							className="h-20 w-20 rounded-full object-cover border-2 border-basalt-background shadow-sm"
 						/>
 						{isUploading && (
 							<div className="absolute inset-0 flex items-center justify-center rounded-full bg-basalt-background/70">

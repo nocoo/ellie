@@ -200,7 +200,7 @@ function MessageRow({
 				<Link
 					href={`/messages/${message.id}`}
 					prefetch={false}
-					className="mt-1.5 block space-y-1 rounded-sm focus-visible:outline-2 focus-visible:outline-primary"
+					className="mt-1.5 block space-y-1 rounded-sm focus-visible:outline-2 focus-visible:outline-basalt-primary"
 				>
 					<span
 						className={cn(

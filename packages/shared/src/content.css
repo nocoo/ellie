@@ -50,25 +50,25 @@
 	margin-block: 0.25em;
 }
 .forum-content blockquote {
-	border-inline-start: 3px solid hsl(var(--primary) / 0.45);
-	border-radius: 0 var(--radius) var(--radius) 0;
+	border-inline-start: 3px solid hsl(var(--basalt-primary) / 0.45);
+	border-radius: 0 var(--basalt-radius-lg) var(--basalt-radius-lg) 0;
 	padding: 0.65em 1em;
-	background: hsl(var(--muted) / 0.65);
-	color: hsl(var(--muted-foreground));
+	background: hsl(var(--basalt-muted) / 0.65);
+	color: hsl(var(--basalt-muted-foreground));
 }
 .forum-content :where(code) {
 	border-radius: 0.25rem;
 	padding: 0.15em 0.35em;
-	background: hsl(var(--muted));
+	background: hsl(var(--basalt-muted));
 	font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 	font-size: 0.875em;
 }
 .forum-content pre {
 	overflow-x: auto;
-	border: 1px solid hsl(var(--border));
-	border-radius: var(--radius);
+	border: 1px solid hsl(var(--basalt-border));
+	border-radius: var(--basalt-radius-lg);
 	padding: 1em;
-	background: hsl(var(--muted) / 0.65);
+	background: hsl(var(--basalt-muted) / 0.65);
 	white-space: pre;
 	overflow-wrap: normal;
 }
@@ -78,7 +78,7 @@
 	color: inherit;
 }
 .forum-content :where(a) {
-	color: hsl(var(--primary));
+	color: hsl(var(--basalt-primary));
 	text-decoration: underline;
 	text-underline-offset: 0.18em;
 }
@@ -90,11 +90,11 @@
 	max-width: 100%;
 	height: auto;
 	margin-block: 1em;
-	border-radius: var(--radius);
+	border-radius: var(--basalt-radius-lg);
 }
 .forum-content hr {
 	border: 0;
-	border-top: 1px solid hsl(var(--border));
+	border-top: 1px solid hsl(var(--basalt-border));
 	margin-block: 1.5em;
 }
 
@@ -111,10 +111,10 @@
 	background-color: transparent !important;
 }
 .dark .forum-thread-title[style*="color"] {
-	color: hsl(var(--foreground)) !important;
+	color: hsl(var(--basalt-foreground)) !important;
 }
 .dark .forum-thread-title[style*="color"]:hover {
-	color: hsl(var(--primary)) !important;
+	color: hsl(var(--basalt-primary)) !important;
 }
 
 /* Inline smileys */
@@ -131,9 +131,9 @@ div.quote {
 	overflow: hidden;
 	margin: 0.75rem 0;
 	padding: 0.75rem 1rem;
-	background: hsl(var(--muted));
-	border-left: 3px solid hsl(var(--primary) / 0.5);
-	border-radius: 0 var(--radius) var(--radius) 0;
+	background: hsl(var(--basalt-muted));
+	border-left: 3px solid hsl(var(--basalt-primary) / 0.5);
+	border-radius: 0 var(--basalt-radius-lg) var(--basalt-radius-lg) 0;
 }
 div.quote blockquote {
 	margin: 0;
@@ -143,17 +143,17 @@ div.quote blockquote {
 	background: transparent;
 	font-size: 0.8125rem;
 	line-height: 1.6;
-	color: hsl(var(--muted-foreground));
+	color: hsl(var(--basalt-muted-foreground));
 }
 /* Quote header - author name and time */
 div.quote .quote-header {
 	display: block;
 	margin-bottom: 0.5rem;
 	font-size: 0.8125rem;
-	color: hsl(var(--primary));
+	color: hsl(var(--basalt-primary));
 }
 div.quote .quote-header a {
-	color: hsl(var(--primary));
+	color: hsl(var(--basalt-primary));
 	text-decoration: none;
 }
 div.quote .quote-header a:hover {
@@ -164,15 +164,15 @@ div.quote .quote-header a:hover {
 .dz-edit-notice {
 	text-align: center;
 	font-size: 0.75rem;
-	color: hsl(var(--muted-foreground));
+	color: hsl(var(--basalt-muted-foreground));
 	margin-bottom: 0.75rem;
 	font-style: italic;
 }
 .dz-hidden-content {
 	text-align: center;
 	font-size: 0.8125rem;
-	color: hsl(var(--muted-foreground));
-	background: hsl(var(--muted));
+	color: hsl(var(--basalt-muted-foreground));
+	background: hsl(var(--basalt-muted));
 	padding: 0.5rem 1rem;
 	border-radius: 4px;
 	margin: 0.5rem 0;

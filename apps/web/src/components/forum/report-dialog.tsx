@@ -358,7 +358,7 @@ export function ReportDialog({
 												"h-4 w-4 rounded-full border-2 flex items-center justify-center",
 												step.reason === reason
 													? "border-basalt-primary bg-basalt-primary"
-													: "border-muted-foreground/50",
+													: "border-basalt-muted-foreground/50",
 											)}
 										>
 											{step.reason === reason && (

@@ -128,7 +128,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 			{/* Hero: avatar + identity + edit button */}
 			<ProfileHero user={data.user} />
 
-			<div className="grid grid-cols-5 divide-x divide-border overflow-hidden rounded-2xl border border-basalt-border bg-basalt-card">
+			<div className="grid grid-cols-5 divide-x divide-basalt-border overflow-hidden rounded-2xl border border-basalt-border bg-basalt-card">
 				{stats.map(({ label, value, icon: Icon, href }) => {
 					const content = (
 						<>

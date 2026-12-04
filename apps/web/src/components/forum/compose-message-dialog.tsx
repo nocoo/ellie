@@ -161,7 +161,7 @@ function UserAutocomplete({
 
 			<Combobox.Portal container={portalContainer}>
 				<Combobox.Positioner sideOffset={6} className="z-50">
-					<Combobox.Popup className="max-h-64 w-(--anchor-width) overflow-y-auto rounded-xl border border-basalt-border bg-popover p-1 shadow-lg outline-none">
+					<Combobox.Popup className="max-h-64 w-(--anchor-width) overflow-y-auto rounded-xl border border-basalt-border bg-basalt-popover p-1 shadow-lg outline-none">
 						<Combobox.Empty className="px-3 py-3 text-sm text-basalt-muted-foreground">
 							{searchError ? (
 								<div role="alert" className="flex items-center justify-between gap-2">

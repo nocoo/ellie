@@ -63,7 +63,7 @@ function MoodButton({
 			type="button"
 			onClick={() => onSelect(code)}
 			aria-pressed={selected}
-			className={`flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+			className={`flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-basalt-primary ${
 				selected
 					? "border-basalt-primary bg-basalt-primary/10"
 					: "border-basalt-border bg-basalt-card hover:border-basalt-primary/40 hover:bg-basalt-muted/50"

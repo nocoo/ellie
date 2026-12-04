@@ -12,14 +12,14 @@ export function ForumPanel({
 	const grid = layout === "grid" || (layout === "auto" && forums.length > GRID_THRESHOLD);
 	if (!grid)
 		return (
-			<div className="divide-y divide-border/70">
+			<div className="divide-y divide-basalt-border/70">
 				{forums.map((forum) => (
 					<ForumCard key={forum.id} forum={forum} layout="wide" />
 				))}
 			</div>
 		);
 	return (
-		<div className="grid grid-cols-1 gap-px bg-border/70 sm:grid-cols-2">
+		<div className="grid grid-cols-1 gap-px bg-basalt-border/70 sm:grid-cols-2">
 			{forums.map((forum, index) => (
 				<div
 					key={forum.id}

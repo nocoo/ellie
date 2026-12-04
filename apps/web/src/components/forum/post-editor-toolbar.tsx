@@ -86,7 +86,7 @@ function Tool({
 }
 
 function Divider() {
-	return <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />;
+	return <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-basalt-border" />;
 }
 
 function LinkPopover({ editor, disabled }: { editor: Editor; disabled: boolean }) {

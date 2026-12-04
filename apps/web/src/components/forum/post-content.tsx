@@ -141,7 +141,7 @@ export function PostContent({
 				{/* Author signature */}
 				{author?.signature && (
 					<div className="mt-4">
-						<div className="mb-3 h-px w-24 bg-border" />
+						<div className="mb-3 h-px w-24 bg-basalt-border" />
 						<article
 							className="forum-content text-xs text-basalt-muted-foreground prose prose-sm max-w-none [&>*]:text-basalt-muted-foreground [&>*]:text-xs"
 							suppressHydrationWarning

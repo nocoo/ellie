@@ -95,7 +95,7 @@ export function WriteGateDialogMount() {
 										step.status === "current" &&
 											"border-basalt-primary bg-basalt-primary text-basalt-primary-foreground",
 										step.status === "pending" &&
-											"border-muted-foreground/40 bg-basalt-muted text-basalt-muted-foreground",
+											"border-basalt-muted-foreground/40 bg-basalt-muted text-basalt-muted-foreground",
 									)}
 								>
 									{step.status === "done" ? <Check className="h-3.5 w-3.5" /> : idx + 1}

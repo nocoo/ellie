@@ -103,7 +103,7 @@ export function HomeShowcase({
 					{items.length === 0 ? (
 						<p className="py-4 text-center text-sm text-basalt-muted-foreground">{emptyText}</p>
 					) : (
-						<div className="divide-y divide-border/50">
+						<div className="divide-y divide-basalt-border/50">
 							{items.slice(0, HOME_SHOWCASE_LIMIT).map((item) => (
 								<HomeShowcaseItem key={item.id} item={item} />
 							))}

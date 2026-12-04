@@ -91,9 +91,9 @@ export function AuthErrorBanner({ message }: { message: string }) {
 export function AuthDivider({ label = "或" }: { label?: string }) {
 	return (
 		<div className="my-5 flex items-center gap-3">
-			<div className="h-px flex-1 bg-border" />
+			<div className="h-px flex-1 bg-basalt-border" />
 			<span className="text-xs text-basalt-muted-foreground">{label}</span>
-			<div className="h-px flex-1 bg-border" />
+			<div className="h-px flex-1 bg-basalt-border" />
 		</div>
 	);
 }

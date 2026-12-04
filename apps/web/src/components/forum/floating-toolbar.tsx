@@ -121,7 +121,7 @@ function ToolbarButton({
 }
 
 function ToolbarSeparator() {
-	return <span className="h-5 w-px bg-border/60" />;
+	return <span className="h-5 w-px bg-basalt-border/60" />;
 }
 
 /** Inline jump-to-page popover */

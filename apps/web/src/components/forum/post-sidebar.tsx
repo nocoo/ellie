@@ -155,7 +155,7 @@ export function PostSidebar({
 
 			{/* Stats grid — 3 columns with vertical dividers, no border */}
 			{author && (
-				<div className="mt-2 grid w-full grid-cols-3 text-center divide-x divide-border">
+				<div className="mt-2 grid w-full grid-cols-3 text-center divide-x divide-basalt-border">
 					<div className="py-1 px-0.5">
 						<div className="text-sm font-medium text-forum-link">
 							{formatNumber(author.threads)}

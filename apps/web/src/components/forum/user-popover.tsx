@@ -247,7 +247,7 @@ export function UserPopover({
 						/>
 
 						{/* Stats grid */}
-						<div className="grid grid-cols-4 gap-px bg-border/50 mx-4 rounded-lg overflow-hidden">
+						<div className="grid grid-cols-4 gap-px bg-basalt-border/50 mx-4 rounded-lg overflow-hidden">
 							<StatItem label="主题" value={formatNumber(user.threads)} />
 							<StatItem label="回复" value={formatNumber(user.posts)} />
 							<StatItem label="积分" value={formatNumber(user.credits)} />
@@ -436,7 +436,7 @@ function UserHeader({
 	return (
 		<div className="relative">
 			{/* Background gradient */}
-			<div className="absolute inset-0 h-20 bg-gradient-to-b from-primary/10 to-transparent" />
+			<div className="absolute inset-0 h-20 bg-gradient-to-b from-basalt-primary/10 to-transparent" />
 
 			<div className="relative px-4 pt-4 pb-3">
 				<div className="flex items-start gap-3">

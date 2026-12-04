@@ -355,7 +355,7 @@ function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 	return (
 		<div
-			className="relative flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-basalt-accent focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
+			className="relative flex h-full items-start gap-2.5 px-4 py-3 transition-colors hover:bg-basalt-accent focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
 			data-testid="forum-card"
 		>
 			<div className="mt-0.5 shrink-0">
