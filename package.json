@@ -124,7 +124,7 @@
 		"prosemirror-state": "1.4.4",
 		"prosemirror-transform": "1.12.2",
 		"prosemirror-view": "1.42.6",
-		"sharp": "0.35.5",
+		"sharp": "0.35.6",
 		"source-map-js": "1.2.2",
 		"undici": "7.30.1",
 		"vite": "8.1.6",
