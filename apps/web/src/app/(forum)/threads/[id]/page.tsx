@@ -10,7 +10,9 @@ import { BreadcrumbBar } from "@/components/forum/breadcrumb-bar";
 import { ForumPageHeader } from "@/components/forum/forum-page-header";
 import { ModProvider } from "@/components/forum/mod-context";
 import { PagePagination } from "@/components/forum/page-pagination";
+import { RelativeTime } from "@/components/forum/relative-time";
 import { ThreadBadgeList } from "@/components/forum/thread-badge";
+import { ThreadModMenu } from "@/components/forum/thread-mod-menu";
 import { ThreadPostsClient } from "@/components/forum/thread-posts-client";
 import { ThreadReportButton } from "@/components/forum/thread-report-button";
 import { ThreadTitleEditButton } from "@/components/forum/thread-title-edit-button";
@@ -27,7 +29,7 @@ import {
 	validateReturnTo,
 } from "@/viewmodels/forum/thread-list";
 import { getThreadTitle } from "@/viewmodels/forum/title.server";
-import { formatNumber, formatRelativeTime } from "@/viewmodels/shared/formatting";
+import { formatNumber } from "@/viewmodels/shared/formatting";
 import { parseIntParam } from "@/viewmodels/shared/params";
 
 interface ThreadDetailPageProps {
@@ -74,6 +76,36 @@ function ThreadHeaderAuthor({
 		>
 			{thread.authorName}
 		</Link>
+	);
+}
+
+function ThreadHeaderActions({
+	thread,
+	data,
+}: {
+	thread: NonNullable<ThreadDetailPageData["thread"]>;
+	data: ThreadDetailPageData;
+}) {
+	return (
+		<>
+			<ThreadModMenu
+				threadId={thread.id}
+				forumId={thread.forumId}
+				sticky={thread.sticky}
+				digest={thread.digest}
+				highlight={thread.highlight}
+				closed={thread.closed === 1}
+				isRecommended={thread.isRecommended}
+				canManageThread={data.canManageThread}
+				canMoveThread={data.canMoveThread}
+				canDeleteThread={data.canDeleteThread}
+			/>
+			<ThreadReportButton
+				threadId={thread.id}
+				authorId={thread.authorId}
+				currentUserId={data.currentUser?.id ?? null}
+			/>
+		</>
 	);
 }
 
@@ -174,6 +206,17 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 	// Extra query params for pagination links (preserves returnTo across page navigation)
 	const paginationExtra = validReturnTo ? { returnTo: validReturnTo } : undefined;
 
+	const paginationNode =
+		threadPages > 1 ? (
+			<PagePagination
+				page={currentPage}
+				pages={threadPages}
+				basePath={basePath}
+				compact
+				extraParams={paginationExtra}
+			/>
+		) : null;
+
 	return (
 		<div className="space-y-3">
 			{/* Breadcrumbs — mobile collapses intermediate forum-ancestor links
@@ -192,13 +235,7 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 						)}
 					</span>
 				}
-				actions={
-					<ThreadReportButton
-						threadId={thread.id}
-						authorId={thread.authorId}
-						currentUserId={data.currentUser?.id ?? null}
-					/>
-				}
+				actions={<ThreadHeaderActions thread={thread} data={data} />}
 				description={
 					<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
 						<Link
@@ -209,7 +246,7 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 							{data.forum?.name ?? "版块"}
 						</Link>
 						<ThreadHeaderAuthor thread={thread} />
-						<span>{formatRelativeTime(thread.createdAt)}</span>
+						<RelativeTime timestamp={thread.createdAt} />
 					</div>
 				}
 			>
@@ -229,24 +266,15 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 							className="inline-flex items-center gap-1.5 hover:text-basalt-primary"
 						>
 							<Clock3 className="size-4" aria-hidden="true" />
-							最后回复 {formatRelativeTime(thread.lastPostAt)}
+							<span>
+								最后回复 <RelativeTime timestamp={thread.lastPostAt} />
+							</span>
 						</Link>
 					)}
 				</div>
 			</ForumPageHeader>
 
-			{/* Top pagination */}
-			<PagePagination
-				page={currentPage}
-				pages={threadPages}
-				total={thread.replies}
-				basePath={basePath}
-				totalLabel="条回复"
-				showPageInfo
-				extraParams={paginationExtra}
-			/>
-
-			{/* Posts - wrapped in ModProvider for permission context */}
+			{/* Posts & unified Plan B top/bottom bars - wrapped in ModProvider */}
 			<ModProvider
 				canModerate={data.canModerateForum}
 				forumId={thread.forumId}
@@ -256,12 +284,10 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 					thread={thread}
 					posts={data.posts}
 					canModerateForum={data.canModerateForum}
-					canManageThread={data.canManageThread}
-					canMoveThread={data.canMoveThread}
-					canDeleteThread={data.canDeleteThread}
 					currentUserId={data.currentUser?.id ?? null}
 					currentUserRole={data.currentUser?.role ?? null}
 					selfEmailVerifiedAt={self?.emailVerifiedAt ?? null}
+					pagination={paginationNode}
 					prevHref={prevHref}
 					nextHref={nextHref}
 					backHref={backHref}
@@ -278,17 +304,6 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 					<div className="text-center py-4 text-sm text-basalt-muted-foreground">暂无回复</div>
 				</LayerCard>
 			)}
-
-			{/* Bottom pagination */}
-			<PagePagination
-				page={currentPage}
-				pages={threadPages}
-				total={thread.replies}
-				basePath={basePath}
-				totalLabel="条回复"
-				showPageInfo
-				extraParams={paginationExtra}
-			/>
 		</div>
 	);
 }

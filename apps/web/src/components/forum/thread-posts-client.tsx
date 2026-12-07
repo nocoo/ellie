@@ -1,13 +1,13 @@
 "use client";
 import type { Thread, UserRole } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
-import { MessageSquarePlus } from "@nocoo/basalt/icons";
+import { MessageSquarePlus, Undo2 } from "@nocoo/basalt/icons";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { FloatingToolbar } from "@/components/forum/floating-toolbar";
 import { PostCard } from "@/components/forum/post-card";
 import { ReplyDialog } from "@/components/forum/reply-dialog";
-import { ThreadModMenu } from "@/components/forum/thread-mod-menu";
 import { apiClient } from "@/lib/api-client";
 import {
 	buildLocatedThreadUrl,
@@ -39,12 +39,6 @@ interface ThreadPostsClientProps {
 	thread: Thread;
 	posts: EnrichedPost[];
 	canModerateForum: boolean;
-	/** Can manage thread (sticky/highlight/digest/close) */
-	canManageThread: boolean;
-	/** Can move thread (SuperMod/Admin only) */
-	canMoveThread: boolean;
-	/** Can delete thread (SuperMod/Admin or author) */
-	canDeleteThread: boolean;
 	currentUserId: number | null;
 	/**
 	 * Real session role of the current viewer. `null` for anonymous or when
@@ -61,6 +55,8 @@ interface ThreadPostsClientProps {
 	 * api-client interceptor backstop.
 	 */
 	selfEmailVerifiedAt: number | null;
+	/** Server-rendered compact PagePagination shared by top & bottom bars */
+	pagination?: ReactNode;
 	/** Previous page URL for pagination */
 	prevHref?: string | null;
 	/** Next page URL for pagination */
@@ -75,12 +71,10 @@ export function ThreadPostsClient({
 	thread,
 	posts,
 	canModerateForum,
-	canManageThread,
-	canMoveThread,
-	canDeleteThread,
 	currentUserId,
 	currentUserRole,
 	selfEmailVerifiedAt,
+	pagination,
 	prevHref,
 	nextHref,
 	backHref,
@@ -154,16 +148,28 @@ export function ThreadPostsClient({
 		};
 	}, [posts, router]);
 
+	const resolvedBackHref = backHref ?? `/forums/${thread.forumId}`;
+	const showReply = thread.closed !== 1;
+
 	return (
 		<>
-			{/* Thread toolbar — reply button + mod actions (before posts) */}
-			<ThreadToolbar
-				thread={thread}
-				canManageThread={canManageThread}
-				canMoveThread={canMoveThread}
-				canDeleteThread={canDeleteThread}
-				onReply={handleQuickReply}
-			/>
+			{/* Top bar — single-row reply + compact pagination */}
+			{(showReply || pagination) && (
+				<div
+					className="flex flex-wrap items-center justify-between gap-3 py-0.5"
+					data-testid="thread-toolbar-top"
+				>
+					{showReply ? (
+						<Button size="sm" onClick={handleQuickReply} className="h-8 gap-1.5 px-3 text-xs">
+							<MessageSquarePlus className="size-3.5" aria-hidden="true" />
+							回复
+						</Button>
+					) : (
+						<div />
+					)}
+					{pagination}
+				</div>
+			)}
 
 			{/* Posts */}
 			{posts.map((post) => {
@@ -184,21 +190,39 @@ export function ThreadPostsClient({
 				);
 			})}
 
-			{/* Thread toolbar — reply button + mod actions (after posts) */}
-			<ThreadToolbar
-				thread={thread}
-				canManageThread={canManageThread}
-				canMoveThread={canMoveThread}
-				canDeleteThread={canDeleteThread}
-				onReply={handleQuickReply}
-			/>
+			{/* Bottom bar — matte card bookend: reply + back to forum + compact pagination */}
+			<div
+				className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-basalt-border bg-basalt-card px-3.5 py-2.5"
+				data-testid="thread-toolbar-bottom"
+			>
+				<div className="flex flex-wrap items-center gap-2">
+					{showReply && (
+						<Button size="sm" onClick={handleQuickReply} className="h-8 gap-1.5 px-3 text-xs">
+							<MessageSquarePlus className="size-3.5" aria-hidden="true" />
+							回复
+						</Button>
+					)}
+					<Button
+						asChild
+						variant="outline"
+						size="sm"
+						className="h-8 gap-1.5 px-2.5 text-xs text-basalt-muted-foreground hover:text-basalt-foreground"
+					>
+						<Link href={resolvedBackHref} prefetch={false}>
+							<Undo2 className="size-3.5" aria-hidden="true" />
+							返回版块
+						</Link>
+					</Button>
+				</div>
+				{pagination}
+			</div>
 
 			{/* Floating toolbar: scroll-to-top, prev/next page, back, jump-page, reply */}
 			<FloatingToolbar
 				prevHref={prevHref}
 				nextHref={nextHref}
-				backHref={backHref ?? `/forums/${thread.forumId}`}
-				actionType={thread.closed !== 1 ? "reply" : "none"}
+				backHref={resolvedBackHref}
+				actionType={showReply ? "reply" : "none"}
 				onAction={handleQuickReply}
 				jumpPage={jumpPage}
 			/>
@@ -214,63 +238,5 @@ export function ThreadPostsClient({
 				quotedTime={quotedPost?.time}
 			/>
 		</>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// ThreadToolbar — reply button + mod menu, rendered before & after posts
-// ---------------------------------------------------------------------------
-
-function ThreadToolbar({
-	thread,
-	canManageThread,
-	canMoveThread,
-	canDeleteThread,
-	onReply,
-}: {
-	thread: Thread;
-	canManageThread: boolean;
-	canMoveThread: boolean;
-	canDeleteThread: boolean;
-	onReply: () => void;
-}) {
-	const showReply = thread.closed !== 1;
-	const showMod = canManageThread || canMoveThread || canDeleteThread;
-
-	if (!showReply && !showMod) return null;
-
-	return (
-		<div
-			className="flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap py-1 sm:flex-wrap sm:overflow-visible"
-			data-testid="thread-toolbar"
-		>
-			{/* Reply button — traditional Discuz image */}
-			{showReply ? (
-				<Button onClick={onReply} className="shrink-0">
-					<MessageSquarePlus className="size-4" aria-hidden="true" />
-					回复
-				</Button>
-			) : (
-				<div />
-			)}
-
-			{/* Thread mod menu */}
-			{showMod && (
-				<div className="flex shrink-0 items-center justify-end gap-x-2 gap-y-1 sm:min-w-0 sm:shrink sm:flex-wrap">
-					<ThreadModMenu
-						threadId={thread.id}
-						forumId={thread.forumId}
-						sticky={thread.sticky}
-						digest={thread.digest}
-						highlight={thread.highlight}
-						closed={thread.closed === 1}
-						isRecommended={thread.isRecommended}
-						canManageThread={canManageThread}
-						canMoveThread={canMoveThread}
-						canDeleteThread={canDeleteThread}
-					/>
-				</div>
-			)}
-		</div>
 	);
 }

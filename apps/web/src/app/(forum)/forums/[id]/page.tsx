@@ -172,6 +172,8 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 							total={data.total}
 							basePath={basePath}
 							totalLabel="个主题"
+							showTotal
+							compact
 							extraParams={paginationExtraParams}
 							className="flex flex-1 flex-wrap items-center justify-end gap-2"
 						/>
@@ -214,6 +216,8 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 							total={data.total}
 							basePath={basePath}
 							totalLabel="个主题"
+							showTotal
+							compact
 							extraParams={paginationExtraParams}
 							className="flex flex-1 flex-wrap items-center justify-end gap-2"
 						/>

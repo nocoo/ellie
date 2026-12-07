@@ -26,16 +26,16 @@ export function ThreadReportButton({ threadId, authorId, currentUserId }: Thread
 	return (
 		<>
 			<Button
-				variant="ghost"
+				variant="outline"
 				size="sm"
-				className="gap-1 text-basalt-muted-foreground hover:text-basalt-destructive"
+				className="h-8 gap-1.5 px-2.5 text-xs text-basalt-muted-foreground hover:border-basalt-destructive/40 hover:text-basalt-destructive"
 				aria-label="举报主题"
 				onClick={async () => {
 					if (await writeGatePreflight(null, "report")) return;
 					setOpen(true);
 				}}
 			>
-				<Flag className="h-3.5 w-3.5" />
+				<Flag className="size-3.5" aria-hidden="true" />
 				<span className="hidden sm:inline">举报主题</span>
 			</Button>
 			<ReportDialog open={open} onOpenChange={setOpen} targetType="thread" targetId={threadId} />

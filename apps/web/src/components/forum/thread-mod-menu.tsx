@@ -1,19 +1,29 @@
 "use client";
 
-// components/forum/thread-mod-menu.tsx — Thread moderation action bar
-// Rendered inside ThreadToolbar before the first post and after the last post.
+// components/forum/thread-mod-menu.tsx — Single grouped moderation dropdown menu
+// Placed once in the thread ForumPageHeader actions area (Plan B).
 
+import { Button } from "@nocoo/basalt/components/button";
 import { ConfirmDialog } from "@nocoo/basalt/components/confirm-dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@nocoo/basalt/components/dropdown-menu";
 import {
 	ArrowRight,
 	BookmarkPlus,
+	ChevronDown,
 	Highlighter,
 	Lock,
 	LockOpen,
 	Pin,
+	Shield,
 	Star,
 	Trash2,
 } from "@nocoo/basalt/icons";
+import { DropdownMenuSeparator } from "@nocoo/basalt/primitives/dropdown-menu";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { useForumToast } from "@/components/forum/forum-toast";
@@ -31,14 +41,9 @@ import {
 	unrecommendThread,
 } from "@/lib/moderation-api";
 import { DigestDialog } from "./digest-dialog";
-import { ForumActionButton } from "./forum-action-button";
 import { HighlightDialog } from "./highlight-dialog";
 import { MoveDialog } from "./move-dialog";
 import { StickyDialog } from "./sticky-dialog";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 interface ThreadModMenuProps {
 	threadId: number;
@@ -51,11 +56,7 @@ interface ThreadModMenuProps {
 	highlight: number;
 	/** Is thread currently closed? */
 	closed: boolean;
-	/**
-	 * Is the thread currently in its forum's recommended-threads allowlist?
-	 * Drives the "推荐 / 已推荐" toggle label. Source: thread payload from
-	 * `GET /api/v1/threads/:id` (migration 0045 EXISTS probe).
-	 */
+	/** Whether thread is currently in its forum's recommended allowlist */
 	isRecommended: boolean;
 	/** Can user manage thread (sticky/highlight/digest/close/recommend)? */
 	canManageThread: boolean;
@@ -65,9 +66,24 @@ interface ThreadModMenuProps {
 	canDeleteThread: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
+function StatusPill({ children }: { children: string }) {
+	return (
+		<span className="ml-auto rounded-full bg-basalt-primary/10 px-1.5 py-0.5 text-[11px] font-medium leading-none text-basalt-primary">
+			{children}
+		</span>
+	);
+}
+
+function stickyLabel(level: number): string | null {
+	if (level >= 2) return "全局置顶";
+	if (level === 1) return "已置顶";
+	return null;
+}
+
+function digestLabel(level: number): string | null {
+	if (level <= 0) return null;
+	return `精华 ${"I".repeat(Math.min(level, 3))}`;
+}
 
 export function ThreadModMenu({
 	threadId,
@@ -87,7 +103,6 @@ export function ThreadModMenu({
 	const loadingRef = useRef(false);
 	const [error, setError] = useState<string | null>(null);
 
-	// Dialog states
 	const [stickyDialogOpen, setStickyDialogOpen] = useState(false);
 	const [highlightDialogOpen, setHighlightDialogOpen] = useState(false);
 	const [digestDialogOpen, setDigestDialogOpen] = useState(false);
@@ -113,10 +128,6 @@ export function ThreadModMenu({
 		}
 	}, [threadId, closed, router, toast]);
 
-	// Recommend toggle — both verbs are idempotent on the worker (POST is
-	// INSERT OR IGNORE, DELETE returns 200 on missing). The button only
-	// drives label/action; the source of truth is `thread.isRecommended`
-	// which refreshes after `router.refresh()`.
 	const handleToggleRecommend = useCallback(async () => {
 		if (loadingRef.current) return;
 		loadingRef.current = true;
@@ -250,7 +261,6 @@ export function ThreadModMenu({
 			await deleteThread(threadId);
 			setDeleteDialogOpen(false);
 			toast.success("主题已删除");
-			// Navigate back to forum after deletion
 			router.push(`/forums/${forumId}`);
 		} catch (err) {
 			const message = err instanceof ApiError ? err.message : "删除失败";
@@ -261,71 +271,110 @@ export function ThreadModMenu({
 		}
 	}, [threadId, forumId, router, toast]);
 
-	// Don't render if user has no permissions
 	if (!canManageThread && !canMoveThread && !canDeleteThread) {
 		return null;
 	}
 
+	const activeCount = [sticky > 0, highlight > 0, digest > 0, isRecommended, closed].filter(
+		Boolean,
+	).length;
+	const stickyBadge = stickyLabel(sticky);
+	const digestBadge = digestLabel(digest);
+	const hasUpperSection = canManageThread || canMoveThread;
+
 	return (
 		<>
-			{/* Flat action bar */}
-			<div className="flex shrink-0 items-center gap-x-4 gap-y-1 whitespace-nowrap text-xs sm:shrink sm:flex-wrap">
-				{canManageThread && (
-					<>
-						<ForumActionButton
-							icon={Pin}
-							label="置顶"
-							onClick={() => setStickyDialogOpen(true)}
-							disabled={loading}
-						/>
-						<ForumActionButton
-							icon={Highlighter}
-							label="高亮"
-							onClick={() => setHighlightDialogOpen(true)}
-							disabled={loading}
-						/>
-						<ForumActionButton
-							icon={Star}
-							label="精华"
-							onClick={() => setDigestDialogOpen(true)}
-							disabled={loading}
-						/>
-						<ForumActionButton
-							icon={BookmarkPlus}
-							label={isRecommended ? "取消推荐" : "推荐"}
-							onClick={handleToggleRecommend}
-							disabled={loading}
-						/>
-						<ForumActionButton
-							icon={closed ? LockOpen : Lock}
-							label={closed ? "解锁" : "关闭"}
-							onClick={handleToggleClose}
-							disabled={loading}
-						/>
-					</>
-				)}
-				{canMoveThread && (
-					<ForumActionButton
-						icon={ArrowRight}
-						label="移动"
-						onClick={() => setMoveDialogOpen(true)}
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<Button
+						variant="outline"
+						size="sm"
 						disabled={loading}
-					/>
-				)}
-				{canDeleteThread && (
-					<ForumActionButton
-						icon={Trash2}
-						label="删除"
-						onClick={handleDeleteClick}
-						disabled={loading}
-						variant="destructive"
-					/>
-				)}
-				{/* Error display */}
-				{error && <span className="text-basalt-destructive">{error}</span>}
-			</div>
+						data-testid="thread-mod-menu-trigger"
+						className="h-8 gap-1.5 px-2.5 text-xs text-basalt-muted-foreground hover:text-basalt-foreground"
+					>
+						<Shield className="size-3.5" aria-hidden="true" />
+						<span>管理{canManageThread && activeCount > 0 ? ` (${activeCount})` : ""}</span>
+						<ChevronDown className="size-3.5 opacity-70" aria-hidden="true" />
+					</Button>
+				</DropdownMenuTrigger>
 
-			{/* Dialogs */}
+				<DropdownMenuContent align="end" className="min-w-[208px]">
+					{canManageThread && (
+						<>
+							<div className="px-2 py-1 text-[11px] font-medium text-basalt-muted-foreground">
+								展示与推荐
+							</div>
+							<DropdownMenuItem onClick={() => setStickyDialogOpen(true)} disabled={loading}>
+								<Pin className="size-3.5" aria-hidden="true" />
+								<span>置顶</span>
+								{stickyBadge && <StatusPill>{stickyBadge}</StatusPill>}
+							</DropdownMenuItem>
+							<DropdownMenuItem onClick={() => setHighlightDialogOpen(true)} disabled={loading}>
+								<Highlighter className="size-3.5" aria-hidden="true" />
+								<span>高亮</span>
+								{highlight > 0 && <StatusPill>已高亮</StatusPill>}
+							</DropdownMenuItem>
+							<DropdownMenuItem onClick={() => setDigestDialogOpen(true)} disabled={loading}>
+								<Star className="size-3.5" aria-hidden="true" />
+								<span>精华</span>
+								{digestBadge && <StatusPill>{digestBadge}</StatusPill>}
+							</DropdownMenuItem>
+							<DropdownMenuItem onClick={handleToggleRecommend} disabled={loading}>
+								<BookmarkPlus className="size-3.5" aria-hidden="true" />
+								<span>{isRecommended ? "取消推荐" : "设为推荐"}</span>
+								{isRecommended && (
+									<span
+										className="ml-auto size-1.5 rounded-full bg-basalt-primary"
+										aria-hidden="true"
+									/>
+								)}
+							</DropdownMenuItem>
+							<DropdownMenuSeparator />
+						</>
+					)}
+
+					{hasUpperSection && (
+						<>
+							<div className="px-2 py-1 text-[11px] font-medium text-basalt-muted-foreground">
+								流转与状态
+							</div>
+							{canManageThread && (
+								<DropdownMenuItem onClick={handleToggleClose} disabled={loading}>
+									{closed ? (
+										<LockOpen className="size-3.5" aria-hidden="true" />
+									) : (
+										<Lock className="size-3.5" aria-hidden="true" />
+									)}
+									<span>{closed ? "解锁主题" : "关闭主题"}</span>
+									{closed && <StatusPill>已关闭</StatusPill>}
+								</DropdownMenuItem>
+							)}
+							{canMoveThread && (
+								<DropdownMenuItem onClick={() => setMoveDialogOpen(true)} disabled={loading}>
+									<ArrowRight className="size-3.5" aria-hidden="true" />
+									<span>移动到版块…</span>
+								</DropdownMenuItem>
+							)}
+						</>
+					)}
+
+					{canDeleteThread && (
+						<>
+							{hasUpperSection && <DropdownMenuSeparator />}
+							<DropdownMenuItem
+								onClick={handleDeleteClick}
+								disabled={loading}
+								className="text-basalt-destructive focus:text-basalt-destructive"
+							>
+								<Trash2 className="size-3.5" aria-hidden="true" />
+								<span>删除主题</span>
+							</DropdownMenuItem>
+						</>
+					)}
+				</DropdownMenuContent>
+			</DropdownMenu>
+
 			<StickyDialog
 				open={stickyDialogOpen}
 				onOpenChange={setStickyDialogOpen}
