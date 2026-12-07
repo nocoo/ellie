@@ -3,6 +3,12 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("next/image", () => ({
+	default: ({ src, alt, className }: { src: string; alt: string; className?: string }) => (
+		<img src={src} alt={alt} className={className} />
+	),
+}));
+
 vi.mock("next/link", () => ({
 	default: ({
 		href,
@@ -56,8 +62,8 @@ function makeNode(overrides: Partial<ForumTreeNode> & { id: number }): ForumTree
 	};
 }
 
-describe("ForumPanel & ForumCard (#0 alignment, #2 status dot + hit target, #4 plain-text desc)", () => {
-	it("wide layout renders column header, separate thread/post cells, plain-text description, status dot, and inline moderator overflow", () => {
+describe("ForumPanel & ForumCard (alignment, heritage icon, 11px meta, stretched hit target, plain-text desc)", () => {
+	it("wide layout omits table header, restores heritage forum icon, uses 11px meta, separate thread/post cols, and plain-text desc", () => {
 		const forums = [
 			makeNode({
 				id: 111,
@@ -84,35 +90,36 @@ describe("ForumPanel & ForumCard (#0 alignment, #2 status dot + hit target, #4 p
 
 		const html = renderToStaticMarkup(<ForumPanel forums={forums} layout="wide" />);
 
-		// #0: column header & separate right-aligned thread / post cells
-		expect(html).toContain('data-testid="forum-wide-header"');
-		expect(html).toContain("版块与简介");
+		// No table header row
+		expect(html).not.toContain('data-testid="forum-wide-header"');
+		expect(html).not.toContain("版块与简介");
+		// Separate right-aligned thread / post cells
 		expect(html).toContain('data-testid="forum-stats-desktop"');
 		expect(html).toContain("94,669");
 		expect(html).toContain('data-testid="forum-stats-posts"');
 		expect(html).toContain("251,340");
-		// #0: inline moderator cap (2 shown + +1 overflow)
+		// 11px explicit Tailwind v4 sizing on moderators & sub-forums (never broken text-2xs)
 		expect(html).toContain('data-testid="forum-meta-版主"');
+		expect(html).toContain("text-[11px]");
+		expect(html).not.toContain("text-2xs");
 		expect(html).toContain("Dons");
 		expect(html).toContain("猫七之翼");
 		expect(html).toContain("+1");
 		expect(html).not.toContain("第三版主</span>");
-		// #0: empty description shows quiet placeholder to lock 2-row rhythm
+		// Empty description shows quiet placeholder to lock 2-row rhythm
 		expect(html).toContain("暂无版块简介");
-		// #2: status dot replaces repeated /icons/forum.svg + stretched card link
-		expect(html).toContain('data-testid="forum-status-dot"');
-		expect(html).not.toContain("/icons/forum.svg");
-		expect(html).not.toContain("/icons/forum_new.svg");
+		// Heritage forum icon restored + stretched whole-card hit target
+		expect(html).toContain("/icons/forum.svg");
 		expect(html).toContain("after:inset-0");
-		// #4: raw <u> and embedded <a> stripped from card description
+		// Raw <u> and embedded <a> stripped from card description
 		expect(html).toContain("工作实习请在此发布，本版禁止兼职信息 必读");
 		expect(html).not.toContain("<u>");
 		expect(html).not.toContain("thread-1-1-1.html");
-		// Sub-forum chip preserved with z-10
+		// Sub-forum chip preserved
 		expect(html).toContain("LaTeX与学位论文");
 	});
 
-	it("grid layout renders quiet tail spacer on odd counts instead of sm:col-span-2 and locks 2-row cells", () => {
+	it("grid layout renders clean card-colored tail spacer on odd counts (no gray text) and restores heritage icon", () => {
 		const oddForums = [
 			makeNode({
 				id: 161,
@@ -126,11 +133,11 @@ describe("ForumPanel & ForumCard (#0 alignment, #2 status dot + hit target, #4 p
 		const html = renderToStaticMarkup(<ForumPanel forums={oddForums} layout="grid" />);
 
 		expect(html).toContain('data-testid="forum-grid-spacer"');
-		expect(html).toContain("共 3 个版块");
+		expect(html).not.toContain("共 3 个版块");
 		expect(html).not.toContain("sm:col-span-2");
+		expect(html).toContain("/icons/forum.svg");
 		expect(html).toContain('data-testid="forum-meta-版主"');
 		expect(html).toContain("暂无最新主题");
-		expect(html).toContain('data-testid="forum-status-dot"');
 
 		// Even count should not render tail spacer
 		const evenHtml = renderToStaticMarkup(

@@ -2,6 +2,7 @@
 
 import type { ForumTreeNode } from "@ellie/types";
 import { MessageSquare, MessagesSquare, Shield } from "@nocoo/basalt/icons";
+import Image from "next/image";
 import Link from "next/link";
 import {
 	formatCount,
@@ -18,25 +19,18 @@ interface ForumCardProps {
 	layout?: "wide" | "grid";
 }
 
-/** Shared column template for wide forum table header and rows so columns stay locked. */
-export const FORUM_WIDE_GRID_COLS =
-	"sm:grid-cols-[16px_minmax(0,1fr)_72px_84px] lg:grid-cols-[16px_minmax(0,1fr)_72px_84px_240px]";
-
-function ForumStatusDot({ lastPostAt }: { lastPostAt: number }) {
+function ForumIcon({ lastPostAt }: { lastPostAt: number }) {
 	const hasActivity = hasRecentForumActivity(lastPostAt);
 	const label = hasActivity ? "最近 24 小时有新主题" : "最近 24 小时无新主题";
 	return (
-		<span
-			role="img"
-			aria-label={label}
+		<Image
+			src={hasActivity ? "/icons/forum_new.svg" : "/icons/forum.svg"}
+			alt={label}
 			title={label}
-			data-testid="forum-status-dot"
-			data-active={hasActivity ? "true" : "false"}
-			className={
-				hasActivity
-					? "block size-2.5 shrink-0 rounded-full bg-basalt-primary ring-4 ring-basalt-primary/15"
-					: "block size-2.5 shrink-0 rounded-full bg-basalt-muted-foreground/30"
-			}
+			width={32}
+			height={36}
+			unoptimized
+			className="h-9 w-8 shrink-0"
 		/>
 	);
 }
@@ -75,7 +69,7 @@ function TodayThreadBadge({
 	);
 }
 
-/** Compact inline moderator chip on Row 1 — preserves UserPopover without adding extra rows. */
+/** Compact inline moderator chip on Row 1 — 11px floor, preserves UserPopover without extra rows. */
 function InlineModeratorChip({
 	mods,
 	maxVisible,
@@ -90,11 +84,11 @@ function InlineModeratorChip({
 	const allNames = mods.map((m) => m.name).join("、");
 	return (
 		<span
-			className={`relative z-10 inline-flex h-5 max-w-[180px] shrink-0 items-center gap-1 overflow-hidden rounded-full border border-basalt-border/70 bg-basalt-muted/70 px-1.5 text-2xs text-basalt-muted-foreground${className ? ` ${className}` : ""}`}
+			className={`relative z-10 inline-flex h-[18px] max-w-[168px] shrink-0 items-center gap-1 overflow-hidden rounded-full border border-basalt-border/60 bg-basalt-muted/60 px-1.5 text-[11px] leading-4 text-basalt-muted-foreground${className ? ` ${className}` : ""}`}
 			title={`版主：${allNames}`}
 			data-testid="forum-meta-版主"
 		>
-			<Shield className="size-3 shrink-0 opacity-80" aria-hidden="true" />
+			<Shield className="size-2.5 shrink-0 opacity-75" aria-hidden="true" />
 			<span className="sr-only">版主 </span>
 			{visible.map((mod, idx) => (
 				<span key={mod.id} className="inline-flex min-w-0 items-center gap-1">
@@ -111,7 +105,7 @@ function InlineModeratorChip({
 	);
 }
 
-/** Inline compact sub-forum pills rendered alongside Row 2 description. */
+/** Inline compact sub-forum pills rendered alongside Row 2 description (11px). */
 function CompactSubForumChips({ forums }: { forums: { id: number; name: string }[] }) {
 	if (forums.length === 0) return null;
 	return (
@@ -125,7 +119,7 @@ function CompactSubForumChips({ forums }: { forums: { id: number; name: string }
 					key={sub.id}
 					href={`/forums/${sub.id}`}
 					prefetch={false}
-					className="rounded bg-basalt-primary/10 px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-basalt-primary transition-colors hover:bg-basalt-primary/15"
+					className="rounded bg-basalt-primary/10 px-1.5 py-px text-[11px] font-medium leading-4 whitespace-nowrap text-basalt-primary transition-colors hover:bg-basalt-primary/15"
 				>
 					{sub.name}
 				</Link>
@@ -141,7 +135,7 @@ function LastPostPreview({ forum }: { forum: ForumTreeNode }) {
 		);
 	}
 	return (
-		<div className="flex min-w-0 flex-col gap-0.5 text-sm leading-5 text-basalt-muted-foreground">
+		<div className="flex min-w-0 flex-col gap-0.5 text-xs leading-5 text-basalt-muted-foreground">
 			<Link
 				href={`/threads/${forum.lastThreadId}`}
 				prefetch={false}
@@ -241,7 +235,7 @@ function MobileLastPostLine({ forum }: { forum: ForumTreeNode }) {
 
 // ---------------------------------------------------------------------------
 // Wide layout — locked 2-row rhythm, separate right-aligned thread/post cols,
-// stretched whole-card hit area, plain-text description
+// heritage ForumIcon, stretched whole-card hit area, plain-text description
 // ---------------------------------------------------------------------------
 
 function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
@@ -253,11 +247,9 @@ function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 			className="relative transition-colors hover:bg-basalt-accent/60 focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
 			data-testid="forum-card"
 		>
-			<div
-				className={`hidden min-h-[62px] items-center gap-x-4 px-4 py-2.5 sm:grid ${FORUM_WIDE_GRID_COLS}`}
-			>
+			<div className="hidden min-h-[64px] items-center gap-x-4 px-4 py-3 sm:grid sm:grid-cols-[36px_minmax(0,1fr)_80px_92px] lg:grid-cols-[36px_minmax(0,1fr)_80px_92px_240px]">
 				<div className="flex justify-center">
-					<ForumStatusDot lastPostAt={forum.lastPostAt} />
+					<ForumIcon lastPostAt={forum.lastPostAt} />
 				</div>
 
 				<div className="flex min-w-0 flex-col gap-0.5">
@@ -288,19 +280,24 @@ function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 				</div>
 
 				<div
-					className="text-right text-xs font-medium leading-5 text-basalt-foreground tabular-nums"
+					className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-xs font-medium leading-5 text-basalt-foreground tabular-nums"
 					title="主题"
 					data-testid="forum-stats-desktop"
 				>
+					<MessagesSquare
+						className="size-3 shrink-0 text-basalt-muted-foreground opacity-75"
+						aria-hidden="true"
+					/>
 					<span className="sr-only">主题 </span>
 					{formatCount(forum.threads)}
 				</div>
 
 				<div
-					className="text-right text-xs leading-5 text-basalt-muted-foreground tabular-nums"
+					className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-xs leading-5 text-basalt-muted-foreground tabular-nums"
 					title="帖子"
 					data-testid="forum-stats-posts"
 				>
+					<MessageSquare className="size-3 shrink-0 opacity-75" aria-hidden="true" />
 					<span className="sr-only">帖子 </span>
 					{formatCount(forum.posts)}
 				</div>
@@ -310,8 +307,10 @@ function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 				</div>
 			</div>
 
-			<div className="flex items-center gap-2.5 px-4 py-3 sm:hidden">
-				<ForumStatusDot lastPostAt={forum.lastPostAt} />
+			<div className="flex items-start gap-2.5 px-4 py-3 sm:hidden">
+				<div className="mt-0.5 shrink-0">
+					<ForumIcon lastPostAt={forum.lastPostAt} />
+				</div>
 				<div className="min-w-0 flex-1">
 					<div className="flex flex-nowrap items-baseline gap-2 leading-5">
 						<Link
@@ -343,7 +342,9 @@ function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 			className="relative flex h-full min-h-[66px] items-center gap-2.5 px-4 py-2.5 transition-colors hover:bg-basalt-accent/60 focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
 			data-testid="forum-card"
 		>
-			<ForumStatusDot lastPostAt={forum.lastPostAt} />
+			<div className="shrink-0">
+				<ForumIcon lastPostAt={forum.lastPostAt} />
+			</div>
 
 			<div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
 				<div
@@ -363,7 +364,7 @@ function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 						<InlineModeratorChip
 							mods={forum.moderatorList ?? []}
 							maxVisible={1}
-							className="hidden max-w-[100px] sm:inline-flex"
+							className="hidden max-w-[96px] sm:inline-flex"
 						/>
 					</div>
 
@@ -376,7 +377,10 @@ function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 							title="主题"
 							data-testid="forum-stats-inline"
 						>
-							<MessagesSquare className="size-3 shrink-0 opacity-75" aria-hidden="true" />
+							<MessagesSquare
+								className="size-3 shrink-0 text-basalt-muted-foreground opacity-75"
+								aria-hidden="true"
+							/>
 							<span className="sr-only">主题 </span>
 							{formatCount(forum.threads)}
 						</span>
