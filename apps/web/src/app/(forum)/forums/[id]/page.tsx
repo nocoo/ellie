@@ -12,7 +12,6 @@ import { ForumPanel } from "@/components/forum/forum-panel";
 import { ForumRecommendedCard } from "@/components/forum/forum-recommended-card";
 import { PagePagination } from "@/components/forum/page-pagination";
 import { ThreadItem } from "@/components/forum/thread-item";
-import { ThreadListHeader } from "@/components/forum/thread-list-header";
 import { ThreadTypeFilter } from "@/components/forum/thread-type-filter";
 import { getCachedPostsPerPage } from "@/lib/forum-cache";
 import {
@@ -180,8 +179,6 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 
 					<LayerCard padding="none" className="py-0">
 						<div className="p-0">
-							<ThreadListHeader />
-
 							{data.items.length === 0 ? (
 								<div className="py-8 text-center text-sm text-basalt-muted-foreground">
 									暂无主题

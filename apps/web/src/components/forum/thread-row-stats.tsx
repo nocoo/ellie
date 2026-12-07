@@ -1,5 +1,5 @@
-// components/forum/thread-row-stats.tsx — Shared stats display for thread rows
-// Used by thread-item.tsx and digest-card.tsx
+// components/forum/thread-row-stats.tsx — Shared inline stats for thread rows
+// Matches HomeShowcaseItem stats rhythm (replies / views / optional recommends).
 
 import { Eye, Heart, MessageSquare } from "@nocoo/basalt/icons";
 import { formatCompactNumber } from "@/viewmodels/shared/formatting";
@@ -8,42 +8,13 @@ interface ThreadRowStatsProps {
 	replies: number;
 	views: number;
 	recommends: number;
-	variant: "desktop" | "mobile";
 }
 
-/**
- * Thread row stats — replies/views count with optional recommends.
- *
- * - "desktop": full column cell (80px fixed-width block with stacked lines)
- * - "mobile": inline content meant to sit inside `<span className="ml-auto tabular-nums">`
- */
-export function ThreadRowStats({ replies, views, recommends, variant }: ThreadRowStatsProps) {
-	if (variant === "desktop") {
-		return (
-			<div
-				className="flex flex-col items-center justify-center w-[80px] shrink-0 py-2 text-center tabular-nums"
-				data-testid="thread-row-stats-desktop"
-			>
-				<span className="text-xs text-basalt-foreground font-medium">
-					{formatCompactNumber(replies)} / {formatCompactNumber(views)}
-				</span>
-				{recommends > 0 ? (
-					<span className="inline-flex items-center gap-0.5 text-xs text-basalt-destructive">
-						<Heart className="h-3 w-3 fill-current" aria-hidden="true" />
-						<span className="sr-only">推荐 </span>
-						{formatCompactNumber(recommends)}
-					</span>
-				) : (
-					<span className="text-xs text-basalt-muted-foreground">回/览</span>
-				)}
-			</div>
-		);
-	}
-
+export function ThreadRowStats({ replies, views, recommends }: ThreadRowStatsProps) {
 	return (
 		<span
-			data-testid="thread-row-stats-mobile"
-			className="inline-flex items-center gap-2 whitespace-nowrap"
+			data-testid="thread-row-stats"
+			className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap text-xs text-basalt-muted-foreground tabular-nums"
 		>
 			<span className="inline-flex items-center gap-1" title={`${replies} 条回复`}>
 				<MessageSquare className="size-3" aria-hidden="true" />
@@ -56,8 +27,11 @@ export function ThreadRowStats({ replies, views, recommends, variant }: ThreadRo
 				{formatCompactNumber(views)}
 			</span>
 			{recommends > 0 && (
-				<span className="inline-flex items-center gap-0.5 ml-1.5 text-basalt-destructive">
-					<Heart className="h-3 w-3 fill-current" aria-hidden="true" />
+				<span
+					className="inline-flex items-center gap-1 text-basalt-destructive"
+					title={`${recommends} 次推荐`}
+				>
+					<Heart className="size-3 fill-current" aria-hidden="true" />
 					<span className="sr-only">推荐 </span>
 					{formatCompactNumber(recommends)}
 				</span>

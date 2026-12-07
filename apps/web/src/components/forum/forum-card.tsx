@@ -10,9 +10,8 @@ import {
 	hasRecentForumActivity,
 	sliceInlineModerators,
 } from "@/viewmodels/forum/forum-list";
-import { formatDateTime, formatDateTimeMobile } from "@/viewmodels/shared/formatting";
-import { ForumAvatar } from "./user-avatar";
 import { UserPopover } from "./user-popover";
+import { UserTimeMeta } from "./user-time-meta";
 
 interface ForumCardProps {
 	forum: ForumTreeNode;
@@ -32,31 +31,6 @@ function ForumIcon({ lastPostAt }: { lastPostAt: number }) {
 			unoptimized
 			className="h-9 w-8 shrink-0"
 		/>
-	);
-}
-
-/** Last poster avatar wrapped in a user link. Returns null when userId <= 0. */
-function LastPosterAvatarLink({
-	userId,
-	userName,
-	avatarPath,
-}: {
-	userId: number;
-	userName: string;
-	avatarPath: string;
-}) {
-	if (userId <= 0) return null;
-	return (
-		<Link href={`/users/${userId}`} prefetch={false} className="relative z-10 shrink-0">
-			<ForumAvatar
-				userId={userId}
-				userName={userName}
-				avatarPath={avatarPath}
-				size="sm"
-				shadow
-				className="h-4 w-4 shrink-0"
-			/>
-		</Link>
 	);
 }
 
@@ -142,39 +116,26 @@ function LastPostPreview({ forum }: { forum: ForumTreeNode }) {
 		);
 	}
 	return (
-		<div className="flex min-w-0 flex-col gap-0.5 text-xs leading-5 text-basalt-muted-foreground">
+		<div className="flex min-w-0 flex-col gap-1 text-xs leading-4 text-basalt-muted-foreground">
 			<Link
 				href={`/threads/${forum.lastThreadId}`}
 				prefetch={false}
-				className="relative z-10 truncate text-forum-link hover:underline"
+				className="relative z-10 truncate leading-5 text-forum-link hover:underline"
 			>
 				{forum.lastThreadSubject || "最新主题"}
 			</Link>
-			<span
-				className="flex min-w-0 items-center gap-1 text-xs leading-5"
-				data-testid="last-post-meta"
-			>
-				<span className="shrink-0 whitespace-nowrap tabular-nums" data-testid="last-post-date">
-					{formatDateTime(forum.lastPostAt)}
-				</span>
-				<LastPosterAvatarLink
-					userId={forum.lastPosterId}
-					userName={forum.lastPoster}
-					avatarPath={forum.lastPosterAvatarPath}
-				/>
-				{forum.lastPosterId > 0 ? (
-					<Link
-						href={`/users/${forum.lastPosterId}`}
-						prefetch={false}
-						className="relative z-10 min-w-0 truncate text-forum-link hover:underline"
-						data-testid="last-poster-link"
-					>
-						{forum.lastPoster}
-					</Link>
-				) : (
-					<span className="min-w-0 truncate text-forum-link">{forum.lastPoster}</span>
-				)}
-			</span>
+			<UserTimeMeta
+				userId={forum.lastPosterId}
+				userName={forum.lastPoster}
+				avatarPath={forum.lastPosterAvatarPath}
+				timestamp={forum.lastPostAt}
+				interaction="link"
+				elevated
+				nameMaxWidthClass="max-w-[140px]"
+				testId="last-post-meta"
+				nameTestId="last-poster-link"
+				dateTestId="last-post-date"
+			/>
 		</div>
 	);
 }
@@ -190,53 +151,31 @@ function MobileLastPostLine({ forum }: { forum: ForumTreeNode }) {
 			</div>
 		);
 	}
-	const hasAvatar = forum.lastPosterId > 0;
 	return (
 		<div
-			className="mt-1 flex min-w-0 items-center gap-1.5 text-xs leading-5 text-basalt-muted-foreground"
+			className="mt-1 flex min-w-0 items-center gap-1.5 text-xs leading-4 text-basalt-muted-foreground"
 			data-testid="mobile-last-post-row"
 		>
 			<Link
 				href={`/threads/${forum.lastThreadId}`}
 				prefetch={false}
-				className="relative z-10 min-w-0 flex-1 truncate text-forum-link hover:underline"
+				className="relative z-10 min-w-0 flex-1 truncate leading-5 text-forum-link hover:underline"
 				data-testid="mobile-last-thread-link"
 			>
 				{forum.lastThreadSubject || "最新主题"}
 			</Link>
-			<span className="flex max-w-[42%] min-w-0 shrink-0 items-center gap-1">
-				{hasAvatar && (
-					<span className="relative z-10 shrink-0">
-						<ForumAvatar
-							userId={forum.lastPosterId}
-							userName={forum.lastPoster}
-							avatarPath={forum.lastPosterAvatarPath}
-							size="sm"
-							className="h-4 w-4 shrink-0"
-						/>
-					</span>
-				)}
-				{hasAvatar ? (
-					<Link
-						href={`/users/${forum.lastPosterId}`}
-						prefetch={false}
-						className="relative z-10 min-w-0 truncate text-forum-link hover:underline"
-						data-testid="mobile-last-poster-link"
-					>
-						{forum.lastPoster}
-					</Link>
-				) : (
-					<span className="min-w-0 truncate text-forum-link" data-testid="mobile-last-poster-link">
-						{forum.lastPoster}
-					</span>
-				)}
-				<span
-					className="shrink-0 whitespace-nowrap tabular-nums"
-					data-testid="mobile-last-post-date"
-				>
-					{formatDateTimeMobile(forum.lastPostAt)}
-				</span>
-			</span>
+			<UserTimeMeta
+				userId={forum.lastPosterId}
+				userName={forum.lastPoster}
+				avatarPath={forum.lastPosterAvatarPath}
+				timestamp={forum.lastPostAt}
+				interaction="link"
+				elevated
+				nameMaxWidthClass="max-w-20"
+				className="shrink-0"
+				nameTestId="mobile-last-poster-link"
+				dateTestId="mobile-last-post-date"
+			/>
 		</div>
 	);
 }
@@ -255,7 +194,7 @@ function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 			className="relative transition-colors hover:bg-basalt-accent/60 focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
 			data-testid="forum-card"
 		>
-			<div className="hidden min-h-[64px] items-center gap-x-4 px-4 py-3 sm:grid sm:grid-cols-[36px_minmax(0,1fr)_80px_92px] lg:grid-cols-[36px_minmax(0,1fr)_80px_92px_240px]">
+			<div className="hidden min-h-[64px] items-center gap-x-4 px-4 py-3 sm:grid sm:grid-cols-[36px_minmax(0,1fr)_80px_92px] lg:grid-cols-[36px_minmax(0,1fr)_80px_92px_260px]">
 				<div className="flex justify-center">
 					<ForumIcon lastPostAt={forum.lastPostAt} />
 				</div>
@@ -404,7 +343,7 @@ function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 				</div>
 
 				<div
-					className="hidden min-w-0 items-center gap-1.5 text-xs leading-5 text-basalt-muted-foreground sm:flex"
+					className="hidden min-w-0 items-center gap-2 text-xs leading-4 text-basalt-muted-foreground sm:flex"
 					data-testid="grid-last-post-row"
 				>
 					{forum.lastPostAt > 0 ? (
@@ -412,28 +351,23 @@ function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 							<Link
 								href={`/threads/${forum.lastThreadId}`}
 								prefetch={false}
-								className="relative z-10 min-w-0 flex-1 truncate text-forum-link hover:underline"
+								className="relative z-10 min-w-0 flex-1 truncate leading-5 text-forum-link hover:underline"
 								data-testid="grid-last-thread-link"
 							>
 								{forum.lastThreadSubject || "最新主题"}
 							</Link>
-							<LastPosterAvatarLink
+							<UserTimeMeta
 								userId={forum.lastPosterId}
 								userName={forum.lastPoster}
 								avatarPath={forum.lastPosterAvatarPath}
+								timestamp={forum.lastPostAt}
+								interaction="link"
+								elevated
+								nameMaxWidthClass="max-w-24"
+								className="shrink-0"
+								nameTestId="last-poster-link-grid"
+								dateTestId="last-post-date-grid"
 							/>
-							{forum.lastPosterId > 0 ? (
-								<Link
-									href={`/users/${forum.lastPosterId}`}
-									prefetch={false}
-									className="relative z-10 max-w-[35%] min-w-0 shrink-0 truncate text-basalt-muted-foreground hover:text-basalt-primary hover:underline"
-									data-testid="last-poster-link-grid"
-								>
-									{forum.lastPoster}
-								</Link>
-							) : (
-								<span className="max-w-[35%] min-w-0 shrink-0 truncate">{forum.lastPoster}</span>
-							)}
 						</>
 					) : (
 						<span className="min-w-0 truncate text-basalt-muted-foreground/60">暂无最新主题</span>

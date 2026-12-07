@@ -26,7 +26,8 @@ import {
 	getThreadIconSrc,
 	highlightStyle,
 } from "@/viewmodels/forum/thread-list";
-import { formatCompactNumber, formatRelativeTime } from "@/viewmodels/shared/formatting";
+import { formatCompactNumber } from "@/viewmodels/shared/formatting";
+import { RelativeTime } from "./relative-time";
 
 /**
  * Shared desktop grid template for the profile-list row + header. Centralizing
@@ -147,7 +148,7 @@ export function UserProfileListRow({
 					className="tabular-nums text-xs text-basalt-muted-foreground text-right"
 					data-testid="row-col-time"
 				>
-					{formatRelativeTime(time)}
+					<RelativeTime timestamp={time} />
 				</div>
 			</div>
 
@@ -171,9 +172,7 @@ export function UserProfileListRow({
 							{digestSrc && <DigestIcon level={thread.digest} />}
 						</div>
 					</div>
-					<span className="shrink-0 text-xs text-basalt-muted-foreground tabular-nums">
-						{formatRelativeTime(time)}
-					</span>
+					<RelativeTime timestamp={time} className="text-xs text-basalt-muted-foreground" />
 				</div>
 				{/* Row 2: forum chip · stats */}
 				<div className="mt-2 ml-6 flex flex-wrap items-center gap-1.5 text-xs text-basalt-muted-foreground">

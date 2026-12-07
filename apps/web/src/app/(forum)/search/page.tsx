@@ -9,7 +9,6 @@ import Link from "next/link";
 import { KeysetPagination } from "@/components/forum/keyset-pagination";
 import { SearchHero } from "@/components/forum/search-hero";
 import { ThreadItem } from "@/components/forum/thread-item";
-import { ThreadListHeader } from "@/components/forum/thread-list-header";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { getCachedPostsPerPage } from "@/lib/forum-cache";
 import { loadSearchResults, type SearchData } from "@/viewmodels/forum/search.server";
@@ -142,7 +141,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 										</strong>{" "}
 										条相关主题
 									</div>
-									<ThreadListHeader />
 									{items.map((item) => (
 										<ThreadItem key={item.thread.id} item={item} postsPerPage={postsPerPage} />
 									))}

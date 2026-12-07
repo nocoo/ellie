@@ -5,9 +5,8 @@ import { Eye, MessageSquare, MessagesSquare } from "@nocoo/basalt/icons";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { HomeShowcaseItemViewModel } from "@/viewmodels/forum/home-showcase";
-import { formatRelativeTime } from "@/viewmodels/shared/formatting";
 import { DigestIcon } from "./digest-icon";
-import { ForumAvatar } from "./user-avatar";
+import { UserTimeMeta } from "./user-time-meta";
 
 const HOME_SHOWCASE_LIMIT = 5;
 
@@ -52,25 +51,15 @@ export function HomeShowcaseItem({ item }: { item: HomeShowcaseItemViewModel }) 
 				>
 					{item.forumName}
 				</Link>
-				{item.userId > 0 ? (
-					<Link
-						href={`/users/${item.userId}`}
-						prefetch={false}
-						className="flex min-w-0 max-w-[40%] items-center gap-1 transition-colors hover:text-basalt-primary"
-					>
-						<ForumAvatar
-							userId={item.userId}
-							userName={item.userName}
-							avatarPath={item.avatarPath}
-							size="sm"
-							className="h-4 w-4 shrink-0"
-						/>
-						<span className="truncate">{item.userName}</span>
-					</Link>
-				) : (
-					<span className="shrink-0">{item.userName}</span>
-				)}
-				<span className="shrink-0">{formatRelativeTime(item.at)}</span>
+				<UserTimeMeta
+					userId={item.userId}
+					userName={item.userName}
+					avatarPath={item.avatarPath}
+					timestamp={item.at}
+					interaction="link"
+					nameMaxWidthClass="max-w-28 sm:max-w-36"
+					className="shrink-0"
+				/>
 			</div>
 		</div>
 	);

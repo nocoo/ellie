@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	formatCompactNumber,
 	formatDate,
 	formatDateTime,
-	formatDateTimeMobile,
+	formatExactDateTime,
 	formatLocaleDate,
 	formatNumber,
 	formatRelativeTime,
@@ -71,60 +71,22 @@ describe("formatDateTime", () => {
 	});
 });
 
-describe("formatDateTimeMobile", () => {
-	// Pin "now" to 2026-06-15 12:30 local time so all branch tests are
-	// deterministic regardless of the actual CI calendar (reviewer freeze
-	// msg=683d8fff: previous tests assumed CI never runs on Jan 1).
-	const FIXED_NOW = new Date(2026, 5, 15, 12, 30, 0); // local-time June 15
-
-	beforeEach(() => {
-		vi.useFakeTimers();
-		vi.setSystemTime(FIXED_NOW);
+describe("formatExactDateTime", () => {
+	it("returns empty string for zero, negative, or non-finite timestamps", () => {
+		expect(formatExactDateTime(0)).toBe("");
+		expect(formatExactDateTime(-1)).toBe("");
+		expect(formatExactDateTime(Number.NaN)).toBe("");
+		expect(formatExactDateTime(Number.POSITIVE_INFINITY)).toBe("");
 	});
 
-	afterEach(() => {
-		vi.useRealTimers();
-	});
+	it("formats deterministic Asia/Shanghai YYYY-MM-DD HH:mm including midnight", () => {
+		// 2023-10-05 14:23:00+08:00 === 2023-10-05T06:23:00Z
+		const ts = Date.parse("2023-10-05T06:23:00Z") / 1000;
+		expect(formatExactDateTime(ts)).toBe("2023-10-05 14:23");
 
-	it("returns empty string for 0", () => {
-		expect(formatDateTimeMobile(0)).toBe("");
-	});
-
-	it("treats negative timestamps as zero (defence against 1969 fallback)", () => {
-		// Unix epoch math turns negative seconds into pre-1970 dates. The
-		// homepage feed never produces negative `lastPostAt`, but the formatter
-		// has no business pretending those dates are real — return empty so
-		// callers (e.g. MobileLastPostLine) trip their `<= 0` branch instead.
-		expect(formatDateTimeMobile(-1)).toBe("");
-		expect(formatDateTimeMobile(-1_000_000)).toBe("");
-	});
-
-	it("returns HH:mm for same-day timestamps", () => {
-		// 2026-06-15 09:05 local — same day as the fixed `now`.
-		const sameDay = new Date(2026, 5, 15, 9, 5, 0).getTime() / 1000;
-		expect(formatDateTimeMobile(sameDay)).toBe("09:05");
-	});
-
-	it("returns MM-DD for same-year, different-day timestamps", () => {
-		// 2026-01-07 noon — same year as `now`, different day.
-		const sameYear = new Date(2026, 0, 7, 12, 0, 0).getTime() / 1000;
-		expect(formatDateTimeMobile(sameYear)).toBe("01-07");
-	});
-
-	it("returns YYYY-MM-DD for previous-year timestamps", () => {
-		// 2025-12-31 — last year relative to `now`.
-		const prevYear = new Date(2025, 11, 31, 23, 59, 0).getTime() / 1000;
-		expect(formatDateTimeMobile(prevYear)).toBe("2025-12-31");
-	});
-
-	it("stays at most 10 characters wide (defence vs title crowding)", () => {
-		// Cap is the longest branch (YYYY-MM-DD = 10 chars).
-		const prevYear = new Date(2025, 11, 31).getTime() / 1000;
-		const sameYear = new Date(2026, 0, 7).getTime() / 1000;
-		const sameDay = new Date(2026, 5, 15, 9, 5, 0).getTime() / 1000;
-		expect(formatDateTimeMobile(prevYear).length).toBeLessThanOrEqual(10);
-		expect(formatDateTimeMobile(sameYear).length).toBeLessThanOrEqual(10);
-		expect(formatDateTimeMobile(sameDay).length).toBeLessThanOrEqual(10);
+		// 2026-01-01 00:05:00+08:00 === 2025-12-31T16:05:00Z
+		const midnight = Date.parse("2025-12-31T16:05:00Z") / 1000;
+		expect(formatExactDateTime(midnight)).toBe("2026-01-01 00:05");
 	});
 });
 
@@ -146,34 +108,56 @@ describe("formatLocaleDate", () => {
 });
 
 describe("formatRelativeTime", () => {
-	it("returns empty string for 0", () => {
-		expect(formatRelativeTime(0)).toBe("");
+	// Fixed Asia/Shanghai reference: 2026-12-07 10:00:00+08:00
+	const NOW = Date.parse("2026-12-07T02:00:00Z") / 1000;
+
+	it("returns empty string for zero, negative, or non-finite timestamps", () => {
+		expect(formatRelativeTime(0, NOW)).toBe("");
+		expect(formatRelativeTime(-10, NOW)).toBe("");
+		expect(formatRelativeTime(Number.NaN, NOW)).toBe("");
 	});
 
-	it("returns '刚刚' for < 60s ago", () => {
-		const now = Math.floor(Date.now() / 1000) - 30;
-		expect(formatRelativeTime(now)).toBe("刚刚");
+	it("returns '刚刚' for < 60s ago or slightly future timestamps", () => {
+		expect(formatRelativeTime(NOW - 30, NOW)).toBe("刚刚");
+		expect(formatRelativeTime(NOW + 15, NOW)).toBe("刚刚");
 	});
 
-	it("returns X 分钟前 for < 1h ago", () => {
-		const now = Math.floor(Date.now() / 1000) - 300; // 5 min
-		expect(formatRelativeTime(now)).toContain("分钟前");
+	it("returns X分钟前 for < 1h ago", () => {
+		expect(formatRelativeTime(NOW - 300, NOW)).toBe("5分钟前");
 	});
 
-	it("returns X 小时前 for < 24h ago", () => {
-		const now = Math.floor(Date.now() / 1000) - 7200; // 2 hours
-		expect(formatRelativeTime(now)).toContain("小时前");
+	it("returns X小时前 for < 24h ago", () => {
+		expect(formatRelativeTime(NOW - 7200, NOW)).toBe("2小时前");
 	});
 
-	it("returns X 天前 for < 30d ago", () => {
-		const now = Math.floor(Date.now() / 1000) - 86400 * 5; // 5 days
-		expect(formatRelativeTime(now)).toContain("天前");
+	it("returns X天前 when elapsed is under one calendar month", () => {
+		expect(formatRelativeTime(NOW - 86400 * 5, NOW)).toBe("5天前");
+		// 2026-11-10 to 2026-12-07: day 7 < day 10 → 0 full months → 27天前
+		const lastMonthLaterDay = Date.parse("2026-11-10T02:00:00Z") / 1000;
+		expect(formatRelativeTime(lastMonthLaterDay, NOW)).toBe("27天前");
 	});
 
-	it("returns locale date for > 30d ago", () => {
-		const old = Math.floor(Date.now() / 1000) - 86400 * 60;
-		const result = formatRelativeTime(old);
-		expect(result).not.toContain("前");
-		expect(result).not.toBe("");
+	it("returns X个月前 for 1 to 11 calendar months ago", () => {
+		const oneMonthAgo = Date.parse("2026-11-07T02:00:00Z") / 1000;
+		expect(formatRelativeTime(oneMonthAgo, NOW)).toBe("1个月前");
+
+		const fiveMonthsAgo = Date.parse("2026-07-01T02:00:00Z") / 1000;
+		expect(formatRelativeTime(fiveMonthsAgo, NOW)).toBe("5个月前");
+	});
+
+	it("returns X年前 for exact year boundaries and X年Y个月前 otherwise", () => {
+		const exactThreeYears = Date.parse("2023-12-05T02:00:00Z") / 1000;
+		expect(formatRelativeTime(exactThreeYears, NOW)).toBe("3年前");
+
+		const threeYearsTwoMonths = Date.parse("2023-10-01T02:00:00Z") / 1000;
+		expect(formatRelativeTime(threeYearsTwoMonths, NOW)).toBe("3年2个月前");
+
+		const threeYearsOneMonth = Date.parse("2023-10-20T02:00:00Z") / 1000;
+		expect(formatRelativeTime(threeYearsOneMonth, NOW)).toBe("3年1个月前");
+	});
+
+	it("defaults nowSec to current wall clock when omitted", () => {
+		const justNow = Math.floor(Date.now() / 1000) - 5;
+		expect(formatRelativeTime(justNow)).toBe("刚刚");
 	});
 });
