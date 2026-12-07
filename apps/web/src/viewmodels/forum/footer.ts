@@ -29,12 +29,6 @@ export interface FriendLink {
 	href: string;
 }
 
-/** A quick link in the global footer bar (e.g. 站点统计, 举报) */
-export interface FooterQuickLink {
-	label: string;
-	href: string;
-}
-
 /** Homepage-only footer section data */
 export interface HomeFooterViewModel {
 	onlineStats: OnlineStats;
@@ -44,7 +38,6 @@ export interface HomeFooterViewModel {
 /** Global footer section data (shared across all pages) */
 export interface GlobalFooterViewModel {
 	siteName: string;
-	quickLinks: FooterQuickLink[];
 	icpNumber: string;
 	poweredBy: string;
 	version: string;
@@ -55,7 +48,6 @@ export interface GlobalFooterViewModel {
 	logoAlt: string;
 	bgLight: string;
 	bgDark: string;
-	homeLabel: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -69,15 +61,6 @@ export const DEFAULT_ONLINE_STATS: OnlineStats = {
 };
 
 // No default friend links — must be configured via admin panel
-
-export const FOOTER_QUICK_LINKS: FooterQuickLink[] = [
-	{ label: "广告联系:hi@tongji.net", href: "mailto:hi@tongji.net" },
-	{ label: "站点统计", href: "#" },
-	{ label: "举报", href: "#" },
-	{ label: "小黑屋", href: "#" },
-	{ label: "手机版", href: "#" },
-	{ label: "Archiver", href: "#" },
-];
 
 // ---------------------------------------------------------------------------
 // Build view models
@@ -102,7 +85,6 @@ export function buildHomeFooterViewModel(
 export function buildGlobalFooterViewModel(settings: SettingsMap): GlobalFooterViewModel {
 	return {
 		siteName: getStr(settings, "general.site.name", "Ellie"),
-		quickLinks: FOOTER_QUICK_LINKS,
 		icpNumber: getStr(settings, "general.site.icp_number", ""),
 		poweredBy: getStr(settings, "general.site.powered_by", "Ellie"),
 		version: VERSION_DISPLAY,
@@ -113,6 +95,5 @@ export function buildGlobalFooterViewModel(settings: SettingsMap): GlobalFooterV
 		logoAlt: getStr(settings, "general.site.name", "Ellie"),
 		bgLight: getStr(settings, "general.site.footer_bg_light", SITE_ART.footer.light.src),
 		bgDark: getStr(settings, "general.site.footer_bg_dark", SITE_ART.footer.dark.src),
-		homeLabel: getStr(settings, "general.site.home_label", "同济网论坛"),
 	};
 }

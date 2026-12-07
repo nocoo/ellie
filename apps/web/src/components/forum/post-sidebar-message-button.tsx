@@ -25,9 +25,9 @@ export function PostSidebarMessageButton({ userId, username }: PostSidebarMessag
 					if (await writeGatePreflight(null, "message")) return;
 					setOpen(true);
 				}}
-				className="flex items-center gap-1 text-xs text-forum-link hover:underline"
+				className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-basalt-border/70 bg-basalt-card/80 px-2.5 py-1.5 text-xs font-medium text-basalt-muted-foreground transition-colors hover:border-basalt-primary/40 hover:text-basalt-primary"
 			>
-				<Mail className="h-3.5 w-3.5" />
+				<Mail className="size-3.5 shrink-0" aria-hidden="true" />
 				发站内信
 			</button>
 			<ComposeMessageDialog

@@ -4,7 +4,6 @@ import {
 	buildGlobalFooterViewModel,
 	buildHomeFooterViewModel,
 	DEFAULT_ONLINE_STATS,
-	FOOTER_QUICK_LINKS,
 	type OnlineStats,
 } from "@/viewmodels/forum/footer";
 
@@ -59,11 +58,10 @@ describe("buildHomeFooterViewModel", () => {
 describe("buildGlobalFooterViewModel", () => {
 	const emptySettings = {};
 
-	it("returns footer with quick links and copyright", () => {
+	it("returns footer with copyright and version metadata", () => {
 		const vm = buildGlobalFooterViewModel(emptySettings);
-		expect(vm.quickLinks).toBe(FOOTER_QUICK_LINKS);
-		expect(vm.quickLinks.length).toBeGreaterThan(0);
 		expect(vm.copyrightHolder).toBeTruthy();
+		expect(vm.version).toMatch(/^v\d+\.\d+\.\d+$/);
 	});
 
 	it("uses siteName from settings", () => {
@@ -124,17 +122,6 @@ describe("buildGlobalFooterViewModel", () => {
 		expect(vm.logoDark).toBe(FORUM_LOGOS.dark);
 		expect(vm.bgLight).toBe(SITE_ART.footer.light.src);
 		expect(vm.bgDark).toBe(SITE_ART.footer.dark.src);
-	});
-
-	it("reads homeLabel from settings", () => {
-		const settings = { "general.site.home_label": "My Site" };
-		const vm = buildGlobalFooterViewModel(settings);
-		expect(vm.homeLabel).toBe("My Site");
-	});
-
-	it("defaults homeLabel to 同济网论坛", () => {
-		const vm = buildGlobalFooterViewModel(emptySettings);
-		expect(vm.homeLabel).toBe("同济网论坛");
 	});
 });
 

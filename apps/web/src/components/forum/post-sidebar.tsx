@@ -1,12 +1,11 @@
-// components/forum/post-sidebar.tsx — Discuz classic left sidebar for desktop
-// Light blue background, bordered stats grid, group/level, credits, mod row.
+// components/forum/post-sidebar.tsx — Desktop author profile sidebar for thread posts
 
 import type { User } from "@ellie/types";
 import Link from "next/link";
 import { FALLBACK_URL, getAvatarUrl } from "@/lib/avatar";
 import { formatDate } from "@/viewmodels/forum/thread-detail";
 import { formatCheckinDays, formatCheckinLevel } from "@/viewmodels/forum/user-profile";
-import { formatNumber } from "@/viewmodels/shared/formatting";
+import { formatCompactNumber, formatNumber } from "@/viewmodels/shared/formatting";
 import { PostSidebarMessageButton } from "./post-sidebar-message-button";
 import { UserAvatar } from "./user-avatar";
 import { UserPopover } from "./user-popover";
@@ -26,6 +25,21 @@ interface PostSidebarProps {
 	isAnonymous?: boolean;
 }
 
+const SIDEBAR_SHELL_CLASS =
+	"w-[188px] shrink-0 bg-forum-sidebar-bg/70 border-r border-basalt-border px-4 py-4 flex flex-col items-center";
+
+function SidebarStatCell({ label, value }: { label: string; value: number }) {
+	const exact = formatNumber(value);
+	return (
+		<div className="px-1 space-y-0.5" title={`${label} ${exact}`}>
+			<div className="truncate text-xs font-semibold leading-4 text-basalt-foreground tabular-nums">
+				{formatCompactNumber(value)}
+			</div>
+			<div className="text-[11px] leading-4 text-basalt-muted-foreground">{label}</div>
+		</div>
+	);
+}
+
 export function PostSidebar({
 	author,
 	avatarPath,
@@ -33,19 +47,16 @@ export function PostSidebar({
 	viewerUserId = null,
 	isAnonymous = false,
 }: PostSidebarProps) {
-	// When the post is anonymous, the API masks `authorId=0` so `authorMap`
-	// returns null. Render the "匿名" identity card instead of the
-	// missing-user fallback so the anonymous social contract holds.
 	if (isAnonymous) {
 		return (
-			<div className="w-[168px] shrink-0 bg-forum-sidebar-bg/70 border-r border-basalt-border p-3 flex flex-col items-center gap-1.5">
+			<div className={SIDEBAR_SHELL_CLASS} data-testid="post-sidebar">
 				<span
-					className="text-xs font-bold text-basalt-muted-foreground"
+					className="text-sm font-semibold leading-5 text-basalt-muted-foreground"
 					data-testid="post-sidebar-author"
 				>
 					匿名
 				</span>
-				<div className="mt-1 overflow-hidden rounded-xl border border-basalt-border bg-basalt-card p-1">
+				<div className="mt-2.5 overflow-hidden rounded-xl border border-basalt-border/80 bg-basalt-card p-1 shadow-xs">
 					<img src={FALLBACK_URL} alt="匿名" className="block size-20 rounded-lg object-cover" />
 				</div>
 			</div>
@@ -54,9 +65,13 @@ export function PostSidebar({
 
 	const checkinLevel = author ? formatCheckinLevel(author.checkin) : null;
 	const checkinDays = author ? formatCheckinDays(author.checkin?.totalDays) : null;
+	const hasIdentity = Boolean(
+		author &&
+			(checkinLevel || checkinDays || author.campus || author.groupTitle || author.customTitle),
+	);
+
 	return (
-		<div className="w-[168px] shrink-0 bg-forum-sidebar-bg/70 border-r border-basalt-border p-3 flex flex-col items-center gap-1.5">
-			{/* Username — bold, link color */}
+		<div className={SIDEBAR_SHELL_CLASS} data-testid="post-sidebar">
 			{author ? (
 				<UserPopover
 					userId={author.id}
@@ -66,19 +81,21 @@ export function PostSidebar({
 					triggerClassName="min-w-0 max-w-full"
 				>
 					<span
-						className="block max-w-full truncate text-xs font-bold text-forum-link hover:underline cursor-pointer"
+						className="block max-w-full truncate text-sm font-semibold leading-5 text-forum-link hover:underline cursor-pointer"
 						data-testid="post-sidebar-author"
 					>
 						{author.username}
 					</span>
 				</UserPopover>
 			) : (
-				<span className="text-xs text-basalt-muted-foreground" data-testid="post-sidebar-author">
+				<span
+					className="text-sm font-medium leading-5 text-basalt-muted-foreground"
+					data-testid="post-sidebar-author"
+				>
 					未知用户
 				</span>
 			)}
 
-			{/* Avatar — photo-frame: white padding + shadow */}
 			{author ? (
 				<UserPopover
 					userId={author.id}
@@ -87,7 +104,7 @@ export function PostSidebar({
 					align="start"
 					triggerClassName="min-w-0 max-w-full"
 				>
-					<div className="mt-1 overflow-hidden rounded-xl border border-basalt-border bg-basalt-card p-1 cursor-pointer">
+					<div className="mt-2.5 overflow-hidden rounded-xl border border-basalt-border/80 bg-basalt-card p-1 shadow-xs cursor-pointer">
 						<UserAvatar
 							src={getAvatarUrl(avatarPath)}
 							alt={author.username}
@@ -96,7 +113,7 @@ export function PostSidebar({
 					</div>
 				</UserPopover>
 			) : (
-				<div className="mt-1 overflow-hidden rounded-xl border border-basalt-border bg-basalt-card p-1">
+				<div className="mt-2.5 overflow-hidden rounded-xl border border-basalt-border/80 bg-basalt-card p-1 shadow-xs">
 					<UserAvatar
 						src={getAvatarUrl(avatarPath)}
 						alt="默认头像"
@@ -105,116 +122,106 @@ export function PostSidebar({
 				</div>
 			)}
 
-			{/* Identity card — checkin level/days + campus + group title + custom title,
-			   centered as a single block to set it apart from the data list below. */}
-			{author &&
-				(checkinLevel ||
-					checkinDays ||
-					author.campus ||
-					author.groupTitle ||
-					author.customTitle) && (
-					<div className="mt-2 w-full text-center space-y-0.5">
-						{checkinLevel && (
-							<div className="text-xs font-medium text-forum-link truncate" title={checkinLevel}>
-								{checkinLevel}
-							</div>
-						)}
-						{checkinDays && (
-							<div
-								className="text-xs text-basalt-muted-foreground truncate"
-								title={checkinDays}
-								data-testid="post-sidebar-checkin-days"
-							>
-								{checkinDays}
-							</div>
-						)}
-						{author.campus && (
-							<div className="text-xs text-basalt-muted-foreground truncate" title={author.campus}>
-								{author.campus}
-							</div>
-						)}
-						{author.groupTitle && (
-							<div
-								className="text-xs font-medium truncate"
-								style={author.groupColor ? { color: author.groupColor } : undefined}
-								title={author.groupTitle}
-							>
-								{author.groupTitle}
-							</div>
-						)}
-						{author.customTitle && (
-							<div
-								className="text-xs italic text-basalt-muted-foreground truncate"
-								title={author.customTitle}
-							>
-								{author.customTitle}
-							</div>
-						)}
-					</div>
-				)}
-
-			{/* Stats grid — 3 columns with vertical dividers, no border */}
-			{author && (
-				<div className="mt-2 grid w-full grid-cols-3 text-center divide-x divide-basalt-border">
-					<div className="py-1 px-0.5">
-						<div className="text-sm font-medium text-forum-link">
-							{formatNumber(author.threads)}
-						</div>
-						<div className="text-xs leading-3 text-basalt-muted-foreground">主题</div>
-					</div>
-					<div className="py-1 px-0.5">
-						<div className="text-sm font-medium text-forum-link">{formatNumber(author.posts)}</div>
-						<div className="text-xs leading-3 text-basalt-muted-foreground">回复</div>
-					</div>
-					<div className="py-1 px-0.5">
-						<div className="text-sm font-medium text-forum-link">
-							{formatNumber(author.credits)}
-						</div>
-						<div className="text-xs leading-3 text-basalt-muted-foreground">积分</div>
-					</div>
-				</div>
-			)}
-
-			{/* Detail rows — aligned label:value pairs, separated from identity card above */}
-			{author && (
-				<div className="w-full space-y-1 text-xs text-basalt-muted-foreground mt-2 pt-2 border-t border-basalt-border/50">
-					{/* UID */}
-					<div className="flex items-baseline justify-between gap-1">
-						<span className="shrink-0 text-xs leading-3 text-basalt-muted-foreground">UID:</span>
-						<Link
-							href={`/users/${author.id}`}
-							prefetch={false}
-							className="text-forum-link hover:underline"
+			{author && hasIdentity && (
+				<div className="mt-3 w-full text-center space-y-1">
+					{author.groupTitle && (
+						<div
+							className="truncate text-xs font-medium leading-4"
+							style={author.groupColor ? { color: author.groupColor } : undefined}
+							title={author.groupTitle}
 						>
-							{author.id}
-						</Link>
-					</div>
-
-					{/* Credits */}
-					<div className="flex items-baseline justify-between gap-1">
-						<span className="shrink-0 text-xs leading-3 text-basalt-muted-foreground">同钱:</span>
-						<span>{formatNumber(author.coins ?? 0)}</span>
-					</div>
-
-					{/* Registration date */}
-					<div className="flex items-baseline justify-between gap-1">
-						<span className="shrink-0 text-xs leading-3 text-basalt-muted-foreground">注册:</span>
-						<span>{formatDate(author.regDate)}</span>
-					</div>
-
-					{/* Digest posts */}
-					{author.digestPosts > 0 && (
-						<div className="flex items-baseline justify-between gap-1">
-							<span className="shrink-0 text-xs leading-3 text-basalt-muted-foreground">精华:</span>
-							<span>{formatNumber(author.digestPosts)}</span>
+							{author.groupTitle}
+						</div>
+					)}
+					{checkinLevel && (
+						<div
+							className="truncate text-xs font-medium leading-4 text-forum-link"
+							title={checkinLevel}
+						>
+							{checkinLevel}
+						</div>
+					)}
+					{checkinDays && (
+						<div
+							className="truncate text-[11px] leading-4 text-basalt-muted-foreground"
+							title={checkinDays}
+							data-testid="post-sidebar-checkin-days"
+						>
+							{checkinDays}
+						</div>
+					)}
+					{author.campus && (
+						<div
+							className="truncate text-[11px] leading-4 text-basalt-muted-foreground"
+							title={author.campus}
+						>
+							{author.campus}
+						</div>
+					)}
+					{author.customTitle && (
+						<div
+							className="truncate text-[11px] italic leading-4 text-basalt-muted-foreground"
+							title={author.customTitle}
+						>
+							{author.customTitle}
 						</div>
 					)}
 				</div>
 			)}
 
-			{/* Message link — gated by writeGatePreflight */}
 			{author && (
-				<div className="flex items-center gap-3 mt-1 self-start">
+				<div
+					className="mt-3.5 grid w-full grid-cols-3 divide-x divide-basalt-border/60 border-y border-basalt-border/60 py-2 text-center"
+					data-testid="post-sidebar-stats"
+				>
+					<SidebarStatCell label="主题" value={author.threads} />
+					<SidebarStatCell label="回复" value={author.posts} />
+					<SidebarStatCell label="积分" value={author.credits} />
+				</div>
+			)}
+
+			{author && (
+				<dl className="mt-3 w-full space-y-1.5 text-[11px] leading-4 text-basalt-muted-foreground">
+					<div className="flex items-center justify-between gap-2">
+						<dt className="shrink-0">UID</dt>
+						<dd className="min-w-0 truncate tabular-nums">
+							<Link
+								href={`/users/${author.id}`}
+								prefetch={false}
+								className="text-forum-link hover:underline"
+							>
+								{author.id}
+							</Link>
+						</dd>
+					</div>
+
+					<div className="flex items-center justify-between gap-2">
+						<dt className="shrink-0">同钱</dt>
+						<dd className="min-w-0 truncate text-basalt-foreground/85 tabular-nums">
+							{formatNumber(author.coins ?? 0)}
+						</dd>
+					</div>
+
+					<div className="flex items-center justify-between gap-2">
+						<dt className="shrink-0">注册</dt>
+						<dd className="min-w-0 truncate text-basalt-foreground/85 tabular-nums">
+							{formatDate(author.regDate)}
+						</dd>
+					</div>
+
+					{author.digestPosts > 0 && (
+						<div className="flex items-center justify-between gap-2">
+							<dt className="shrink-0">精华</dt>
+							<dd className="min-w-0 truncate text-basalt-foreground/85 tabular-nums">
+								{formatNumber(author.digestPosts)}
+							</dd>
+						</div>
+					)}
+				</dl>
+			)}
+
+			{author && (
+				<div className="mt-3.5 w-full border-t border-basalt-border/50 pt-3">
 					<PostSidebarMessageButton userId={author.id} username={author.username} />
 				</div>
 			)}

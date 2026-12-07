@@ -1,6 +1,4 @@
-import { FORUM_ART_BASE, siteArtworkBackground } from "@ellie/shared";
-import { ArrowUpRight } from "@nocoo/basalt/icons";
-import Link from "next/link";
+import { siteArtworkBackground } from "@ellie/shared";
 import type { CSSProperties } from "react";
 import { ForumLogo } from "@/components/forum/forum-logo";
 import type { GlobalFooterViewModel } from "@/viewmodels/forum/footer";
@@ -24,7 +22,7 @@ export function SiteFooter({ vm }: { vm: GlobalFooterViewModel }) {
 					}
 				/>
 			</div>
-			<div className="width-container relative flex min-h-48 flex-wrap items-center justify-between gap-6 pb-6 pt-10 sm:min-h-56 sm:pb-8 sm:pt-14">
+			<div className="width-container relative flex min-h-48 items-center pb-6 pt-10 sm:min-h-56 sm:pb-8 sm:pt-14">
 				<div className="flex items-center gap-5">
 					<div className="hidden sm:block" data-testid="site-footer-logo-wrap">
 						<ForumLogo height={40} lightSrc={vm.logoLight} darkSrc={vm.logoDark} alt={vm.logoAlt} />
@@ -39,29 +37,6 @@ export function SiteFooter({ vm }: { vm: GlobalFooterViewModel }) {
 						{vm.icpNumber && <p>{vm.icpNumber}</p>}
 					</div>
 				</div>
-				<nav
-					aria-label="页脚导航"
-					className="flex flex-wrap gap-4 text-xs text-basalt-muted-foreground"
-				>
-					<Link prefetch={false} href="/" className="hover:text-basalt-primary">
-						{vm.homeLabel}
-					</Link>
-					{vm.quickLinks
-						.filter((link) => link.href !== "#")
-						.map((link) => (
-							<a
-								key={link.href}
-								href={link.href}
-								className="inline-flex items-center gap-1 hover:text-basalt-primary"
-							>
-								{link.label}
-								<ArrowUpRight className="size-3" aria-hidden="true" />
-							</a>
-						))}
-					<a href={`${FORUM_ART_BASE}/credits.html`} className="hover:text-basalt-primary">
-						图纹致谢
-					</a>
-				</nav>
 			</div>
 		</footer>
 	);
