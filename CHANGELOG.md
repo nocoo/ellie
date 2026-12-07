@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.14.38] - 2026-12-08
+
+### Changed
+
+- Redesign thread detail top and bottom action toolbars: consolidate thread moderation actions into a single grouped `管理` dropdown with active-status badges in the thread header, collapse the top bar into a single `[reply | compact h-8 pagination]` row, and finish the bottom with a matte card bookend (`[reply + back to forum | compact h-8 pagination]`).
+- Upgrade `PagePagination` and `JumpToPage` to uniform `h-8` controls with solid active-page styling, compact page windows, and a Popover jump-to-page trigger across thread detail and forum list pages.
+- Refine desktop `PostSidebar` width (`188px`), spacing, typography hierarchy, compact stat cells with exact hover tooltips, and full-width secondary message button.
+- Upgrade workspace dependencies: `next` 16.5.0, `wrangler` 4.171.0, `@biomejs/biome` 2.6.10, and `capjs-core` 0.1.23.
+
+### Removed
+
+- Remove the right-side footer navigation links from `SiteFooter` and drop unused `FOOTER_QUICK_LINKS` and `homeLabel` global footer ViewModel fields.
+
+### Security
+
+- Update Rust `serde_json` to `1.0.157` (`RUSTSEC-2026-0649`, `RUSTSEC-2026-0650`).
+
 ## [1.14.37] - 2026-12-07
 
 ### Added
