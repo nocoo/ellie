@@ -48,7 +48,14 @@ function LastPosterAvatarLink({
 	if (userId <= 0) return null;
 	return (
 		<Link href={`/users/${userId}`} prefetch={false} className="relative z-10 shrink-0">
-			<ForumAvatar userId={userId} userName={userName} avatarPath={avatarPath} size="sm" shadow />
+			<ForumAvatar
+				userId={userId}
+				userName={userName}
+				avatarPath={avatarPath}
+				size="sm"
+				shadow
+				className="h-4 w-4 shrink-0"
+			/>
 		</Link>
 	);
 }
@@ -205,6 +212,7 @@ function MobileLastPostLine({ forum }: { forum: ForumTreeNode }) {
 							userName={forum.lastPoster}
 							avatarPath={forum.lastPosterAvatarPath}
 							size="sm"
+							className="h-4 w-4 shrink-0"
 						/>
 					</span>
 				)}

@@ -32,7 +32,9 @@ vi.mock("@/components/forum/user-popover", () => ({
 }));
 
 vi.mock("@/components/forum/user-avatar", () => ({
-	ForumAvatar: ({ userName }: { userName: string }) => <span data-avatar={userName} />,
+	ForumAvatar: ({ userName, className }: { userName: string; className?: string }) => (
+		<span data-avatar={userName} className={className} />
+	),
 }));
 
 import { ForumPanel } from "@/components/forum/forum-panel";
@@ -108,9 +110,10 @@ describe("ForumPanel & ForumCard (alignment, heritage icon, 11px meta, stretched
 		expect(html).not.toContain("第三版主</span>");
 		// Empty description shows quiet placeholder to lock 2-row rhythm
 		expect(html).toContain("暂无版块简介");
-		// Heritage forum icon restored + stretched whole-card hit target
+		// Heritage forum icon restored + stretched whole-card hit target + compact 16px avatar
 		expect(html).toContain("/icons/forum.svg");
 		expect(html).toContain("after:inset-0");
+		expect(html).toContain("h-4 w-4 shrink-0");
 		// Raw <u> and embedded <a> stripped from card description
 		expect(html).toContain("工作实习请在此发布，本版禁止兼职信息 必读");
 		expect(html).not.toContain("<u>");
