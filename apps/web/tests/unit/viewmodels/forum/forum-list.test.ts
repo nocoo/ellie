@@ -4,9 +4,12 @@ import { describe, expect, it } from "vitest";
 import {
 	buildVisibleTree,
 	formatCount,
+	formatForumCardDescription,
 	GRID_THRESHOLD,
 	hasRecentForumActivity,
+	needsGridTailSpacer,
 	parseModerators,
+	sliceInlineModerators,
 	totalStats,
 } from "@/viewmodels/forum/forum-list";
 
@@ -271,5 +274,69 @@ describe("hasRecentForumActivity", () => {
 		[200000, true],
 	])("checks the rolling 24-hour window for %s", (timestamp, expected) => {
 		expect(hasRecentForumActivity(timestamp, 200000)).toBe(expected);
+	});
+});
+
+describe("formatForumCardDescription", () => {
+	it("strips legacy HTML tags and embedded links into clean plain text", () => {
+		expect(
+			formatForumCardDescription(
+				'欧洲大陆留学、工作信息。推荐：<a href="http://bbs.tongji.net/thread-1074348-1-1.html" target="_blank">欧洲留学入门必读</a>',
+			),
+		).toBe("欧洲大陆留学、工作信息。推荐：欧洲留学入门必读");
+		expect(formatForumCardDescription("工作实习请在此发布，<u>本版禁止兼职信息</u>")).toBe(
+			"工作实习请在此发布，本版禁止兼职信息",
+		);
+	});
+
+	it("inserts a space after a glued leading [tag] prefix", () => {
+		expect(
+			formatForumCardDescription("<strong>[时事版]</strong>知屋漏者在宇下，知政失者在草野。"),
+		).toBe("[时事版] 知屋漏者在宇下，知政失者在草野。");
+		expect(formatForumCardDescription("[历史版] 已有空格不变")).toBe("[历史版] 已有空格不变");
+	});
+
+	it("returns empty string for empty, nullish, or tag-only input", () => {
+		expect(formatForumCardDescription("")).toBe("");
+		expect(formatForumCardDescription(null)).toBe("");
+		expect(formatForumCardDescription(undefined)).toBe("");
+		expect(formatForumCardDescription("<strong>   </strong>")).toBe("");
+	});
+});
+
+describe("sliceInlineModerators", () => {
+	it("caps visible moderators and computes overflow count", () => {
+		const mods = [
+			{ id: 1, name: "a" },
+			{ id: 2, name: "b" },
+			{ id: 3, name: "c" },
+		];
+		expect(sliceInlineModerators(mods, 2)).toEqual({
+			visible: [
+				{ id: 1, name: "a" },
+				{ id: 2, name: "b" },
+			],
+			overflow: 1,
+		});
+		expect(sliceInlineModerators(mods, 1)).toEqual({
+			visible: [{ id: 1, name: "a" }],
+			overflow: 2,
+		});
+		expect(sliceInlineModerators(mods, 5)).toEqual({
+			visible: mods,
+			overflow: 0,
+		});
+		expect(sliceInlineModerators([], 2)).toEqual({ visible: [], overflow: 0 });
+		expect(sliceInlineModerators(mods, 0)).toEqual({ visible: [], overflow: 3 });
+	});
+});
+
+describe("needsGridTailSpacer", () => {
+	it("returns true only for positive odd forum counts", () => {
+		expect(needsGridTailSpacer(0)).toBe(false);
+		expect(needsGridTailSpacer(1)).toBe(true);
+		expect(needsGridTailSpacer(2)).toBe(false);
+		expect(needsGridTailSpacer(17)).toBe(true);
+		expect(needsGridTailSpacer(28)).toBe(false);
 	});
 });

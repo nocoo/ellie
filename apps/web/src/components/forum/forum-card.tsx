@@ -1,12 +1,15 @@
 "use client";
 
 import type { ForumTreeNode } from "@ellie/types";
-import { MessageSquare, MessagesSquare } from "@nocoo/basalt/icons";
-import Image from "next/image";
+import { MessageSquare, MessagesSquare, Shield } from "@nocoo/basalt/icons";
 import Link from "next/link";
-import { formatCount, hasRecentForumActivity } from "@/viewmodels/forum/forum-list";
+import {
+	formatCount,
+	formatForumCardDescription,
+	hasRecentForumActivity,
+	sliceInlineModerators,
+} from "@/viewmodels/forum/forum-list";
 import { formatDateTime, formatDateTimeMobile } from "@/viewmodels/shared/formatting";
-import { SafeHtml } from "./safe-html";
 import { ForumAvatar } from "./user-avatar";
 import { UserPopover } from "./user-popover";
 
@@ -15,18 +18,25 @@ interface ForumCardProps {
 	layout?: "wide" | "grid";
 }
 
-function ForumIcon({ lastPostAt }: { lastPostAt: number }) {
+/** Shared column template for wide forum table header and rows so columns stay locked. */
+export const FORUM_WIDE_GRID_COLS =
+	"sm:grid-cols-[16px_minmax(0,1fr)_72px_84px] lg:grid-cols-[16px_minmax(0,1fr)_72px_84px_240px]";
+
+function ForumStatusDot({ lastPostAt }: { lastPostAt: number }) {
 	const hasActivity = hasRecentForumActivity(lastPostAt);
 	const label = hasActivity ? "最近 24 小时有新主题" : "最近 24 小时无新主题";
 	return (
-		<Image
-			src={hasActivity ? "/icons/forum_new.svg" : "/icons/forum.svg"}
-			alt={label}
+		<span
+			role="img"
+			aria-label={label}
 			title={label}
-			width={32}
-			height={36}
-			unoptimized
-			className="h-9 w-8 shrink-0"
+			data-testid="forum-status-dot"
+			data-active={hasActivity ? "true" : "false"}
+			className={
+				hasActivity
+					? "block size-2.5 shrink-0 rounded-full bg-basalt-primary ring-4 ring-basalt-primary/15"
+					: "block size-2.5 shrink-0 rounded-full bg-basalt-muted-foreground/30"
+			}
 		/>
 	);
 }
@@ -43,46 +53,9 @@ function LastPosterAvatarLink({
 }) {
 	if (userId <= 0) return null;
 	return (
-		<Link href={`/users/${userId}`} prefetch={false} className="shrink-0">
+		<Link href={`/users/${userId}`} prefetch={false} className="relative z-10 shrink-0">
 			<ForumAvatar userId={userId} userName={userName} avatarPath={avatarPath} size="sm" shadow />
 		</Link>
-	);
-}
-
-function ForumStats({
-	threads,
-	posts,
-	variant,
-}: {
-	threads: number;
-	posts: number;
-	variant: "desktop" | "inline";
-}) {
-	const counts = (
-		<span
-			className="inline-flex items-center gap-3 whitespace-nowrap"
-			data-testid={variant === "desktop" ? "forum-stats-desktop" : "forum-stats-inline"}
-		>
-			<span className="inline-flex items-center gap-1" title="主题">
-				<MessagesSquare className="size-3 shrink-0" aria-hidden="true" />
-				<span className="sr-only">主题 </span>
-				<span className={variant === "desktop" ? "text-basalt-foreground font-medium" : undefined}>
-					{formatCount(threads)}
-				</span>
-			</span>
-			<span className="inline-flex items-center gap-1" title="帖子">
-				<MessageSquare className="size-3 shrink-0" aria-hidden="true" />
-				<span className="sr-only">帖子 </span>
-				{formatCount(posts)}
-			</span>
-		</span>
-	);
-	return variant === "desktop" ? (
-		<div className="flex justify-end self-start text-xs text-basalt-muted-foreground tabular-nums leading-5">
-			{counts}
-		</div>
-	) : (
-		counts
 	);
 }
 
@@ -96,100 +69,91 @@ function TodayThreadBadge({
 }) {
 	if (count <= 0) return null;
 	return (
-		<span className="text-sm text-forum-accent font-medium shrink-0">
+		<span className="shrink-0 text-xs font-semibold text-forum-accent tabular-nums">
 			{variant === "parenthesized" ? `(${formatCount(count)})` : `+${formatCount(count)}`}
 		</span>
 	);
 }
 
-/**
- * Inline label + dot-separated link list — used for both 子版面 and 版主.
- * No badges; layered text colour only so the homepage stays calm.
- *
- * The optional `className` lets callers tag the row with a font-size:
- * `SubForumLinks` keeps the default (text-sm — sub-forum entries are
- * primary navigation), while `ModeratorLinks` opts into `text-xs`
- * because moderator usernames belong to the auxiliary meta tier
- * (matches the thread-list page's 12px treatment of usernames).
- */
-function ForumMetaLine({
-	label,
-	items,
-	renderItem,
+/** Compact inline moderator chip on Row 1 — preserves UserPopover without adding extra rows. */
+function InlineModeratorChip({
+	mods,
+	maxVisible,
 	className = "",
 }: {
-	label: string;
-	items: { id: number; name: string }[];
-	renderItem: (item: { id: number; name: string }) => React.ReactNode;
+	mods: { id: number; name: string }[];
+	maxVisible: number;
 	className?: string;
 }) {
-	if (items.length === 0) return null;
+	if (mods.length === 0) return null;
+	const { visible, overflow } = sliceInlineModerators(mods, maxVisible);
+	const allNames = mods.map((m) => m.name).join("、");
 	return (
-		<div
-			className={`mt-1 flex items-baseline gap-1 flex-wrap leading-5${className ? ` ${className}` : ""}`}
-			data-testid={`forum-meta-${label}`}
+		<span
+			className={`relative z-10 inline-flex h-5 max-w-[180px] shrink-0 items-center gap-1 overflow-hidden rounded-full border border-basalt-border/70 bg-basalt-muted/70 px-1.5 text-2xs text-basalt-muted-foreground${className ? ` ${className}` : ""}`}
+			title={`版主：${allNames}`}
+			data-testid="forum-meta-版主"
 		>
-			<span className="text-basalt-muted-foreground/80">{label}</span>
-			{items.map((item, i) => (
-				<span key={item.id} className="inline-flex items-baseline gap-1">
-					{i > 0 && <span className="text-basalt-muted-foreground/50">·</span>}
-					{renderItem(item)}
+			<Shield className="size-3 shrink-0 opacity-80" aria-hidden="true" />
+			<span className="sr-only">版主 </span>
+			{visible.map((mod, idx) => (
+				<span key={mod.id} className="inline-flex min-w-0 items-center gap-1">
+					{idx > 0 && <span className="text-basalt-muted-foreground/50">·</span>}
+					<UserPopover userId={mod.id}>
+						<span className="cursor-pointer truncate hover:text-basalt-primary hover:underline">
+							{mod.name}
+						</span>
+					</UserPopover>
 				</span>
 			))}
-		</div>
+			{overflow > 0 && <span className="shrink-0 opacity-75">+{overflow}</span>}
+		</span>
 	);
 }
 
-function SubForumLinks({ forums }: { forums: { id: number; name: string }[] }) {
+/** Inline compact sub-forum pills rendered alongside Row 2 description. */
+function CompactSubForumChips({ forums }: { forums: { id: number; name: string }[] }) {
+	if (forums.length === 0) return null;
 	return (
-		<ForumMetaLine
-			label="子版面"
-			items={forums}
-			className="text-sm"
-			renderItem={(sub) => (
+		<span
+			className="relative z-10 inline-flex shrink-0 items-center gap-1"
+			data-testid="forum-meta-子版面"
+		>
+			<span className="sr-only">子版面 </span>
+			{forums.map((sub) => (
 				<Link
+					key={sub.id}
 					href={`/forums/${sub.id}`}
 					prefetch={false}
-					className="text-forum-link hover:underline"
+					className="rounded bg-basalt-primary/10 px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-basalt-primary transition-colors hover:bg-basalt-primary/15"
 				>
 					{sub.name}
 				</Link>
-			)}
-		/>
-	);
-}
-
-function ModeratorLinks({ mods }: { mods: { id: number; name: string }[] }) {
-	return (
-		<ForumMetaLine
-			label="版主"
-			items={mods}
-			className="text-xs"
-			renderItem={(mod) => (
-				<UserPopover userId={mod.id}>
-					<span className="text-forum-link hover:underline cursor-pointer">{mod.name}</span>
-				</UserPopover>
-			)}
-		/>
+			))}
+		</span>
 	);
 }
 
 function LastPostPreview({ forum }: { forum: ForumTreeNode }) {
-	if (forum.lastPostAt <= 0) return null;
+	if (forum.lastPostAt <= 0) {
+		return (
+			<div className="min-w-0 text-xs leading-5 text-basalt-muted-foreground/60">暂无最新主题</div>
+		);
+	}
 	return (
-		<div className="min-w-0 flex flex-col text-sm text-basalt-muted-foreground leading-5">
+		<div className="flex min-w-0 flex-col gap-0.5 text-sm leading-5 text-basalt-muted-foreground">
 			<Link
 				href={`/threads/${forum.lastThreadId}`}
 				prefetch={false}
-				className="relative z-10 text-forum-link hover:underline truncate"
+				className="relative z-10 truncate text-forum-link hover:underline"
 			>
 				{forum.lastThreadSubject || "最新主题"}
 			</Link>
 			<span
-				className="flex items-center gap-1 min-w-0 text-xs leading-5"
+				className="flex min-w-0 items-center gap-1 text-xs leading-5"
 				data-testid="last-post-meta"
 			>
-				<span className="whitespace-nowrap shrink-0" data-testid="last-post-date">
+				<span className="shrink-0 whitespace-nowrap tabular-nums" data-testid="last-post-date">
 					{formatDateTime(forum.lastPostAt)}
 				</span>
 				<LastPosterAvatarLink
@@ -201,13 +165,13 @@ function LastPostPreview({ forum }: { forum: ForumTreeNode }) {
 					<Link
 						href={`/users/${forum.lastPosterId}`}
 						prefetch={false}
-						className="relative z-10 text-forum-link hover:underline truncate min-w-0"
+						className="relative z-10 min-w-0 truncate text-forum-link hover:underline"
 						data-testid="last-poster-link"
 					>
 						{forum.lastPoster}
 					</Link>
 				) : (
-					<span className="text-forum-link">{forum.lastPoster}</span>
+					<span className="min-w-0 truncate text-forum-link">{forum.lastPoster}</span>
 				)}
 			</span>
 		</div>
@@ -218,30 +182,30 @@ function MobileLastPostLine({ forum }: { forum: ForumTreeNode }) {
 	if (forum.lastPostAt <= 0) {
 		return (
 			<div
-				className="mt-1 flex items-center text-xs text-basalt-muted-foreground leading-5"
+				className="mt-1 flex items-center text-xs leading-5 text-basalt-muted-foreground"
 				data-testid="mobile-last-post-empty"
 			>
-				<span className="truncate min-w-0">暂无最新主题</span>
+				<span className="min-w-0 truncate">暂无最新主题</span>
 			</div>
 		);
 	}
 	const hasAvatar = forum.lastPosterId > 0;
 	return (
 		<div
-			className="mt-1 flex items-center gap-1.5 text-xs text-basalt-muted-foreground leading-5 min-w-0"
+			className="mt-1 flex min-w-0 items-center gap-1.5 text-xs leading-5 text-basalt-muted-foreground"
 			data-testid="mobile-last-post-row"
 		>
 			<Link
 				href={`/threads/${forum.lastThreadId}`}
 				prefetch={false}
-				className="relative z-10 text-forum-link hover:underline truncate min-w-0 flex-1"
+				className="relative z-10 min-w-0 flex-1 truncate text-forum-link hover:underline"
 				data-testid="mobile-last-thread-link"
 			>
 				{forum.lastThreadSubject || "最新主题"}
 			</Link>
-			<span className="flex items-center gap-1 shrink-0 max-w-[42%] min-w-0">
+			<span className="flex max-w-[42%] min-w-0 shrink-0 items-center gap-1">
 				{hasAvatar && (
-					<span className="shrink-0">
+					<span className="relative z-10 shrink-0">
 						<ForumAvatar
 							userId={forum.lastPosterId}
 							userName={forum.lastPoster}
@@ -254,18 +218,18 @@ function MobileLastPostLine({ forum }: { forum: ForumTreeNode }) {
 					<Link
 						href={`/users/${forum.lastPosterId}`}
 						prefetch={false}
-						className="relative z-10 text-forum-link hover:underline truncate min-w-0"
+						className="relative z-10 min-w-0 truncate text-forum-link hover:underline"
 						data-testid="mobile-last-poster-link"
 					>
 						{forum.lastPoster}
 					</Link>
 				) : (
-					<span className="text-forum-link truncate min-w-0" data-testid="mobile-last-poster-link">
+					<span className="min-w-0 truncate text-forum-link" data-testid="mobile-last-poster-link">
 						{forum.lastPoster}
 					</span>
 				)}
 				<span
-					className="whitespace-nowrap tabular-nums shrink-0"
+					className="shrink-0 whitespace-nowrap tabular-nums"
 					data-testid="mobile-last-post-date"
 				>
 					{formatDateTimeMobile(forum.lastPostAt)}
@@ -276,69 +240,88 @@ function MobileLastPostLine({ forum }: { forum: ForumTreeNode }) {
 }
 
 // ---------------------------------------------------------------------------
-// Wide layout — one forum per row, fixed grid template for column alignment
+// Wide layout — locked 2-row rhythm, separate right-aligned thread/post cols,
+// stretched whole-card hit area, plain-text description
 // ---------------------------------------------------------------------------
 
 function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
+	const description = formatForumCardDescription(forum.description);
+	const hasSecondary = Boolean(description) || forum.children.length > 0;
+
 	return (
 		<div
-			className="relative transition-colors hover:bg-basalt-accent focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
+			className="relative transition-colors hover:bg-basalt-accent/60 focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
 			data-testid="forum-card"
 		>
-			<div className="hidden sm:grid sm:grid-cols-[36px_minmax(0,1fr)_160px] lg:grid-cols-[36px_minmax(0,1fr)_160px_240px] items-start gap-x-4 gap-y-1 px-4 py-3.5">
-				<div className="self-start pt-0.5">
-					<ForumIcon lastPostAt={forum.lastPostAt} />
+			<div
+				className={`hidden min-h-[62px] items-center gap-x-4 px-4 py-2.5 sm:grid ${FORUM_WIDE_GRID_COLS}`}
+			>
+				<div className="flex justify-center">
+					<ForumStatusDot lastPostAt={forum.lastPostAt} />
 				</div>
 
-				<div className="min-w-0">
-					<div className="flex items-baseline gap-1.5 flex-wrap">
+				<div className="flex min-w-0 flex-col gap-0.5">
+					<div className="flex min-w-0 items-center gap-2 leading-5">
 						<Link
 							href={`/forums/${forum.id}`}
 							prefetch={false}
-							className="text-sm font-bold text-basalt-foreground hover:text-basalt-primary transition-colors leading-5"
+							className="truncate text-sm font-bold leading-5 text-basalt-foreground transition-colors after:absolute after:inset-0 after:content-[''] hover:text-basalt-primary"
 						>
 							{forum.name}
 						</Link>
 						<TodayThreadBadge count={forum.todayThreads} variant="parenthesized" />
+						<InlineModeratorChip mods={forum.moderatorList ?? []} maxVisible={2} />
 					</div>
-					{forum.description && (
-						<SafeHtml
-							html={forum.description}
-							className="mt-1 block text-sm text-basalt-muted-foreground leading-5 line-clamp-1"
-						/>
-					)}
-					<SubForumLinks forums={forum.children} />
-					<ModeratorLinks mods={forum.moderatorList ?? []} />
+					<div className="flex min-w-0 items-center gap-2 leading-5">
+						{description ? (
+							<span
+								className="min-w-0 flex-1 truncate text-xs text-basalt-muted-foreground"
+								title={description}
+							>
+								{description}
+							</span>
+						) : !hasSecondary ? (
+							<span className="text-xs text-basalt-muted-foreground/45">暂无版块简介</span>
+						) : null}
+						<CompactSubForumChips forums={forum.children} />
+					</div>
 				</div>
 
-				<ForumStats threads={forum.threads} posts={forum.posts} variant="desktop" />
+				<div
+					className="text-right text-xs font-medium leading-5 text-basalt-foreground tabular-nums"
+					title="主题"
+					data-testid="forum-stats-desktop"
+				>
+					<span className="sr-only">主题 </span>
+					{formatCount(forum.threads)}
+				</div>
 
-				{/*
-				 * Last-post column only renders at lg+ to keep the sm grid stable
-				 * (3-col template on sm; 4-col on lg). The grid template, not
-				 * the cell visibility, is what locks alignment.
-				 */}
-				<div className="hidden lg:block min-w-0">
+				<div
+					className="text-right text-xs leading-5 text-basalt-muted-foreground tabular-nums"
+					title="帖子"
+					data-testid="forum-stats-posts"
+				>
+					<span className="sr-only">帖子 </span>
+					{formatCount(forum.posts)}
+				</div>
+
+				<div className="hidden min-w-0 lg:block">
 					<LastPostPreview forum={forum} />
 				</div>
 			</div>
 
-			<div className="sm:hidden flex items-start gap-2.5 px-4 py-3">
-				<div className="mt-0.5 shrink-0">
-					<ForumIcon lastPostAt={forum.lastPostAt} />
-				</div>
+			<div className="flex items-center gap-2.5 px-4 py-3 sm:hidden">
+				<ForumStatusDot lastPostAt={forum.lastPostAt} />
 				<div className="min-w-0 flex-1">
-					<div className="flex flex-nowrap items-baseline gap-3 leading-5">
-						<div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-							<Link
-								href={`/forums/${forum.id}`}
-								prefetch={false}
-								className="text-sm font-bold text-basalt-foreground hover:text-basalt-primary transition-colors truncate min-w-0 leading-5"
-							>
-								{forum.name}
-							</Link>
-							<TodayThreadBadge count={forum.todayThreads} variant="plus" />
-						</div>
+					<div className="flex flex-nowrap items-baseline gap-2 leading-5">
+						<Link
+							href={`/forums/${forum.id}`}
+							prefetch={false}
+							className="min-w-0 truncate text-sm font-bold leading-5 text-basalt-foreground transition-colors after:absolute after:inset-0 after:content-[''] hover:text-basalt-primary"
+						>
+							{forum.name}
+						</Link>
+						<TodayThreadBadge count={forum.todayThreads} variant="plus" />
 					</div>
 					<MobileLastPostLine forum={forum} />
 				</div>
@@ -348,85 +331,103 @@ function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 }
 
 // ---------------------------------------------------------------------------
-// Grid layout — compact cell for 2-col grid panel (>10 children)
-// (Untouched in this commit; same density tweaks already applied via helpers)
+// Grid layout — locked 2-row equal-height cell for 2-col panel (>10 children)
 // ---------------------------------------------------------------------------
 
 function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
+	const description = formatForumCardDescription(forum.description);
+	const titleTooltip = description ? `${forum.name} — ${description}` : forum.name;
+
 	return (
 		<div
-			className="relative flex h-full items-start gap-2.5 px-4 py-3 transition-colors hover:bg-basalt-accent focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
+			className="relative flex h-full min-h-[66px] items-center gap-2.5 px-4 py-2.5 transition-colors hover:bg-basalt-accent/60 focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
 			data-testid="forum-card"
 		>
-			<div className="mt-0.5 shrink-0">
-				<ForumIcon lastPostAt={forum.lastPostAt} />
-			</div>
+			<ForumStatusDot lastPostAt={forum.lastPostAt} />
 
-			<div className="min-w-0 flex-1">
-				<div className="flex flex-nowrap items-baseline gap-3 leading-5" data-testid="grid-row1">
-					<div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+			<div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
+				<div
+					className="flex flex-nowrap items-center gap-2 leading-5 sm:grid sm:grid-cols-[minmax(0,1fr)_124px]"
+					data-testid="grid-row1"
+				>
+					<div className="flex min-w-0 items-center gap-1.5">
 						<Link
 							href={`/forums/${forum.id}`}
 							prefetch={false}
-							className="text-sm font-bold text-basalt-foreground hover:text-basalt-primary transition-colors truncate min-w-0 leading-5"
+							title={titleTooltip}
+							className="min-w-0 truncate text-sm font-bold leading-5 text-basalt-foreground transition-colors after:absolute after:inset-0 after:content-[''] hover:text-basalt-primary"
 						>
 							{forum.name}
 						</Link>
 						<TodayThreadBadge count={forum.todayThreads} variant="plus" />
+						<InlineModeratorChip
+							mods={forum.moderatorList ?? []}
+							maxVisible={1}
+							className="hidden max-w-[100px] sm:inline-flex"
+						/>
 					</div>
+
 					<div
-						className="ml-auto shrink-0 text-right text-xs text-basalt-muted-foreground tabular-nums leading-5 hidden sm:block"
+						className="hidden items-center gap-1 text-xs leading-5 text-basalt-muted-foreground tabular-nums sm:grid sm:grid-cols-[54px_66px]"
 						data-testid="grid-stats-row"
 					>
-						<ForumStats threads={forum.threads} posts={forum.posts} variant="inline" />
-					</div>
-				</div>
-
-				{/* Moderator line is auxiliary meta — desktop only on the grid card. */}
-				<div className="hidden sm:block">
-					<ModeratorLinks mods={forum.moderatorList ?? []} />
-				</div>
-
-				{/* Desktop last-post row (>=sm). Mobile uses MobileLastPostLine
-				    below so wide/grid stay aligned at 2-row density. */}
-				{forum.lastPostAt > 0 && (
-					<div
-						className="mt-1 hidden sm:flex items-center gap-1.5 text-sm text-basalt-muted-foreground leading-5"
-						data-testid="grid-last-post-row"
-					>
-						<Link
-							href={`/threads/${forum.lastThreadId}`}
-							prefetch={false}
-							className="relative z-10 text-forum-link hover:underline truncate min-w-0 flex-1"
-							data-testid="grid-last-thread-link"
+						<span
+							className="inline-flex items-center justify-end gap-1 whitespace-nowrap font-medium text-basalt-foreground"
+							title="主题"
+							data-testid="forum-stats-inline"
 						>
-							{forum.lastThreadSubject || "最新主题"}
-						</Link>
-						<LastPosterAvatarLink
-							userId={forum.lastPosterId}
-							userName={forum.lastPoster}
-							avatarPath={forum.lastPosterAvatarPath}
-						/>
-						{forum.lastPosterId > 0 ? (
-							<Link
-								href={`/users/${forum.lastPosterId}`}
-								prefetch={false}
-								className="truncate min-w-0 max-w-[35%] shrink-0 text-xs text-forum-link hover:underline"
-								data-testid="last-poster-link-grid"
-							>
-								{forum.lastPoster}
-							</Link>
-						) : (
-							<span className="truncate min-w-0 max-w-[35%] shrink-0 text-xs">
-								{forum.lastPoster}
-							</span>
-						)}
+							<MessagesSquare className="size-3 shrink-0 opacity-75" aria-hidden="true" />
+							<span className="sr-only">主题 </span>
+							{formatCount(forum.threads)}
+						</span>
+						<span
+							className="inline-flex items-center justify-end gap-1 whitespace-nowrap"
+							title="帖子"
+						>
+							<MessageSquare className="size-3 shrink-0 opacity-75" aria-hidden="true" />
+							<span className="sr-only">帖子 </span>
+							{formatCount(forum.posts)}
+						</span>
 					</div>
-				)}
+				</div>
 
-				{/* Mobile Row 2 (<640px): shared helper keeps grid in sync with
-				    wide layout — avatar + thread title + user/date, or empty
-				    state so the row never collapses to 1 line. */}
+				<div
+					className="hidden min-w-0 items-center gap-1.5 text-xs leading-5 text-basalt-muted-foreground sm:flex"
+					data-testid="grid-last-post-row"
+				>
+					{forum.lastPostAt > 0 ? (
+						<>
+							<Link
+								href={`/threads/${forum.lastThreadId}`}
+								prefetch={false}
+								className="relative z-10 min-w-0 flex-1 truncate text-forum-link hover:underline"
+								data-testid="grid-last-thread-link"
+							>
+								{forum.lastThreadSubject || "最新主题"}
+							</Link>
+							<LastPosterAvatarLink
+								userId={forum.lastPosterId}
+								userName={forum.lastPoster}
+								avatarPath={forum.lastPosterAvatarPath}
+							/>
+							{forum.lastPosterId > 0 ? (
+								<Link
+									href={`/users/${forum.lastPosterId}`}
+									prefetch={false}
+									className="relative z-10 max-w-[35%] min-w-0 shrink-0 truncate text-basalt-muted-foreground hover:text-basalt-primary hover:underline"
+									data-testid="last-poster-link-grid"
+								>
+									{forum.lastPoster}
+								</Link>
+							) : (
+								<span className="max-w-[35%] min-w-0 shrink-0 truncate">{forum.lastPoster}</span>
+							)}
+						</>
+					) : (
+						<span className="min-w-0 truncate text-basalt-muted-foreground/60">暂无最新主题</span>
+					)}
+				</div>
+
 				<div className="sm:hidden">
 					<MobileLastPostLine forum={forum} />
 				</div>
