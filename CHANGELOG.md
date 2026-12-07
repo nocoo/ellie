@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.14.37] - 2026-12-07
+
+### Added
+
+- Add `GET /api/v1/posts/:id/locate` on Worker and web proxy along with `/posts/:id` redirect support so legacy Discuz `viewthread.php`, `forumdisplay.php`, `redirect.php`, `thread-*.html`, `forum-*.html`, and `#pid` anchors resolve to the exact target thread page and post.
+
+### Changed
+
+- Rewrite legacy Discuz internal links during post content rendering via a shared URL parser in `@ellie/shared`.
+- Unify author and last-reply metadata across homepage showcases, forum directory cards (wide, 2-column grid, and mobile), thread lists, search results, and digest cards to a consistent `[16px avatar → username → relative time]` layout with Asia/Shanghai calendar relative formatting and exact datetime hover tooltips.
+- Align homepage forum cards with a fixed 2-row rhythm, heritage forum icons, stretched whole-card hit targets, plain-text descriptions, independent right-aligned thread/post counts, and 11px moderator/sub-forum chips; remove redundant list table headers and gray odd-grid tail placeholders.
+
+### Security
+
+- Override `minimatch` to `^11.0.10` for `GHSA-3924-r96c-gp9w`.
+
 ## [1.14.36] - 2026-12-04
 
 ### Added
