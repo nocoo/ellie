@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.14.39] - 2026-12-08
+
+### Changed
+
+- Restore the classic 4-column desktop thread list layout across forum pages, search results, and digest lists while moving 16px avatars into left-aligned two-row author and last-post columns with username-aligned relative timestamps and exact hover tooltips.
+- Add a subtle 11px `ThreadListHeader` sharing fixed column widths with `ThreadItem` and `DigestCard`, adopt two-row right-aligned icon stats with hot-thread highlighting, and add a subtle surface tint to sticky rows.
+
 ## [1.14.38] - 2026-12-08
 
 ### Changed
