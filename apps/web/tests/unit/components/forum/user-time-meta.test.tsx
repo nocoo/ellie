@@ -53,6 +53,7 @@ import { DigestCard } from "@/components/forum/digest-card";
 import { ForumCard } from "@/components/forum/forum-card";
 import { HomeShowcaseItem } from "@/components/forum/home-showcase";
 import { ThreadItem } from "@/components/forum/thread-item";
+import { ThreadListHeader } from "@/components/forum/thread-list-header";
 import { enrichThreads } from "@/viewmodels/forum/thread-list";
 
 // 2023-10-05 14:23:00+08:00
@@ -175,8 +176,8 @@ describe("Unified [Avatar → Username → RelativeTime(hover exact)] layout acr
 		expect(gridHtml).toContain('data-testid="last-post-date-grid"');
 	});
 
-	it("ThreadItem renders author and last-reply tuples with 16px avatars, order, and hover titles", () => {
-		const [item] = enrichThreads([makeThread()], { postsPerPage: 20 });
+	it("ThreadItem uses H1 4-column desktop layout with 16px avatars in author/last-post cols, indented relative times, and sticky tint", () => {
+		const [item] = enrichThreads([makeThread({ sticky: 1, replies: 88 })], { postsPerPage: 20 });
 		if (!item) throw new Error("expected enriched thread item");
 
 		const html = renderToStaticMarkup(<ThreadItem item={item} postsPerPage={20} />);
@@ -184,8 +185,12 @@ describe("Unified [Avatar → Username → RelativeTime(hover exact)] layout acr
 		assertAvatarNameTimeOrder(html, "bob", "1天前", "2026-12-06 08:15");
 		expect(html).toContain('data-testid="thread-author-meta"');
 		expect(html).toContain('data-testid="thread-last-post-meta"');
+		expect(html).toContain('data-testid="thread-row-stats-desktop"');
+		expect(html).toContain("pl-[22px]");
+		expect(html).toContain("bg-basalt-muted/25");
+		expect(html).toContain("text-basalt-primary");
 
-		// 0 replies with identical author/time hides redundant last-reply tuple
+		// 0 replies with identical author/time renders quiet empty placeholder in last-post column
 		const [noReply] = enrichThreads(
 			[
 				makeThread({
@@ -199,14 +204,21 @@ describe("Unified [Avatar → Username → RelativeTime(hover exact)] layout acr
 		);
 		if (!noReply) throw new Error("expected enriched thread item");
 		const noReplyHtml = renderToStaticMarkup(<ThreadItem item={noReply} postsPerPage={20} />);
-		expect(noReplyHtml).not.toContain('data-testid="thread-last-post-meta"');
+		expect(noReplyHtml).toContain("暂无回复");
 	});
 
-	it("DigestCard renders the same unified author and last-reply tuples", () => {
+	it("DigestCard and ThreadListHeader share the same H1 4-column geometry", () => {
+		const headerHtml = renderToStaticMarkup(<ThreadListHeader />);
+		expect(headerHtml).toContain('data-testid="thread-list-header"');
+		expect(headerHtml).toContain("w-[144px]");
+		expect(headerHtml).toContain("w-[88px]");
+		expect(headerHtml).toContain("w-[152px]");
+
 		const html = renderToStaticMarkup(<DigestCard thread={makeThread()} badges={[]} />);
 		assertAvatarNameTimeOrder(html, "alice", "3年2个月前", "2023-10-05 14:23");
 		assertAvatarNameTimeOrder(html, "bob", "1天前", "2026-12-06 08:15");
 		expect(html).toContain('data-testid="digest-author-meta"');
 		expect(html).toContain('data-testid="digest-last-post-meta"');
+		expect(html).toContain('data-testid="thread-row-stats-desktop"');
 	});
 });

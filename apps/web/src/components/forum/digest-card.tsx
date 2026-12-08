@@ -1,13 +1,15 @@
-// components/forum/digest-card.tsx — Two-row unified digest thread card aligned with RecentShowcase
-// Row 1: Badges + highlight-styled subject | desktop inline stats
-// Row 2: [16px Avatar · Author · RelativeTime] | desktop last reply meta / mobile stats
+// components/forum/digest-card.tsx — Classic 4-column digest thread row (H1 refinement)
+// Matches ThreadItem's exact column geometry while keeping the digest level left accent bar.
 
 import type { Thread, ThreadBadge } from "@ellie/types";
 import { decodeHighlight } from "@ellie/types";
-import { Reply } from "@nocoo/basalt/icons";
+import { Heart } from "@nocoo/basalt/icons";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ThreadBadgeList } from "@/components/forum/thread-badge";
+import { cn } from "@/lib/utils";
+import { formatCompactNumber, formatNumber } from "@/viewmodels/shared/formatting";
+import { THREAD_COL_AUTHOR, THREAD_COL_LAST_POST, ThreadPersonCell } from "./thread-person-cell";
 import { ThreadRowStats } from "./thread-row-stats";
 import { UserTimeMeta } from "./user-time-meta";
 
@@ -49,7 +51,7 @@ export function DigestCard({ thread, badges }: DigestCardProps) {
 	const authorName = isAnonAuthor ? "匿名" : thread.authorId > 0 ? thread.authorName : "未知用户";
 	const authorAvatarPath = authorUserId > 0 ? thread.authorAvatarPath : "";
 
-	const showLastReply =
+	const hasLastReply =
 		thread.lastPostAt > 0 &&
 		(thread.replies > 0 ||
 			thread.lastPosterId !== thread.authorId ||
@@ -65,68 +67,100 @@ export function DigestCard({ thread, badges }: DigestCardProps) {
 
 	return (
 		<div
-			className={`border-l-2 ${borderClass} border-b border-basalt-border/50 px-4 py-3 last:border-b-0 transition-colors hover:bg-basalt-accent/50`}
+			className={cn(
+				"border-l-2 border-b border-basalt-border/50 last:border-b-0 transition-colors hover:bg-basalt-accent/50",
+				borderClass,
+			)}
 			data-testid="digest-card"
 		>
-			<div className="min-w-0 space-y-1.5">
-				<div className="flex items-start gap-3">
-					<div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5 leading-5">
-						{badges.length > 0 && (
-							<span className="inline-flex items-center gap-1 shrink-0">
-								<ThreadBadgeList badges={badges} digestLevel={thread.digest} />
-							</span>
-						)}
-						<Link
-							href={`/threads/${thread.id}`}
-							prefetch={false}
-							className="forum-thread-title min-w-0 line-clamp-2 break-words text-sm font-medium leading-5 text-basalt-foreground hover:text-basalt-primary transition-colors"
-							style={titleStyle}
+			{/* Desktop 4-column layout (H1) */}
+			<div className="hidden sm:flex items-center">
+				<div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5 py-2.5 pl-4 pr-2.5 leading-5">
+					{badges.length > 0 && (
+						<span className="inline-flex shrink-0 items-center gap-1">
+							<ThreadBadgeList badges={badges} digestLevel={thread.digest} />
+						</span>
+					)}
+					<Link
+						href={`/threads/${thread.id}`}
+						prefetch={false}
+						className="forum-thread-title min-w-0 line-clamp-2 break-words text-sm font-medium leading-5 text-basalt-foreground transition-colors hover:text-basalt-primary"
+						style={titleStyle}
+					>
+						{thread.subject}
+					</Link>
+					{thread.recommends > 0 && (
+						<span
+							className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-basalt-destructive tabular-nums"
+							title={`${formatNumber(thread.recommends)} 次推荐`}
 						>
-							{thread.subject}
-						</Link>
-					</div>
-
-					<div className="hidden sm:flex shrink-0 items-center pt-0.5">
-						<ThreadRowStats
-							replies={thread.replies}
-							views={thread.views}
-							recommends={thread.recommends}
-						/>
-					</div>
+							<Heart className="size-3 fill-current" aria-hidden="true" />
+							<span className="sr-only">推荐 </span>
+							{formatCompactNumber(thread.recommends)}
+						</span>
+					)}
 				</div>
 
-				<div className="flex items-center justify-between gap-3 text-xs leading-4 text-basalt-muted-foreground">
+				<ThreadPersonCell
+					userId={authorUserId}
+					userName={authorName}
+					avatarPath={authorAvatarPath}
+					timestamp={thread.createdAt}
+					className={THREAD_COL_AUTHOR}
+					testId="digest-author-meta"
+				/>
+
+				<ThreadRowStats
+					replies={thread.replies}
+					views={thread.views}
+					recommends={thread.recommends}
+					variant="column"
+				/>
+
+				<ThreadPersonCell
+					userId={lastPosterUserId}
+					userName={lastPosterName}
+					avatarPath={lastPosterAvatarPath}
+					timestamp={hasLastReply ? thread.lastPostAt : 0}
+					emptyText="暂无回复"
+					className={cn(THREAD_COL_LAST_POST, "pr-4")}
+					testId="digest-last-post-meta"
+				/>
+			</div>
+
+			{/* Mobile 2-row compact layout */}
+			<div className="sm:hidden px-3 py-3 space-y-1.5">
+				<div className="flex flex-wrap items-center gap-1.5 leading-5">
+					{badges.length > 0 && (
+						<span className="inline-flex shrink-0 items-center gap-1">
+							<ThreadBadgeList badges={badges} digestLevel={thread.digest} />
+						</span>
+					)}
+					<Link
+						href={`/threads/${thread.id}`}
+						prefetch={false}
+						className="forum-thread-title min-w-0 line-clamp-2 break-words text-sm font-medium leading-5 text-basalt-foreground transition-colors hover:text-basalt-primary"
+						style={titleStyle}
+					>
+						{thread.subject}
+					</Link>
+				</div>
+
+				<div className="flex items-center justify-between gap-2 text-xs leading-4 text-basalt-muted-foreground">
 					<UserTimeMeta
 						userId={authorUserId}
 						userName={authorName}
 						avatarPath={authorAvatarPath}
 						timestamp={thread.createdAt}
 						interaction="popover"
-						nameMaxWidthClass="max-w-36 sm:max-w-44"
-						testId="digest-author-meta"
+						nameMaxWidthClass="max-w-32"
 					/>
-
-					{showLastReply && (
-						<UserTimeMeta
-							userId={lastPosterUserId}
-							userName={lastPosterName}
-							avatarPath={lastPosterAvatarPath}
-							timestamp={thread.lastPostAt}
-							interaction="popover"
-							prefix={<Reply className="size-3 shrink-0 opacity-60" aria-hidden="true" />}
-							nameMaxWidthClass="max-w-36"
-							className="hidden sm:inline-flex shrink-0"
-							testId="digest-last-post-meta"
-						/>
-					)}
-
-					<span className="sm:hidden shrink-0">
-						<ThreadRowStats
-							replies={thread.replies}
-							views={thread.views}
-							recommends={thread.recommends}
-						/>
-					</span>
+					<ThreadRowStats
+						replies={thread.replies}
+						views={thread.views}
+						recommends={thread.recommends}
+						variant="inline"
+					/>
 				</div>
 			</div>
 		</div>

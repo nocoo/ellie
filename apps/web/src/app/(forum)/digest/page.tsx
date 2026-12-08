@@ -9,6 +9,7 @@ import { DigestFiltersClient } from "@/components/forum/digest-filters";
 import { DigestHero } from "@/components/forum/digest-hero";
 import { DigestIcon } from "@/components/forum/digest-icon";
 import { KeysetPagination } from "@/components/forum/keyset-pagination";
+import { ThreadListHeader } from "@/components/forum/thread-list-header";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { cn } from "@/lib/utils";
 import { type DigestData, loadDigestList } from "@/viewmodels/forum/digest.server";
@@ -181,6 +182,7 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 						<div className="py-8 text-center text-sm text-basalt-muted-foreground">暂无精华帖</div>
 					) : (
 						<div>
+							<ThreadListHeader />
 							{data.results.items.map((thread) => {
 								const badges = getThreadBadges(thread);
 								return <DigestCard key={thread.id} thread={thread} badges={badges} />;
