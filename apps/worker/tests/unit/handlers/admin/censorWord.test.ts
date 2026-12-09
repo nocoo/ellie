@@ -216,6 +216,7 @@ describe("admin censorWord handlers", () => {
 			expect(response.status).toBe(201);
 			const insertCall = calls.find((c) => c.sql.includes("INSERT"));
 			expect(insertCall).toBeDefined();
+			expect(insertCall?.sql).toContain("created_at");
 			expect(insertCall?.params).toContain("System");
 		});
 

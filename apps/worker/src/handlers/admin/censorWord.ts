@@ -148,6 +148,7 @@ const censorWordConfig: EntityConfig = {
 		// Auto-fill admin fields (no user context in worker)
 		data.admin_id = 0;
 		data.admin_name = "System";
+		data.created_at = Math.floor(Date.now() / 1000);
 	},
 
 	async beforeUpdate(id, data, existing, env, origin) {
