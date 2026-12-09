@@ -136,7 +136,7 @@ Avatar uploads from the forum accept JPG/PNG originals up to 5 MB. Before forwar
 
 An avatar upload saves immediately. The profile dialog sends only fields edited since it opened to `PATCH /api/v1/users/me`; an avatar-only change closes without a profile PATCH. This avoids revalidating unrelated legacy values. When a birthday component changes, all three components are included as required by the Worker.
 
-Avatar-bearing responses carry explicit avatar paths. A nonempty path resolves directly to the CDN; an empty path renders `/default-avatar.gif` from the application. The UID image proxy and dedicated Worker avatar-path endpoint are removed. No request derives a legacy key or probes R2 for existence. New uploads retain unique immutable GUID paths and update AvatarContext immediately. Historical images use verified explicit keys after the one-time normalization; see [avatar normalization](37-avatar-path-normalization.md).
+Avatar-bearing responses carry explicit avatar paths. A nonempty path resolves directly to the CDN; an empty path renders `/default-avatar.gif` from the application. The UID image proxy and dedicated Worker avatar-path endpoint are removed. No request derives a legacy key or probes R2 for existence. New uploads retain unique immutable GUID paths and update AvatarContext immediately. Historical images use verified explicit keys after the one-time normalization.
 
 ### Layer 3: Server Components (Direct Worker Access)
 
@@ -404,9 +404,6 @@ during this cutover. See [the daily-read design](36-daily-statistics-and-read-sn
 `POST /api/v1/posts` success also returns `meta.threadSticky`, read from the reply's
 thread. The Next proxy uses local values 0/1 to clear the affected forum's list
 snapshots; global announcements and unknown scope clear the list family.
-
-The [implementation plan](33-forum-list-memory-read-plan.md) specifies response and
-intermediate-read bounds, cache ceilings, TTL, invalidation, and validation scope.
 
 ## Thread context and bounded detail snapshots
 

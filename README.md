@@ -115,22 +115,13 @@ bun run test:e2e:bdd
 
 ## 文档
 
-- [文档索引](docs/README.md)：架构、功能与历史方案。
-- [Edge cache optimization plan](docs/28-edge-cache-optimization.md): phased Cloudflare response caching.
+- [文档索引](docs/README.md)：架构与功能参考。
 - [Next.js memory statistics](docs/29-nextjs-memory-statistics.md): bounded display caches, approximate statistics and admin management.
-- [开发与部署指南](docs/25-development.md)：首次配置、运行时、TUI、迁移与测试前提。
+- [开发与部署指南](docs/25-development.md)：首次配置、运行时与测试前提。
 - [API 分层](docs/api-architecture.md)：浏览器、Next.js 代理和 Worker 的职责。
-- [Discuz 数据迁移](docs/03-migration.md)：迁移过程与源数据要求。
+- [Discuz 字段映射参考](docs/03-migration.md)：继承的枚举与魔数定义。
 - [变更记录](CHANGELOG.md)：版本变化。
 
 ## 许可证
 
 [MIT](LICENSE) © 2026 Zheng Li。
-
-[Forum list memory read plan](docs/33-forum-list-memory-read-plan.md): bounded Next.js display caching, fresh page authorization, and write invalidation.
-
-[Forum list release observation](docs/34-forum-list-release-observation.md): pre-release Cloudflare baseline and rollout validation.
-
-[Avatar path normalization plan](docs/37-avatar-path-normalization.md): one-time verified mapping and removal of runtime avatar guessing.
-
-[Avatar inventory assessment](docs/38-avatar-inventory-assessment.md): exported resource counts and one-time migration impact.
