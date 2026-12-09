@@ -19,7 +19,6 @@ export default defineConfig({
 			"apps/web",
 			"apps/admin",
 			"packages/shared",
-			"packages/test-mocks",
 			"packages/types",
 			{
 				extends: true,

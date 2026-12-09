@@ -23,7 +23,6 @@ const PACKAGE_FILES = [
 	"apps/web/package.json",
 	"apps/admin/package.json",
 	"packages/types/package.json",
-	"packages/test-mocks/package.json",
 	"packages/shared/package.json",
 ];
 

@@ -18,7 +18,6 @@ COPY apps/admin/package.json ./apps/admin/
 COPY apps/worker/package.json ./apps/worker/
 COPY packages/types/package.json ./packages/types/
 COPY packages/shared/package.json ./packages/shared/
-COPY packages/test-mocks/package.json ./packages/test-mocks/
 
 RUN bun install --frozen-lockfile
 

@@ -30,7 +30,6 @@
 		"test:web": "vitest run --experimental.fsModuleCache -c apps/web/vitest.config.ts",
 		"test:admin": "vitest run --experimental.fsModuleCache -c apps/admin/vitest.config.ts",
 		"test:shared": "vitest run --experimental.fsModuleCache -c packages/shared/vitest.config.ts",
-		"test:test-mocks": "vitest run --experimental.fsModuleCache -c packages/test-mocks/vitest.config.ts",
 		"test:types": "vitest run --experimental.fsModuleCache -c packages/types/vitest.config.ts",
 		"test:coverage": "vitest run -c apps/worker/vitest.config.ts --coverage && vitest run -c apps/web/vitest.config.ts --coverage && vitest run -c apps/admin/vitest.config.ts --coverage && vitest run -c packages/shared/vitest.config.ts --coverage && vitest run -c packages/types/vitest.config.ts --coverage",
 		"test:coverage:worker": "vitest run -c apps/worker/vitest.config.ts --coverage",
@@ -62,7 +61,6 @@
 	"devDependencies": {
 		"@auth/core": "0.41.3",
 		"@biomejs/biome": "2.6.10",
-		"@ellie/test-mocks": "workspace:*",
 		"@ellie/types": "workspace:*",
 		"@emoji-mart/data": "^1.2.1",
 		"@emoji-mart/react": "^1.1.1",

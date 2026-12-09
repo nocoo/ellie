@@ -1,10 +1,5 @@
-import { createRepositories, resetStore } from "@ellie/test-mocks";
 import { describe, expect, it } from "vitest";
 import { digestLabel } from "@/viewmodels/forum/digest";
-
-// ---------------------------------------------------------------------------
-// digestLabel
-// ---------------------------------------------------------------------------
 
 describe("digestLabel", () => {
 	it("returns 精华 for level 1", () => {
@@ -25,34 +20,5 @@ describe("digestLabel", () => {
 
 	it("returns empty string for unknown levels", () => {
 		expect(digestLabel(5)).toBe("");
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Digest list loading (integration with mock repository)
-// ---------------------------------------------------------------------------
-
-describe("digest list loading", () => {
-	it("fetches digest threads from repository", async () => {
-		resetStore();
-		const repos = createRepositories();
-		const result = await repos.threads.list({ digest: true, limit: 50 });
-
-		// All returned threads should have digest > 0
-		for (const thread of result.items) {
-			expect(thread.digest).toBeGreaterThan(0);
-		}
-	});
-
-	it("returns paginated result shape", async () => {
-		resetStore();
-		const repos = createRepositories();
-		const result = await repos.threads.list({ digest: true, limit: 2 });
-
-		expect(result).toHaveProperty("items");
-		expect(result).toHaveProperty("nextCursor");
-		expect(result).toHaveProperty("prevCursor");
-		expect(result).toHaveProperty("total");
-		expect(Array.isArray(result.items)).toBe(true);
 	});
 });

@@ -14,7 +14,6 @@
       "devDependencies": {
         "@auth/core": "0.41.3",
         "@biomejs/biome": "2.6.10",
-        "@ellie/test-mocks": "workspace:*",
         "@ellie/types": "workspace:*",
         "@emoji-mart/data": "^1.2.1",
         "@emoji-mart/react": "^1.1.1",
@@ -134,13 +133,6 @@
         "typescript": "^7.0.2",
       },
     },
-    "packages/test-mocks": {
-      "name": "@ellie/test-mocks",
-      "version": "1.14.39",
-      "dependencies": {
-        "@ellie/types": "workspace:*",
-      },
-    },
     "packages/types": {
       "name": "@ellie/types",
       "version": "1.14.39",
@@ -251,8 +243,6 @@
     "@dnd-kit/utilities": ["@dnd-kit/utilities@3.2.2", "", { "dependencies": { "tslib": "^2.0.0" }, "peerDependencies": { "react": ">=16.8.0" } }, "sha512-+MKAJEOfaBe5SmV6t34p80MMKhjvUz0vRrvVJbPT0WElzaOJ/1xs+D+KDv+tD/NE5ujfrChEcshd4fLn0wpiqg=="],
 
     "@ellie/shared": ["@ellie/shared@workspace:packages/shared"],
-
-    "@ellie/test-mocks": ["@ellie/test-mocks@workspace:packages/test-mocks"],
 
     "@ellie/types": ["@ellie/types@workspace:packages/types"],
 

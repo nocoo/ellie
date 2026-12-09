@@ -30,7 +30,7 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 
 - `L2 Runtime`: `N/A` (Worker unit tests run in Vitest; HTTP verified in `L3`).
 - `S2` adds Rust `fmt`/`clippy`; `L4` splits into Web 1/2, Web 2/2, and Admin Chromium suites; `G2` scans `bun.lock` and `packages/cli-rs/Cargo.lock`.
-- `L1` enforces `test:coverage` (>=90% stmts/lines/funcs, >=85% branches; excl. `src/components/**`, `src/app/**`, `packages/test-mocks`) + `bun:sqlite` tests.
+- `L1` enforces `test:coverage` (>=90% stmts/lines/funcs, >=85% branches; excl. `src/components/**`, `src/app/**`) + `bun:sqlite` tests.
 - `P1 Package`: Docker `deps` stage smoke sharing `ellie-web` BuildKit cache with `deploy`.
 
 ## Resources & Isolation
