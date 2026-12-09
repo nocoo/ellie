@@ -5,7 +5,7 @@ if [ -z "$_ELLIE_HOOK_BASH" ]; then export _ELLIE_HOOK_BASH=1; exec bash "$0" "$
 
 #
 # Phase 1 (parallel): typecheck + lint + L1 coverage + bun tests  (= gate:g1 + bun lane)
-# Phase 2 (parallel): L2 API E2E + osv-scanner + gitleaks + Rust (conditional)  (= L2 + gate:g2)
+# Phase 2 (parallel): L2 API E2E + osv-scanner + gitleaks  (= L2 + gate:g2)
 #
 # Stages match the gate:g1 / gate:full definitions in package.json. We keep
 # them inlined here only to preserve parallel execution; semantics are the
@@ -59,22 +59,6 @@ run_bg l2         bun run test:l2
 run_bg osv        osv-scanner scan --config osv-scanner.toml --lockfile bun.lock
 run_bg gitleaks   gitleaks detect --no-banner
 
-# Rust L2 + G2 (conditional)
-if [ -f "packages/cli-rs/Cargo.toml" ]; then
-  run_bg rust bash -c '
-    cd packages/cli-rs
-    if [ -n "$ELLIE_API_URL" ] && [ -n "$ELLIE_API_KEY" ]; then
-      cargo test --test integration -- --ignored
-    else
-      echo "Skipping Rust L2: ELLIE_API_URL/ELLIE_API_KEY not set"
-    fi
-    osv-scanner scan --config ../../osv-scanner.toml --lockfile Cargo.lock
-  '
-fi
-
 wait_stage l2
 wait_stage osv
 wait_stage gitleaks
-if [ -f "packages/cli-rs/Cargo.toml" ]; then
-  wait_stage rust
-fi

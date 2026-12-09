@@ -21,7 +21,6 @@
 		"worker:dev": "bun run --filter '@ellie/worker' dev",
 		"worker:migrate:prod": "cd apps/worker && bun x wrangler d1 migrations apply tongjinet-db --remote",
 		"worker:deploy": "bun run worker:migrate:prod && bun run --filter '@ellie/worker' deploy",
-		"tui": "bun --bun run scripts/tui.ts",
 		"release": "bun run scripts/release.ts",
 		"test": "bash scripts/run-tests.sh",
 		"test:unit": "vitest run --experimental.fsModuleCache",

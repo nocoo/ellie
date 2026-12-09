@@ -12,7 +12,7 @@
 
 Ellie 是同济网论坛使用的社区系统。读者可以浏览版块、主题和用户资料，登录后按站点权限参与讨论；管理员通过独立后台维护内容、账号和站点设置。
 
-仓库包含 Next.js 论坛前端、Next.js 管理后台、Cloudflare Worker API，以及 Rust 终端客户端。浏览器通过 Next.js 服务端访问 Worker；Worker 使用 D1 保存论坛数据，KV 保存缓存与部分运行状态，R2 保存上传文件。论坛与后台使用不同 API Key。
+仓库包含 Next.js 论坛前端、Next.js 管理后台与 Cloudflare Worker API。浏览器通过 Next.js 服务端访问 Worker；Worker 使用 D1 保存论坛数据，KV 保存缓存与部分运行状态，R2 保存上传文件。论坛与后台使用不同 API Key。
 
 ## 功能
 
@@ -20,7 +20,6 @@ Ellie 是同济网论坛使用的社区系统。读者可以浏览版块、主�
 - **社区互动**：用户资料、头像、站内信、每日签到、积分 / 同钱与帖子评分，写入操作受账号状态、邮箱验证和站点规则约束。
 - **查找内容**：按主题标题搜索，并按版块、精华等入口浏览历史讨论。全文索引的当前范围是主题标题。
 - **管理后台**：维护版块、主题、帖子、附件和用户，处理举报与敏感词，查看操作 / 登录记录及统计，调整站点设置与功能开关。
-- **Rust TUI**：在终端浏览版块、主题、帖子和用户资料，筛选已加载列表、分页、登录和切换主题；发布与回复使用网页。
 
 ## 使用
 
@@ -28,18 +27,9 @@ Ellie 是同济网论坛使用的社区系统。读者可以浏览版块、主�
 
 [管理后台](https://admin.tongji.net)使用 Google 登录和邮箱白名单，权限与论坛账号分开配置。
 
-终端客户端需要 Rust 1.88+、可访问的 Worker 和论坛 API Key。完成下方本地开发配置后，在仓库根目录运行，将 `LOCAL_FORUM_KEY` 换成自己的 Worker `API_KEY`：
-
-```bash
-ELLIE_API_URL=http://127.0.0.1:8787 ELLIE_API_KEY=LOCAL_FORUM_KEY \
-  cargo run --locked --manifest-path packages/cli-rs/Cargo.toml --bin ellie-tui
-```
-
-使用 `j` / `k` 或方向键移动，`Enter` 打开，`Esc` 返回，`n` 加载下一页，`/` 筛选当前列表，`L` 登录，`?` 查看帮助，`q` 退出。配置保存在操作系统配置目录的 `ellie/config.json`，也可用 `--config` 指定文件；格式与参数见[开发指南](docs/25-development.md)。
-
 ## 开发
 
-准备 Node.js 26+ 和 Bun；仓库的 `packageManager` 指定 Bun 1.4.4。仅开发网页与 Worker 时无需 Rust。以下步骤用于全新 checkout：
+准备 Node.js 26+ 和 Bun；仓库的 `packageManager` 指定 Bun 1.4.4。以下步骤用于全新 checkout：
 
 ```bash
 git clone https://github.com/nocoo/ellie.git
@@ -88,7 +78,6 @@ bun run dev:admin
 | `bun run typecheck`、`bun run lint` | 类型与代码检查                        |
 | `apps/worker/src/`                  | Worker 路由、权限、数据访问与定时任务 |
 | `apps/worker/migrations/`           | 当前 Worker 数据库迁移                |
-| `packages/cli-rs/`                  | Rust API 客户端与 TUI                 |
 
 `main` 的 CI 成功后，Pipeline 会先执行 `deploy-worker`（`bun run worker:deploy`，先应用 D1 迁移再发布 Worker 并校验 `/api/live`），随后通过 `deploy` 部署论坛与后台的 Docker 镜像。
 
@@ -105,12 +94,11 @@ bun run test:e2e:api
 ```bash
 bunx playwright install chromium
 bun run test:e2e:bdd
-cargo test --locked --manifest-path packages/cli-rs/Cargo.toml --workspace
 ```
 
 浏览器 runner 顺序运行论坛和后台，覆盖导航、内容、搜索、会话状态、移动端布局及后台操作。它们共用端口 8788 的本地 Worker 与 `.wrangler/state/l3`，论坛占用 27031，后台占用 **7032**；运行前停止占用这些端口的开发服务。runner 会重建本地测试数据，无需远程测试 Worker。
 
-论坛测试通过 Credentials 回调建立会话，后台测试注入测试会话。真实 Cap 界面、Google OAuth 和邮件投递不由这套浏览器测试验证。`cargo test` 运行 Rust 单元测试；依赖外部 API 的 Rust 集成测试默认不运行，配置方式见开发指南。
+论坛测试通过 Credentials 回调建立会话，后台测试注入测试会话。真实 Cap 界面、Google OAuth 和邮件投递不由这套浏览器测试验证。
 
 ## 技术栈
 
@@ -123,7 +111,6 @@ cargo test --locked --manifest-path packages/cli-rs/Cargo.toml --workspace
 | Cloudflare D1、KV、R2                     | 论坛数据、缓存与状态、上传文件       |
 | Auth.js、JWT                              | 论坛密码登录、后台 Google 登录与会话 |
 | Cap、Dove                                 | 网页验证控件与邮箱验证码发送         |
-| Rust、ratatui、crossterm                  | 终端客户端                           |
 | Vitest、Bun test、Playwright              | 单元、API 与浏览器测试               |
 
 ## 文档

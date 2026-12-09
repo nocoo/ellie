@@ -137,10 +137,8 @@ run_bg typecheck bun run typecheck
 run_bg lint       bun run lint
 run_bg unit       bun run test:coverage
 run_bg l2         bun run test:l2
-run_bg rust       bash -c 'export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-1.88.0}"; cd packages/cli-rs && cargo fmt --check --all && cargo clippy --all-targets --all-features -- -D warnings && cargo test --workspace'
 
 wait_stage typecheck
 wait_stage lint
 wait_stage unit
 wait_stage l2
-wait_stage rust

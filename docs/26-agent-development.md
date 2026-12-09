@@ -4,16 +4,15 @@ Detailed project constraints and procedures. The root [AGENTS.md](../AGENTS.md) 
 
 ## Architecture
 
-Monorepo with Bun (TypeScript) + Rust:
+Monorepo with Bun (TypeScript):
 
-| Package           | Description                                                                   |
-| ----------------- | ----------------------------------------------------------------------------- |
-| `apps/web`        | Next.js forum frontend                                                        |
-| `apps/admin`      | Next.js admin console                                                         |
-| `apps/worker`     | Cloudflare Worker API (D1 + KV + R2)                                          |
-| `packages/cli-rs` | Rust TUI client (ratatui) — workspace: `ellie-core` (lib) + `ellie-tui` (bin) |
-| `packages/shared` | Shared frontend utilities and content renderer (`@ellie/shared`)              |
-| `packages/types`  | Shared TypeScript types (`@ellie/types`)                                      |
+| Package           | Description                                                      |
+| ----------------- | ---------------------------------------------------------------- |
+| `apps/web`        | Next.js forum frontend                                           |
+| `apps/admin`      | Next.js admin console                                            |
+| `apps/worker`     | Cloudflare Worker API (D1 + KV + R2)                             |
+| `packages/shared` | Shared frontend utilities and content renderer (`@ellie/shared`) |
+| `packages/types`  | Shared TypeScript types (`@ellie/types`)                         |
 
 ## API Architecture (IMPORTANT)
 
@@ -117,13 +116,6 @@ echo "<value>" | npx wrangler secret put API_KEY -c apps/worker/wrangler.toml
 npx wrangler dev -c apps/worker/wrangler.toml
 ```
 
-**Rust CLI** reads API key from (highest priority first):
-
-1. `--api-key <KEY>` CLI argument
-2. `ELLIE_API_KEY` environment variable
-3. `apiKey` in the OS-specific Ellie JSON config (or explicit `--config`; see `docs/25-development.md`)
-4. Build-time `ELLIE_DEFAULT_API_KEY` (injected in release builds)
-
 ## Versions
 
 | Script                         | Description                       |
@@ -140,7 +132,6 @@ npx wrangler dev -c apps/worker/wrangler.toml
 - All workspace `package.json` files
 - `packages/types/src/version.ts` — exports `VERSION` and `VERSION_DISPLAY`
 - `packages/types/src/version.d.ts` — TypeScript declarations
-- `packages/cli-rs/ellie-{core,tui}/Cargo.toml` and their first-party `Cargo.lock` entries — Rust package and CLI versions
 
 **Version display:**
 

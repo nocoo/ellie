@@ -2,13 +2,13 @@
 
 ## 应用与配置边界
 
-Ellie 的三个服务各自运行：论坛 `apps/web`（7031）、管理后台 `apps/admin`（7032）、Worker `apps/worker`（本地示例为 8787）。浏览器调用 Next.js 路由，Next.js 在服务端附带 API Key 请求 Worker。Rust TUI 直接调用 Worker，也需要论坛 API Key。
+Ellie 的三个服务各自运行：论坛 `apps/web`（7031）、管理后台 `apps/admin`（7032）、Worker `apps/worker`（本地示例为 8787）。浏览器调用 Next.js 路由，Next.js 在服务端附带 API Key 请求 Worker。
 
-| 配置                                                      | 消费方                      | 用途                                          |
-| --------------------------------------------------------- | --------------------------- | --------------------------------------------- |
-| 根 `.dev.vars`，通过 `apps/worker/.dev.vars` 符号链接共享 | Wrangler、本地 TUI 启动脚本 | Worker API Key、JWT 与可选服务密钥            |
-| `apps/web/.env.local`                                     | Next.js 论坛                | 论坛 API Key、会话、站点地址与 Cap 端点       |
-| `apps/admin/.env.local`                                   | Next.js 后台                | 后台 API Key、会话、Google OAuth 与邮箱白名单 |
+| 配置                                                      | 消费方       | 用途                                          |
+| --------------------------------------------------------- | ------------ | --------------------------------------------- |
+| 根 `.dev.vars`，通过 `apps/worker/.dev.vars` 符号链接共享 | Wrangler     | Worker API Key、JWT 与可选服务密钥            |
+| `apps/web/.env.local`                                     | Next.js 论坛 | 论坛 API Key、会话、站点地址与 Cap 端点       |
+| `apps/admin/.env.local`                                   | Next.js 后台 | 后台 API Key、会话、Google OAuth 与邮箱白名单 |
 
 模板分别是 `apps/worker/.dev.vars.example`、`apps/web/.env.local.example`、`apps/admin/.env.local.example`。首次复制与启动命令见[中文 README](../README.md)和 [English README](README.en.md)。已有配置不要重复覆盖；如果 Worker 路径已有文件，先检查它是否为指向 `../../.dev.vars` 的链接。
 
@@ -38,33 +38,6 @@ Worker 的 `API_KEY` 对应论坛 `FORUM_API_KEY`；`ADMIN_API_KEY` 对应后台
 
 最小本地环境可以先检查页面与数据读取。完整注册、邮箱验证和后台登录需要为相应服务准备自己的配置，不能仅靠空白模板完成。
 
-## Rust TUI
-
-Rust workspace 位于 `packages/cli-rs`，要求 Rust 1.88+。`ellie-core` 提供 API 与配置，`ellie-tui` 提供 ratatui 界面。当前 TUI 的网络动作包括读取版块、主题、帖子、用户和登录；`/` 筛选已加载列表，不调用论坛全文搜索。
-
-从仓库根目录构建并查看命令帮助：
-
-```bash
-cargo build --locked --release --manifest-path packages/cli-rs/Cargo.toml
-packages/cli-rs/target/release/ellie-tui --help
-```
-
-实际配置是 JSON，键名使用 camelCase：
-
-```json
-{
-	"apiUrl": "http://127.0.0.1:8787",
-	"apiKey": "LOCAL_FORUM_KEY",
-	"theme": "default"
-}
-```
-
-默认位置由操作系统决定：Linux 通常为 `~/.config/ellie/config.json`，macOS 使用应用配置目录；可以用 `--config /path/to/config.json` 指定文件。配置中还会保存登录会话。
-
-覆盖顺序为命令行 `--api-url` / `--api-key`，然后 `ELLIE_API_URL` / `ELLIE_API_KEY`，最后配置文件与构建默认值。源码构建未提供内置 Key 时必须自行配置；默认 API 地址指向线上 Worker，连接本地时要显式修改。
-
-根脚本 `bun run tui` 直接运行 `target/release/ellie-tui`，并从根 `.dev.vars` 读取 Key，因此使用前必须先完成 release 构建。需要本地 URL 时同时设置 `ELLIE_API_URL`。`packages/cli` 是旧 TypeScript CLI；本指南以 Rust 客户端为准。
-
 ## 测试入口与资源
 
 常用命令见 README。当前自动化入口的资源分配如下：
@@ -81,13 +54,6 @@ packages/cli-rs/target/release/ellie-tui --help
 浏览器测试使用本地数据；论坛会话来自 Credentials 回调，后台由测试辅助函数生成签名会话。真实 Cap 操作场景被跳过，Google OAuth 与邮箱真实投递也未由此验证。测试前保持 8788、27031、7032 空闲；不要同时运行论坛和后台浏览器 runner。
 
 `bun run test:integration` 与 `bun run test:e2e` 是较底层的测试入口，不负责完整服务生命周期。首次运行优先使用上表的 runner。旧文档中的 `--remote --env test` 或部署远程测试 Worker 步骤不适用于当前常用测试流程。
-
-Rust 的普通 `cargo test --workspace` 不执行标为 ignored 的外部 API 集成用例。手动执行这些用例时，先准备专用测试 Worker，并设置 `ELLIE_API_URL`、`ELLIE_API_KEY`；不要指向生产数据。
-
-```bash
-cargo test --locked --manifest-path packages/cli-rs/Cargo.toml \
-  --test integration -- --ignored
-```
 
 ## 部署
 

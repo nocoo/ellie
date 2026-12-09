@@ -1,6 +1,6 @@
 # Ellie
 
-Forum (`apps/web`) and admin (`apps/admin`) Next.js/Auth.js apps using `@nocoo/basalt`, backed by a Cloudflare Worker API (`apps/worker`, D1/KV/R2) and Rust ratatui TUI (`packages/cli-rs`).
+Forum (`apps/web`) and admin (`apps/admin`) Next.js/Auth.js apps using `@nocoo/basalt`, backed by a Cloudflare Worker API (`apps/worker`, D1/KV/R2).
 Docs: [README](README.md) · [Development](docs/25-development.md) · [API Architecture](docs/api-architecture.md) · [Agent Details](docs/26-agent-development.md) · [Local Test Stack](docs/23-local-test-stack.md) · [Retrospective](Retrospective.md)
 
 Nested `apps/web/AGENTS.md` and `apps/admin/AGENTS.md` hold Next.js-generated rules (kept committed so `next dev` leaves the tree clean), not separate handbooks.
@@ -10,7 +10,6 @@ Nested `apps/web/AGENTS.md` and `apps/admin/AGENTS.md` hold Next.js-generated ru
 - Local dev: `bun run dev:forum` (`ellie.dev.hexly.ai` -> `:7031`), `bun run dev:admin` (`ellie-admin.dev.hexly.ai` -> `:7032`), `bun run worker:dev` (`:8787`).
 - Env files: symlink `apps/worker/.dev.vars` to root `.dev.vars`; keep separate `.env.local` files in `apps/web` and `apps/admin` (see `.example` templates).
 - Integration & BDD: `bun run test:l2` (local Worker API), `bun run gate:l2` (adds strict route audit), `bun run test:e2e:bdd` (forum then admin serially).
-- Rust TUI: pass `--manifest-path packages/cli-rs/Cargo.toml` for `cargo fmt --all -- --check`, `cargo clippy --locked -- -D warnings`, and `cargo test`.
 
 ## Invariants
 
@@ -19,7 +18,6 @@ Nested `apps/web/AGENTS.md` and `apps/admin/AGENTS.md` hold Next.js-generated ru
 - **Migration-first deploy**: `apps/worker/migrations/` is the schema authority; deploy only via `bun run worker:deploy` so D1 migrations apply before code.
 - **Boundary tests**: Test SQL generation and authorization at both the Next.js proxy and Worker boundaries.
 - **Shanghai dates**: Use `Intl.DateTimeFormat.formatToParts()` with explicit UTC arithmetic for Shanghai date boundaries; never locale-string round trips.
-- **Rust TUI safety**: `packages/cli-rs` defaults can hit the live Worker; pass local `--api-url` / `ELLIE_API_URL` and isolated `--config` in tests.
 - **Release & CD**: `main` push or `deploy=true` runs `quality` -> `deploy-worker` -> Docker `deploy`; sync versions ([docs](docs/26-agent-development.md)).
 - **Clean commit units**: Wait for pre-commit hooks (`lint-staged`) to finish and confirm clean `git status` before starting the next edit.
 - **Local-only test isolation**: Tests use local SQLite/KV/R2 with per-run state, markers, and guarded cleanup; remote `-test` resources are decommissioned.
@@ -29,7 +27,7 @@ Nested `apps/web/AGENTS.md` and `apps/admin/AGENTS.md` hold Next.js-generated ru
 Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml); `quality / Z1: Gate` required on `main` via [pipeline.yml](.github/workflows/pipeline.yml)).
 
 - `L2 Runtime`: `N/A` (Worker unit tests run in Vitest; HTTP verified in `L3`).
-- `S2` adds Rust `fmt`/`clippy`; `L4` splits into Web 1/2, Web 2/2, and Admin Chromium suites; `G2` scans `bun.lock` and `packages/cli-rs/Cargo.lock`.
+- `L4` splits into Web 1/2, Web 2/2, and Admin Chromium suites; `G2` scans `bun.lock`.
 - `L1` enforces `test:coverage` (>=90% stmts/lines/funcs, >=85% branches; excl. `src/components/**`, `src/app/**`) + `bun:sqlite` tests.
 - `P1 Package`: Docker `deps` stage smoke sharing `ellie-web` BuildKit cache with `deploy`.
 

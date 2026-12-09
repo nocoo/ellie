@@ -54,37 +54,6 @@ jobs:
         if: always()
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  s2-rust-lint:
-    name: "S2: Lint (Rust)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      tested-sha: ${{ steps.record-sha.outputs.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            packages/cli-rs/target
-          key: ${{ runner.os }}-cargo-lint-${{ hashFiles('packages/cli-rs/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-lint-
-      - name: Install rustfmt and clippy
-        run: rustup component add rustfmt clippy
-      - name: Run cargo fmt and clippy
-        run: |
-          cargo fmt --manifest-path packages/cli-rs/Cargo.toml --all -- --check
-          cargo clippy --manifest-path packages/cli-rs/Cargo.toml --workspace --all-targets --all-features --locked -- -D warnings
-      - name: Record tested SHA
-        id: record-sha
-        if: always()
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
   s3-workflow:
     name: "S3: Workflow"
     runs-on: ubuntu-latest
@@ -129,7 +98,6 @@ jobs:
         with:
           lockfiles: |
             bun.lock
-            packages/cli-rs/Cargo.lock
       - name: Record tested SHA
         id: record-sha
         if: always()
@@ -345,7 +313,6 @@ jobs:
     needs:
       - s1-types
       - s2-lint
-      - s2-rust-lint
       - s3-workflow
       - g1-secrets
       - g2-dependencies
@@ -370,7 +337,6 @@ jobs:
           required-jobs: |
             s1-types=S1: Types
             s2-lint=S2: Lint
-            s2-rust-lint=S2: Lint (Rust)
             s3-workflow=S3: Workflow
             g1-secrets=G1: Secrets
             g2-dependencies=G2: Dependencies

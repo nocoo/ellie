@@ -12,7 +12,7 @@
 
 Ellie is the community system used by the Tongji Network forum. Readers can browse forums, threads, and profiles, then sign in to participate according to site permissions. Administrators maintain content, accounts, and settings through a separate console.
 
-The repository contains a Next.js forum, a Next.js admin console, a Cloudflare Worker API, and a Rust terminal client. Browsers reach the Worker through Next.js server routes. The Worker stores forum records in D1, caches and some runtime state in KV, and uploads in R2. The forum and admin console use separate API keys.
+The repository contains a Next.js forum, a Next.js admin console, and a Cloudflare Worker API. Browsers reach the Worker through Next.js server routes. The Worker stores forum records in D1, caches and some runtime state in KV, and uploads in R2. The forum and admin console use separate API keys.
 
 ## Features
 
@@ -20,7 +20,6 @@ The repository contains a Next.js forum, a Next.js admin console, a Cloudflare W
 - **Community activity**: profiles, avatars, private messages, daily check-ins, credits / coins, and post ratings. Writes depend on account status, email verification, and site rules.
 - **Finding content**: search thread titles and browse historical discussions by forum or featured content. The current full-text index covers thread titles.
 - **Administration**: manage forums, threads, posts, attachments, and users; handle reports and censored words; inspect operation / login records and statistics; configure site settings and feature switches.
-- **Rust TUI**: browse forums, threads, posts, and profiles in a terminal, filter loaded lists, paginate, sign in, and switch themes. Use the website to publish posts and replies.
 
 ## Usage
 
@@ -28,18 +27,9 @@ Open the [forum](https://bbs.tongji.net), choose a forum, or search by title. Cr
 
 The [admin console](https://admin.tongji.net) uses Google sign-in and an email allowlist, configured separately from forum accounts.
 
-The terminal client requires Rust 1.88+, a reachable Worker, and a forum API key. After completing the local development setup below, run this from the repository root, replacing `LOCAL_FORUM_KEY` with your Worker's `API_KEY`:
-
-```bash
-ELLIE_API_URL=http://127.0.0.1:8787 ELLIE_API_KEY=LOCAL_FORUM_KEY \
-  cargo run --locked --manifest-path packages/cli-rs/Cargo.toml --bin ellie-tui
-```
-
-Use `j` / `k` or the arrow keys to move, `Enter` to open, `Esc` to go back, `n` to load another page, `/` to filter the current list, `L` to sign in, `?` for help, and `q` to quit. Configuration lives in `ellie/config.json` under the operating system's configuration directory; `--config` selects another file. See the [development guide](25-development.md) for its format and options.
-
 ## Development
 
-Install Node.js 26+ and Bun; the repository's `packageManager` specifies Bun 1.4.4. Rust is optional for website and Worker development. For a fresh checkout:
+Install Node.js 26+ and Bun; the repository's `packageManager` specifies Bun 1.4.4. For a fresh checkout:
 
 ```bash
 git clone https://github.com/nocoo/ellie.git
@@ -88,7 +78,6 @@ The forum is at `http://localhost:7031` and the admin console at `http://localho
 | `bun run typecheck`, `bun run lint` | Type and code checks                                        |
 | `apps/worker/src/`                  | Worker routes, permissions, data access, and scheduled jobs |
 | `apps/worker/migrations/`           | Current Worker database migrations                          |
-| `packages/cli-rs/`                  | Rust API client and TUI                                     |
 
 After CI succeeds on `main`, the Release workflow deploys Docker images for the forum and admin console. The Worker has a separate `bun run worker:deploy` flow that applies migrations before deployment; Docker releases do not update it.
 
@@ -105,12 +94,11 @@ bun run test:e2e:api
 ```bash
 bunx playwright install chromium
 bun run test:e2e:bdd
-cargo test --locked --manifest-path packages/cli-rs/Cargo.toml --workspace
 ```
 
 The browser runner tests the forum and admin console sequentially, covering navigation, content, search, session state, mobile layouts, and admin operations. Both use a local Worker on port 8788 and `.wrangler/state/l3`. The forum uses port 27031; the admin console uses **7032**. Stop development services occupying those ports first. The runner rebuilds local test records and needs no remote test Worker.
 
-Forum tests establish sessions through the Credentials callback; admin tests inject test sessions. These browser tests do not verify the real Cap interface, Google OAuth, or email delivery. `cargo test` runs Rust unit tests. Rust integration tests that depend on an external API are ignored by default; configuration is described in the development guide.
+Forum tests establish sessions through the Credentials callback; admin tests inject test sessions. These browser tests do not verify the real Cap interface, Google OAuth, or email delivery.
 
 ## Stack
 
@@ -123,7 +111,6 @@ Forum tests establish sessions through the Credentials callback; admin tests inj
 | Cloudflare D1, KV, R2                     | Forum data, caches and state, uploaded files              |
 | Auth.js, JWT                              | Forum password login, admin Google login, and sessions    |
 | Cap, Dove                                 | Web verification widget and email verification messages   |
-| Rust, ratatui, crossterm                  | Terminal client                                           |
 | Vitest, Bun test, Playwright              | Unit, API, and browser tests                              |
 
 ## Documentation

@@ -61,7 +61,6 @@
 			"!**/*.sql",
 			"!**/*.sql.gz",
 			"!**/.wrangler",
-			"!**/packages/cli-rs/target",
 			"!**/*.d.ts",
 			"!**/*.tsbuildinfo",
 			"!**/packages/**/*/src/**/*.js",
