@@ -9,7 +9,7 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	retries: 1,
 	workers: 4,
-	reporter: "html",
+	reporter: [["html", { open: "never" }]],
 	timeout: 90_000,
 
 	expect: {

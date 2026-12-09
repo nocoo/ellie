@@ -146,11 +146,13 @@ async function prewarmRoutes(): Promise<void> {
 	const routes = [
 		"/",
 		"/login",
+		"/register",
 		"/forums/1",
 		"/forums/114",
 		"/threads/1",
 		"/users/100",
 		"/me",
+		"/checkin",
 		"/search",
 		"/digest",
 		"/messages",

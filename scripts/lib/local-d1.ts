@@ -52,6 +52,7 @@ async function runWranglerOnce(
 	const proc = spawn({
 		cmd: [bin, ...args],
 		cwd,
+		env: { ...process.env, CI: "true" },
 		stdout: "inherit",
 		stderr: "inherit",
 		stdin: "inherit",
