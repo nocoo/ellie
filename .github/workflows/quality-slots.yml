@@ -169,19 +169,7 @@ jobs:
           install-policy: project
       - run: |
           bun run test:coverage:worker
-          bun test \
-            tests/unit/loader.test.ts \
-            tests/unit/verify.test.ts \
-            tests/unit/migration-0029-schema.test.ts \
-            tests/unit/migration-0036-schema.test.ts \
-            tests/unit/migration-0037-schema.test.ts \
-            tests/unit/migration-0038-schema.test.ts \
-            tests/unit/migration-0039-schema.test.ts \
-            tests/unit/migration-0041-schema.test.ts \
-            tests/unit/migration-0042-schema.test.ts \
-            tests/unit/migration-0043-schema.test.ts \
-            tests/unit/migration-0045-schema.test.ts \
-            tests/unit/migration-safety.test.ts
+          bun test tests/unit/migration-safety.test.ts
       - name: Record tested SHA
         id: record-sha
         if: always()
@@ -208,7 +196,6 @@ jobs:
             bun run test:coverage:admin
             bun run test:coverage:shared
             bun run test:coverage:types
-            bun run test:coverage:migrate
           ) &
           pid_pkgs=$!
           rc=0

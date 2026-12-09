@@ -10,7 +10,7 @@
 
 ## 这是什么
 
-Ellie 是同济网论坛使用的社区系统，也包含 Discuz 数据迁移工具。读者可以浏览版块、主题和用户资料，登录后按站点权限参与讨论；管理员通过独立后台维护内容、账号和站点设置。
+Ellie 是同济网论坛使用的社区系统。读者可以浏览版块、主题和用户资料，登录后按站点权限参与讨论；管理员通过独立后台维护内容、账号和站点设置。
 
 仓库包含 Next.js 论坛前端、Next.js 管理后台、Cloudflare Worker API，以及 Rust 终端客户端。浏览器通过 Next.js 服务端访问 Worker；Worker 使用 D1 保存论坛数据，KV 保存缓存与部分运行状态，R2 保存上传文件。论坛与后台使用不同 API Key。
 
@@ -20,7 +20,6 @@ Ellie 是同济网论坛使用的社区系统，也包含 Discuz 数据迁移工
 - **社区互动**：用户资料、头像、站内信、每日签到、积分 / 同钱与帖子评分，写入操作受账号状态、邮箱验证和站点规则约束。
 - **查找内容**：按主题标题搜索，并按版块、精华等入口浏览历史讨论。全文索引的当前范围是主题标题。
 - **管理后台**：维护版块、主题、帖子、附件和用户，处理举报与敏感词，查看操作 / 登录记录及统计，调整站点设置与功能开关。
-- **Discuz 迁移**：解析已有 MySQL dump，转换论坛、用户、主题、帖子、附件元数据、点评和签到等记录，输出本地 SQLite 数据库。
 - **Rust TUI**：在终端浏览版块、主题、帖子和用户资料，筛选已加载列表、分页、登录和切换主题；发布与回复使用网页。
 
 ## 使用
@@ -83,14 +82,13 @@ bun run dev:admin
 
 论坛地址是 `http://localhost:7031`，后台是 `http://localhost:7032`。新库只有表结构和少量初始配置，需要通过后台维护版块或准备导入数据。上述命令显式使用本地资源；远程迁移和部署应使用自己的 Cloudflare 资源，详见[开发与部署指南](docs/25-development.md)。
 
-| 命令 / 路径                         | 用途                                     |
-| ----------------------------------- | ---------------------------------------- |
-| `bun run build`                     | 构建论坛与管理后台                       |
-| `bun run typecheck`、`bun run lint` | 类型与代码检查                           |
-| `apps/worker/src/`                  | Worker 路由、权限、数据访问与定时任务    |
-| `apps/worker/migrations/`           | 当前 Worker 数据库迁移                   |
-| `packages/migrate/`                 | Discuz dump 解析、转换与本地 SQLite 输出 |
-| `packages/cli-rs/`                  | Rust API 客户端与 TUI                    |
+| 命令 / 路径                         | 用途                                  |
+| ----------------------------------- | ------------------------------------- |
+| `bun run build`                     | 构建论坛与管理后台                    |
+| `bun run typecheck`、`bun run lint` | 类型与代码检查                        |
+| `apps/worker/src/`                  | Worker 路由、权限、数据访问与定时任务 |
+| `apps/worker/migrations/`           | 当前 Worker 数据库迁移                |
+| `packages/cli-rs/`                  | Rust API 客户端与 TUI                 |
 
 `main` 的 CI 成功后，Pipeline 会先执行 `deploy-worker`（`bun run worker:deploy`，先应用 D1 迁移再发布 Worker 并校验 `/api/live`），随后通过 `deploy` 部署论坛与后台的 Docker 镜像。
 

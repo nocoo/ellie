@@ -25,7 +25,6 @@ const PACKAGE_FILES = [
 	"packages/types/package.json",
 	"packages/test-mocks/package.json",
 	"packages/shared/package.json",
-	"packages/migrate/package.json",
 ];
 
 // Version source files

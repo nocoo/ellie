@@ -25,7 +25,7 @@ Worker 的 `API_KEY` 对应论坛 `FORUM_API_KEY`；`ADMIN_API_KEY` 对应后台
   -c apps/worker/wrangler.toml --port 8787
 ```
 
-迁移目录是 `apps/worker/migrations/`。新库建立表、索引与少量默认状态，不包含已有社区的用户和帖子；通过后台建立版块，或单独准备迁移数据。`packages/db` 和迁移工具中的模型不应替代 Worker 当前的增量迁移序列。
+迁移目录是 `apps/worker/migrations/`。新库建立表、索引与少量默认状态，不包含已有社区的用户和帖子；通过后台建立版块，或单独准备导入数据。
 
 论坛和后台模板已经使用本地 `WORKER_API_URL=http://127.0.0.1:8787`。保留该值，并让两边 Key 与 Worker 匹配。`bun run dev:forum` 和 `bun run dev:admin` 只启动各自的 Next.js，不负责启动 Worker。
 
@@ -88,17 +88,6 @@ Rust 的普通 `cargo test --workspace` 不执行标为 ignored 的外部 API �
 cargo test --locked --manifest-path packages/cli-rs/Cargo.toml \
   --test integration -- --ignored
 ```
-
-## Discuz 数据迁移
-
-`packages/migrate/src/index.ts` 读取已有 MySQL dump，按依赖关系导入论坛、用户、主题、帖子等表，并生成本地 SQLite 输出与校验报告。源文件要求与转换范围见[迁移设计](03-migration.md)。在仓库根目录指定输入与一个独立输出文件：
-
-```bash
-bun run packages/migrate/src/index.ts \
-  --source /path/to/discuz-dumps --db output/ellie-import.db
-```
-
-该步骤处理数据库记录，附件元数据的转换不等于复制所有附件文件，也不自动完成生产 D1 导入或域名切换。先核对输出、用户权限、内容转换和文件资源，再准备实际切换流程。
 
 ## 部署
 

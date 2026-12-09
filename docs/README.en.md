@@ -10,7 +10,7 @@
 
 ## What it does
 
-Ellie is the community system used by the Tongji Network forum and includes tools for migrating Discuz data. Readers can browse forums, threads, and profiles, then sign in to participate according to site permissions. Administrators maintain content, accounts, and settings through a separate console.
+Ellie is the community system used by the Tongji Network forum. Readers can browse forums, threads, and profiles, then sign in to participate according to site permissions. Administrators maintain content, accounts, and settings through a separate console.
 
 The repository contains a Next.js forum, a Next.js admin console, a Cloudflare Worker API, and a Rust terminal client. Browsers reach the Worker through Next.js server routes. The Worker stores forum records in D1, caches and some runtime state in KV, and uploads in R2. The forum and admin console use separate API keys.
 
@@ -20,7 +20,6 @@ The repository contains a Next.js forum, a Next.js admin console, a Cloudflare W
 - **Community activity**: profiles, avatars, private messages, daily check-ins, credits / coins, and post ratings. Writes depend on account status, email verification, and site rules.
 - **Finding content**: search thread titles and browse historical discussions by forum or featured content. The current full-text index covers thread titles.
 - **Administration**: manage forums, threads, posts, attachments, and users; handle reports and censored words; inspect operation / login records and statistics; configure site settings and feature switches.
-- **Discuz migration**: parse existing MySQL dumps, transform forums, users, threads, posts, attachment metadata, comments, and check-ins, and produce a local SQLite database.
 - **Rust TUI**: browse forums, threads, posts, and profiles in a terminal, filter loaded lists, paginate, sign in, and switch themes. Use the website to publish posts and replies.
 
 ## Usage
@@ -83,14 +82,13 @@ bun run dev:admin
 
 The forum is at `http://localhost:7031` and the admin console at `http://localhost:7032`. A fresh database contains the schema and a small amount of initial configuration; create forums through the admin console or prepare imported data. These commands explicitly use local resources. Remote migrations and deployment require your own Cloudflare resources; see the [development and deployment guide](25-development.md).
 
-| Command / path                      | Purpose                                                      |
-| ----------------------------------- | ------------------------------------------------------------ |
-| `bun run build`                     | Build the forum and admin console                            |
-| `bun run typecheck`, `bun run lint` | Type and code checks                                         |
-| `apps/worker/src/`                  | Worker routes, permissions, data access, and scheduled jobs  |
-| `apps/worker/migrations/`           | Current Worker database migrations                           |
-| `packages/migrate/`                 | Discuz dump parsing, transformation, and local SQLite output |
-| `packages/cli-rs/`                  | Rust API client and TUI                                      |
+| Command / path                      | Purpose                                                     |
+| ----------------------------------- | ----------------------------------------------------------- |
+| `bun run build`                     | Build the forum and admin console                           |
+| `bun run typecheck`, `bun run lint` | Type and code checks                                        |
+| `apps/worker/src/`                  | Worker routes, permissions, data access, and scheduled jobs |
+| `apps/worker/migrations/`           | Current Worker database migrations                          |
+| `packages/cli-rs/`                  | Rust API client and TUI                                     |
 
 After CI succeeds on `main`, the Release workflow deploys Docker images for the forum and admin console. The Worker has a separate `bun run worker:deploy` flow that applies migrations before deployment; Docker releases do not update it.
 

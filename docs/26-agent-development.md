@@ -6,16 +6,14 @@ Detailed project constraints and procedures. The root [AGENTS.md](../AGENTS.md) 
 
 Monorepo with Bun (TypeScript) + Rust:
 
-| Package                 | Description                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `apps/web`              | Next.js frontend                                                              |
-| `apps/worker`           | Cloudflare Worker API (D1 + KV)                                               |
-| `packages/cli-rs`       | Rust TUI client (ratatui) — workspace: `ellie-core` (lib) + `ellie-tui` (bin) |
-| `packages/db`           | D1 schema & migrations                                                        |
-| `packages/repositories` | Data access layer (`@ellie/repositories`)                                     |
-| `packages/types`        | Shared TypeScript types (`@ellie/types`)                                      |
-| `packages/cli`          | Legacy TS CLI (deprecated)                                                    |
-| `packages/migrate`      | Migration tooling                                                             |
+| Package           | Description                                                                   |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `apps/web`        | Next.js forum frontend                                                        |
+| `apps/admin`      | Next.js admin console                                                         |
+| `apps/worker`     | Cloudflare Worker API (D1 + KV + R2)                                          |
+| `packages/cli-rs` | Rust TUI client (ratatui) — workspace: `ellie-core` (lib) + `ellie-tui` (bin) |
+| `packages/shared` | Shared frontend utilities and content renderer (`@ellie/shared`)              |
+| `packages/types`  | Shared TypeScript types (`@ellie/types`)                                      |
 
 ## API Architecture (IMPORTANT)
 

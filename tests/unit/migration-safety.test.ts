@@ -68,6 +68,81 @@ describe("migration safety guardrails", () => {
 			expect(byName.get("idx_threads_created")).toContain("WHERE created_at >= 1704067200");
 			expect(byName.get("idx_users_reg_date")).toContain("WHERE reg_date >= 1704067200");
 			expect(byName.get("idx_posts_created")).toContain("WHERE created_at >= 1704067200");
+			expect(byName.get("users_email_normalized_uniq")).toMatch(
+				/WHERE\s+email_normalized\s*!=\s*''/i,
+			);
+
+			const checkinCols = db.prepare("PRAGMA table_info(checkin_history)").all() as {
+				name: string;
+				type: string;
+				notnull: number;
+				pk: number;
+			}[];
+			expect(
+				checkinCols
+					.filter((c) => c.pk > 0)
+					.sort((a, b) => a.pk - b.pk)
+					.map((c) => c.name),
+			).toEqual(["user_id", "date_local"]);
+			expect(checkinCols.find((c) => c.name === "date_local")).toMatchObject({
+				type: "TEXT",
+				notnull: 1,
+			});
+
+			const threadTypeCols = db.prepare("PRAGMA table_info(forum_thread_types)").all() as {
+				name: string;
+				type: string;
+				notnull: number;
+				dflt_value: unknown;
+			}[];
+			expect(threadTypeCols.find((c) => c.name === "source_typeid")).toMatchObject({
+				type: "INTEGER",
+				notnull: 1,
+				dflt_value: "0",
+			});
+			const sourceIdx = db.prepare("PRAGMA index_info(idx_forum_thread_types_source)").all() as {
+				name: string;
+			}[];
+			expect(sourceIdx.map((c) => c.name)).toEqual(["forum_id", "source_typeid"]);
+			const threadFks = db.prepare("PRAGMA foreign_key_list(threads)").all() as {
+				from: string;
+			}[];
+			expect(threadFks.some((fk) => fk.from === "type_id")).toBe(false);
+
+			const loginCols = db.prepare("PRAGMA table_info(login_history)").all() as {
+				name: string;
+				notnull: number;
+			}[];
+			expect(loginCols.find((c) => c.name === "user_id")?.notnull).toBe(0);
+			const loginErrIdx = db
+				.prepare(
+					"SELECT sql FROM sqlite_master WHERE type='index' AND name = 'idx_login_history_error_created'",
+				)
+				.get() as { sql: string } | null;
+			expect(loginErrIdx?.sql).toMatch(/WHERE\s+error_code\s*!=\s*''/i);
+
+			const recCols = db.prepare("PRAGMA table_info(forum_recommended_threads)").all() as {
+				name: string;
+				notnull: number;
+				pk: number;
+			}[];
+			expect(
+				recCols
+					.filter((c) => c.pk > 0)
+					.sort((a, b) => a.pk - b.pk)
+					.map((c) => c.name),
+			).toEqual(["forum_id", "thread_id"]);
+			expect(recCols.every((c) => c.notnull === 1)).toBe(true);
+			const extraIndexes = db
+				.prepare(
+					"SELECT name FROM sqlite_master WHERE type='index' AND name IN ('idx_checkin_history_date', 'idx_forum_thread_types_forum', 'idx_forum_recommended_threads_forum_tid') ORDER BY name",
+				)
+				.all() as { name: string }[];
+			expect(extraIndexes.map((r) => r.name)).toEqual([
+				"idx_checkin_history_date",
+				"idx_forum_recommended_threads_forum_tid",
+				"idx_forum_thread_types_forum",
+			]);
 
 			const droppedIndexes = db
 				.prepare(
