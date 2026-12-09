@@ -26,10 +26,10 @@ Nested `apps/web/AGENTS.md` and `apps/admin/AGENTS.md` hold Next.js-generated ru
 
 Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml); `quality / Z1: Gate` required on `main` via [pipeline.yml](.github/workflows/pipeline.yml)).
 
-- `L2 Runtime`: `N/A` (Worker unit tests run in Vitest; HTTP verified in `L3`).
-- `L4` splits into Web 1/2, Web 2/2, and Admin Chromium suites; `G2` scans `bun.lock`.
-- `L1` enforces `test:coverage` (>=90% stmts/lines/funcs, >=85% branches; excl. `src/components/**`, `src/app/**`) + `bun:sqlite` tests.
-- `P1 Package`: Docker `deps` stage smoke sharing `ellie-web` BuildKit cache with `deploy`.
+- `L2 Runtime`: `N/A` (Worker unit tests run in Vitest; HTTP and in-process SQLite verified in `L3`).
+- `L4` splits into Web 1/2, Web 2/2, and Admin Chromium suites (currently boots `next dev` via `run-l3*.ts` rather than consuming `B1` artifacts); `G2` scans `bun.lock`.
+- `L1` enforces `test:coverage` (>=90% stmts/lines/funcs, >=85% branches; excl. `src/components/**`, `src/app/**`) + root Vitest & `bun:sqlite` tests.
+- `P1 Package`: splits into Docker `deps` smoke (sharing `ellie-web` BuildKit cache) and Worker `wrangler deploy --dry-run`.
 
 ## Resources & Isolation
 

@@ -43,7 +43,7 @@ trap "exit 143" TERM
 trap "exit 129" HUP
 
 # gitleaks reads the commit index — run before stripping Git hook env.
-gitleaks protect --staged --no-banner
+gitleaks protect --staged --no-banner --redact
 
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/ellie-index-XXXXXX")
 git checkout-index --all --prefix="$snapshot/"

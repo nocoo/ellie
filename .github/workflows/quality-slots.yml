@@ -137,7 +137,7 @@ jobs:
           install-policy: project
       - run: |
           bun run test:coverage:worker
-          bun test tests/unit/migration-safety.test.ts
+          bun test tests/unit/migration-safety.test.ts apps/worker/tests/unit/test-support/d1-shim.bun.test.ts
       - name: Record tested SHA
         id: record-sha
         if: always()
@@ -164,6 +164,7 @@ jobs:
             bun run test:coverage:admin
             bun run test:coverage:shared
             bun run test:coverage:types
+            bunx vitest run --project root
           ) &
           pid_pkgs=$!
           rc=0
@@ -195,7 +196,9 @@ jobs:
           runtime-version: ${{ env.BUN_VERSION }}
           node-version: ${{ env.NODE_VERSION }}
           install-policy: project
-      - run: bun run test:e2e:api
+      - run: |
+          bun run test:l2:fast
+          bun run gate:l2
       - name: Record tested SHA
         id: record-sha
         if: always()
@@ -276,8 +279,8 @@ jobs:
         if: always()
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  p1-package:
-    name: "P1: Package"
+  p1-package-docker:
+    name: "P1: Package (Docker)"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -306,6 +309,29 @@ jobs:
         if: always()
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+  p1-package-worker:
+    name: "P1: Package (Worker)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tested-sha: ${{ steps.record-sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nocoo/base-ci/.github/actions/setup-js@88a1b548af2b2243e4e5a6b0e9f083868a2f746f # v2026.26
+        with:
+          package-manager: bun
+          runtime-version: ${{ env.BUN_VERSION }}
+          node-version: ${{ env.NODE_VERSION }}
+          install-policy: project
+      - name: Wrangler deploy dry-run
+        run: cd apps/worker && bunx wrangler deploy --dry-run --outdir /tmp/worker-dry-run
+      - name: Record tested SHA
+        id: record-sha
+        if: always()
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   z1-gate:
     name: "Z1: Gate"
     runs-on: ubuntu-latest
@@ -324,7 +350,8 @@ jobs:
       - l4-e2e-web-1
       - l4-e2e-web-2
       - l4-e2e-admin
-      - p1-package
+      - p1-package-docker
+      - p1-package-worker
     outputs:
       tested-sha: ${{ steps.gate.outputs.tested-sha }}
     steps:
@@ -347,6 +374,7 @@ jobs:
             l4-e2e-web-1=L4: E2E (Web 1/2)
             l4-e2e-web-2=L4: E2E (Web 2/2)
             l4-e2e-admin=L4: E2E (Admin)
-            p1-package=P1: Package
+            p1-package-docker=P1: Package (Docker)
+            p1-package-worker=P1: Package (Worker)
           skipped-jobs: |
             l2-runtime=L2: Runtime

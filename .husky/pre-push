@@ -57,7 +57,7 @@ echo "[pre-push] Phase 2: L2 + G2 gates..."
 
 run_bg l2         bun run test:l2
 run_bg osv        osv-scanner scan --config osv-scanner.toml --lockfile bun.lock
-run_bg gitleaks   gitleaks detect --no-banner
+run_bg gitleaks   gitleaks detect --no-banner --redact
 
 wait_stage l2
 wait_stage osv
