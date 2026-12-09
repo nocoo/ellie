@@ -131,7 +131,6 @@ npx wrangler dev -c apps/worker/wrangler.toml
 - Root `package.json` (single source of truth)
 - All workspace `package.json` files
 - `packages/types/src/version.ts` — exports `VERSION` and `VERSION_DISPLAY`
-- `packages/types/src/version.d.ts` — TypeScript declarations
 
 **Version display:**
 

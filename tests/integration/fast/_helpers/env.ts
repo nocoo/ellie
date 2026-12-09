@@ -21,7 +21,7 @@ import { Database } from "bun:sqlite";
 import worker from "../../../../apps/worker/src/index";
 import type { Env } from "../../../../apps/worker/src/lib/env";
 import { wrapAsD1 } from "../../../../apps/worker/src/test-support/d1-shim";
-import { INIT_SQL } from "../../../../apps/worker/src/test-support/init-sql.generated";
+import { INIT_SQL } from "../../../../apps/worker/src/test-support/init-sql";
 import { createMockKV, createMockR2 } from "../../../../apps/worker/src/test-support/mocks";
 
 export interface TestEnv extends Env {

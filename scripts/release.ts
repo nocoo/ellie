@@ -26,9 +26,8 @@ const PACKAGE_FILES = [
 	"packages/shared/package.json",
 ];
 
-// Version source files
+// Version source file
 const VERSION_TS = "packages/types/src/version.ts";
-const VERSION_DTS = "packages/types/src/version.d.ts";
 
 function getCurrentVersion(): string {
 	const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf-8"));
@@ -79,17 +78,6 @@ export const VERSION_DISPLAY = \`v\${VERSION}\`;
 	console.log(`  ${dryRun ? "[dry-run] " : ""}${VERSION_TS}`);
 }
 
-function updateVersionDts(newVersion: string, dryRun: boolean) {
-	const path = join(ROOT, VERSION_DTS);
-	const content = `export declare const VERSION = "${newVersion}";
-export declare const VERSION_DISPLAY = "v${newVersion}";
-`;
-	if (!dryRun) {
-		writeFileSync(path, content);
-	}
-	console.log(`  ${dryRun ? "[dry-run] " : ""}${VERSION_DTS}`);
-}
-
 async function main() {
 	const args = process.argv.slice(2);
 	const dryRun = args.includes("--dry-run");
@@ -122,7 +110,6 @@ async function main() {
 
 	console.log("\nUpdating version source files:");
 	updateVersionTs(newVersion, dryRun);
-	updateVersionDts(newVersion, dryRun);
 
 	if (!dryRun) {
 		console.log("\nRunning bun install to sync lockfile...");

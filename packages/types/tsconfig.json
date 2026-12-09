@@ -5,7 +5,7 @@
 		"strict": true,
 		"composite": true,
 		"declaration": true,
-		"emitDeclarationOnly": true,
+		"noEmit": true,
 		"esModuleInterop": true,
 		"module": "ESNext",
 		"moduleResolution": "bundler",

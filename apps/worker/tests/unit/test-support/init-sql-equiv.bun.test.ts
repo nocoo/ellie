@@ -1,6 +1,6 @@
 /**
  * init-sql-equiv.bun.test.ts — verify INIT_SQL (apps/worker/src/test-support/
- * init-sql.generated.ts) builds the same schema as wrangler's real migration
+ * init-sql.ts) builds the same schema as wrangler's real migration
  * replay against a fresh local D1.
  *
  * Run under `bun test` (uses bun:sqlite). vitest excludes *.bun.test.ts
@@ -34,7 +34,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { INIT_SQL } from "../../../src/test-support/init-sql.generated";
+import { INIT_SQL } from "../../../src/test-support/init-sql";
 
 const REPO_ROOT = resolve(__dirname, "../../../../..");
 const WRANGLER_CONFIG = join(REPO_ROOT, "apps/worker/wrangler.toml");

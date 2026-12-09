@@ -29,9 +29,9 @@ export default defineConfig({
 				// Test-only adapters that run under `bun test`, not vitest.
 				// See apps/worker/src/test-support/d1-shim.ts (uses bun:sqlite).
 				"src/test-support/d1-shim.ts",
-				// Auto-generated SQL constant for L2-fast; equivalence checked by
-				// tests/unit/init-sql-equiv.test.ts (Phase A5) against wrangler.
-				"src/test-support/init-sql.generated.ts",
+				// Runtime migration SQL loader for L2-fast; equivalence checked by
+				// init-sql-equiv.bun.test.ts against wrangler.
+				"src/test-support/init-sql.ts",
 				"src/lib/cap-optional-stub.ts",
 			],
 			thresholds: {

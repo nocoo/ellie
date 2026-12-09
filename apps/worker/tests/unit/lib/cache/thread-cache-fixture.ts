@@ -1,6 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { vi } from "vitest";
-import { INIT_SQL } from "../../../../src/test-support/init-sql.generated";
+import { INIT_SQL } from "../../../../src/test-support/init-sql";
 import { createMockCtx, makeEnv } from "../../../helpers";
 
 /** Real SQL, strict D1 binding budget, and controllable KV delivery/failure. */
