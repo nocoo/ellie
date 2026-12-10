@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { BreadcrumbItem } from "@ellie/shared";
 import {
 	buildForumTree,
 	type Forum,
@@ -10,7 +11,6 @@ import {
 } from "@ellie/types";
 import { buildForumBreadcrumbs } from "@/lib/forum-breadcrumbs";
 import { getCachedForumListContext, getCachedPostsPerPage } from "@/lib/forum-cache";
-import type { BreadcrumbItem } from "@/viewmodels/shared/breadcrumbs";
 import { fetchPublicSettings, getStr } from "./settings.server";
 import { enrichThreads, lowerBoundPages, type ThreadDisplayItem } from "./thread-list";
 import { type ForumThreadTypesPublic, shouldShowTypeNameBadge } from "./thread-types";

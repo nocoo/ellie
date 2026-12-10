@@ -4,8 +4,8 @@
  * Ref: docs/12-private-messages.md
  */
 
+import type { BreadcrumbItem } from "@ellie/shared";
 import { ApiError, apiClient } from "@/lib/api-client";
-import type { BreadcrumbItem } from "@/viewmodels/shared/breadcrumbs";
 
 // ---------------------------------------------------------------------------
 // Types

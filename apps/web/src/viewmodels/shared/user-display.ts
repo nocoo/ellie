@@ -3,8 +3,8 @@
 // Pure functions for rendering user role badges and activity timestamps.
 // Extracted from components/forum/user-popover.tsx for independent testability.
 
+import { formatLocaleDate } from "@ellie/shared";
 import type { UserRole } from "@ellie/types";
-import { formatLocaleDate } from "./formatting";
 
 // ---------------------------------------------------------------------------
 // Role badge

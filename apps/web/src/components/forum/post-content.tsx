@@ -7,11 +7,11 @@
 // React hydration mismatches. Keeping everything inside one container with
 // suppressHydrationWarning prevents that.
 
+import { getAttachmentThumbUrl, getAttachmentUrl } from "@ellie/shared";
 import type { User } from "@ellie/types";
 import { Download, Paperclip } from "@nocoo/basalt/icons";
 import type { ReactNode } from "react";
 import { PostAuthorStatusIcon } from "@/components/forum/post-author-status-icon";
-import { getAttachmentThumbUrl, getAttachmentUrl } from "@/lib/cdn";
 import {
 	type EnrichedPost,
 	floorLabel,

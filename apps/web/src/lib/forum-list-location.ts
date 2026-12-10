@@ -1,5 +1,5 @@
+import { parsePageParam } from "@ellie/shared";
 import { coerceTypeIdParam } from "@/viewmodels/forum/thread-types";
-import { parsePageParam } from "@/viewmodels/shared/params";
 
 export const FORUM_LIST_LOCATION_HEADER = "x-ellie-forum-list";
 

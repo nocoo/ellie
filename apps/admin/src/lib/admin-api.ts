@@ -29,7 +29,7 @@ function getApiKey(): string {
 // Error type (thin subclass keeps instanceof / .name distinct from ForumApiError)
 // ---------------------------------------------------------------------------
 
-import { ApiError, type ApiErrorData } from "@ellie/shared";
+import { ApiError, type ApiErrorData, extractClientIp } from "@ellie/shared";
 import { after } from "next/server";
 import { notifyWebDisplayInvalidation } from "./web-memory-notify";
 
@@ -225,8 +225,6 @@ export const adminApi = {
 // plumbing stays in one place. Each method merges caller-supplied
 // extraHeaders on top of the actor / IP headers (caller wins on conflict).
 // ---------------------------------------------------------------------------
-
-import { extractClientIp } from "./client-ip";
 
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 

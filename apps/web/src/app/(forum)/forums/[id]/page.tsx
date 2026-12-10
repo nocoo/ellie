@@ -1,5 +1,6 @@
 // Ref: 04f §6 — RSC page, Discuz classic thread list layout with page-number pagination
 
+import { parseIntParam } from "@ellie/shared";
 import { canModerate, ForumType } from "@ellie/types";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import type { Metadata } from "next";
@@ -21,7 +22,6 @@ import {
 } from "@/viewmodels/forum/thread-list.server";
 import { buildForumListReturnTo, shouldShowFilter } from "@/viewmodels/forum/thread-types";
 import { getForumTitle } from "@/viewmodels/forum/title.server";
-import { parseIntParam } from "@/viewmodels/shared/params";
 
 interface ForumThreadsPageProps {
 	params: Promise<{ id: string }>;

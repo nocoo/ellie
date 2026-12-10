@@ -2,9 +2,9 @@
 // "column": desktop 2-row right-aligned replies/views cell (H1)
 // "inline": mobile compact single-row replies/views/recommends strip
 
+import { formatCompactNumber, formatNumber } from "@ellie/shared";
 import { Eye, Heart, MessageSquare } from "@nocoo/basalt/icons";
 import { cn } from "@/lib/utils";
-import { formatCompactNumber, formatNumber } from "@/viewmodels/shared/formatting";
 import { THREAD_COL_STATS } from "./thread-person-cell";
 
 const HOT_REPLY_THRESHOLD = 50;

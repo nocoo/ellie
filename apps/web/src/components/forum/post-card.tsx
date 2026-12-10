@@ -10,6 +10,7 @@
 
 "use client";
 
+import { formatRelativeTime } from "@ellie/shared";
 import {
 	canRateDimension,
 	EMPTY_RATING_AGGREGATE,
@@ -35,7 +36,6 @@ import { FALLBACK_URL } from "@/lib/avatar";
 import { type EnrichedPost, floorLabel } from "@/viewmodels/forum/thread-detail";
 import { usePostActions } from "@/viewmodels/forum/use-post-actions";
 import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
-import { formatRelativeTime } from "@/viewmodels/shared/formatting";
 
 interface PostCardProps {
 	post: EnrichedPost;

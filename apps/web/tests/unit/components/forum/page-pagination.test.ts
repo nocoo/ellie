@@ -1,5 +1,5 @@
+import { generatePageNumbers } from "@ellie/shared";
 import { describe, expect, it } from "vitest";
-import { generatePageNumbers } from "@/viewmodels/shared/pagination";
 
 // ---------------------------------------------------------------------------
 // generatePageNumbers

@@ -27,6 +27,7 @@ export class ApiError extends Error {
 	readonly status: number;
 	readonly code: string;
 	readonly details?: Record<string, unknown>;
+	rawBody?: unknown;
 
 	constructor(status: number, data: ApiErrorData);
 	constructor(status: number, code: string, message: string);

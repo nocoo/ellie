@@ -4,12 +4,12 @@
 // Desktop: Icon | Subject | Author (16px avatar + name / time) | Stats (2-row) | Last Post (16px avatar + name / time)
 // Mobile: 2-row compact layout (Icon + subject on row 1, UserTimeMeta + inline stats on row 2)
 
+import { formatCompactNumber, formatNumber } from "@ellie/shared";
 import { Heart } from "@nocoo/basalt/icons";
 import Link from "next/link";
 import { DigestIcon } from "@/components/forum/digest-icon";
 import { cn } from "@/lib/utils";
 import { highlightStyle, type ThreadDisplayItem } from "@/viewmodels/forum/thread-list";
-import { formatCompactNumber, formatNumber } from "@/viewmodels/shared/formatting";
 import { ThreadBadgeList } from "./thread-badge";
 import { ThreadInlinePages } from "./thread-inline-pages";
 import { THREAD_COL_AUTHOR, THREAD_COL_LAST_POST, ThreadPersonCell } from "./thread-person-cell";

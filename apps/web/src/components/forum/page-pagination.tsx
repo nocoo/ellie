@@ -1,11 +1,10 @@
 // components/forum/page-pagination.tsx — Unified h-8 page-number pagination
 // Server-renderable Link-based page buttons + client JumpToPage Popover island.
 
+import { formatNumber, generatePageNumbers } from "@ellie/shared";
 import { ChevronLeft, ChevronRight } from "@nocoo/basalt/icons";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { formatNumber } from "@/viewmodels/shared/formatting";
-import { generatePageNumbers } from "@/viewmodels/shared/pagination";
 import { JumpToPage } from "./jump-to-page";
 
 export interface PagePaginationProps {

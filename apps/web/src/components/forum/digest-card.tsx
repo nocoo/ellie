@@ -1,6 +1,7 @@
 // components/forum/digest-card.tsx — Classic 4-column digest thread row (H1 refinement)
 // Matches ThreadItem's exact column geometry while keeping the digest level left accent bar.
 
+import { formatCompactNumber, formatNumber } from "@ellie/shared";
 import type { Thread, ThreadBadge } from "@ellie/types";
 import { decodeHighlight } from "@ellie/types";
 import { Heart } from "@nocoo/basalt/icons";
@@ -8,7 +9,6 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ThreadBadgeList } from "@/components/forum/thread-badge";
 import { cn } from "@/lib/utils";
-import { formatCompactNumber, formatNumber } from "@/viewmodels/shared/formatting";
 import { THREAD_COL_AUTHOR, THREAD_COL_LAST_POST, ThreadPersonCell } from "./thread-person-cell";
 import { ThreadRowStats } from "./thread-row-stats";
 import { UserTimeMeta } from "./user-time-meta";

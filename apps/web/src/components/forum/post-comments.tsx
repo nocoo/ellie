@@ -3,6 +3,7 @@
 
 "use client";
 
+import { ApiError } from "@ellie/shared";
 import type { PostComment } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@nocoo/basalt/components/dialog";
@@ -13,7 +14,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { apiClient } from "@/lib/api-client";
-import { ApiError } from "@/lib/api-error";
 import { handleSubmitShortcut } from "@/lib/composer-keyboard";
 import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
 import { useForumToast } from "./forum-toast";

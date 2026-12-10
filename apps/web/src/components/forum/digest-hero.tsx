@@ -1,4 +1,4 @@
-import { formatNumber } from "@/viewmodels/shared/formatting";
+import { formatNumber } from "@ellie/shared";
 import { DigestIcon } from "./digest-icon";
 import { ForumPageHeader } from "./forum-page-header";
 

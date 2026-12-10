@@ -35,7 +35,7 @@ function getApiKey(): string {
 // Error type (thin subclass keeps instanceof / .name distinct from AdminApiError)
 // ---------------------------------------------------------------------------
 
-import { ApiError, type ApiErrorData } from "./api-error";
+import { ApiError, type ApiErrorData } from "@ellie/shared";
 
 export type ForumApiErrorData = ApiErrorData;
 

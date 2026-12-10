@@ -1,6 +1,6 @@
+import { getStaticImageUrl } from "@ellie/shared";
 import { UserRole } from "@ellie/types";
 import { describe, expect, it } from "vitest";
-import { getStaticImageUrl } from "@/lib/cdn";
 import {
 	getPostAuthorIconAlt,
 	getPostAuthorIconName,

@@ -3,7 +3,7 @@
 // Allowlist matches the Worker-side sanitizer (img/font allowed,
 // unlike `SafeHtml` which is for inline-only surfaces).
 
-import { sanitizeRichHtml } from "@/lib/safe-rich-html";
+import { sanitizeRichHtml } from "@ellie/shared/safe-rich-html";
 
 interface SafeRichHtmlProps {
 	html: string | undefined | null;

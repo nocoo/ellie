@@ -1,4 +1,5 @@
 "use client";
+import { formatDateTime } from "@ellie/shared";
 import type { Thread, UserRole } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
 import { MessageSquarePlus, Undo2 } from "@nocoo/basalt/icons";
@@ -18,7 +19,6 @@ import {
 import { buildQuoteSnippet } from "@/lib/text";
 import type { EnrichedPost } from "@/viewmodels/forum/thread-detail";
 import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
-import { formatDateTime } from "@/viewmodels/shared/formatting";
 
 /**
  * Author label for the quoted-reply preview.

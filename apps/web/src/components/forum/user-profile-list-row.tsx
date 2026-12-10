@@ -14,6 +14,7 @@
 // the row works for both full `Thread` (主题/精华 Tab) and `PostThreadSummary`
 // (回复 Tab, which carries only the joined columns we actually display).
 
+import { formatCompactNumber } from "@ellie/shared";
 import type { ThreadBadgeSource } from "@ellie/types";
 import { decodeHighlight, getThreadBadges } from "@ellie/types";
 import Link from "next/link";
@@ -26,7 +27,6 @@ import {
 	getThreadIconSrc,
 	highlightStyle,
 } from "@/viewmodels/forum/thread-list";
-import { formatCompactNumber } from "@/viewmodels/shared/formatting";
 import { RelativeTime } from "./relative-time";
 
 /**

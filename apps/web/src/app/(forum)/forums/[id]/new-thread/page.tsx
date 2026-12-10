@@ -1,3 +1,4 @@
+import { parseIntParam } from "@ellie/shared";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { NewThreadForm } from "@/components/forum/new-thread-form";
@@ -8,7 +9,6 @@ import {
 	loadNewThreadPageData,
 	type NewThreadPageData,
 } from "@/viewmodels/forum/new-thread.server";
-import { parseIntParam } from "@/viewmodels/shared/params";
 
 interface NewThreadPageProps {
 	params: Promise<{ id: string }>;

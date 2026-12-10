@@ -1,6 +1,6 @@
 "use client";
 
-import { SITE_ART } from "@ellie/shared";
+import { formatNumber, SITE_ART } from "@ellie/shared";
 import { Button } from "@nocoo/basalt/components/button";
 import { Input } from "@nocoo/basalt/components/input";
 import { House, LogOut, Search } from "@nocoo/basalt/icons";
@@ -17,7 +17,6 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { WidthToggle } from "@/components/width-toggle";
 import { cn } from "@/lib/utils";
 import type { HeaderViewModel } from "@/viewmodels/forum/header";
-import { formatNumber } from "@/viewmodels/shared/formatting";
 
 function TopBar({ vm }: { vm: HeaderViewModel }) {
 	const user = vm.user;

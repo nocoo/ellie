@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { BreadcrumbItem } from "@ellie/shared";
 import {
 	canEditThreadSubject,
 	canManageThread,
@@ -14,7 +15,6 @@ import { publicUserToUser } from "@/lib/forum-api";
 import { buildThreadBreadcrumbsFromAncestors } from "@/lib/forum-breadcrumbs";
 import { getCachedThreadContext, recordThreadView } from "@/lib/forum-cache";
 import type { ForumContext } from "@/lib/forum-data";
-import type { BreadcrumbItem } from "@/viewmodels/shared/breadcrumbs";
 import { fetchPublicSettings, getStr } from "./settings.server";
 import {
 	type EnrichedPost,

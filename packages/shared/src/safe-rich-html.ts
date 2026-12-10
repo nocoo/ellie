@@ -1,26 +1,39 @@
-// Rich-HTML whitelist sanitizer for forum announcement preview + render.
+// Zero-dependency HTML sanitizer for forum announcement payloads.
 //
-// Mirrors the Worker-side allowlist in
-// `apps/worker/src/lib/sanitizeAnnouncement.ts`. The Worker is the
-// authoritative security boundary; this client-side sanitizer exists
-// for two reasons:
-//   1. live preview inside `AnnouncementEditDialog` (moderator typing).
-//   2. defense-in-depth render on the public forum page in case a
-//      pre-sanitizer pipeline regression ever lands raw HTML in the
-//      `announcement` column.
+// Why a dedicated announcement sanitizer?
+// - Announcement writes use the same small allowlist in Workers and
+//   backfill scripts. The broader display renderer in
+//   `packages/shared/src/content.ts` serves a separate purpose.
+// - The forum announcement allowlist is small and stable
+//   (welcome line + link index + 版规 markup), so a hand-rolled
+//   whitelist tokenizer is both simpler and easier to audit than a
+//   full DOM-aware sanitizer.
 //
-// Differences vs `lib/safe-html.ts`:
-//   - allows `<p> <br> <ul> <ol> <li> <span> <img> <font>`.
-//   - quote-aware tag boundary scanner (so `title="a>b"` doesn't
-//     prematurely terminate the tag — same bug fixed on the Worker
-//     side at commit ece753f4).
-//   - URL allowlist: http / https / mailto / site-relative; rejects
-//     `javascript:` `data:` `vbscript:` and entity confusables.
+// The same function is reused by the data backfill script so the SQL
+// emitted to D1 and the live PATCH endpoint apply identical rules.
 //
-// IMPORTANT: do NOT extend `sanitizeInlineHtml` in `lib/safe-html.ts`
-// — that one is used by post bodies / thread titles where `<img>` is
-// not allowed, and widening its allowlist would silently let images
-// into those surfaces.
+// Allowlist (everything else is dropped, including the opening tag):
+//   structural : p, br, span, ul, ol, li
+//   inline     : strong, em, b, i, u, font, a, img
+//   attrs      :
+//     a       — href, target, rel, title
+//     img     — src, alt, width, height
+//     font    — color (named or #rgb/#rrggbb only)
+//     others  — class is dropped; data-*/aria-* dropped; on* always dropped.
+// URL schemes accepted on href/src: `http:`, `https:`, `mailto:`, and
+// site-relative paths starting with `/`. Anything else (javascript:,
+// data:, vbscript:, file:, ftp:, fragment-only #foo, etc.) → drop the
+// attribute. Mixed-case schemes are normalised before the check, and
+// HTML/URL entity confusables (e.g. `&#x6a;avascript:`) are decoded
+// first so `&#x6a;avascript:foo` cannot smuggle past the filter.
+//
+// Output post-conditions:
+//   1. No NUL bytes or other C0 control chars except `\t \n \r`.
+//   2. Every `<a>` carries `rel="nofollow noopener"` and `target="_blank"`.
+//   3. No `<script> <style> <iframe> <object> <embed> <form> <base>
+//      <meta> <link> <svg> <math>` survives, including via comments,
+//      CDATA, or processing instructions (all stripped wholesale).
+//   4. All `on*=` attributes are removed regardless of tag.
 
 const ALLOWED_TAGS: ReadonlySet<string> = new Set([
 	"p",
@@ -41,6 +54,9 @@ const ALLOWED_TAGS: ReadonlySet<string> = new Set([
 
 const VOID_TAGS: ReadonlySet<string> = new Set(["br", "img"]);
 
+// Tags whose entire contents (raw text) must be discarded, not parsed
+// as HTML. We do NOT keep their text because that text is hostile by
+// definition (e.g. JS source, CSS rules).
 const RAW_DROP_TAGS: ReadonlySet<string> = new Set([
 	"script",
 	"style",
@@ -58,18 +74,25 @@ const RAW_DROP_TAGS: ReadonlySet<string> = new Set([
 	"title",
 ]);
 
+// Per-tag attribute allowlist. Keys are lowercase tag, values are sets
+// of lowercase attribute names.
 const ATTR_ALLOWLIST: Record<string, ReadonlySet<string>> = {
-	a: new Set(["href", "title"]),
+	a: new Set(["href", "title"]), // target/rel forced; class/style dropped
 	img: new Set(["src", "alt", "width", "height"]),
 	font: new Set(["color"]),
 };
 
+// Conservative subset of CSS named colors plus hex; everything else
+// rejected so a moderator cannot accidentally smuggle `expression(...)`
+// or `url(...)` payloads through `color`.
 const NAMED_COLOR_PATTERN = /^[a-z]{3,20}$/i;
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
 
 function isSafeColor(value: string): boolean {
 	const v = value.trim();
-	return HEX_COLOR_PATTERN.test(v) || NAMED_COLOR_PATTERN.test(v);
+	if (HEX_COLOR_PATTERN.test(v)) return true;
+	if (NAMED_COLOR_PATTERN.test(v)) return true;
+	return false;
 }
 
 const NAMED_ENTITY_MAP: Record<string, string> = {
@@ -101,6 +124,15 @@ function decodeNumericEntity(lower: string): string | null {
 	return null;
 }
 
+/** Decode a small set of numeric and named HTML entities so the
+ * sanitizer's output is canonical (not double-escaped). The same
+ * routine guards URL attributes against scheme confusables
+ * (`&#x6a;avascript:`, `&#106;avascript:`, `&colon;`) AND defeats the
+ * round-trip bug where legacy `&amp;` in href becomes `&amp;amp;` after
+ * re-escaping. We deliberately do NOT decode here for use during tag
+ * tokenisation — the tokenizer needs raw angle brackets to detect tag
+ * boundaries; decoding happens at the output stage instead.
+ */
 function decodeEntities(s: string): string {
 	return s.replace(/&(#x?[0-9a-f]+|[a-z]+);?/gi, (m, body: string) => {
 		const lower = body.toLowerCase();
@@ -112,6 +144,9 @@ function decodeEntities(s: string): string {
 	});
 }
 
+// Strip C0 control chars (0x00–0x1f) and DEL (0x7f). Done char-by-char
+// instead of via a control-char regex so biome's
+// `noControlCharactersInRegex` lint stays happy without inline ignores.
 function stripControlCharsForUrl(s: string): string {
 	let out = "";
 	for (let i = 0; i < s.length; i++) {
@@ -123,14 +158,26 @@ function stripControlCharsForUrl(s: string): string {
 }
 
 function isSafeUrl(rawValue: string): boolean {
+	// Strip leading/trailing whitespace AND any C0 control chars first;
+	// browsers will, and `javascript:` would otherwise tunnel
+	// through. Decode entities so the scheme check sees the real string.
 	const decoded = stripControlCharsForUrl(decodeEntities(rawValue));
 	const trimmed = decoded.trim();
 	if (trimmed === "") return false;
+	// Site-relative
 	if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
+	// Protocol-relative not allowed — would inherit the host's scheme
+	// and we want explicit https.
 	if (trimmed.startsWith("//")) return false;
+	// Fragment-only / query-only — disallow; legacy content shouldn't
+	// rely on host-relative fragments and the value is rarely safe.
 	if (trimmed.startsWith("#") || trimmed.startsWith("?")) return false;
 	const colon = trimmed.indexOf(":");
-	if (colon === -1) return false;
+	if (colon === -1) {
+		// No scheme, not site-relative → could be `foo.html`; reject so
+		// the announcement field stays unambiguous.
+		return false;
+	}
 	const scheme = trimmed.slice(0, colon).toLowerCase();
 	return scheme === "http" || scheme === "https" || scheme === "mailto";
 }
@@ -141,7 +188,10 @@ interface Attr {
 }
 
 const WS = /\s/;
-const isWs = (ch: string) => WS.test(ch);
+
+function isWs(ch: string): boolean {
+	return WS.test(ch);
+}
 
 function skipWs(inside: string, start: number): number {
 	let i = start;
@@ -167,7 +217,7 @@ function readQuotedValue(
 	let i = start;
 	while (i < inside.length && inside[i] !== quote) i++;
 	const value = inside.slice(start, i);
-	if (i < inside.length) i++;
+	if (i < inside.length) i++; // consume closing quote
 	return { value, next: i };
 }
 
@@ -188,6 +238,9 @@ function readAttrValue(inside: string, start: number): { value: string; next: nu
 	return readUnquotedValue(inside, i);
 }
 
+// Parse `name="..."` / `name='...'` / `name=value` / `name` attribute
+// list out of the raw inside-the-tag string. Quotes are required to
+// contain embedded `>` and `=`; unquoted values stop at whitespace.
 function parseAttrs(inside: string): Attr[] {
 	const out: Attr[] = [];
 	let i = 0;
@@ -211,9 +264,11 @@ function parseAttrs(inside: string): Attr[] {
 
 // Output escape routines. We decode any HTML entities the input
 // already contained, then re-escape the structural specials. This
-// makes the sanitizer idempotent and stops legacy `&amp;` from
-// becoming `&amp;amp;` on every round-trip. Mirror of Worker
-// `sanitizeAnnouncement.ts:escapeAttrValue/escapeText`.
+// makes the sanitizer idempotent — running it twice on the same
+// content produces identical bytes — and stops legacy `&amp;` from
+// becoming `&amp;amp;` on every round-trip. Decoding is safe because
+// the tag tokenizer has already split structural `<`/`>` from text
+// content; only entity sequences remain to be normalised here.
 function escapeAttrValue(v: string): string {
 	return decodeEntities(v)
 		.replace(/&/g, "&amp;")
@@ -226,6 +281,19 @@ function escapeText(t: string): string {
 	return decodeEntities(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+export interface SanitizeStats {
+	droppedTags: Record<string, number>;
+	droppedAttrs: Record<string, number>;
+	droppedUrls: number;
+	nulRemoved: number;
+}
+
+export interface SanitizeResult {
+	html: string;
+	stats: SanitizeStats;
+}
+
+// Drop attributes that are NEVER safe regardless of tag.
 function isBannedAttr(name: string): boolean {
 	return (
 		name.startsWith("on") ||
@@ -237,6 +305,10 @@ function isBannedAttr(name: string): boolean {
 	);
 }
 
+function bumpStat(map: Record<string, number>, key: string): void {
+	map[key] = (map[key] ?? 0) + 1;
+}
+
 function isAttrValueAcceptable(name: string, value: string): boolean {
 	if (name === "href" || name === "src") return isSafeUrl(value);
 	if (name === "color") return isSafeColor(value);
@@ -244,22 +316,42 @@ function isAttrValueAcceptable(name: string, value: string): boolean {
 	return true;
 }
 
-function filterAttrs(attrs: Attr[], tagAllow: ReadonlySet<string> | undefined): Attr[] {
+function filterAttrs(
+	attrs: Attr[],
+	tagName: string,
+	tagAllow: ReadonlySet<string> | undefined,
+	stats: SanitizeStats,
+): Attr[] {
 	const safe: Attr[] = [];
 	for (const a of attrs) {
-		if (isBannedAttr(a.name)) continue;
-		if (!tagAllow?.has(a.name)) continue;
-		if (!isAttrValueAcceptable(a.name, a.value)) continue;
+		if (isBannedAttr(a.name)) {
+			bumpStat(stats.droppedAttrs, `${tagName}.${a.name}`);
+			continue;
+		}
+		if (!tagAllow?.has(a.name)) {
+			bumpStat(stats.droppedAttrs, `${tagName}.${a.name}`);
+			continue;
+		}
+		if (!isAttrValueAcceptable(a.name, a.value)) {
+			if (a.name === "href" || a.name === "src") stats.droppedUrls++;
+			else bumpStat(stats.droppedAttrs, `${tagName}.${a.name}`);
+			continue;
+		}
 		safe.push(a);
 	}
 	return safe;
 }
 
-function stripBodyControls(raw: string): string {
+// Strip C0 control chars except \t \n \r. Counts NUL separately so the
+// dry-run report can flag NUL-containing legacy entries.
+function stripBodyControls(raw: string, stats: SanitizeStats): string {
 	let out = "";
 	for (let i = 0; i < raw.length; i++) {
 		const c = raw.charCodeAt(i);
-		if (c === 0) continue;
+		if (c === 0) {
+			stats.nulRemoved++;
+			continue;
+		}
 		if (c === 9 || c === 10 || c === 13) {
 			out += raw[i];
 			continue;
@@ -283,11 +375,13 @@ interface TokenizerState {
 	i: number;
 	out: string[];
 	stack: string[];
+	stats: SanitizeStats;
 }
 
 // Quote-aware scan for the closing `>` of a tag. A bare `>` inside a
 // quoted attribute value (e.g. `title="a>b"`) does NOT terminate the
-// tag. Mirror of the Worker fix at `sanitizeAnnouncement.ts:findTagEnd`.
+// tag — browsers consume the quoted value first and only treat the
+// next unquoted `>` as the end. Returns -1 if no terminator exists.
 function findTagEnd(input: string, from: number): number {
 	let quote: '"' | "'" | null = null;
 	for (let i = from; i < input.length; i++) {
@@ -349,6 +443,7 @@ function skipRawDropContent(st: TokenizerState, name: string): void {
 	} else {
 		st.i = st.input.length;
 	}
+	bumpStat(st.stats.droppedTags, name);
 }
 
 function emitOpenTag(
@@ -373,15 +468,23 @@ function emitOpenTag(
 	}
 }
 
-function finalizeAnchorOrImg(name: string, safeAttrs: Attr[]): Attr[] | null {
+// Anchor / img special-case requirements: `<a>` requires href; `<img>`
+// requires src. Either missing → drop the entire tag.
+function finalizeAnchorOrImg(name: string, safeAttrs: Attr[], stats: SanitizeStats): Attr[] | null {
 	if (name === "a") {
-		if (!safeAttrs.some((a) => a.name === "href")) return null;
+		if (!safeAttrs.some((a) => a.name === "href")) {
+			bumpStat(stats.droppedTags, "a");
+			return null;
+		}
 		safeAttrs.push({ name: "rel", value: "nofollow noopener" });
 		safeAttrs.push({ name: "target", value: "_blank" });
 		return safeAttrs;
 	}
 	if (name === "img") {
-		if (!safeAttrs.some((a) => a.name === "src")) return null;
+		if (!safeAttrs.some((a) => a.name === "src")) {
+			bumpStat(stats.droppedTags, "img");
+			return null;
+		}
 	}
 	return safeAttrs;
 }
@@ -395,30 +498,37 @@ function consumeStartTag(st: TokenizerState, tagBody: string): void {
 		skipRawDropContent(st, name);
 		return;
 	}
-	if (!ALLOWED_TAGS.has(name)) return;
+	if (!ALLOWED_TAGS.has(name)) {
+		bumpStat(st.stats.droppedTags, name);
+		return;
+	}
 
 	const isVoid = VOID_TAGS.has(name);
 	const selfClosing = tagBody.endsWith("/");
 	let attrPart = tagBody.slice(nameMatch[0].length);
 	if (selfClosing) attrPart = attrPart.slice(0, -1);
 
-	const safeAttrs = filterAttrs(parseAttrs(attrPart), ATTR_ALLOWLIST[name]);
-	const finalized = finalizeAnchorOrImg(name, safeAttrs);
+	const safeAttrs = filterAttrs(parseAttrs(attrPart), name, ATTR_ALLOWLIST[name], st.stats);
+	const finalized = finalizeAnchorOrImg(name, safeAttrs, st.stats);
 	if (finalized === null) return;
 
 	emitOpenTag(st, name, finalized, isVoid, selfClosing);
 }
 
 /**
- * Sanitize a forum-announcement HTML string for preview / render.
- * Pure / deterministic. The Worker is still the authoritative
- * sanitizer on the write path — this is for preview UX + defense-in-depth.
+ * Sanitize a forum-announcement HTML string into the safe subset
+ * documented at the top of this file. Pure / deterministic / no IO.
  */
-export function sanitizeRichHtml(raw: string | undefined | null): string {
-	if (!raw) return "";
+export function sanitizeRichHtmlWithStats(raw: string): SanitizeResult {
+	const stats: SanitizeStats = {
+		droppedTags: {},
+		droppedAttrs: {},
+		droppedUrls: 0,
+		nulRemoved: 0,
+	};
 
-	const input = stripMetaMarkup(stripBodyControls(raw));
-	const st: TokenizerState = { input, i: 0, out: [], stack: [] };
+	const input = stripMetaMarkup(stripBodyControls(raw, stats));
+	const st: TokenizerState = { input, i: 0, out: [], stack: [], stats };
 	const len = input.length;
 
 	while (st.i < len) {
@@ -449,5 +559,10 @@ export function sanitizeRichHtml(raw: string | undefined | null): string {
 		st.out.push(`</${st.stack.pop()}>`);
 	}
 
-	return st.out.join("");
+	return { html: st.out.join(""), stats };
+}
+
+export function sanitizeRichHtml(raw: string | undefined | null): string {
+	if (!raw) return "";
+	return sanitizeRichHtmlWithStats(raw).html;
 }

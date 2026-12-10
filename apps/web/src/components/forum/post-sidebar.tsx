@@ -1,11 +1,11 @@
 // components/forum/post-sidebar.tsx — Desktop author profile sidebar for thread posts
 
+import { formatCompactNumber, formatNumber } from "@ellie/shared";
 import type { User } from "@ellie/types";
 import Link from "next/link";
 import { FALLBACK_URL, getAvatarUrl } from "@/lib/avatar";
 import { formatDate } from "@/viewmodels/forum/thread-detail";
 import { formatCheckinDays, formatCheckinLevel } from "@/viewmodels/forum/user-profile";
-import { formatCompactNumber, formatNumber } from "@/viewmodels/shared/formatting";
 import { PostSidebarMessageButton } from "./post-sidebar-message-button";
 import { UserAvatar } from "./user-avatar";
 import { UserPopover } from "./user-popover";

@@ -1,5 +1,6 @@
 // Ref: 04f §7 — Discuz classic two-column layout with mod action bar
 
+import { formatNumber, parseIntParam } from "@ellie/shared";
 import { getThreadBadges } from "@ellie/types";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import { Clock3, Eye, MessageCircle, MessageSquare } from "@nocoo/basalt/icons";
@@ -29,8 +30,6 @@ import {
 	validateReturnTo,
 } from "@/viewmodels/forum/thread-list";
 import { getThreadTitle } from "@/viewmodels/forum/title.server";
-import { formatNumber } from "@/viewmodels/shared/formatting";
-import { parseIntParam } from "@/viewmodels/shared/params";
 
 interface ThreadDetailPageProps {
 	params: Promise<{ id: string }>;

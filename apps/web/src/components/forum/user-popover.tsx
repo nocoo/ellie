@@ -6,6 +6,7 @@
 // - Admins see additional moderation controls and private info
 // - Includes "View Profile" link to full user page
 
+import { formatLocaleDate, formatNumber } from "@ellie/shared";
 import type { PublicUser } from "@ellie/types";
 import { isUserBanned, isUserMuted } from "@ellie/types";
 import { Badge } from "@nocoo/basalt/components/badge";
@@ -30,7 +31,6 @@ import { apiClient } from "@/lib/api-client";
 import { getAvatarUrl } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
-import { formatLocaleDate, formatNumber } from "@/viewmodels/shared/formatting";
 import { formatLastActive, getRoleBadge, type RoleBadge } from "@/viewmodels/shared/user-display";
 import { useForumToast } from "./forum-toast";
 import { UserAvatar } from "./user-avatar";

@@ -8,6 +8,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./content": "./src/content.ts",
+		"./safe-rich-html": "./src/safe-rich-html.ts",
 		"./smiley": "./src/smiley.ts",
 		"./content.css": "./src/content.css"
 	},

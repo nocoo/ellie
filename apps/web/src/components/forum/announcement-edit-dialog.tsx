@@ -13,13 +13,13 @@
 //     sanitizes back into 4 KiB is legal; we let the Worker decide.
 //   - DialogErrorBanner for save errors (PAYLOAD_TOO_LARGE, FORBIDDEN, …)
 
+import { ApiError } from "@ellie/shared";
 import { Button } from "@nocoo/basalt/components/button";
 import { Dialog, DialogContent } from "@nocoo/basalt/components/dialog";
 import { Textarea } from "@nocoo/basalt/components/textarea";
 import { Eye, Megaphone, Save } from "@nocoo/basalt/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ApiError } from "@/lib/api-error";
 import { setForumAnnouncement } from "@/lib/forum-announcement-api";
 import { cn } from "@/lib/utils";
 import { DialogErrorBanner } from "./dialog-error-banner";

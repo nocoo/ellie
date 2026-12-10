@@ -1,7 +1,7 @@
 "use client";
 
+import { formatExactDateTime, formatRelativeTime } from "@ellie/shared";
 import { cn } from "@/lib/utils";
-import { formatExactDateTime, formatRelativeTime } from "@/viewmodels/shared/formatting";
 
 interface RelativeTimeProps {
 	timestamp: number;

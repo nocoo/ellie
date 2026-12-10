@@ -1,8 +1,22 @@
 // @ellie/shared — Shared utilities and types
 
 export type { ApiErrorData } from "./api-error";
-// API Error
 export { ApiError } from "./api-error";
+export {
+	FALLBACK_AVATAR_URL,
+	getAttachmentThumbUrl,
+	getAttachmentUrl,
+	getSmileyUrl,
+	getStampImageUrl,
+	getStaticImageUrl,
+	getUserAvatarUrl,
+} from "./cdn";
+export {
+	type ExtractClientIpOptions,
+	extractClientIp,
+	type ReadOnlyHeaders,
+} from "./client-ip";
+export { isMutatingMethod, validateOriginForAllowed } from "./csrf";
 
 export {
 	isCanonicalInternalHref,
@@ -26,12 +40,12 @@ export {
 	siteArtworkBackground,
 } from "./site-assets";
 
-// Viewmodels
 export type { BreadcrumbItem } from "./viewmodels/breadcrumbs";
 export {
 	formatCompactNumber,
 	formatDate,
 	formatDateTime,
+	formatExactDateTime,
 	formatLocaleDate,
 	formatNumber,
 	formatRelativeTime,

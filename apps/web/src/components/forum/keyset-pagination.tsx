@@ -1,9 +1,9 @@
 // components/forum/keyset-pagination.tsx — Shared keyset pagination controls
 // Ref: 04f §4 — extracted from 5 duplicated PageLink implementations
 
+import { formatNumber } from "@ellie/shared";
 import { Button } from "@nocoo/basalt/components/button";
 import Link from "next/link";
-import { formatNumber } from "@/viewmodels/shared/formatting";
 
 interface KeysetPaginationProps {
 	total: number | null;

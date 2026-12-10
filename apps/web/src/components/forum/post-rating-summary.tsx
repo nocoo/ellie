@@ -10,6 +10,7 @@
 // keyboard/focus, not mouse-hover only. We use base-ui `Popover` (radix-style
 // click+keyboard trigger) instead of a CSS hover popover.
 
+import { formatRelativeTime } from "@ellie/shared";
 import type { PostRatingAggregate, PostRatingRow, PostRatingsResponse } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@nocoo/basalt/components/popover";
@@ -19,7 +20,6 @@ import { useCallback, useRef, useState } from "react";
 import { useForumToast } from "@/components/forum/forum-toast";
 import { cn } from "@/lib/utils";
 import { fetchPostRatings, revokePostRating } from "@/viewmodels/forum/rating-reasons";
-import { formatRelativeTime } from "@/viewmodels/shared/formatting";
 
 interface PostRatingSummaryProps {
 	postId: number;

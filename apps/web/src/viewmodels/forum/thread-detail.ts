@@ -110,4 +110,4 @@ export function formatFileSize(bytes: number): string {
 }
 
 // Re-export shared date formatters used by thread-detail views
-export { formatDate, formatDateTime } from "@/viewmodels/shared/formatting";
+export { formatDate, formatDateTime } from "@ellie/shared";

@@ -1,5 +1,6 @@
 "use client";
 
+import { getAttachmentThumbUrl, getAttachmentUrl } from "@ellie/shared";
 import {
 	Button,
 	Checkbox,
@@ -41,7 +42,6 @@ import {
 } from "@/components/admin/attachment-lightbox";
 import { buildAttachmentColumns } from "@/components/admin/columns/attachment-columns";
 import { extractErrorMessage } from "@/lib/admin-error";
-import { getAttachmentThumbUrl, getAttachmentUrl } from "@/lib/cdn";
 import {
 	type Attachment,
 	batchDeleteAttachments,

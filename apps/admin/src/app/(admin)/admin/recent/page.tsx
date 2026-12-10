@@ -1,5 +1,6 @@
 "use client";
 
+import { getAttachmentUrl } from "@ellie/shared";
 import { contentToText } from "@ellie/shared/content";
 import {
 	Button,
@@ -37,7 +38,6 @@ import { buildPostColumns } from "@/components/admin/columns/post-columns";
 import { buildThreadColumns } from "@/components/admin/columns/thread-columns";
 import { buildUserColumns } from "@/components/admin/columns/user-columns";
 import { extractErrorMessage } from "@/lib/admin-error";
-import { getAttachmentUrl } from "@/lib/cdn";
 import type { Attachment } from "@/viewmodels/admin/attachments";
 import type { Post } from "@/viewmodels/admin/posts";
 import {

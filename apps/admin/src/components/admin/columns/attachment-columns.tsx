@@ -4,12 +4,11 @@
 //
 // Shared by the attachment library list view and recent attachments.
 
-import { formatDate } from "@ellie/shared";
+import { formatDate, getAttachmentThumbUrl, getAttachmentUrl } from "@ellie/shared";
 import { Button } from "@nocoo/basalt";
 import { FileIcon } from "@nocoo/basalt/icons";
 import Link from "next/link";
 import type { ColumnDef } from "@/components/admin/admin-data-table";
-import { getAttachmentThumbUrl, getAttachmentUrl } from "@/lib/cdn";
 import { type Attachment, formatFileSize } from "@/viewmodels/admin/attachments";
 
 export type AttachmentColumnVariant = "default";

@@ -3,6 +3,7 @@
 
 import "server-only";
 
+import { emptyPage, type PaginatedResult } from "@ellie/shared";
 import type {
 	PostThreadSummary,
 	PublicUser,
@@ -12,7 +13,6 @@ import type {
 } from "@ellie/types";
 import { forumApi, publicUserToUser } from "@/lib/forum-api";
 import { getCachedForumNames, getCachedPageSize } from "@/lib/forum-cache";
-import { emptyPage, type PaginatedResult } from "@/viewmodels/shared/pagination";
 import { isUserPostHistoryItem, type ProfileTab, resolveTab } from "./user-profile";
 
 /**

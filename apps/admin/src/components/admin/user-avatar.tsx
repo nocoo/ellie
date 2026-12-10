@@ -1,8 +1,8 @@
 "use client";
 
+import { FALLBACK_AVATAR_URL, getUserAvatarUrl } from "@ellie/shared";
 import { Avatar, AvatarFallback, AvatarImage } from "@nocoo/basalt";
 import { useState } from "react";
-import { FALLBACK_AVATAR_URL, getUserAvatarUrl } from "@/lib/cdn";
 
 interface UserAvatarProps {
 	/** Username, used as `alt` text for accessibility. */

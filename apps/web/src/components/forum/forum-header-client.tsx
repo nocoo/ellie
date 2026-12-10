@@ -5,6 +5,7 @@
 // the dialog open with a §5.4 preflight when the parent server page can
 // reliably tell us the user is unverified — see `selfEmailVerifiedAt`.
 
+import { formatNumber } from "@ellie/shared";
 import type { Forum } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
 import { Award, Hash, Megaphone, PenLine } from "@nocoo/basalt/icons";
@@ -16,7 +17,6 @@ import { NewThreadDialog } from "@/components/forum/new-thread-dialog";
 import { SafeHtml } from "@/components/forum/safe-html";
 import type { ForumThreadTypesPublic } from "@/viewmodels/forum/thread-types";
 import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
-import { formatNumber } from "@/viewmodels/shared/formatting";
 import { ForumPageHeader } from "./forum-page-header";
 
 interface ForumHeaderClientProps {

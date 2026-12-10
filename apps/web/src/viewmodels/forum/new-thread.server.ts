@@ -1,9 +1,9 @@
 import "server-only";
 
+import type { BreadcrumbItem } from "@ellie/shared";
 import { ForumType } from "@ellie/types";
 import { buildNewThreadBreadcrumbsFromAncestors } from "@/lib/forum-breadcrumbs";
 import { getCachedForumAncestors } from "@/lib/forum-cache";
-import type { BreadcrumbItem } from "@/viewmodels/shared/breadcrumbs";
 import { fetchPublicSettings, getStr } from "./settings.server";
 
 export interface NewThreadPageData {

@@ -1,5 +1,6 @@
 // Ref: 04f §8 — Modern profile layout: hero + stats + tabbed content
 
+import { formatCompactNumber, parseIntParam } from "@ellie/shared";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import { Award, Coins, MessageCircle, MessageSquare, Sparkles } from "@nocoo/basalt/icons";
 import type { Metadata } from "next";
@@ -16,8 +17,6 @@ import { fetchPublicSettings, getStr } from "@/viewmodels/forum/settings.server"
 import { getUserTitle } from "@/viewmodels/forum/title.server";
 import { PROFILE_TABS } from "@/viewmodels/forum/user-profile";
 import { loadUserProfile, type UserProfileData } from "@/viewmodels/forum/user-profile.server";
-import { formatCompactNumber } from "@/viewmodels/shared/formatting";
-import { parseIntParam } from "@/viewmodels/shared/params";
 
 interface UserProfilePageProps {
 	params: Promise<{ id: string }>;

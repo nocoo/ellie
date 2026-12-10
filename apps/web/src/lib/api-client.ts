@@ -28,12 +28,12 @@
 // Error type (imported from shared module, re-exported for backward compatibility)
 // ---------------------------------------------------------------------------
 
+import { ApiError } from "@ellie/shared";
 import {
 	dispatchEmailNotVerified,
 	isEmailNotVerifiedPayloadClient,
 	pickDialogPayload,
 } from "@/viewmodels/forum/email-not-verified-dispatch";
-import { ApiError } from "./api-error";
 
 export { ApiError };
 

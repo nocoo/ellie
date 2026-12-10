@@ -4,6 +4,7 @@
 // Displays user identity and optional edit functionality
 // Includes mod actions for Admin/SuperMod users
 
+import { formatRelativeTime } from "@ellie/shared";
 import { Badge } from "@nocoo/basalt/components/badge";
 import { Button } from "@nocoo/basalt/components/button";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
@@ -13,7 +14,6 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { formatUserRole, getUserRoleBadgeProps } from "@/viewmodels/forum/user-profile";
-import { formatRelativeTime } from "@/viewmodels/shared/formatting";
 import { ProfileEditDialog } from "./profile-edit-dialog";
 import { TrackedUserAvatar } from "./user-avatar";
 import { UserModActions } from "./user-mod-actions";
