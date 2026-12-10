@@ -399,17 +399,18 @@ describe("router (src/index.ts)", () => {
 	// ─── API Key Gate ───────────────────────────────────────────────
 
 	describe("API key gate", () => {
-		it("should reject requests without API key", async () => {
+		it("should reject requests without API key and include CORS headers", async () => {
 			const env = makeEnv();
 			const ctx = makeCtx();
 			const request = new Request("https://api.example.com/api/v1/forums", {
 				method: "GET",
-				// No X-API-Key header
+				headers: { Origin: "https://ellie.nocoo.cloud" },
 			}) as CFRequest;
 
 			const response = await worker.fetch(request, env, ctx);
 
 			expect(response.status).toBe(401);
+			expect(response.headers.get("Access-Control-Allow-Origin")).toBe("https://ellie.nocoo.cloud");
 		});
 
 		it("should reject requests with wrong API key", async () => {

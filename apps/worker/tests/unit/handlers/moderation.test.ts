@@ -19,1388 +19,87 @@ import {
 import { createJwt } from "../../../src/lib/jwt";
 import { createMockDb, makeEnv, TEST_JWT_SECRET } from "../../helpers";
 
-// ─── Helpers ──────────────────────────────────────────────────────
+const makeModToken = (role: number, userId = 1) =>
+	createJwt({ userId, role, exp: Math.floor(Date.now() / 1000) + 3600 }, TEST_JWT_SECRET);
 
-async function makeModToken(role: number, userId = 1): Promise<string> {
-	return createJwt({ userId, role, exp: Math.floor(Date.now() / 1000) + 3600 }, TEST_JWT_SECRET);
-}
-
-function modRequest(method: string, path: string, token: string, body?: unknown): Request {
+function modReq(method: string, path: string, token?: string, body?: unknown): Request {
+	const headers: Record<string, string> = {};
+	if (token) headers.Authorization = `Bearer ${token}`;
+	if (body !== undefined) headers["Content-Type"] = "application/json";
 	return new Request(`https://api.example.com${path}`, {
 		method,
-		headers: {
-			Authorization: `Bearer ${token}`,
-			"Content-Type": "application/json",
-		},
-		...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+		headers,
+		...(body !== undefined ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {}),
 	});
 }
 
-// ─── Permission Mock Data ─────────────────────────────────────────
-// These helper functions create the mock data needed for permission checks
+const mockAuthUser = (role = 1, status = 0, email_verified_at = 1700000000) => ({
+	"SELECT role, status, email_verified_at FROM users WHERE id": {
+		role,
+		status,
+		email_verified_at,
+	},
+});
 
-/** Mock data for moderationMiddleware DB role + status + email-verification check.
- *  email_verified_at defaults to a positive value (verified) so existing tests
- *  bypass the docs/17 §5.4 gate. Pass `email_verified_at: 0` explicitly to test
- *  the unverified branch. */
-function mockAuthUser(role = 1, status = 0, email_verified_at = 1700000000) {
-	return {
-		"SELECT role, status, email_verified_at FROM users WHERE id": {
-			role,
-			status,
-			email_verified_at,
-		},
-	};
-}
+const mockUser = (userId = 1, role = 1, username = "admin") => ({
+	...mockAuthUser(role),
+	"SELECT id, username, role, status FROM users": { id: userId, username, role, status: 0 },
+});
 
-/** Mock data for user permission check (supports both middleware auth and permission helper queries) */
-function mockUser(userId = 1, role = 1, username = "admin") {
-	return {
-		// For moderationMiddleware DB role + status + email-verification check
-		"SELECT role, status, email_verified_at FROM users WHERE id": {
-			role,
-			status: 0,
-			email_verified_at: 1700000000,
-		},
-		// For getUserForPermission
-		"SELECT id, username, role, status FROM users": { id: userId, username, role, status: 0 },
-	};
-}
+const mockForum = (forumId = 1, moderators = "") => ({
+	"SELECT id, moderators, moderator_ids FROM forums": {
+		id: forumId,
+		moderators,
+		moderator_ids: "",
+	},
+});
 
-/** Mock data for forum permission check */
-function mockForum(forumId = 1, moderators = "") {
-	return {
-		"SELECT id, moderators, moderator_ids FROM forums": {
-			id: forumId,
-			moderators,
-			moderator_ids: "",
-		},
-	};
-}
+const mockThread = (threadId = 1, forumId = 1, authorId = 10) => ({
+	"SELECT id, forum_id, author_id FROM threads": {
+		id: threadId,
+		forum_id: forumId,
+		author_id: authorId,
+	},
+});
 
-/** Mock data for thread permission check */
-function mockThread(threadId = 1, forumId = 1, authorId = 10) {
-	return {
-		"SELECT id, forum_id, author_id FROM threads": {
-			id: threadId,
-			forum_id: forumId,
-			author_id: authorId,
-		},
-	};
-}
+const mockTargetUser = (role = 0, status = 0, username = "target") => ({
+	"SELECT id, username, status, role FROM users": { id: 10, username, status, role },
+});
 
-// ─── setSticky ──────────────────────────────────────────────────
+const THREAD_SQL = "SELECT id, forum_id, author_id, replies, digest, sticky FROM threads";
+const MOVE_THREAD_SQL = "SELECT id, forum_id, replies, sticky, digest FROM threads";
+const POST_DEL_SQL = "SELECT id, thread_id, forum_id, author_id, is_first FROM posts";
+const POST_EDIT_SQL = "SELECT id, author_id, forum_id, thread_id, is_first FROM posts";
 
-describe("PATCH /api/v1/moderation/threads/:id/sticky", () => {
-	it("should return 401 without auth", async () => {
-		const env = makeEnv();
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1/sticky", {
-			method: "PATCH",
-		});
-		const res = await setSticky(req, env);
+describe("moderation auth, validation, not-found, and permission matrix", () => {
+	it.each([
+		["setSticky", setSticky, "PATCH", "/api/v1/moderation/threads/1/sticky"],
+		["setHighlight", setHighlight, "PATCH", "/api/v1/moderation/threads/1/highlight"],
+		["deleteThread", deleteThread, "DELETE", "/api/v1/moderation/threads/1"],
+		["deletePost", deletePost, "DELETE", "/api/v1/moderation/posts/1"],
+		["editPost", editPost, "PATCH", "/api/v1/moderation/posts/1"],
+		["getUserIpRecords", getUserIpRecords, "GET", "/api/v1/moderation/users/10/ip-records"],
+	])("%s returns 401 without auth", async (_n, handler, method, path) => {
+		const res = await handler(modReq(method, path), makeEnv());
 		expect(res.status).toBe(401);
 	});
 
-	it("should return 403 for regular user (role 0)", async () => {
-		const token = await makeModToken(0);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(0) }, // DB confirms role 0
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/sticky", token, {
-			level: "forum",
-		});
-		const res = await setSticky(req, env);
+	it.each([
+		["setSticky", setSticky, "PATCH", "/api/v1/moderation/threads/1/sticky", { level: "forum" }],
+		["setDigest", setDigest, "PATCH", "/api/v1/moderation/threads/1/digest", { level: 1 }],
+		["setClose", setClose, "PATCH", "/api/v1/moderation/threads/1/close", { closed: true }],
+		["moveThread", moveThread, "PATCH", "/api/v1/moderation/threads/1/move", { targetForumId: 2 }],
+		["deletePost", deletePost, "DELETE", "/api/v1/moderation/posts/1", undefined],
+		["editPost", editPost, "PATCH", "/api/v1/moderation/posts/1", { content: "x" }],
+		["muteUser", muteUser, "POST", "/api/v1/moderation/users/10/mute", undefined],
+		["unbanUser", unbanUser, "POST", "/api/v1/moderation/users/10/unban", undefined],
+	])("%s returns 403 for regular user (role 0)", async (_n, handler, method, path, body) => {
+		const token = await makeModToken(0, 5);
+		const { db } = createMockDb({ firstResults: { ...mockAuthUser(0) } });
+		const res = await handler(modReq(method, path, token, body), makeEnv({ DB: db }));
 		expect(res.status).toBe(403);
 	});
 
-	it.each(["invalid", "constructor", "__proto__", "toString"])(
-		"should return 400 for invalid level %s",
-		async (level) => {
-			const token = await makeModToken(1);
-			const { db } = createMockDb({
-				firstResults: { ...mockAuthUser(1) }, // DB confirms Admin role
-			});
-			const env = makeEnv({ DB: db });
-			const req = modRequest("PATCH", "/api/v1/moderation/threads/1/sticky", token, {
-				level,
-			});
-			const res = await setSticky(req, env);
-			expect(res.status).toBe(400);
-			const data = await res.json();
-			expect(data.error.code).toBe("INVALID_BODY");
-		},
-	);
-
-	it("should return 404 when thread not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(1) }, // DB confirms Admin role, but no thread
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/999/sticky", token, {
-			level: "forum",
-		});
-		const res = await setSticky(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should set sticky to forum (level 1) for Admin", async () => {
-		const token = await makeModToken(1); // Admin
-		const { db, calls } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/sticky", token, {
-			level: "forum",
-		});
-		const res = await setSticky(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.id).toBe(1);
-		expect(data.data.sticky).toBe(1);
-
-		const updateCall = calls.find((c) => c.sql.includes("UPDATE threads SET sticky"));
-		expect(updateCall).toBeDefined();
-		expect(updateCall?.params).toEqual([1, 1]);
-	});
-
-	it("should set sticky to global (level 2) for Mod in scope", async () => {
-		const token = await makeModToken(3, 2); // Mod, userId=2
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(5, 1, 10),
-				...mockUser(2, 3, "moduser"),
-				...mockForum(1, "moduser,othermod"), // moduser is in moderators list
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/5/sticky", token, {
-			level: "global",
-		});
-		const res = await setSticky(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.sticky).toBe(2);
-	});
-
-	it("should return 403 for Mod out of scope", async () => {
-		const token = await makeModToken(3, 2); // Mod, userId=2
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(5, 1, 10),
-				...mockUser(2, 3, "moduser"),
-				...mockForum(1, "othermod"), // moduser NOT in moderators list
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/5/sticky", token, {
-			level: "global",
-		});
-		const res = await setSticky(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should set sticky to none (level 0)", async () => {
-		const token = await makeModToken(2); // SuperMod
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(1, 2, "supermod"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/sticky", token, {
-			level: "none",
-		});
-		const res = await setSticky(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.sticky).toBe(0);
-	});
-
-	it("should return 400 for invalid JSON body", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(1) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1/sticky", {
-			method: "PATCH",
-			headers: {
-				Authorization: `Bearer ${token}`,
-				"Content-Type": "application/json",
-			},
-			body: "not json",
-		});
-		const res = await setSticky(req, env);
-		expect(res.status).toBe(400);
-	});
-});
-
-// ─── setDigest ──────────────────────────────────────────────────
-
-describe("PATCH /api/v1/moderation/threads/:id/digest", () => {
-	it("should return 403 for regular user", async () => {
-		const token = await makeModToken(0);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(0) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/digest", token, { level: 1 });
-		const res = await setDigest(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 400 for non-integer level", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(1) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/digest", token, {
-			level: "high",
-		});
-		const res = await setDigest(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 400 for out-of-range level", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(1) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/digest", token, { level: 5 });
-		const res = await setDigest(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 404 when thread not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(1) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/999/digest", token, { level: 2 });
-		const res = await setDigest(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should set digest level for Mod in scope", async () => {
-		const token = await makeModToken(3, 2); // Mod, userId=2
-		const { db, calls } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(2, 3, "moduser"),
-				...mockForum(1, "moduser"),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/digest", token, { level: 2 });
-		const res = await setDigest(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.digest).toBe(2);
-
-		const updateCall = calls.find((c) => c.sql.includes("UPDATE threads SET digest"));
-		expect(updateCall).toBeDefined();
-		expect(updateCall?.params).toEqual([2, 1]);
-	});
-});
-
-// ─── setClose ──────────────────────────────────────────────────
-
-describe("PATCH /api/v1/moderation/threads/:id/close", () => {
-	it("should return 403 for regular user", async () => {
-		const token = await makeModToken(0);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(0) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/close", token, { closed: true });
-		const res = await setClose(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 400 when closed is not boolean", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(1) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/close", token, { closed: 1 });
-		const res = await setClose(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 404 when thread not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(1) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/999/close", token, {
-			closed: true,
-		});
-		const res = await setClose(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should close thread (closed=true → 1)", async () => {
-		const token = await makeModToken(2); // SuperMod
-		const { db, calls } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(1, 2, "supermod"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/close", token, { closed: true });
-		const res = await setClose(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.closed).toBe(1);
-
-		const updateCall = calls.find((c) => c.sql.includes("UPDATE threads SET closed"));
-		expect(updateCall?.params).toEqual([1, 1]);
-	});
-
-	it("should reopen thread (closed=false → 0)", async () => {
-		const token = await makeModToken(1); // Admin
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(3, 1, 10),
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/3/close", token, { closed: false });
-		const res = await setClose(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.closed).toBe(0);
-	});
-});
-
-// ─── moveThread ──────────────────────────────────────────────────
-
-describe("PATCH /api/v1/moderation/threads/:id/move", () => {
-	it("should return 403 for regular user", async () => {
-		const token = await makeModToken(0);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(0) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/move", token, {
-			targetForumId: 2,
-		});
-		const res = await moveThread(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 403 for Mod (Mods cannot move threads)", async () => {
-		const token = await makeModToken(3, 2); // Mod
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(2, 3, "moduser"),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/move", token, {
-			targetForumId: 2,
-		});
-		const res = await moveThread(req, env);
-		expect(res.status).toBe(403);
-		const data = await res.json();
-		expect(data.error.details.message).toBe("Only Admin or SuperMod can move threads");
-	});
-
-	it("should return 400 for invalid targetForumId", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(1) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/move", token, {
-			targetForumId: "abc",
-		});
-		const res = await moveThread(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 404 when thread not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/999/move", token, {
-			targetForumId: 2,
-		});
-		const res = await moveThread(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should return moved=false when thread is already in target forum", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, forum_id, replies, sticky, digest FROM threads": {
-					id: 1,
-					forum_id: 2,
-					replies: 5,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/move", token, {
-			targetForumId: 2,
-		});
-		const res = await moveThread(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.moved).toBe(false);
-	});
-
-	it("should return 400 when target forum not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, forum_id, replies, sticky, digest FROM threads": {
-					id: 1,
-					forum_id: 1,
-					replies: 3,
-				},
-				// "SELECT id FROM forums" returns null (not found)
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/move", token, {
-			targetForumId: 999,
-		});
-		const res = await moveThread(req, env);
-		expect(res.status).toBe(400);
-		const data = await res.json();
-		expect(data.error.details.message).toBe("Target forum not found");
-	});
-
-	it("should move thread and return moved=true for Admin", async () => {
-		const token = await makeModToken(1);
-		const { db, batchCalls, calls } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, forum_id, replies, sticky, digest FROM threads": {
-					id: 1,
-					forum_id: 1,
-					replies: 5,
-				},
-				"SELECT id FROM forums WHERE id": { id: 2 },
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/move", token, {
-			targetForumId: 2,
-		});
-		const res = await moveThread(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.moved).toBe(true);
-		expect(data.data.forumId).toBe(2);
-		// batch should have been called with 4 statements
-		expect(batchCalls.length).toBe(1);
-
-		// Recommended-threads cleanup must be part of the move batch — a
-		// stale row pointing at the old forum_id would otherwise survive
-		// the move and surface on `GET /forums/<old>/recommended-threads`
-		// until the JOIN filtered it. Spec: migration 0045 + reviewer
-		// msg a629d81c.
-		const recCleanup = calls.find((c) =>
-			c.sql.includes("DELETE FROM forum_recommended_threads WHERE thread_id = ?"),
-		);
-		expect(recCleanup).toBeDefined();
-		expect(recCleanup?.params).toEqual([1]);
-	});
-
-	it("should move thread for SuperMod", async () => {
-		const token = await makeModToken(2);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 2, "supermod"),
-				"SELECT id, forum_id, replies, sticky, digest FROM threads": {
-					id: 1,
-					forum_id: 1,
-					replies: 5,
-				},
-				"SELECT id FROM forums WHERE id": { id: 2 },
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/move", token, {
-			targetForumId: 2,
-		});
-		const res = await moveThread(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.moved).toBe(true);
-	});
-});
-
-// ─── deletePost ──────────────────────────────────────────────────
-
-describe("DELETE /api/v1/moderation/posts/:id", () => {
-	it("should return 401 without auth", async () => {
-		const env = makeEnv();
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/1", {
-			method: "DELETE",
-		});
-		const res = await deletePost(req, env);
-		expect(res.status).toBe(401);
-	});
-
-	it("should return 403 for regular user", async () => {
-		const token = await makeModToken(0);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(0) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/1", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deletePost(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 404 when post not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(1) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/999", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deletePost(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should return 400 when trying to delete first post", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockAuthUser(1),
-				"SELECT id, thread_id, forum_id, author_id, is_first FROM posts": {
-					id: 1,
-					thread_id: 1,
-					forum_id: 1,
-					author_id: 10,
-					is_first: 1,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/1", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deletePost(req, env);
-		expect(res.status).toBe(400);
-		const data = await res.json();
-		expect(data.error.code).toBe("CANNOT_DELETE_FIRST_POST");
-	});
-
-	it("should delete non-first post for Admin", async () => {
-		const token = await makeModToken(1); // Admin role
-		const { db, batchCalls } = createMockDb({
-			firstResults: {
-				"SELECT id, thread_id, forum_id, author_id, is_first FROM posts": {
-					id: 5,
-					thread_id: 1,
-					forum_id: 1,
-					author_id: 10,
-					is_first: 0,
-				},
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/5", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deletePost(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.deleted).toBe(true);
-		expect(data.data.id).toBe(5);
-		// batch should have DELETE + two UPDATE statements
-		expect(batchCalls.length).toBe(1);
-	});
-
-	it("should return 403 for Mod trying to delete others' post (Mods CANNOT delete)", async () => {
-		const token = await makeModToken(3, 2); // Mod role, userId=2
-		const { db } = createMockDb({
-			firstResults: {
-				"SELECT id, thread_id, forum_id, author_id, is_first FROM posts": {
-					id: 5,
-					thread_id: 1,
-					forum_id: 1,
-					author_id: 10, // Different from userId=2
-					is_first: 0,
-				},
-				...mockUser(2, 3, "moduser"),
-				...mockForum(1, "moduser"), // Even though Mod is in scope
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/5", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deletePost(req, env);
-		expect(res.status).toBe(403);
-		const data = await res.json();
-		expect(data.error.details.message).toBe("No permission to delete this post");
-	});
-
-	it("should allow author to delete their own post", async () => {
-		const token = await makeModToken(3, 10); // Mod role, userId=10 (same as author)
-		const { db, batchCalls } = createMockDb({
-			firstResults: {
-				"SELECT id, thread_id, forum_id, author_id, is_first FROM posts": {
-					id: 5,
-					thread_id: 1,
-					forum_id: 1,
-					author_id: 10, // Same as userId=10
-					is_first: 0,
-				},
-				...mockUser(10, 3, "moduser"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/5", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deletePost(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.deleted).toBe(true);
-		expect(batchCalls.length).toBe(1);
-	});
-
-	it("recalculates thread metadata before forum metadata (R3-A)", async () => {
-		// Regression: moderation deletePost used to skip
-		// recalcThreadMetadata, leaving threads.last_post_at /
-		// last_poster pointing at the now-deleted post; the subsequent
-		// forum recalc would then read stale per-thread aggregates.
-		const token = await makeModToken(1); // Admin
-		const { db, calls } = createMockDb({
-			firstResults: {
-				"SELECT id, thread_id, forum_id, author_id, is_first FROM posts": {
-					id: 9,
-					thread_id: 42,
-					forum_id: 7,
-					author_id: 10,
-					is_first: 0,
-				},
-				...mockUser(1, 1, "admin"),
-				...mockForum(7, ""),
-				// recalcThreadMetadata: most recent visible post in this thread
-				"SELECT created_at, author_name, author_id": {
-					created_at: 1700001234,
-					author_name: "alice",
-					author_id: 10,
-				},
-				// recalcForumMetadata: most recent visible thread in this forum
-				"SELECT id, subject, last_post_at, last_poster, last_poster_id": {
-					id: 42,
-					subject: "t",
-					last_post_at: 1700001234,
-					last_poster: "alice",
-					last_poster_id: 10,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/9", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deletePost(req, env);
-		expect(res.status).toBe(200);
-
-		const threadRecalcIdx = calls.findIndex(
-			(c) =>
-				c.sql.includes("WITH latest") &&
-				c.sql.includes("UPDATE threads SET") &&
-				c.params[0] === "[42]",
-		);
-		const forumRecalcIdx = calls.findIndex(
-			(c) =>
-				c.sql.includes("WITH latest") &&
-				c.sql.includes("UPDATE forums SET") &&
-				c.params[0] === "[7]",
-		);
-		expect(threadRecalcIdx).toBeGreaterThanOrEqual(0);
-		expect(forumRecalcIdx).toBeGreaterThanOrEqual(0);
-		expect(threadRecalcIdx).toBeLessThan(forumRecalcIdx);
-	});
-
-	it("purges attachments + post_comments by post_id BEFORE DELETE FROM posts (FK regression)", async () => {
-		const token = await makeModToken(1);
-		const { db, calls } = createMockDb({
-			firstResults: {
-				"SELECT id, thread_id, forum_id, author_id, is_first FROM posts": {
-					id: 9,
-					thread_id: 42,
-					forum_id: 7,
-					author_id: 10,
-					is_first: 0,
-				},
-				...mockUser(1, 1, "admin"),
-				...mockForum(7, ""),
-				"SELECT created_at, author_name, author_id": {
-					created_at: 1700001234,
-					author_name: "alice",
-					author_id: 10,
-				},
-				"SELECT id, subject, last_post_at, last_poster, last_poster_id": {
-					id: 42,
-					subject: "t",
-					last_post_at: 1700001234,
-					last_poster: "alice",
-					last_poster_id: 10,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/9", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deletePost(req, env);
-		expect(res.status).toBe(200);
-
-		const idxAtt = calls.findIndex((c) =>
-			c.sql.includes("DELETE FROM attachments WHERE post_id IN"),
-		);
-		const idxComments = calls.findIndex((c) =>
-			c.sql.includes("DELETE FROM post_comments WHERE post_id IN"),
-		);
-		const idxPost = calls.findIndex((c) => c.sql.startsWith("DELETE FROM posts WHERE id"));
-		expect(idxAtt).toBeGreaterThanOrEqual(0);
-		expect(idxComments).toBeGreaterThanOrEqual(0);
-		expect(idxPost).toBeGreaterThan(idxAtt);
-		expect(idxPost).toBeGreaterThan(idxComments);
-	});
-});
-
-// ═══════════════════════════════════════════════════════════════════
-// User Moderation Tests
-// ═══════════════════════════════════════════════════════════════════
-
-// Helper for user moderation requests
-function userModRequest(method: string, path: string, token: string, body?: unknown): Request {
-	return new Request(`https://api.example.com${path}`, {
-		method,
-		headers: {
-			Authorization: `Bearer ${token}`,
-			"Content-Type": "application/json",
-		},
-		...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-	});
-}
-
-// ─── muteUser ──────────────────────────────────────────────────
-
-describe("POST /api/v1/moderation/users/:id/mute", () => {
-	it("should return 403 for regular user", async () => {
-		const token = await makeModToken(0);
-		const { db } = createMockDb({
-			firstResults: { ...mockAuthUser(0) },
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/mute", token);
-		const res = await muteUser(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 403 for Mod (only Admin/SuperMod can mute)", async () => {
-		const token = await makeModToken(3, 2);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(2, 3, "moduser"),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/mute", token);
-		const res = await muteUser(req, env);
-		expect(res.status).toBe(403);
-		const data = await res.json();
-		expect(data.error.details.message).toBe("Only Admin or SuperMod can mute users");
-	});
-
-	it("should return 404 when target user not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				// Target user query returns null
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/999/mute", token);
-		const res = await muteUser(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should return 403 when trying to mute Admin", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "otheradmin",
-					status: 0,
-					role: 1,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/mute", token);
-		const res = await muteUser(req, env);
-		expect(res.status).toBe(403);
-		const data = await res.json();
-		expect(data.error.details.message).toBe("Cannot mute Admin or SuperMod users");
-	});
-
-	it("should mute regular user successfully", async () => {
-		const token = await makeModToken(1);
-		const { db, calls } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "baduser",
-					status: 0,
-					role: 0,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/mute", token);
-		const res = await muteUser(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.muted).toBe(true);
-		expect(data.data.userId).toBe(10);
-
-		// Verify UPDATE was called with status = -2
-		const updateCall = calls.find((c) => c.sql.includes("UPDATE users SET status = -2"));
-		expect(updateCall).toBeDefined();
-	});
-
-	it("should allow SuperMod to mute users", async () => {
-		const token = await makeModToken(2);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 2, "supermod"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "baduser",
-					status: 0,
-					role: 0,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/mute", token);
-		const res = await muteUser(req, env);
-		expect(res.status).toBe(200);
-	});
-});
-
-// ─── unmuteUser ────────────────────────────────────────────────
-
-describe("POST /api/v1/moderation/users/:id/unmute", () => {
-	it("should return 403 for Mod", async () => {
-		const token = await makeModToken(3, 2);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(2, 3, "moduser"),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/unmute", token);
-		const res = await unmuteUser(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 400 when user is not muted", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status FROM users": { id: 10, username: "normaluser", status: 0 },
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/unmute", token);
-		const res = await unmuteUser(req, env);
-		expect(res.status).toBe(400);
-		const data = await res.json();
-		expect(data.error.details.message).toBe("User is not currently muted");
-	});
-
-	it("should unmute muted user successfully", async () => {
-		const token = await makeModToken(1);
-		const { db, calls } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status FROM users": { id: 10, username: "muteduser", status: -2 },
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/unmute", token);
-		const res = await unmuteUser(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.unmuted).toBe(true);
-
-		// Verify UPDATE was called with status = 0
-		const updateCall = calls.find((c) => c.sql.includes("UPDATE users SET status = 0"));
-		expect(updateCall).toBeDefined();
-	});
-});
-
-// ─── banUser ───────────────────────────────────────────────────
-
-describe("POST /api/v1/moderation/users/:id/ban", () => {
-	it("should return 403 for Mod", async () => {
-		const token = await makeModToken(3, 2);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(2, 3, "moduser"),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/ban", token);
-		const res = await banUser(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 403 when trying to ban SuperMod", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "supermod",
-					status: 0,
-					role: 2,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/ban", token);
-		const res = await banUser(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should ban regular user successfully", async () => {
-		const token = await makeModToken(1);
-		const { db, calls } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "baduser",
-					status: 0,
-					role: 0,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/ban", token);
-		const res = await banUser(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.banned).toBe(true);
-
-		// Verify UPDATE was called with status = -1
-		const updateCall = calls.find((c) => c.sql.includes("UPDATE users SET status = -1"));
-		expect(updateCall).toBeDefined();
-	});
-});
-
-// ─── unbanUser ─────────────────────────────────────────────────
-
-describe("POST /api/v1/moderation/users/:id/unban", () => {
-	it("should return 400 when user is not banned", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status FROM users": { id: 10, username: "normaluser", status: 0 },
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/unban", token);
-		const res = await unbanUser(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should unban banned user successfully", async () => {
-		const token = await makeModToken(1);
-		const { db, calls } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status FROM users": { id: 10, username: "banneduser", status: -1 },
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/unban", token);
-		const res = await unbanUser(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.unbanned).toBe(true);
-
-		// Verify UPDATE was called with status = 0
-		const updateCall = calls.find((c) => c.sql.includes("UPDATE users SET status = 0"));
-		expect(updateCall).toBeDefined();
-	});
-});
-
-// ─── nukeUser ──────────────────────────────────────────────────
-
-describe("POST /api/v1/moderation/users/:id/nuke", () => {
-	it("should return 403 for Mod", async () => {
-		const token = await makeModToken(3, 2);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(2, 3, "moduser"),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/nuke", token);
-		const res = await nukeUser(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 403 when trying to nuke Admin", async () => {
-		const token = await makeModToken(2); // SuperMod
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 2, "supermod"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "admin",
-					status: 0,
-					role: 1,
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/nuke", token);
-		const res = await nukeUser(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should nuke regular user successfully", async () => {
-		const token = await makeModToken(1);
-		const { db, calls } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "spammer",
-					status: 0,
-					role: 0,
-				},
-			},
-			allResults: {
-				"SELECT id, forum_id, digest, sticky FROM threads WHERE author_id": [],
-				"SELECT forum_id, COUNT": [],
-				"SELECT thread_id, COUNT": [],
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/nuke", token);
-		const res = await nukeUser(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.nuked).toBe(true);
-		expect(data.data.userId).toBe(10);
-
-		// Verify the final UPDATE was called
-		const updateCall = calls.find((c) =>
-			c.sql.includes(
-				"UPDATE users SET status = -1, threads = 0, posts = 0, digest_posts = 0, credits = 0",
-			),
-		);
-		expect(updateCall).toBeDefined();
-	});
-
-	it("purges FK children via subquery batches BEFORE deleting parent rows (FK regression)", async () => {
-		const token = await makeModToken(1);
-		const { db, calls, batchCalls } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "spammer",
-					status: 0,
-					role: 0,
-				},
-				"SELECT COUNT(*) as cnt, json_group_array(DISTINCT post_id) as post_ids FROM attachments WHERE author_id":
-					{ cnt: 0 },
-			},
-			allResults: {
-				"SELECT id, forum_id, digest, sticky FROM threads WHERE author_id": [
-					{ id: 30, forum_id: 1, replies: 1, digest: 0 },
-				],
-				"SELECT p.id, p.thread_id, p.forum_id, p.author_id": [
-					{ id: 80, thread_id: 30, forum_id: 1, author_id: 10 },
-					{ id: 81, thread_id: 40, forum_id: 1, author_id: 10 },
-				],
-				"SELECT thread_id, COUNT(*) as cnt FROM posts": [{ thread_id: 40, cnt: 1 }],
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/nuke", token);
-		const res = await nukeUser(req, env);
-		expect(res.status).toBe(200);
-
-		// ── Verify subquery-based FK child purge SQL exists ──
-		const fkPurgeAtt = calls.find((c) =>
-			c.sql.includes("DELETE FROM attachments WHERE thread_id IN (SELECT"),
-		);
-		const fkPurgeComm = calls.find((c) =>
-			c.sql.includes("DELETE FROM post_comments WHERE thread_id IN (SELECT"),
-		);
-		const fkPurgeAttPost = calls.find((c) =>
-			c.sql.includes("DELETE FROM attachments WHERE post_id IN (SELECT"),
-		);
-		const fkPurgeCommPost = calls.find((c) =>
-			c.sql.includes("DELETE FROM post_comments WHERE post_id IN (SELECT"),
-		);
-		expect(fkPurgeAtt).toBeDefined();
-		expect(fkPurgeComm).toBeDefined();
-		expect(fkPurgeAttPost).toBeDefined();
-		expect(fkPurgeCommPost).toBeDefined();
-
-		// ── Verify subquery-based core delete SQL exists ──
-		const deletePosts = calls.find((c) => c.sql.includes("DELETE FROM posts WHERE id IN (SELECT"));
-		const deleteThreads = calls.find((c) => c.sql.includes("DELETE FROM threads WHERE id IN"));
-		expect(deletePosts).toBeDefined();
-		expect(deleteThreads).toBeDefined();
-
-		// An ownership snapshot is followed by one batch for all dependent writes.
-		expect(batchCalls).toHaveLength(2);
-		expect(batchCalls[0]).toHaveLength(2);
-		expect(batchCalls[1].length).toBeLessThanOrEqual(12);
-
-		// Verify ordering within calls: FK purge before parent deletes
-		const idxFkAtt = calls.findIndex((c) =>
-			c.sql.includes("DELETE FROM attachments WHERE thread_id IN (SELECT"),
-		);
-		const idxDeletePosts = calls.findIndex((c) =>
-			c.sql.includes("DELETE FROM posts WHERE id IN (SELECT"),
-		);
-		const idxDeleteThreads = calls.findIndex((c) =>
-			c.sql.includes("DELETE FROM threads WHERE id IN"),
-		);
-		expect(idxFkAtt).toBeLessThan(idxDeletePosts);
-		expect(idxDeletePosts).toBeLessThan(idxDeleteThreads);
-
-		// ── Verify NO expanded ID arrays in delete SQL ──
-		// Old code used IN (?,?,?,...) with literal IDs; new code uses subqueries.
-		const expandedIn = calls.find(
-			(c) =>
-				(c.sql.includes("DELETE FROM attachments WHERE thread_id IN (?") ||
-					c.sql.includes("DELETE FROM post_comments WHERE thread_id IN (?") ||
-					c.sql.includes("DELETE FROM posts WHERE thread_id = ?") ||
-					c.sql.includes("DELETE FROM threads WHERE id = ?")) &&
-				!c.sql.includes("SELECT"),
-		);
-		expect(expandedIn).toBeUndefined();
-	});
-
-	it("handles large data users without generating expanded IN() or oversized batches", async () => {
-		// Simulate a user with many threads and standalone posts.
-		// The old implementation would generate N statements per thread and
-		// expand all IDs into IN(...) placeholders, exceeding D1 limits.
-		const THREAD_COUNT = 200;
-		const threadRows = Array.from({ length: THREAD_COUNT }, (_, i) => ({
-			id: 1000 + i,
-			forum_id: (i % 3) + 1,
-			replies: 10,
-			digest: i === 0 ? 1 : 0,
-		}));
-		const postRows = threadRows.flatMap((t, index) => [
-			{ id: index * 2 + 1, thread_id: t.id, forum_id: t.forum_id, author_id: 99 },
-			{ id: index * 2 + 2, thread_id: t.id, forum_id: t.forum_id, author_id: 200 + index },
-		]);
-
-		const token = await makeModToken(1);
-		const { db, calls, batchCalls } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 99,
-					username: "heavy-poster",
-					status: 0,
-					role: 0,
-				},
-				"SELECT COUNT(*) as cnt, json_group_array(DISTINCT post_id) as post_ids FROM attachments WHERE author_id":
-					{ cnt: 500 },
-			},
-			allResults: {
-				"SELECT id, forum_id, digest, sticky FROM threads WHERE author_id": threadRows,
-				"SELECT p.id, p.thread_id, p.forum_id, p.author_id": postRows,
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/99/nuke", token);
-		const res = await nukeUser(req, env);
-		expect(res.status).toBe(200);
-
-		const data = (await res.json()) as { data: { threadsDeleted: number; postsDeleted: number } };
-		expect(data.data.threadsDeleted).toBe(THREAD_COUNT);
-
-		// No DELETE SQL should contain expanded IN (?,?,?,...) patterns with
-		// literal placeholder arrays — all multi-row deletes must use subqueries.
-		// Simple WHERE author_id = ? (single param) is fine.
-		for (const c of calls) {
-			if (!c.sql.includes("DELETE FROM")) continue;
-			// Check for expanded IN patterns: IN (?,?,...) without a SELECT subquery
-			const hasExpandedIn = /IN\s*\(\s*\?/.test(c.sql) && !c.sql.includes("SELECT");
-			if (hasExpandedIn) {
-				throw new Error(`Found expanded IN() DELETE: ${c.sql}`);
-			}
-		}
-
-		// Collateral author query must use subquery, not expanded IN(...)
-		const collateralQuery = calls.find(
-			(c) =>
-				c.sql.includes("SELECT p.id, p.thread_id, p.forum_id, p.author_id") &&
-				c.sql.includes("thread_id IN (SELECT"),
-		);
-		expect(collateralQuery).toBeDefined();
-		// Must NOT have an expanded IN with literal placeholders
-		const expandedCollateral = calls.find(
-			(c) =>
-				c.sql.includes("SELECT p.id, p.thread_id, p.forum_id, p.author_id") &&
-				c.sql.includes("thread_id IN (?") &&
-				!c.sql.includes("SELECT id FROM threads"),
-		);
-		expect(expandedCollateral).toBeUndefined();
-
-		expect(data.data.postsDeleted).toBe(postRows.length);
-		expect(batchCalls).toHaveLength(2);
-		expect(batchCalls[0]).toHaveLength(2);
-		expect(batchCalls[1].length).toBeLessThanOrEqual(12);
-	});
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// getUserStatus tests
-// ═══════════════════════════════════════════════════════════════════════════
-
-describe("GET /api/v1/moderation/users/:id/status", () => {
-	it("should return 403 for Mod", async () => {
-		const token = await makeModToken(3, 2);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(2, 3, "moduser"),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("GET", "/api/v1/moderation/users/10/status", token);
-		const res = await getUserStatus(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 404 when target user not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				// Target user query returns null
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("GET", "/api/v1/moderation/users/999/status", token);
-		const res = await getUserStatus(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should return user status for Admin", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status FROM users": {
-					id: 10,
-					username: "targetuser",
-					status: -2, // muted
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("GET", "/api/v1/moderation/users/10/status", token);
-		const res = await getUserStatus(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.userId).toBe(10);
-		expect(data.data.username).toBe("targetuser");
-		expect(data.data.status).toBe(-2);
-	});
-
-	it("should return user status for SuperMod", async () => {
-		const token = await makeModToken(2);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 2, "supermod"),
-				"SELECT id, username, status FROM users": {
-					id: 10,
-					username: "banneduser",
-					status: -1, // banned
-				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("GET", "/api/v1/moderation/users/10/status", token);
-		const res = await getUserStatus(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.status).toBe(-1);
-	});
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// setSticky — edge cases
-// ═══════════════════════════════════════════════════════════════════════════
-
-describe("edge cases across moderation handlers", () => {
 	it.each([
 		["setSticky", setSticky, "PATCH", "/api/v1/moderation/threads/abc/sticky", { level: "forum" }],
 		["setDigest", setDigest, "PATCH", "/api/v1/moderation/threads/abc/digest", { level: 1 }],
@@ -1412,33 +111,47 @@ describe("edge cases across moderation handlers", () => {
 			"/api/v1/moderation/threads/abc/move",
 			{ targetForumId: 2 },
 		],
+		[
+			"setHighlight",
+			setHighlight,
+			"PATCH",
+			"/api/v1/moderation/threads/abc/highlight",
+			{ color: "#ff0000" },
+		],
+		["deleteThread", deleteThread, "DELETE", "/api/v1/moderation/threads/abc", undefined],
 		["deletePost", deletePost, "DELETE", "/api/v1/moderation/posts/abc", undefined],
+		["editPost", editPost, "PATCH", "/api/v1/moderation/posts/abc", { content: "x" }],
 		["getUserStatus", getUserStatus, "GET", "/api/v1/moderation/users/abc/status", undefined],
+		[
+			"getUserIpRecords",
+			getUserIpRecords,
+			"GET",
+			"/api/v1/moderation/users/abc/ip-records",
+			undefined,
+		],
 		["muteUser", muteUser, "POST", "/api/v1/moderation/users/abc/mute", undefined],
 		["unmuteUser", unmuteUser, "POST", "/api/v1/moderation/users/abc/unmute", undefined],
 		["banUser", banUser, "POST", "/api/v1/moderation/users/abc/ban", undefined],
 		["unbanUser", unbanUser, "POST", "/api/v1/moderation/users/abc/unban", undefined],
 		["nukeUser", nukeUser, "POST", "/api/v1/moderation/users/abc/nuke", undefined],
-	])("%s returns 400 for invalid ID", async (_name, handler, method, path, body) => {
+	])("%s returns 400 for invalid ID", async (_n, handler, method, path, body) => {
 		const token = await makeModToken(1);
 		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const res = await handler(modRequest(method, path, token, body), makeEnv({ DB: db }));
+		const res = await handler(modReq(method, path, token, body), makeEnv({ DB: db }));
 		expect(res.status).toBe(400);
 	});
 
 	it.each([
+		["setSticky", setSticky, "/api/v1/moderation/threads/1/sticky"],
 		["setDigest", setDigest, "/api/v1/moderation/threads/1/digest"],
 		["setClose", setClose, "/api/v1/moderation/threads/1/close"],
 		["moveThread", moveThread, "/api/v1/moderation/threads/1/move"],
-	])("%s returns 400 for invalid JSON body", async (_name, handler, path) => {
+		["setHighlight", setHighlight, "/api/v1/moderation/threads/1/highlight"],
+		["editPost", editPost, "/api/v1/moderation/posts/1"],
+	])("%s returns 400 for invalid JSON body", async (_n, handler, path) => {
 		const token = await makeModToken(1);
 		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const req = new Request(`https://api.example.com${path}`, {
-			method: "PATCH",
-			headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-			body: "not json",
-		});
-		const res = await handler(req, makeEnv({ DB: db }));
+		const res = await handler(modReq("PATCH", path, token, "not json"), makeEnv({ DB: db }));
 		expect(res.status).toBe(400);
 	});
 
@@ -1447,9 +160,140 @@ describe("edge cases across moderation handlers", () => {
 			"setSticky",
 			setSticky,
 			"PATCH",
+			"/api/v1/moderation/threads/999/sticky",
+			{ level: "forum" },
+			mockAuthUser(1),
+		],
+		[
+			"setDigest",
+			setDigest,
+			"PATCH",
+			"/api/v1/moderation/threads/999/digest",
+			{ level: 2 },
+			mockAuthUser(1),
+		],
+		[
+			"setClose",
+			setClose,
+			"PATCH",
+			"/api/v1/moderation/threads/999/close",
+			{ closed: true },
+			mockAuthUser(1),
+		],
+		[
+			"moveThread",
+			moveThread,
+			"PATCH",
+			"/api/v1/moderation/threads/999/move",
+			{ targetForumId: 2 },
+			mockUser(1, 1, "admin"),
+		],
+		[
+			"setHighlight",
+			setHighlight,
+			"PATCH",
+			"/api/v1/moderation/threads/999/highlight",
+			{ color: null },
+			mockAuthUser(1),
+		],
+		[
+			"deleteThread",
+			deleteThread,
+			"DELETE",
+			"/api/v1/moderation/threads/999",
+			undefined,
+			mockAuthUser(1),
+		],
+		[
+			"deletePost",
+			deletePost,
+			"DELETE",
+			"/api/v1/moderation/posts/999",
+			undefined,
+			mockAuthUser(1),
+		],
+		[
+			"editPost",
+			editPost,
+			"PATCH",
+			"/api/v1/moderation/posts/999",
+			{ content: "x" },
+			mockAuthUser(1),
+		],
+		[
+			"getUserStatus",
+			getUserStatus,
+			"GET",
+			"/api/v1/moderation/users/999/status",
+			undefined,
+			mockUser(1, 1, "admin"),
+		],
+		[
+			"getUserIpRecords",
+			getUserIpRecords,
+			"GET",
+			"/api/v1/moderation/users/999/ip-records",
+			undefined,
+			mockUser(1, 1, "admin"),
+		],
+		[
+			"muteUser",
+			muteUser,
+			"POST",
+			"/api/v1/moderation/users/999/mute",
+			undefined,
+			mockUser(1, 1, "admin"),
+		],
+		[
+			"unmuteUser",
+			unmuteUser,
+			"POST",
+			"/api/v1/moderation/users/999/unmute",
+			undefined,
+			mockUser(1, 1, "admin"),
+		],
+		[
+			"banUser",
+			banUser,
+			"POST",
+			"/api/v1/moderation/users/999/ban",
+			undefined,
+			mockUser(1, 1, "admin"),
+		],
+		[
+			"unbanUser",
+			unbanUser,
+			"POST",
+			"/api/v1/moderation/users/999/unban",
+			undefined,
+			mockUser(1, 1, "admin"),
+		],
+		[
+			"nukeUser",
+			nukeUser,
+			"POST",
+			"/api/v1/moderation/users/999/nuke",
+			undefined,
+			mockUser(1, 1, "admin"),
+		],
+	])(
+		"%s returns 404 when target missing",
+		async (_n, handler, method, path, body, firstResults) => {
+			const token = await makeModToken(1);
+			const { db } = createMockDb({ firstResults });
+			const res = await handler(modReq(method, path, token, body), makeEnv({ DB: db }));
+			expect(res.status).toBe(404);
+		},
+	);
+
+	it.each([
+		[
+			"setSticky",
+			setSticky,
+			"PATCH",
 			"/api/v1/moderation/threads/1/sticky",
 			{ level: "forum" },
-			{ "SELECT id, forum_id, author_id FROM threads": { id: 1, forum_id: 1, author_id: 10 } },
+			mockThread(),
 		],
 		[
 			"setDigest",
@@ -1457,7 +301,7 @@ describe("edge cases across moderation handlers", () => {
 			"PATCH",
 			"/api/v1/moderation/threads/1/digest",
 			{ level: 2 },
-			{ "SELECT id, forum_id, author_id FROM threads": { id: 1, forum_id: 1, author_id: 10 } },
+			mockThread(),
 		],
 		[
 			"setClose",
@@ -1465,7 +309,15 @@ describe("edge cases across moderation handlers", () => {
 			"PATCH",
 			"/api/v1/moderation/threads/1/close",
 			{ closed: true },
-			{ "SELECT id, forum_id, author_id FROM threads": { id: 1, forum_id: 1, author_id: 10 } },
+			mockThread(),
+		],
+		[
+			"setHighlight",
+			setHighlight,
+			"PATCH",
+			"/api/v1/moderation/threads/1/highlight",
+			{ color: "#ff0000" },
+			mockThread(),
 		],
 		[
 			"moveThread",
@@ -1476,376 +328,336 @@ describe("edge cases across moderation handlers", () => {
 			{},
 		],
 		[
+			"deleteThread",
+			deleteThread,
+			"DELETE",
+			"/api/v1/moderation/threads/1",
+			undefined,
+			{ [THREAD_SQL]: { id: 1, forum_id: 1, author_id: 10, replies: 3 } },
+		],
+		[
 			"deletePost",
 			deletePost,
 			"DELETE",
 			"/api/v1/moderation/posts/5",
 			undefined,
-			{
-				"SELECT id, thread_id, forum_id, author_id, is_first FROM posts": {
-					id: 5,
-					thread_id: 1,
-					forum_id: 1,
-					author_id: 10,
-					is_first: 0,
-				},
-			},
+			{ [POST_DEL_SQL]: { id: 5, thread_id: 1, forum_id: 1, author_id: 10, is_first: 0 } },
+		],
+		[
+			"editPost",
+			editPost,
+			"PATCH",
+			"/api/v1/moderation/posts/1",
+			{ content: "x" },
+			{ [POST_EDIT_SQL]: { id: 1, author_id: 10, forum_id: 1, thread_id: 1, is_first: 0 } },
 		],
 		["getUserStatus", getUserStatus, "GET", "/api/v1/moderation/users/10/status", undefined, {}],
+		[
+			"getUserIpRecords",
+			getUserIpRecords,
+			"GET",
+			"/api/v1/moderation/users/10/ip-records",
+			undefined,
+			{},
+		],
 		["muteUser", muteUser, "POST", "/api/v1/moderation/users/10/mute", undefined, {}],
 		["unmuteUser", unmuteUser, "POST", "/api/v1/moderation/users/10/unmute", undefined, {}],
 		["banUser", banUser, "POST", "/api/v1/moderation/users/10/ban", undefined, {}],
 		["unbanUser", unbanUser, "POST", "/api/v1/moderation/users/10/unban", undefined, {}],
 		["nukeUser", nukeUser, "POST", "/api/v1/moderation/users/10/nuke", undefined, {}],
 	])(
-		"%s returns 500 when permission user/forum fetch fails",
-		async (_name, handler, method, path, body, extra) => {
+		"%s returns 500 when permission user/forum lookup fails",
+		async (_n, handler, method, path, body, extra) => {
 			const token = await makeModToken(1);
 			const { db } = createMockDb({ firstResults: { ...mockAuthUser(1), ...extra } });
-			const res = await handler(modRequest(method, path, token, body), makeEnv({ DB: db }));
+			const res = await handler(modReq(method, path, token, body), makeEnv({ DB: db }));
 			expect(res.status).toBe(500);
 		},
 	);
 
 	it.each([
+		["setSticky", setSticky, "/api/v1/moderation/threads/5/sticky", { level: "global" }],
 		["setDigest", setDigest, "/api/v1/moderation/threads/1/digest", { level: 1 }],
 		["setClose", setClose, "/api/v1/moderation/threads/1/close", { closed: true }],
-	])("%s returns 403 for Mod out of scope", async (_name, handler, path, body) => {
+		["setHighlight", setHighlight, "/api/v1/moderation/threads/1/highlight", { color: "#ff0000" }],
+	])("%s returns 403 for Mod out of scope", async (_n, handler, path, body) => {
 		const token = await makeModToken(3, 2);
 		const { db } = createMockDb({
 			firstResults: {
-				...mockThread(1, 1, 10),
+				...mockThread(5, 1, 10),
 				...mockUser(2, 3, "moduser"),
 				...mockForum(1, "othermod"),
 			},
 		});
-		const res = await handler(modRequest("PATCH", path, token, body), makeEnv({ DB: db }));
+		const res = await handler(modReq("PATCH", path, token, body), makeEnv({ DB: db }));
 		expect(res.status).toBe(403);
 	});
 
-	it("moveThread returns 400 for negative targetForumId", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const res = await moveThread(
-			modRequest("PATCH", "/api/v1/moderation/threads/1/move", token, { targetForumId: -1 }),
-			makeEnv({ DB: db }),
-		);
-		expect(res.status).toBe(400);
-	});
+	it.each([
+		[
+			"moveThread",
+			moveThread,
+			"PATCH",
+			"/api/v1/moderation/threads/1/move",
+			{ targetForumId: 2 },
+			"Only Admin or SuperMod can move threads",
+		],
+		[
+			"muteUser",
+			muteUser,
+			"POST",
+			"/api/v1/moderation/users/10/mute",
+			undefined,
+			"Only Admin or SuperMod can mute users",
+		],
+		["unmuteUser", unmuteUser, "POST", "/api/v1/moderation/users/10/unmute", undefined, ""],
+		["banUser", banUser, "POST", "/api/v1/moderation/users/10/ban", undefined, ""],
+		["nukeUser", nukeUser, "POST", "/api/v1/moderation/users/10/nuke", undefined, ""],
+		["getUserStatus", getUserStatus, "GET", "/api/v1/moderation/users/10/status", undefined, ""],
+		[
+			"getUserIpRecords",
+			getUserIpRecords,
+			"GET",
+			"/api/v1/moderation/users/10/ip-records",
+			undefined,
+			"",
+		],
+	])(
+		"%s returns 403 for Mod (Admin/SuperMod only)",
+		async (_n, handler, method, path, body, expectedMsg) => {
+			const token = await makeModToken(3, 2);
+			const { db } = createMockDb({ firstResults: { ...mockUser(2, 3, "moduser") } });
+			const res = await handler(modReq(method, path, token, body), makeEnv({ DB: db }));
+			expect(res.status).toBe(403);
+			if (expectedMsg) expect((await res.json()).error.details.message).toBe(expectedMsg);
+		},
+	);
 });
 
-// ═══════════════════════════════════════════════════════════════════════════
-// setHighlight tests
-// ═══════════════════════════════════════════════════════════════════════════
+describe("thread moderation handlers", () => {
+	it.each(["invalid", "constructor", "__proto__", "toString"])(
+		"setSticky rejects invalid level %s",
+		async (level) => {
+			const token = await makeModToken(1);
+			const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
+			const res = await setSticky(
+				modReq("PATCH", "/api/v1/moderation/threads/1/sticky", token, { level }),
+				makeEnv({ DB: db }),
+			);
+			expect(res.status).toBe(400);
+			expect((await res.json()).error.code).toBe("INVALID_BODY");
+		},
+	);
 
-describe("PATCH /api/v1/moderation/threads/:id/highlight", () => {
-	it("should return 401 without auth", async () => {
-		const env = makeEnv();
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1/highlight", {
-			method: "PATCH",
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(401);
-	});
-
-	it("should return 400 for invalid thread ID", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/abc/highlight", token, {
-			color: "#ff0000",
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 400 for invalid JSON body", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1/highlight", {
-			method: "PATCH",
-			headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-			body: "not json",
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 400 for invalid color format", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/highlight", token, {
-			color: "red",
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(400);
-		const data = await res.json();
-		expect(data.error.code).toBe("INVALID_BODY");
-	});
-
-	it("should return 404 when thread not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/999/highlight", token, {
-			color: null,
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should return 500 when user or forum fetch fails", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockAuthUser(1),
-				"SELECT id, forum_id, author_id FROM threads": { id: 1, forum_id: 1, author_id: 10 },
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/highlight", token, {
-			color: "#ff0000",
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(500);
-	});
-
-	it("should return 403 for Mod out of scope", async () => {
-		const token = await makeModToken(3, 2);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(2, 3, "moduser"),
-				...mockForum(1, "othermod"),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/highlight", token, {
-			color: "#ff0000",
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should set highlight with 6-digit hex color for Admin", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/highlight", token, {
-			color: "#ff0000",
-			bold: true,
-			italic: false,
-			underline: false,
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.id).toBe(1);
-		// #ff0000 = 16711680, bold bit 24 = 16777216, total = 33488896
-		expect(data.data.highlight).toBe(0xff0000 | (1 << 24));
-	});
-
-	it("should set highlight with 3-digit hex color", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/highlight", token, {
-			color: "#f00",
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.highlight).toBe(0xff0000);
-	});
-
-	it("should remove highlight with null color", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/highlight", token, {
-			color: null,
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.highlight).toBe(0);
-	});
-
-	it("should encode italic and underline flags", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/highlight", token, {
-			color: "#000001",
-			bold: false,
-			italic: true,
-			underline: true,
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		// 1 | (1<<25) | (1<<26) = 1 + 33554432 + 67108864
-		expect(data.data.highlight).toBe(1 | (1 << 25) | (1 << 26));
-	});
-
-	it("should return 0 for invalid hex length (e.g. 4 digits)", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		// Color with 4 hex digits won't match regex, so it returns 400
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/highlight", token, {
-			color: "#ffff",
-		});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should pass color=undefined (no color key) and set highlight to 0", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockThread(1, 1, 10),
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		// No color key at all → color is undefined, treated same as null
-		const req = modRequest("PATCH", "/api/v1/moderation/threads/1/highlight", token, {});
-		const res = await setHighlight(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.highlight).toBe(0);
-	});
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// deleteThread tests
-// ═══════════════════════════════════════════════════════════════════════════
-
-describe("DELETE /api/v1/moderation/threads/:id", () => {
-	it("should return 401 without auth", async () => {
-		const env = makeEnv();
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1", {
-			method: "DELETE",
-		});
-		const res = await deleteThread(req, env);
-		expect(res.status).toBe(401);
-	});
-
-	it("should return 400 for invalid thread ID", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/abc", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deleteThread(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 404 when thread not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/999", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deleteThread(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should return 500 when user or forum fetch fails", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockAuthUser(1),
-				"SELECT id, forum_id, author_id, replies, digest, sticky FROM threads": {
-					id: 1,
-					forum_id: 1,
-					author_id: 10,
-					replies: 3,
+	it.each([
+		["forum", 1, 1, 1, "admin", "", 1],
+		["global", 2, 3, 2, "moduser", "moduser,othermod", 5],
+		["none", 0, 2, 1, "supermod", "", 1],
+	] as const)(
+		"setSticky level=%s → %d (role=%d)",
+		async (level, expected, role, userId, username, mods, threadId) => {
+			const token = await makeModToken(role, userId);
+			const { db, calls } = createMockDb({
+				firstResults: {
+					...mockThread(threadId, 1, 10),
+					...mockUser(userId, role, username),
+					...mockForum(1, mods),
 				},
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deleteThread(req, env);
-		expect(res.status).toBe(500);
-	});
+			});
+			const res = await setSticky(
+				modReq("PATCH", `/api/v1/moderation/threads/${threadId}/sticky`, token, { level }),
+				makeEnv({ DB: db }),
+			);
+			expect(res.status).toBe(200);
+			expect((await res.json()).data).toMatchObject({ id: threadId, sticky: expected });
+			if (expected !== 0) {
+				expect(calls.find((c) => c.sql.includes("UPDATE threads SET sticky"))?.params).toEqual([
+					expected,
+					threadId,
+				]);
+			}
+		},
+	);
 
-	it("should return 403 for Mod trying to delete others' thread", async () => {
-		const token = await makeModToken(3, 2);
-		const { db } = createMockDb({
+	it("setDigest validates level and updates for in-scope Mod", async () => {
+		const adminToken = await makeModToken(1);
+		for (const level of ["high", 5]) {
+			const res = await setDigest(
+				modReq("PATCH", "/api/v1/moderation/threads/1/digest", adminToken, { level }),
+				makeEnv({ DB: createMockDb({ firstResults: { ...mockAuthUser(1) } }).db }),
+			);
+			expect(res.status).toBe(400);
+		}
+
+		const modToken = await makeModToken(3, 2);
+		const { db, calls } = createMockDb({
 			firstResults: {
-				"SELECT id, forum_id, author_id, replies, digest, sticky FROM threads": {
-					id: 1,
-					forum_id: 1,
-					author_id: 10,
-					replies: 3,
-				},
+				...mockThread(1, 1, 10),
 				...mockUser(2, 3, "moduser"),
 				...mockForum(1, "moduser"),
 			},
 		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deleteThread(req, env);
-		expect(res.status).toBe(403);
+		const res = await setDigest(
+			modReq("PATCH", "/api/v1/moderation/threads/1/digest", modToken, { level: 2 }),
+			makeEnv({ DB: db }),
+		);
+		expect(res.status).toBe(200);
+		expect((await res.json()).data.digest).toBe(2);
+		expect(calls.find((c) => c.sql.includes("UPDATE threads SET digest"))?.params).toEqual([2, 1]);
 	});
 
-	it("should delete thread for Admin", async () => {
+	it("setClose validates boolean and closes/reopens threads", async () => {
 		const token = await makeModToken(1);
-		const { db, batchCalls } = createMockDb({
-			firstResults: {
-				"SELECT id, forum_id, author_id, replies, digest, sticky FROM threads": {
-					id: 1,
-					forum_id: 1,
-					author_id: 10,
-					replies: 2,
+		const bad = await setClose(
+			modReq("PATCH", "/api/v1/moderation/threads/1/close", token, { closed: 1 }),
+			makeEnv({ DB: createMockDb({ firstResults: { ...mockAuthUser(1) } }).db }),
+		);
+		expect(bad.status).toBe(400);
+
+		for (const [closed, expected, role] of [
+			[true, 1, 2],
+			[false, 0, 1],
+		] as const) {
+			const t = await makeModToken(role);
+			const { db, calls } = createMockDb({
+				firstResults: { ...mockThread(3, 1, 10), ...mockUser(1, role), ...mockForum(1, "") },
+			});
+			const res = await setClose(
+				modReq("PATCH", "/api/v1/moderation/threads/3/close", t, { closed }),
+				makeEnv({ DB: db }),
+			);
+			expect(res.status).toBe(200);
+			expect((await res.json()).data.closed).toBe(expected);
+			expect(calls.find((c) => c.sql.includes("UPDATE threads SET closed"))?.params).toEqual([
+				expected,
+				3,
+			]);
+		}
+	});
+
+	it("setHighlight validates colors and encodes hex + style bitmasks", async () => {
+		const token = await makeModToken(1);
+		for (const color of ["red", "#ffff"]) {
+			const res = await setHighlight(
+				modReq("PATCH", "/api/v1/moderation/threads/1/highlight", token, { color }),
+				makeEnv({ DB: createMockDb({ firstResults: { ...mockAuthUser(1) } }).db }),
+			);
+			expect(res.status).toBe(400);
+			expect((await res.json()).error.code).toBe("INVALID_BODY");
+		}
+
+		for (const [body, expected] of [
+			[{ color: "#ff0000", bold: true, italic: false, underline: false }, 0xff0000 | (1 << 24)],
+			[{ color: "#f00" }, 0xff0000],
+			[{ color: null }, 0],
+			[{}, 0],
+			[{ color: "#000001", bold: false, italic: true, underline: true }, 1 | (1 << 25) | (1 << 26)],
+		] as const) {
+			const { db } = createMockDb({
+				firstResults: { ...mockThread(), ...mockUser(), ...mockForum() },
+			});
+			const res = await setHighlight(
+				modReq("PATCH", "/api/v1/moderation/threads/1/highlight", token, body),
+				makeEnv({ DB: db }),
+			);
+			expect(res.status).toBe(200);
+			expect((await res.json()).data.highlight).toBe(expected);
+		}
+	});
+
+	it("moveThread validates targetForumId, handles no-op/missing forum, and moves with recommended cleanup", async () => {
+		const token = await makeModToken(1);
+		for (const targetForumId of ["abc", -1]) {
+			const res = await moveThread(
+				modReq("PATCH", "/api/v1/moderation/threads/1/move", token, { targetForumId }),
+				makeEnv({ DB: createMockDb({ firstResults: { ...mockAuthUser(1) } }).db }),
+			);
+			expect(res.status).toBe(400);
+		}
+
+		const sameForum = await moveThread(
+			modReq("PATCH", "/api/v1/moderation/threads/1/move", token, { targetForumId: 2 }),
+			makeEnv({
+				DB: createMockDb({
+					firstResults: { ...mockUser(), [MOVE_THREAD_SQL]: { id: 1, forum_id: 2, replies: 5 } },
+				}).db,
+			}),
+		);
+		expect(sameForum.status).toBe(200);
+		expect((await sameForum.json()).data.moved).toBe(false);
+
+		const missingForum = await moveThread(
+			modReq("PATCH", "/api/v1/moderation/threads/1/move", token, { targetForumId: 999 }),
+			makeEnv({
+				DB: createMockDb({
+					firstResults: { ...mockUser(), [MOVE_THREAD_SQL]: { id: 1, forum_id: 1, replies: 3 } },
+				}).db,
+			}),
+		);
+		expect(missingForum.status).toBe(400);
+		expect((await missingForum.json()).error.details.message).toBe("Target forum not found");
+
+		for (const role of [1, 2] as const) {
+			const t = await makeModToken(role);
+			const { db, batchCalls, calls } = createMockDb({
+				firstResults: {
+					...mockUser(1, role),
+					[MOVE_THREAD_SQL]: { id: 1, forum_id: 1, replies: 5 },
+					"SELECT id FROM forums WHERE id": { id: 2 },
 				},
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
+			});
+			const res = await moveThread(
+				modReq("PATCH", "/api/v1/moderation/threads/1/move", t, { targetForumId: 2 }),
+				makeEnv({ DB: db }),
+			);
+			expect(res.status).toBe(200);
+			expect((await res.json()).data).toMatchObject({ moved: true, forumId: 2 });
+			expect(batchCalls.length).toBe(1);
+			const recCleanup = calls.find((c) =>
+				c.sql.includes("DELETE FROM forum_recommended_threads WHERE thread_id = ?"),
+			);
+			expect(recCleanup?.params).toEqual([1]);
+		}
+	});
+
+	it("deleteThread enforces ownership/role and purges FK children before posts and thread", async () => {
+		const modOther = await makeModToken(3, 2);
+		const denied = await deleteThread(
+			modReq("DELETE", "/api/v1/moderation/threads/1", modOther),
+			makeEnv({
+				DB: createMockDb({
+					firstResults: {
+						[THREAD_SQL]: { id: 1, forum_id: 1, author_id: 10, replies: 3 },
+						...mockUser(2, 3, "moduser"),
+						...mockForum(1, "moduser"),
+					},
+				}).db,
+			}),
+		);
+		expect(denied.status).toBe(403);
+
+		const modSelf = await makeModToken(3, 10);
+		const selfOk = await deleteThread(
+			modReq("DELETE", "/api/v1/moderation/threads/1", modSelf),
+			makeEnv({
+				DB: createMockDb({
+					firstResults: {
+						[THREAD_SQL]: { id: 1, forum_id: 1, author_id: 10, replies: 0 },
+						...mockUser(10, 3, "moduser"),
+						...mockForum(1, ""),
+					},
+					allResults: { "SELECT author_id FROM posts WHERE thread_id": [{ author_id: 10 }] },
+				}).db,
+			}),
+		);
+		expect(selfOk.status).toBe(200);
+
+		const adminToken = await makeModToken(1);
+		const { db, calls, batchCalls } = createMockDb({
+			firstResults: {
+				[THREAD_SQL]: { id: 1, forum_id: 1, author_id: 10, replies: 2 },
+				...mockUser(),
+				...mockForum(),
 			},
 			allResults: {
 				"SELECT author_id FROM posts WHERE thread_id": [
@@ -1855,69 +667,13 @@ describe("DELETE /api/v1/moderation/threads/:id", () => {
 				],
 			},
 		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deleteThread(req, env);
+		const res = await deleteThread(
+			modReq("DELETE", "/api/v1/moderation/threads/1", adminToken),
+			makeEnv({ DB: db }),
+		);
 		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.deleted).toBe(true);
-		expect(data.data.id).toBe(1);
+		expect((await res.json()).data).toMatchObject({ deleted: true, id: 1 });
 		expect(batchCalls.length).toBeGreaterThanOrEqual(1);
-	});
-
-	it("should allow author to delete own thread even as Mod", async () => {
-		const token = await makeModToken(3, 10); // Mod, userId=10, same as author
-		const { db } = createMockDb({
-			firstResults: {
-				"SELECT id, forum_id, author_id, replies, digest, sticky FROM threads": {
-					id: 1,
-					forum_id: 1,
-					author_id: 10,
-					replies: 0,
-				},
-				...mockUser(10, 3, "moduser"),
-				...mockForum(1, ""),
-			},
-			allResults: {
-				"SELECT author_id FROM posts WHERE thread_id": [{ author_id: 10 }],
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deleteThread(req, env);
-		expect(res.status).toBe(200);
-	});
-
-	it("purges attachments + post_comments by thread_id BEFORE DELETE FROM posts/threads (FK regression)", async () => {
-		const token = await makeModToken(1);
-		const { db, calls } = createMockDb({
-			firstResults: {
-				"SELECT id, forum_id, author_id, replies, digest, sticky FROM threads": {
-					id: 1,
-					forum_id: 1,
-					author_id: 10,
-					replies: 2,
-				},
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-			},
-			allResults: {
-				"SELECT author_id FROM posts WHERE thread_id": [{ author_id: 10 }, { author_id: 20 }],
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/threads/1", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		const res = await deleteThread(req, env);
-		expect(res.status).toBe(200);
 
 		const idxAtt = calls.findIndex((c) =>
 			c.sql.includes("DELETE FROM attachments WHERE thread_id IN"),
@@ -1935,350 +691,311 @@ describe("DELETE /api/v1/moderation/threads/:id", () => {
 	});
 });
 
-// ═══════════════════════════════════════════════════════════════════════════
-// editPost tests
-// ═══════════════════════════════════════════════════════════════════════════
+describe("post moderation handlers", () => {
+	it("deletePost blocks first post and Mod deleting others; allows Admin & self; enforces FK & recalc order", async () => {
+		const adminToken = await makeModToken(1);
+		const firstRes = await deletePost(
+			modReq("DELETE", "/api/v1/moderation/posts/1", adminToken),
+			makeEnv({
+				DB: createMockDb({
+					firstResults: {
+						...mockAuthUser(1),
+						[POST_DEL_SQL]: { id: 1, thread_id: 1, forum_id: 1, author_id: 10, is_first: 1 },
+					},
+				}).db,
+			}),
+		);
+		expect(firstRes.status).toBe(400);
+		expect((await firstRes.json()).error.code).toBe("CANNOT_DELETE_FIRST_POST");
 
-describe("PATCH /api/v1/moderation/posts/:id (editPost)", () => {
-	it("should return 401 without auth", async () => {
-		const env = makeEnv();
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/1", {
-			method: "PATCH",
-		});
-		const res = await editPost(req, env);
-		expect(res.status).toBe(401);
-	});
+		const modDenied = await deletePost(
+			modReq("DELETE", "/api/v1/moderation/posts/5", await makeModToken(3, 2)),
+			makeEnv({
+				DB: createMockDb({
+					firstResults: {
+						[POST_DEL_SQL]: { id: 5, thread_id: 1, forum_id: 1, author_id: 10, is_first: 0 },
+						...mockUser(2, 3, "moduser"),
+						...mockForum(1, "moduser"),
+					},
+				}).db,
+			}),
+		);
+		expect(modDenied.status).toBe(403);
+		expect((await modDenied.json()).error.details.message).toBe(
+			"No permission to delete this post",
+		);
 
-	it("should return 400 for invalid post ID", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/posts/abc", token, {
-			content: "updated",
-		});
-		const res = await editPost(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 400 for invalid JSON body", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = new Request("https://api.example.com/api/v1/moderation/posts/1", {
-			method: "PATCH",
-			headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-			body: "not json",
-		});
-		const res = await editPost(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 400 for empty content", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/posts/1", token, { content: "" });
-		const res = await editPost(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 400 for whitespace-only content", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/posts/1", token, { content: "   " });
-		const res = await editPost(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 400 for non-string content", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/posts/1", token, { content: 123 });
-		const res = await editPost(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 404 when post not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/posts/999", token, {
-			content: "updated",
-		});
-		const res = await editPost(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should return 500 when user or forum fetch fails", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
+		const selfDb = createMockDb({
 			firstResults: {
-				...mockAuthUser(1),
-				"SELECT id, author_id, forum_id, thread_id, is_first FROM posts": {
-					id: 1,
+				[POST_DEL_SQL]: { id: 5, thread_id: 1, forum_id: 1, author_id: 10, is_first: 0 },
+				...mockUser(10, 3, "moduser"),
+				...mockForum(),
+			},
+		});
+		const selfRes = await deletePost(
+			modReq("DELETE", "/api/v1/moderation/posts/5", await makeModToken(3, 10)),
+			makeEnv({ DB: selfDb.db }),
+		);
+		expect(selfRes.status).toBe(200);
+		expect(selfDb.batchCalls.length).toBe(1);
+
+		const { db, calls, batchCalls } = createMockDb({
+			firstResults: {
+				[POST_DEL_SQL]: { id: 9, thread_id: 42, forum_id: 7, author_id: 10, is_first: 0 },
+				...mockUser(),
+				...mockForum(7, ""),
+				"SELECT created_at, author_name, author_id": {
+					created_at: 1700001234,
+					author_name: "alice",
 					author_id: 10,
-					forum_id: 1,
-					thread_id: 1,
-					is_first: 0,
+				},
+				"SELECT id, subject, last_post_at, last_poster, last_poster_id": {
+					id: 42,
+					subject: "t",
+					last_post_at: 1700001234,
+					last_poster: "alice",
+					last_poster_id: 10,
 				},
 			},
 		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/posts/1", token, { content: "updated" });
-		const res = await editPost(req, env);
-		// The post exists, but the current permission user/forum could not be loaded.
-		expect(res.status).toBe(500);
+		const ok = await deletePost(
+			modReq("DELETE", "/api/v1/moderation/posts/9", adminToken),
+			makeEnv({ DB: db }),
+		);
+		expect(ok.status).toBe(200);
+		expect((await ok.json()).data).toMatchObject({ deleted: true, id: 9 });
+		expect(batchCalls.length).toBe(1);
+
+		const idxAtt = calls.findIndex((c) =>
+			c.sql.includes("DELETE FROM attachments WHERE post_id IN"),
+		);
+		const idxComm = calls.findIndex((c) =>
+			c.sql.includes("DELETE FROM post_comments WHERE post_id IN"),
+		);
+		const idxPost = calls.findIndex((c) => c.sql.startsWith("DELETE FROM posts WHERE id"));
+		const idxThreadRecalc = calls.findIndex(
+			(c) =>
+				c.sql.includes("WITH latest") &&
+				c.sql.includes("UPDATE threads SET") &&
+				c.params[0] === "[42]",
+		);
+		const idxForumRecalc = calls.findIndex(
+			(c) =>
+				c.sql.includes("WITH latest") &&
+				c.sql.includes("UPDATE forums SET") &&
+				c.params[0] === "[7]",
+		);
+		expect(idxAtt).toBeGreaterThanOrEqual(0);
+		expect(idxComm).toBeGreaterThanOrEqual(0);
+		expect(idxPost).toBeGreaterThan(idxAtt);
+		expect(idxPost).toBeGreaterThan(idxComm);
+		expect(idxThreadRecalc).toBeGreaterThanOrEqual(0);
+		expect(idxForumRecalc).toBeGreaterThan(idxThreadRecalc);
 	});
 
-	it("should return 403 for user without edit permission", async () => {
-		const token = await makeModToken(0, 5); // regular user, not author
-		const { db } = createMockDb({
-			firstResults: {
-				...mockAuthUser(0),
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/posts/1", token, { content: "updated" });
-		const res = await editPost(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should edit post for Admin", async () => {
+	it("editPost validates content and trims before updating", async () => {
 		const token = await makeModToken(1);
+		for (const content of ["", "   ", 123]) {
+			const res = await editPost(
+				modReq("PATCH", "/api/v1/moderation/posts/1", token, { content }),
+				makeEnv({ DB: createMockDb({ firstResults: { ...mockAuthUser(1) } }).db }),
+			);
+			expect(res.status).toBe(400);
+		}
+
 		const { db, calls } = createMockDb({
 			firstResults: {
-				...mockUser(1, 1, "admin"),
-				...mockForum(1, ""),
-				"SELECT id, author_id, forum_id, thread_id, is_first FROM posts": {
-					id: 5,
-					author_id: 10,
-					forum_id: 1,
-					thread_id: 1,
-					is_first: 0,
-				},
+				...mockUser(),
+				...mockForum(),
+				[POST_EDIT_SQL]: { id: 5, author_id: 10, forum_id: 1, thread_id: 1, is_first: 0 },
 			},
 		});
-		const env = makeEnv({ DB: db });
-		const req = modRequest("PATCH", "/api/v1/moderation/posts/5", token, {
-			content: "  edited content  ",
-		});
-		const res = await editPost(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.id).toBe(5);
-		expect(data.data.updated).toBe(true);
-
-		const updateCall = calls.find((c) => c.sql.includes("UPDATE posts SET content"));
-		expect(updateCall).toBeDefined();
-		// Content should be trimmed
-		expect(updateCall?.params[0]).toBe("edited content");
-	});
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// getUserIpRecords tests
-// ═══════════════════════════════════════════════════════════════════════════
-
-describe("GET /api/v1/moderation/users/:id/ip-records", () => {
-	it("should return 401 without auth", async () => {
-		const env = makeEnv();
-		const req = new Request("https://api.example.com/api/v1/moderation/users/10/ip-records", {
-			method: "GET",
-		});
-		const res = await getUserIpRecords(req, env);
-		expect(res.status).toBe(401);
-	});
-
-	it("should return 400 for invalid user ID", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("GET", "/api/v1/moderation/users/abc/ip-records", token);
-		const res = await getUserIpRecords(req, env);
-		expect(res.status).toBe(400);
-	});
-
-	it("should return 500 when user fetch fails", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(1) } });
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("GET", "/api/v1/moderation/users/10/ip-records", token);
-		const res = await getUserIpRecords(req, env);
-		expect(res.status).toBe(500);
-	});
-
-	it("should return 403 for Mod", async () => {
-		const token = await makeModToken(3, 2);
-		const { db } = createMockDb({
-			firstResults: { ...mockUser(2, 3, "moduser") },
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("GET", "/api/v1/moderation/users/10/ip-records", token);
-		const res = await getUserIpRecords(req, env);
-		expect(res.status).toBe(403);
-	});
-
-	it("should return 404 when target user not found", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: { ...mockUser(1, 1, "admin") },
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("GET", "/api/v1/moderation/users/999/ip-records", token);
-		const res = await getUserIpRecords(req, env);
-		expect(res.status).toBe(404);
-	});
-
-	it("should return empty IP records for Admin", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username FROM users": { id: 10, username: "targetuser" },
-			},
-		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("GET", "/api/v1/moderation/users/10/ip-records", token);
-		const res = await getUserIpRecords(req, env);
-		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.userId).toBe(10);
-		expect(data.data.ipRecords).toEqual([]);
-		expect(data.data.message).toContain("not currently enabled");
-	});
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// getUserStatus — edge cases
-// ═══════════════════════════════════════════════════════════════════════════
-
-describe("user moderation — remaining edge cases", () => {
-	it.each([
-		["unmuteUser", unmuteUser, "/api/v1/moderation/users/999/unmute"],
-		["banUser", banUser, "/api/v1/moderation/users/999/ban"],
-		["unbanUser", unbanUser, "/api/v1/moderation/users/999/unban"],
-		["nukeUser", nukeUser, "/api/v1/moderation/users/999/nuke"],
-	])("%s returns 404 when target user not found", async (_name, handler, path) => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({ firstResults: { ...mockUser(1, 1, "admin") } });
-		const res = await handler(userModRequest("POST", path, token), makeEnv({ DB: db }));
-		expect(res.status).toBe(404);
-	});
-
-	it.each([
-		["muteUser vs SuperMod", muteUser, "/api/v1/moderation/users/10/mute", 2],
-		["banUser vs Admin", banUser, "/api/v1/moderation/users/10/ban", 1],
-		["nukeUser vs SuperMod", nukeUser, "/api/v1/moderation/users/10/nuke", 2],
-	])("%s returns 403 for protected staff target", async (_name, handler, path, targetRole) => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "staff",
-					status: 0,
-					role: targetRole,
-				},
-			},
-		});
-		const res = await handler(userModRequest("POST", path, token), makeEnv({ DB: db }));
-		expect(res.status).toBe(403);
-	});
-
-	it("muteUser accepts optional duration in body", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
-			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "baduser",
-					status: 0,
-					role: 0,
-				},
-			},
-		});
-		const res = await muteUser(
-			userModRequest("POST", "/api/v1/moderation/users/10/mute", token, { duration: "7d" }),
+		const res = await editPost(
+			modReq("PATCH", "/api/v1/moderation/posts/5", token, { content: "  edited content  " }),
 			makeEnv({ DB: db }),
 		);
 		expect(res.status).toBe(200);
-		expect((await res.json()).data.duration).toBe("7d");
-	});
-
-	it("unbanUser returns 403 for regular user", async () => {
-		const token = await makeModToken(0);
-		const { db } = createMockDb({ firstResults: { ...mockAuthUser(0) } });
-		const res = await unbanUser(
-			userModRequest("POST", "/api/v1/moderation/users/10/unban", token),
-			makeEnv({ DB: db }),
+		expect((await res.json()).data).toMatchObject({ id: 5, updated: true });
+		expect(calls.find((c) => c.sql.includes("UPDATE posts SET content"))?.params[0]).toBe(
+			"edited content",
 		);
-		expect(res.status).toBe(403);
 	});
 });
 
-// ═══════════════════════════════════════════════════════════════════════════
-// nukeUser — step-level diagnostics
-// ═══════════════════════════════════════════════════════════════════════════
-
-describe("nukeUser — atomic batch failures", () => {
-	it("propagates D1 transaction failure to the router", async () => {
-		const token = await makeModToken(1);
-		let batchCallCount = 0;
+describe("user moderation handlers", () => {
+	it.each([
+		[
+			"muteUser vs Admin",
+			muteUser,
+			"/api/v1/moderation/users/10/mute",
+			1,
+			"Cannot mute Admin or SuperMod users",
+		],
+		["muteUser vs SuperMod", muteUser, "/api/v1/moderation/users/10/mute", 2, ""],
+		["banUser vs Admin", banUser, "/api/v1/moderation/users/10/ban", 1, ""],
+		["banUser vs SuperMod", banUser, "/api/v1/moderation/users/10/ban", 2, ""],
+		["nukeUser vs Admin", nukeUser, "/api/v1/moderation/users/10/nuke", 1, ""],
+		["nukeUser vs SuperMod", nukeUser, "/api/v1/moderation/users/10/nuke", 2, ""],
+	])("%s returns 403 for protected staff", async (_n, handler, path, targetRole, msg) => {
+		const token = await makeModToken(2);
 		const { db } = createMockDb({
+			firstResults: { ...mockUser(1, 2, "supermod"), ...mockTargetUser(targetRole, 0, "staff") },
+		});
+		const res = await handler(modReq("POST", path, token), makeEnv({ DB: db }));
+		expect(res.status).toBe(403);
+		if (msg) expect((await res.json()).error.details.message).toBe(msg);
+	});
+
+	it("mute/unmute and ban/unban update status and reject wrong initial state", async () => {
+		const adminToken = await makeModToken(1);
+		for (const role of [1, 2] as const) {
+			const { db, calls } = createMockDb({
+				firstResults: { ...mockUser(1, role), ...mockTargetUser(0, 0, "baduser") },
+			});
+			const res = await muteUser(
+				modReq("POST", "/api/v1/moderation/users/10/mute", await makeModToken(role), {
+					duration: "7d",
+				}),
+				makeEnv({ DB: db }),
+			);
+			expect(res.status).toBe(200);
+			expect((await res.json()).data).toMatchObject({ muted: true, userId: 10, duration: "7d" });
+			expect(calls.find((c) => c.sql.includes("UPDATE users SET status = -2"))).toBeDefined();
+		}
+
+		const notMuted = await unmuteUser(
+			modReq("POST", "/api/v1/moderation/users/10/unmute", adminToken),
+			makeEnv({
+				DB: createMockDb({
+					firstResults: {
+						...mockUser(),
+						"SELECT id, username, status FROM users": { id: 10, username: "u", status: 0 },
+					},
+				}).db,
+			}),
+		);
+		expect(notMuted.status).toBe(400);
+		expect((await notMuted.json()).error.details.message).toBe("User is not currently muted");
+
+		const unmuteDb = createMockDb({
 			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "spammer",
-					status: 0,
-					role: 0,
-				},
-				"SELECT COUNT(*) as cnt, json_group_array(DISTINCT post_id) as post_ids FROM attachments WHERE author_id":
-					{ cnt: 0 },
+				...mockUser(),
+				"SELECT id, username, status FROM users": { id: 10, username: "u", status: -2 },
 			},
+		});
+		const unmuted = await unmuteUser(
+			modReq("POST", "/api/v1/moderation/users/10/unmute", adminToken),
+			makeEnv({ DB: unmuteDb.db }),
+		);
+		expect(unmuted.status).toBe(200);
+		expect((await unmuted.json()).data.unmuted).toBe(true);
+		expect(unmuteDb.calls.find((c) => c.sql.includes("UPDATE users SET status = 0"))).toBeDefined();
+
+		const banDb = createMockDb({
+			firstResults: { ...mockUser(), ...mockTargetUser(0, 0, "baduser") },
+		});
+		const banned = await banUser(
+			modReq("POST", "/api/v1/moderation/users/10/ban", adminToken),
+			makeEnv({ DB: banDb.db }),
+		);
+		expect(banned.status).toBe(200);
+		expect((await banned.json()).data.banned).toBe(true);
+		expect(banDb.calls.find((c) => c.sql.includes("UPDATE users SET status = -1"))).toBeDefined();
+
+		const notBanned = await unbanUser(
+			modReq("POST", "/api/v1/moderation/users/10/unban", adminToken),
+			makeEnv({
+				DB: createMockDb({
+					firstResults: {
+						...mockUser(),
+						"SELECT id, username, status FROM users": { id: 10, username: "u", status: 0 },
+					},
+				}).db,
+			}),
+		);
+		expect(notBanned.status).toBe(400);
+
+		const unbanDb = createMockDb({
+			firstResults: {
+				...mockUser(),
+				"SELECT id, username, status FROM users": { id: 10, username: "u", status: -1 },
+			},
+		});
+		const unbanned = await unbanUser(
+			modReq("POST", "/api/v1/moderation/users/10/unban", adminToken),
+			makeEnv({ DB: unbanDb.db }),
+		);
+		expect(unbanned.status).toBe(200);
+		expect((await unbanned.json()).data.unbanned).toBe(true);
+		expect(unbanDb.calls.find((c) => c.sql.includes("UPDATE users SET status = 0"))).toBeDefined();
+	});
+
+	it("getUserStatus (Admin & SuperMod) and getUserIpRecords return expected shapes", async () => {
+		for (const [role, status] of [
+			[1, -2],
+			[2, -1],
+		] as const) {
+			const res = await getUserStatus(
+				modReq("GET", "/api/v1/moderation/users/10/status", await makeModToken(role)),
+				makeEnv({
+					DB: createMockDb({
+						firstResults: {
+							...mockUser(1, role),
+							"SELECT id, username, status FROM users": { id: 10, username: "target", status },
+						},
+					}).db,
+				}),
+			);
+			expect(res.status).toBe(200);
+			expect((await res.json()).data).toMatchObject({ userId: 10, username: "target", status });
+		}
+
+		const ipRes = await getUserIpRecords(
+			modReq("GET", "/api/v1/moderation/users/10/ip-records", await makeModToken(1)),
+			makeEnv({
+				DB: createMockDb({
+					firstResults: {
+						...mockUser(),
+						"SELECT id, username FROM users": { id: 10, username: "targetuser" },
+					},
+				}).db,
+			}),
+		);
+		expect(ipRes.status).toBe(200);
+		const ipData = (await ipRes.json()).data;
+		expect(ipData.userId).toBe(10);
+		expect(ipData.ipRecords).toEqual([]);
+		expect(ipData.message).toContain("not currently enabled");
+	});
+
+	it("nukeUser zeroes empty user, counts threads/attachments, and propagates batch errors", async () => {
+		const token = await makeModToken(1);
+		const emptyDb = createMockDb({
+			firstResults: { ...mockUser(), ...mockTargetUser(0, 0, "spammer") },
 			allResults: {
-				"SELECT id, forum_id, digest, sticky FROM threads WHERE author_id": [
-					{ id: 100, forum_id: 1, replies: 2, digest: 0 },
-				],
-				"SELECT forum_id, COUNT": [{ forum_id: 1, cnt: 1 }],
-				"SELECT thread_id, COUNT": [{ thread_id: 200, cnt: 1 }],
-				"SELECT author_id, COUNT(*) as cnt FROM posts WHERE thread_id IN": [],
+				"SELECT id, forum_id, digest, sticky FROM threads WHERE author_id": [],
+				"SELECT forum_id, COUNT": [],
+				"SELECT thread_id, COUNT": [],
 			},
 		});
-		// Fail the ownership snapshot before any destructive writes.
-		db.batch = vi.fn(async () => {
-			batchCallCount++;
-			if (batchCallCount === 1) {
-				throw new Error("D1_ERROR: SQLITE_BUSY: database table is locked");
-			}
-			return [];
-		}) as unknown as D1Database["batch"];
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/nuke", token);
-		// nukeUser has no internal try-catch — the error bubbles to the
-		// router's top-level catch, so the promise rejects here.
-		await expect(nukeUser(req, env)).rejects.toThrow("SQLITE_BUSY");
-	});
-});
+		const emptyRes = await nukeUser(
+			modReq("POST", "/api/v1/moderation/users/10/nuke", token),
+			makeEnv({ DB: emptyDb.db }),
+		);
+		expect(emptyRes.status).toBe(200);
+		expect((await emptyRes.json()).data).toMatchObject({ nuked: true, userId: 10 });
+		expect(
+			emptyDb.calls.find((c) =>
+				c.sql.includes(
+					"UPDATE users SET status = -1, threads = 0, posts = 0, digest_posts = 0, credits = 0",
+				),
+			),
+		).toBeDefined();
 
-// ═══════════════════════════════════════════════════════════════════════════
-
-describe("nukeUser — with threads and standalone posts", () => {
-	it("should nuke user with threads and standalone posts", async () => {
-		const token = await makeModToken(1);
-		const { db } = createMockDb({
+		const richDb = createMockDb({
 			firstResults: {
-				...mockUser(1, 1, "admin"),
-				"SELECT id, username, status, role FROM users": {
-					id: 10,
-					username: "spammer",
-					status: 0,
-					role: 0,
-				},
+				...mockUser(),
+				...mockTargetUser(0, 0, "spammer"),
 				"SELECT COUNT(*) as cnt, json_group_array(DISTINCT post_id) as post_ids FROM attachments": {
 					cnt: 3,
 					post_ids: "[1,2]",
@@ -2300,13 +1017,103 @@ describe("nukeUser — with threads and standalone posts", () => {
 				],
 			},
 		});
-		const env = makeEnv({ DB: db });
-		const req = userModRequest("POST", "/api/v1/moderation/users/10/nuke", token);
-		const res = await nukeUser(req, env);
+		const richRes = await nukeUser(
+			modReq("POST", "/api/v1/moderation/users/10/nuke", token),
+			makeEnv({ DB: richDb.db }),
+		);
+		expect(richRes.status).toBe(200);
+		expect((await richRes.json()).data).toMatchObject({
+			nuked: true,
+			threadsDeleted: 2,
+			attachmentsDeleted: 3,
+		});
+
+		const failDb = createMockDb({
+			firstResults: { ...mockUser(), ...mockTargetUser(0, 0, "spammer") },
+		});
+		failDb.db.batch = vi.fn(async () => {
+			throw new Error("D1_ERROR: SQLITE_BUSY: database table is locked");
+		}) as unknown as D1Database["batch"];
+		await expect(
+			nukeUser(
+				modReq("POST", "/api/v1/moderation/users/10/nuke", token),
+				makeEnv({ DB: failDb.db }),
+			),
+		).rejects.toThrow("SQLITE_BUSY");
+	});
+
+	it("nukeUser uses subquery-based FK purge without expanded IN() even for 200 threads", async () => {
+		const THREAD_COUNT = 200;
+		const threadRows = Array.from({ length: THREAD_COUNT }, (_, i) => ({
+			id: 1000 + i,
+			forum_id: (i % 3) + 1,
+			replies: 10,
+			digest: i === 0 ? 1 : 0,
+		}));
+		const postRows = threadRows.flatMap((t, idx) => [
+			{ id: idx * 2 + 1, thread_id: t.id, forum_id: t.forum_id, author_id: 99 },
+			{ id: idx * 2 + 2, thread_id: t.id, forum_id: t.forum_id, author_id: 200 + idx },
+		]);
+
+		const { db, calls, batchCalls } = createMockDb({
+			firstResults: {
+				...mockUser(),
+				...mockTargetUser(0, 0, "heavy-poster"),
+				"SELECT COUNT(*) as cnt, json_group_array(DISTINCT post_id) as post_ids FROM attachments WHERE author_id":
+					{ cnt: 500 },
+			},
+			allResults: {
+				"SELECT id, forum_id, digest, sticky FROM threads WHERE author_id": threadRows,
+				"SELECT p.id, p.thread_id, p.forum_id, p.author_id": postRows,
+			},
+		});
+		const res = await nukeUser(
+			modReq("POST", "/api/v1/moderation/users/99/nuke", await makeModToken(1)),
+			makeEnv({ DB: db }),
+		);
 		expect(res.status).toBe(200);
-		const data = await res.json();
-		expect(data.data.nuked).toBe(true);
-		expect(data.data.threadsDeleted).toBe(2);
-		expect(data.data.attachmentsDeleted).toBe(3);
+		expect((await res.json()).data).toMatchObject({
+			threadsDeleted: THREAD_COUNT,
+			postsDeleted: postRows.length,
+		});
+
+		const idxFkAtt = calls.findIndex((c) =>
+			c.sql.includes("DELETE FROM attachments WHERE thread_id IN (SELECT"),
+		);
+		const idxFkComm = calls.findIndex((c) =>
+			c.sql.includes("DELETE FROM post_comments WHERE thread_id IN (SELECT"),
+		);
+		const idxFkAttPost = calls.findIndex((c) =>
+			c.sql.includes("DELETE FROM attachments WHERE post_id IN (SELECT"),
+		);
+		const idxFkCommPost = calls.findIndex((c) =>
+			c.sql.includes("DELETE FROM post_comments WHERE post_id IN (SELECT"),
+		);
+		const idxDelPosts = calls.findIndex((c) =>
+			c.sql.includes("DELETE FROM posts WHERE id IN (SELECT"),
+		);
+		const idxDelThreads = calls.findIndex((c) => c.sql.includes("DELETE FROM threads WHERE id IN"));
+		expect(idxFkAtt).toBeGreaterThanOrEqual(0);
+		expect(idxFkComm).toBeGreaterThanOrEqual(0);
+		expect(idxFkAttPost).toBeGreaterThanOrEqual(0);
+		expect(idxFkCommPost).toBeGreaterThanOrEqual(0);
+		expect(idxFkAtt).toBeLessThan(idxDelPosts);
+		expect(idxDelPosts).toBeLessThan(idxDelThreads);
+
+		for (const c of calls) {
+			if (c.sql.includes("DELETE FROM")) {
+				expect(/IN\s*\(\s*\?/.test(c.sql) && !c.sql.includes("SELECT")).toBe(false);
+			}
+		}
+		expect(
+			calls.find(
+				(c) =>
+					c.sql.includes("SELECT p.id, p.thread_id, p.forum_id, p.author_id") &&
+					c.sql.includes("thread_id IN (SELECT"),
+			),
+		).toBeDefined();
+		expect(batchCalls).toHaveLength(2);
+		expect(batchCalls[0]).toHaveLength(2);
+		expect(batchCalls[1].length).toBeLessThanOrEqual(12);
 	});
 });
