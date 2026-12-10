@@ -8,6 +8,7 @@ import { bumpPostAttachmentsGen } from "../../lib/cache/invalidate";
 import type { EntityConfig } from "../../lib/crud";
 import { createGetByIdHandler, createListHandler, createRemoveHandler } from "../../lib/crud";
 import { toAttachment } from "../../lib/mappers";
+import { parseBatchIds } from "../../lib/parseId";
 import { jsonNoStoreResponse } from "../../lib/response";
 import { errorResponse } from "../../middleware/error";
 
@@ -62,27 +63,8 @@ export const batchDelete = async (request: Request, env: Env) => {
 	} catch {
 		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
 	}
-	const { ids } = body;
-	if (!Array.isArray(ids) || ids.length === 0) {
-		return errorResponse("INVALID_BODY", 400, { message: "ids must be a non-empty array" }, origin);
-	}
-	if (ids.length > 100) {
-		return errorResponse(
-			"BATCH_LIMIT_EXCEEDED",
-			400,
-			{ message: "Maximum 100 items per batch" },
-			origin,
-		);
-	}
-	const numericIds = [...new Set(ids.map(Number).filter((id) => !Number.isNaN(id)))];
-	if (numericIds.length === 0) {
-		return errorResponse(
-			"INVALID_BODY",
-			400,
-			{ message: "ids must contain valid numbers" },
-			origin,
-		);
-	}
+	const numericIds = parseBatchIds(body.ids, 100, origin);
+	if (numericIds instanceof Response) return numericIds;
 	// RETURNING captures the actual deleted rows in one atomic statement. Bump
 	// each post once, after every attachment in this batch has been removed.
 	const deleted = await env.DB.prepare(

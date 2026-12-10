@@ -27,7 +27,7 @@ import {
 import { confirmedBatch } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
 import { toPost } from "../../lib/mappers";
-import { parseIdFromPath } from "../../lib/parseId";
+import { parseBatchIds, parseIdFromPath } from "../../lib/parseId";
 import { jsonNoStoreResponse } from "../../lib/response";
 import { STICKY_GLOBAL } from "../../lib/visibility";
 import { errorResponse } from "../../middleware/error";
@@ -177,28 +177,8 @@ export const batchDelete = async (request: Request, env: Env) => {
 		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
 	}
 
-	const { ids } = body;
-	if (!Array.isArray(ids) || ids.length === 0) {
-		return errorResponse("INVALID_BODY", 400, { message: "ids must be a non-empty array" }, origin);
-	}
-	if (ids.length > MAX_BATCH_SIZE) {
-		return errorResponse(
-			"BATCH_LIMIT_EXCEEDED",
-			400,
-			{ message: `Maximum ${MAX_BATCH_SIZE} items per batch` },
-			origin,
-		);
-	}
-
-	const numericIds = ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
-	if (numericIds.length === 0) {
-		return errorResponse(
-			"INVALID_BODY",
-			400,
-			{ message: "ids must contain valid numbers" },
-			origin,
-		);
-	}
+	const numericIds = parseBatchIds(body.ids, MAX_BATCH_SIZE, origin);
+	if (numericIds instanceof Response) return numericIds;
 
 	// Fetch all posts to determine which are first posts
 	const placeholders = numericIds.map(() => "?").join(",");

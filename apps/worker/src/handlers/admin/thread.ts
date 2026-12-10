@@ -24,7 +24,7 @@ import {
 import { confirmedBatch, confirmedRun } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
 import { toThread } from "../../lib/mappers";
-import { parseIdFromPath } from "../../lib/parseId";
+import { parseBatchIds, parseIdFromPath } from "../../lib/parseId";
 import { buildContentRecalcStatements, recalcForumMetadata } from "../../lib/recalcMetadata";
 import { jsonNoStoreResponse } from "../../lib/response";
 import { buildUserCounterDecrementStatements } from "../../lib/userCounters";
@@ -410,37 +410,8 @@ export const batchDelete = async (request: Request, env: Env): Promise<Response>
 		return errorResponse("INVALID_BODY", 400, undefined, origin);
 	}
 
-	const { ids } = body;
-	if (!Array.isArray(ids) || ids.length === 0) {
-		return errorResponse("INVALID_BODY", 400, { message: "ids must be a non-empty array" }, origin);
-	}
-	if (ids.length > THREAD_BATCH_LIMIT) {
-		return errorResponse(
-			"BATCH_LIMIT_EXCEEDED",
-			400,
-			{ message: `Maximum ${THREAD_BATCH_LIMIT} items per batch` },
-			origin,
-		);
-	}
-
-	// Dedupe + numeric coercion: prevents double-counter-decrement on the
-	// same id and matches the framework's recently added dedupe behavior.
-	const seen = new Set<number>();
-	const numericIds: number[] = [];
-	for (const raw of ids) {
-		const n = Number(raw);
-		if (Number.isNaN(n) || seen.has(n)) continue;
-		seen.add(n);
-		numericIds.push(n);
-	}
-	if (numericIds.length === 0) {
-		return errorResponse(
-			"INVALID_BODY",
-			400,
-			{ message: "ids must contain valid numbers" },
-			origin,
-		);
-	}
+	const numericIds = parseBatchIds(body.ids, THREAD_BATCH_LIMIT, origin);
+	if (numericIds instanceof Response) return numericIds;
 
 	// Snapshot the actual existing threads (rows that aren't there shouldn't
 	// land in the audit row or the forum-counter math).
@@ -526,28 +497,8 @@ export const batchMove = async (request: Request, env: Env): Promise<Response> =
 		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
 	}
 
-	// Validate ids
-	if (!Array.isArray(body.ids) || body.ids.length === 0) {
-		return errorResponse("INVALID_BODY", 400, { message: "ids must be a non-empty array" }, origin);
-	}
-	if (body.ids.length > MAX_BATCH_SIZE) {
-		return errorResponse(
-			"BATCH_LIMIT_EXCEEDED",
-			400,
-			{ message: `Maximum ${MAX_BATCH_SIZE} threads per batch` },
-			origin,
-		);
-	}
-
-	const ids = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
-	if (ids.length === 0) {
-		return errorResponse(
-			"INVALID_BODY",
-			400,
-			{ message: "ids must contain valid numbers" },
-			origin,
-		);
-	}
+	const ids = parseBatchIds(body.ids, MAX_BATCH_SIZE, origin, "threads");
+	if (ids instanceof Response) return ids;
 
 	// Validate forumId
 	if (typeof body.forumId !== "number" || !Number.isInteger(body.forumId) || body.forumId <= 0) {

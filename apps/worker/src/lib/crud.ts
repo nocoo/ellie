@@ -12,7 +12,7 @@ import {
 } from "./cache/admin-entity-read";
 import { normalizeEmail } from "./email-verify";
 import type { Env } from "./env";
-import { parseIdFromPath } from "./parseId";
+import { parseBatchIds, parseIdFromPath } from "./parseId";
 import { jsonNoStoreResponse, paginatedNoStoreResponse } from "./response";
 import { loadUserMiniProfilesFromDb } from "./user-cache";
 
@@ -790,45 +790,8 @@ export function createBatchDeleteHandler(config: EntityConfig) {
 		const bodyResult = await parseJsonBody(request, origin);
 		if (bodyResult instanceof Response) return bodyResult;
 
-		const { ids } = bodyResult;
-		if (!Array.isArray(ids) || ids.length === 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "ids must be a non-empty array" },
-				origin,
-			);
-		}
-		if (ids.length > maxBatch) {
-			return errorResponse(
-				"BATCH_LIMIT_EXCEEDED",
-				400,
-				{ message: `Maximum ${maxBatch} items per batch` },
-				origin,
-			);
-		}
-
-		// Dedupe ids before fan-out: with a parallel pipeline, two concurrent
-		// runs against the same id would both observe the row as existing, both
-		// DELETE (idempotent), and both invoke `afterDelete` — which for hooks
-		// that decrement counts (e.g. admin/thread.batchDelete) would
-		// double-decrement. Keep insertion order for stable response shape.
-		const seen = new Set<number>();
-		const numericIds: number[] = [];
-		for (const id of ids) {
-			const n = Number(id);
-			if (Number.isNaN(n) || seen.has(n)) continue;
-			seen.add(n);
-			numericIds.push(n);
-		}
-		if (numericIds.length === 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "ids must contain valid numbers" },
-				origin,
-			);
-		}
+		const numericIds = parseBatchIds(bodyResult.ids, maxBatch, origin);
+		if (numericIds instanceof Response) return numericIds;
 
 		// Each id is independent — fan out the per-row delete pipeline so
 		// large batches don't pay N round-trips of latency. Hooks (before/after
