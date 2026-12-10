@@ -168,10 +168,3 @@ export function ipBanExpiryVariant(hasExpiry: boolean): AdminBadgeVariant {
 
 /** First-post / 楼主 marker. */
 export const FIRST_POST_VARIANT: AdminBadgeVariant = "info";
-
-// ---------------------------------------------------------------------------
-// Statistics
-// ---------------------------------------------------------------------------
-
-/** Statistics task completion marker. */
-export const STATISTICS_DONE_VARIANT: AdminBadgeVariant = "success";

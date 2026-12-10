@@ -57,44 +57,6 @@ describe("adminApi", () => {
 		});
 	});
 
-	describe("getList", () => {
-		it("returns paginated response", async () => {
-			mockResponse(200, {
-				data: [{ id: 1 }],
-				meta: { timestamp: 1, requestId: "r1", total: 50, page: 1, limit: 20, pages: 3 },
-			});
-			const result = await adminApi.getList<{ id: number }>("/api/admin/users");
-			expect(result.data).toHaveLength(1);
-			expect(result.meta.total).toBe(50);
-		});
-	});
-
-	describe("post", () => {
-		it("sends POST with JSON body and API key", async () => {
-			await adminApi.post("/api/admin/bans", { ip: "1.2.3.4" });
-			const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-			expect(opts.method).toBe("POST");
-			expect(opts.body).toBe(JSON.stringify({ ip: "1.2.3.4" }));
-			expect((opts.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
-		});
-	});
-
-	describe("patch", () => {
-		it("sends PATCH request", async () => {
-			await adminApi.patch("/api/admin/users/1", { role: 1 });
-			const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-			expect(opts.method).toBe("PATCH");
-		});
-	});
-
-	describe("delete", () => {
-		it("sends DELETE request", async () => {
-			await adminApi.delete("/api/admin/users/1");
-			const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-			expect(opts.method).toBe("DELETE");
-		});
-	});
-
 	describe("raw", () => {
 		it("returns raw Response", async () => {
 			const res = await adminApi.raw("GET", "/api/admin/export");

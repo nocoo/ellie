@@ -19,7 +19,7 @@ export const themeInitScript = `
   root.style.colorScheme = dark ? 'dark' : 'light';
   (${syncBrowserTheme.toString()})();
   try {
-    if (localStorage.getItem('width-mode') === 'full') root.dataset.widthMode = 'full';
+    if (localStorage.getItem('ellie-width-mode') === 'full') root.dataset.widthMode = 'full';
   } catch {}
 })();
 `.trim();

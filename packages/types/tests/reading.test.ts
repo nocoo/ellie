@@ -7,13 +7,11 @@ import {
 	parseThreadCountQuery,
 	READING_MESSAGES,
 	READING_TOPIC_GATE_MAX,
-	THREAD_COUNT_PATH,
 } from "@ellie/types";
 import { describe, expect, it } from "vitest";
 
 describe("reading route contract", () => {
 	it("freezes the real-HTTP paths and buckets", () => {
-		expect(THREAD_COUNT_PATH).toBe("/api/v1/threads/count");
 		expect(FORUM_SUMMARIES_PATH).toBe("/api/v1/forums/summaries");
 		expect(FORUM_SUMMARY_GATES_PATH).toBe("/api/v1/forums/summary-gates");
 		expect(isReadingBucket("anon")).toBe(true);

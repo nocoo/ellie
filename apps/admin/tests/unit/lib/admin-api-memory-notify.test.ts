@@ -50,25 +50,25 @@ afterEach(() => {
 });
 
 describe("adminApi central memory-notify hook", () => {
-	it("fires after a successful typed mutation on a relevant path", async () => {
-		await adminApi.post("/api/admin/threads/batch-delete", { ids: [1, 2] });
+	it("fires after a successful mutation on a relevant path", async () => {
+		await adminApi.raw("POST", "/api/admin/threads/batch-delete", { ids: [1, 2] });
 		expect(notifyWebDisplayInvalidation).toHaveBeenCalledTimes(1);
 	});
 
-	it("fires for typed patch and delete on relevant paths", async () => {
-		await adminApi.patch("/api/admin/users/5", { role: 1 });
-		await adminApi.delete("/api/admin/forums/3");
+	it("fires for patch and delete on relevant paths", async () => {
+		await adminApi.raw("PATCH", "/api/admin/users/5", { role: 1 });
+		await adminApi.raw("DELETE", "/api/admin/forums/3");
 		expect(notifyWebDisplayInvalidation).toHaveBeenCalledTimes(2);
 	});
 
 	it("does not fire for reads even on relevant paths", async () => {
 		await adminApi.get("/api/admin/users");
-		await adminApi.getList("/api/admin/threads");
+		await adminApi.raw("GET", "/api/admin/threads");
 		expect(notifyWebDisplayInvalidation).not.toHaveBeenCalled();
 	});
 
 	it("does not fire for excluded KV-only tools", async () => {
-		await adminApi.post("/api/admin/kv/refresh", { keys: ["a"] });
+		await adminApi.raw("POST", "/api/admin/kv/refresh", { keys: ["a"] });
 		await adminApi.raw("POST", "/api/admin/kv/delete", {});
 		expect(notifyWebDisplayInvalidation).not.toHaveBeenCalled();
 	});
@@ -79,8 +79,6 @@ describe("adminApi central memory-notify hook", () => {
 	});
 
 	it("does not fire when the Worker mutation fails", async () => {
-		mockResponse(500, { error: { code: "INTERNAL", message: "boom" } });
-		await expect(adminApi.post("/api/admin/threads/batch-delete", {})).rejects.toThrow();
 		mockResponse(500, { error: { code: "INTERNAL", message: "boom" } });
 		const res = await adminApi.raw("PATCH", "/api/admin/settings/1", {});
 		expect(res.status).toBe(500);
@@ -101,8 +99,8 @@ describe("adminApi central memory-notify hook", () => {
 	});
 
 	it("fires for admin post edits and deletes", async () => {
-		await adminApi.patch("/api/admin/posts/9", { content: "x" });
-		await adminApi.delete("/api/admin/posts/9");
+		await adminApi.raw("PATCH", "/api/admin/posts/9", { content: "x" });
+		await adminApi.raw("DELETE", "/api/admin/posts/9");
 		await adminApi.raw("POST", "/api/admin/posts/batch-delete", { ids: [9] });
 		expect(notifyWebDisplayInvalidation).toHaveBeenCalledTimes(3);
 	});
@@ -125,9 +123,9 @@ describe("adminApi central memory-notify hook", () => {
 	});
 
 	it("fires for calibration, recalc jobs and thread recalculation that change cached numbers", async () => {
-		await adminApi.post("/api/admin/stats/calibrate", { mode: "full" });
-		await adminApi.post("/api/admin/statistics/recalc-forums");
-		await adminApi.post("/api/admin/statistics/recalc-threads");
+		await adminApi.raw("POST", "/api/admin/stats/calibrate", { mode: "full" });
+		await adminApi.raw("POST", "/api/admin/statistics/recalc-forums");
+		await adminApi.raw("POST", "/api/admin/statistics/recalc-threads");
 		expect(notifyWebDisplayInvalidation).toHaveBeenCalledTimes(3);
 	});
 
@@ -135,8 +133,8 @@ describe("adminApi central memory-notify hook", () => {
 		vi.mocked(after).mockImplementationOnce(() => {
 			throw new Error("after was called outside a request scope");
 		});
-		const result = await adminApi.post("/api/admin/threads/batch-delete", { ids: [1] });
-		expect(result.data).toEqual({ ok: true });
+		const res = await adminApi.raw("POST", "/api/admin/threads/batch-delete", { ids: [1] });
+		expect(res.ok).toBe(true);
 		expect(notifyWebDisplayInvalidation).toHaveBeenCalledTimes(1);
 	});
 });

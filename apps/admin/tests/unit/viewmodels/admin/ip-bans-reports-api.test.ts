@@ -13,22 +13,12 @@ vi.mock("@/lib/api-client", () => ({
 import { apiClient } from "@/lib/api-client";
 import {
 	batchDeleteIpBans,
-	checkIp,
 	createIpBan,
 	deleteIpBan,
-	fetchIpBan,
-	fetchIpBans,
 	updateIpBan,
 } from "@/viewmodels/admin/ip-bans";
-import {
-	batchDeleteReports,
-	deleteReport,
-	fetchReport,
-	fetchReports,
-	updateReportStatus,
-} from "@/viewmodels/admin/reports";
+import { batchDeleteReports, fetchReports, updateReportStatus } from "@/viewmodels/admin/reports";
 
-const mockGet = apiClient.get as ReturnType<typeof vi.fn>;
 const mockGetList = apiClient.getList as ReturnType<typeof vi.fn>;
 const mockPost = apiClient.post as ReturnType<typeof vi.fn>;
 const mockPatch = apiClient.patch as ReturnType<typeof vi.fn>;
@@ -37,21 +27,6 @@ const mockDelete = apiClient.delete as ReturnType<typeof vi.fn>;
 beforeEach(() => vi.clearAllMocks());
 
 describe("ip-bans API", () => {
-	it("fetchIpBans calls getList", async () => {
-		mockGetList.mockResolvedValue({ data: [], meta: {} });
-		await fetchIpBans({ page: 1, ip: "1.2.3.4" });
-		expect(mockGetList).toHaveBeenCalledWith(
-			"/api/admin/ip-bans",
-			expect.objectContaining({ ip: "1.2.3.4" }),
-		);
-	});
-
-	it("fetchIpBan calls get by id", async () => {
-		mockGet.mockResolvedValue({ data: { id: 1 } });
-		const ban = await fetchIpBan(1);
-		expect(ban.id).toBe(1);
-	});
-
 	it("createIpBan calls post", async () => {
 		mockPost.mockResolvedValue({ data: { id: 1, ip: "1.2.3.4" } });
 		const ban = await createIpBan({ ip: "1.2.3.4", reason: "spam" });
@@ -77,13 +52,6 @@ describe("ip-bans API", () => {
 		expect(mockPost).toHaveBeenCalledWith("/api/admin/ip-bans/batch-delete", { ids: [1, 2] });
 		expect(r.affected).toBe(2);
 	});
-
-	it("checkIp calls get", async () => {
-		mockGet.mockResolvedValue({ data: { banned: false } });
-		const r = await checkIp("192.168.1.1");
-		expect(mockGet).toHaveBeenCalledWith("/api/admin/ip-bans/check-ip", { ip: "192.168.1.1" });
-		expect(r.banned).toBe(false);
-	});
 });
 
 describe("reports API", () => {
@@ -91,12 +59,6 @@ describe("reports API", () => {
 		mockGetList.mockResolvedValue({ data: [], meta: {} });
 		await fetchReports({ status: "pending", page: 1 });
 		expect(mockGetList).toHaveBeenCalled();
-	});
-
-	it("fetchReport calls get by id", async () => {
-		mockGet.mockResolvedValue({ data: { id: 5 } });
-		const r = await fetchReport(5);
-		expect(r.id).toBe(5);
 	});
 
 	it("updateReportStatus calls patch", async () => {
@@ -111,12 +73,5 @@ describe("reports API", () => {
 		const r = await batchDeleteReports([1, 2]);
 		expect(mockPost).toHaveBeenCalledWith("/api/admin/reports/batch-delete", { ids: [1, 2] });
 		expect(r.affected).toBe(2);
-	});
-
-	it("deleteReport delegates to batchDeleteReports", async () => {
-		mockPost.mockResolvedValue({ data: { affected: 1, skipped: 0 } });
-		const r = await deleteReport(99);
-		expect(mockPost).toHaveBeenCalledWith("/api/admin/reports/batch-delete", { ids: [99] });
-		expect(r.affected).toBe(1);
 	});
 });

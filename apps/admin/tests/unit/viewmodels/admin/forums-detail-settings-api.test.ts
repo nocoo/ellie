@@ -19,10 +19,8 @@ import {
 import {
 	createForum,
 	deleteForum,
-	fetchForum,
 	fetchForums,
 	mergeForums,
-	reorderForums,
 	updateForum,
 } from "@/viewmodels/admin/forums";
 import { updateSettings } from "@/viewmodels/admin/settings";
@@ -42,12 +40,6 @@ describe("forums API", () => {
 		mockGetList.mockResolvedValue({ data: [], meta: {} });
 		await fetchForums();
 		expect(mockGetList).toHaveBeenCalledWith("/api/admin/forums");
-	});
-
-	it("fetchForum calls get by id", async () => {
-		mockGet.mockResolvedValue({ data: { id: 1 } });
-		const f = await fetchForum(1);
-		expect(f.id).toBe(1);
 	});
 
 	it("createForum calls post", async () => {
@@ -74,23 +66,6 @@ describe("forums API", () => {
 		expect(mockPost).toHaveBeenCalledWith("/api/admin/forums/1/merge", { targetForumId: 2 });
 		expect(r.merged).toBe(true);
 	});
-
-	it("reorderForums calls post", async () => {
-		mockPost.mockResolvedValue({ data: { updated: true, count: 1 } });
-		const r = await reorderForums([{ id: 1, displayOrder: 1 }]);
-		expect(mockPost).toHaveBeenCalledWith("/api/admin/forums/reorder", {
-			orders: [{ id: 1, displayOrder: 1 }],
-		});
-		expect(r).toEqual({ updated: true, count: 1 });
-	});
-
-	it.each([null, {}, { updated: false, count: 1 }, { updated: true, count: 0 }])(
-		"rejects unconfirmed forum ordering: %j",
-		async (data) => {
-			mockPost.mockResolvedValue({ data });
-			await expect(reorderForums([{ id: 1, displayOrder: 1 }])).rejects.toThrow("排序未完整保存");
-		},
-	);
 });
 
 describe("thread-detail API", () => {

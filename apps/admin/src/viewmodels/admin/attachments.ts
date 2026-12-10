@@ -1,4 +1,4 @@
-import { apiClient, type PaginatedResponse } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -63,20 +63,6 @@ export function formatFileSize(bytes: number): string {
 // ---------------------------------------------------------------------------
 // API functions
 // ---------------------------------------------------------------------------
-
-export async function fetchAttachments(
-	filters: AttachmentFilters,
-): Promise<PaginatedResponse<Attachment>> {
-	return apiClient.getList<Attachment>(
-		"/api/admin/attachments",
-		buildAttachmentSearchParams(filters),
-	);
-}
-
-export async function fetchAttachment(id: number): Promise<Attachment> {
-	const res = await apiClient.get<Attachment>(`/api/admin/attachments/${id}`);
-	return res.data;
-}
 
 export async function deleteAttachment(id: number): Promise<DeleteResult> {
 	const res = await apiClient.delete<DeleteResult>(`/api/admin/attachments/${id}`);

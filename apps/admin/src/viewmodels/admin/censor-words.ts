@@ -1,4 +1,4 @@
-import { apiClient, type PaginatedResponse } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -73,20 +73,6 @@ export function actionLabel(action: "ban" | "replace"): string {
 // API functions
 // ---------------------------------------------------------------------------
 
-export async function fetchCensorWords(
-	filters: CensorWordFilters,
-): Promise<PaginatedResponse<CensorWord>> {
-	return apiClient.getList<CensorWord>(
-		"/api/admin/censor-words",
-		buildCensorWordSearchParams(filters),
-	);
-}
-
-export async function fetchCensorWord(id: number): Promise<CensorWord> {
-	const res = await apiClient.get<CensorWord>(`/api/admin/censor-words/${id}`);
-	return res.data;
-}
-
 export async function createCensorWord(data: CensorWordCreate): Promise<CensorWord> {
 	const res = await apiClient.post<CensorWord>("/api/admin/censor-words", data);
 	return res.data;
@@ -103,10 +89,5 @@ export async function deleteCensorWord(id: number): Promise<void> {
 
 export async function batchDeleteCensorWords(ids: number[]): Promise<BatchResult> {
 	const res = await apiClient.post<BatchResult>("/api/admin/censor-words/batch-delete", { ids });
-	return res.data;
-}
-
-export async function testContent(content: string): Promise<TestContentResult> {
-	const res = await apiClient.post<TestContentResult>("/api/admin/censor-words/test", { content });
 	return res.data;
 }

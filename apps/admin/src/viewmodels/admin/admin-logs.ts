@@ -8,8 +8,6 @@
  * No mutation API — admin logs are produced internally by writeAdminLog.
  */
 
-import { apiClient, type PaginatedResponse } from "@/lib/api-client";
-
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -144,19 +142,4 @@ export function dateInputToUnix(value: string, bound: "start" | "end"): number |
 	const ms = d.getTime();
 	if (Number.isNaN(ms)) return undefined;
 	return Math.floor(ms / 1000);
-}
-
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
-
-export async function fetchAdminLogs(
-	filters: AdminLogFilters,
-): Promise<PaginatedResponse<AdminLog>> {
-	return apiClient.getList<AdminLog>("/api/admin/admin-logs", buildAdminLogSearchParams(filters));
-}
-
-export async function fetchAdminLog(id: number): Promise<AdminLog> {
-	const res = await apiClient.get<AdminLog>(`/api/admin/admin-logs/${id}`);
-	return res.data;
 }

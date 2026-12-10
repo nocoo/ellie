@@ -7,7 +7,6 @@ export const FORUM_LIST_MAX_BODY_BYTES = 256 * 1024;
 export const FORUM_LIST_MAX_LIMIT = 100;
 export const FORUM_LIST_MAX_ENTRY_BYTES = 128 * 1024;
 export const FORUM_LIST_PAYLOAD_LIMIT_BYTES = 4 * 1024 * 1024;
-export const FORUM_LIST_TTL_MS = 30 * 60_000;
 
 export interface ForumListContextRequest {
 	cachedRead?: string | null;

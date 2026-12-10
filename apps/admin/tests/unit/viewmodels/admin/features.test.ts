@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
 	FEATURE_DEFAULTS,
 	FEATURE_GROUPS,
-	getAllFeatureKeys,
 	getChangedSettings,
 	toFormValues,
 } from "@/viewmodels/admin/features";
@@ -62,16 +61,6 @@ describe("features", () => {
 		it("returns empty when no changes", () => {
 			const v = { a: "x" };
 			expect(getChangedSettings(v, v)).toEqual({});
-		});
-	});
-
-	describe("getAllFeatureKeys", () => {
-		it("returns all keys from FEATURE_GROUPS", () => {
-			const keys = getAllFeatureKeys();
-			expect(keys).toContain("features.access.require_login");
-			expect(keys).toContain("features.content.allow_new_thread");
-			expect(keys).toContain("features.posting.enabled");
-			expect(keys.length).toBeGreaterThan(5);
 		});
 	});
 });

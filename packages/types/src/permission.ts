@@ -35,14 +35,6 @@ function parseModerators(moderators: string): string[] {
 
 // ─── Forum Visibility ────────────────────────────────────────────
 
-/**
- * Can user view this forum based on status only?
- * @deprecated Use canViewForumVisibility from forum.ts for full visibility check
- */
-export function canViewForum(_user: PermissionUser | null, forum: Forum): boolean {
-	return forum.status !== 0;
-}
-
 /** Can user create a new thread in this forum? */
 export function canCreateThread(user: PermissionUser | null, _forum: Forum): boolean {
 	if (!user) return false;

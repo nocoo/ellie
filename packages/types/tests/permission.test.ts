@@ -17,7 +17,6 @@ import {
 	canModerate,
 	canMoveThread,
 	canReplyToThread,
-	canViewForum,
 	UserRole,
 	UserStatus,
 } from "@ellie/types";
@@ -74,24 +73,7 @@ const openThread: PermissionThread = { id: 200, authorId: 1, closed: 0 };
 const closedThread: PermissionThread = { id: 201, authorId: 1, closed: 1 };
 const otherThread = { authorId: 99 };
 
-// Minimal Forum object for canViewForum / canCreateThread
 const activeForum = { status: 1 } as Forum;
-const hiddenForum = { status: 0 } as Forum;
-
-// ---------------------------------------------------------------------------
-// canViewForum (deprecated — status-only check)
-// ---------------------------------------------------------------------------
-
-describe("canViewForum", () => {
-	it("returns true for active forum", () => {
-		expect(canViewForum(null, activeForum)).toBe(true);
-		expect(canViewForum(activeUser, activeForum)).toBe(true);
-	});
-
-	it("returns false for hidden forum (status 0)", () => {
-		expect(canViewForum(null, hiddenForum)).toBe(false);
-	});
-});
 
 // ---------------------------------------------------------------------------
 // canCreateThread

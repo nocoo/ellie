@@ -52,13 +52,6 @@ export class AdminApiError extends ApiError {
 // Response types
 // ---------------------------------------------------------------------------
 
-export interface PaginationMeta {
-	total: number;
-	page: number;
-	limit: number;
-	pages: number;
-}
-
 export interface ApiMeta {
 	timestamp: number;
 	requestId: string;
@@ -69,19 +62,9 @@ export interface ApiResponse<T> {
 	meta: ApiMeta;
 }
 
-export interface PaginatedResponse<T> {
-	data: T[];
-	meta: ApiMeta & PaginationMeta;
-}
-
-// ---------------------------------------------------------------------------
-// Core request function
-// ---------------------------------------------------------------------------
-
 interface RequestOptions {
 	method: string;
 	path: string;
-	body?: unknown;
 	searchParams?: Record<string, string | number | boolean | undefined | null>;
 }
 
@@ -134,7 +117,7 @@ function scheduleMemoryNotify(): void {
 
 async function request<T>(
 	opts: RequestOptions,
-): Promise<{ data: T; meta: ApiMeta & Partial<PaginationMeta>; status: number }> {
+): Promise<{ data: T; meta: ApiMeta; status: number }> {
 	const url = new URL(opts.path, getWorkerUrl());
 
 	if (opts.searchParams) {
@@ -145,21 +128,11 @@ async function request<T>(
 		}
 	}
 
-	const headers: Record<string, string> = {
-		"X-API-Key": getApiKey(),
-	};
-
-	if (opts.body !== undefined) {
-		headers["Content-Type"] = "application/json";
-	}
-
 	const res = await fetch(url.toString(), {
 		method: opts.method,
-		headers,
-		body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+		headers: { "X-API-Key": getApiKey() },
 	});
 
-	// Parse response body
 	const text = await res.text();
 	let json: Record<string, unknown>;
 	try {
@@ -171,7 +144,6 @@ async function request<T>(
 		});
 	}
 
-	// Error responses
 	if (!res.ok) {
 		const errorData = json.error as AdminApiErrorData | undefined;
 		throw new AdminApiError(
@@ -180,18 +152,12 @@ async function request<T>(
 		);
 	}
 
-	if (isRelevantMemoryMutation(opts.method, opts.path)) scheduleMemoryNotify();
-
 	return {
 		data: json.data as T,
-		meta: (json.meta ?? {}) as ApiMeta & Partial<PaginationMeta>,
+		meta: (json.meta ?? {}) as ApiMeta,
 		status: res.status,
 	};
 }
-
-// ---------------------------------------------------------------------------
-// Public API methods
-// ---------------------------------------------------------------------------
 
 export const adminApi = {
 	async get<T>(
@@ -199,30 +165,7 @@ export const adminApi = {
 		searchParams?: Record<string, string | number | boolean | undefined | null>,
 	): Promise<ApiResponse<T>> {
 		const result = await request<T>({ method: "GET", path, searchParams });
-		return { data: result.data, meta: result.meta as ApiMeta };
-	},
-
-	async getList<T>(
-		path: string,
-		searchParams?: Record<string, string | number | boolean | undefined | null>,
-	): Promise<PaginatedResponse<T>> {
-		const result = await request<T[]>({ method: "GET", path, searchParams });
-		return { data: result.data, meta: result.meta as ApiMeta & PaginationMeta };
-	},
-
-	async post<T>(path: string, body?: unknown): Promise<ApiResponse<T>> {
-		const result = await request<T>({ method: "POST", path, body });
-		return { data: result.data, meta: result.meta as ApiMeta };
-	},
-
-	async patch<T>(path: string, body: unknown): Promise<ApiResponse<T>> {
-		const result = await request<T>({ method: "PATCH", path, body });
-		return { data: result.data, meta: result.meta as ApiMeta };
-	},
-
-	async delete<T = void>(path: string): Promise<ApiResponse<T>> {
-		const result = await request<T>({ method: "DELETE", path });
-		return { data: result.data, meta: result.meta as ApiMeta };
+		return { data: result.data, meta: result.meta };
 	},
 
 	/**

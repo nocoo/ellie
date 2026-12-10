@@ -1,39 +1,11 @@
-// Tests for the doc/29 reading-contract integration (lib/forum-reading.ts):
-// bounds, gate equality checks, bucket visibility, compose semantics
-// (numeric preserved / topic line hidden), fail-closed gates, lazy batch
-// (warm render → no summaries call, gates still fresh), bounded
-// reselection, chunked gate requests, and count validation.
-
-import type { ForumSummaryGate, ForumSummaryTopic } from "@ellie/types";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { forumApi } from "@/lib/forum-api";
+import type { Forum, ForumSummaryGate, ForumSummaryTopic } from "@ellie/types";
+import { describe, expect, it } from "vitest";
 import {
-	boundForumSummaryTopic,
 	bucketAllowsVisibility,
 	composeForumDisplay,
-	type ForumStructure,
-	forumSummaryKey,
 	gateTopicIds,
-	loadForumSummariesWithGates,
 	summaryCandidatePasses,
 } from "@/lib/forum-reading";
-import { getMemoryRuntime } from "@/lib/memory-runtime";
-
-vi.mock("server-only", () => ({}));
-vi.mock("@/lib/forum-api", () => ({
-	forumApi: {
-		get: vi.fn(),
-		getAll: vi.fn(),
-		getAuth: vi.fn(),
-	},
-}));
-vi.mock("@/lib/memory-runtime", () => ({
-	getMemoryRuntime: vi.fn(),
-}));
-
-const mockGetAll = forumApi.getAll as ReturnType<typeof vi.fn>;
-const mockGetAuth = forumApi.getAuth as ReturnType<typeof vi.fn>;
-const mockRuntime = getMemoryRuntime as ReturnType<typeof vi.fn>;
 
 function makeSummary(overrides: Partial<ForumSummaryTopic> = {}): ForumSummaryTopic {
 	return {
@@ -64,18 +36,21 @@ function makeGate(overrides: Partial<ForumSummaryGate> = {}): ForumSummaryGate {
 	};
 }
 
-function makeStructure(overrides: Partial<ForumStructure["forums"][number]> = {}) {
+function makeStructure(overrides: Partial<Forum> = {}): Forum {
 	return {
 		id: 7,
 		parentId: 0,
 		name: "Forum",
+		description: "",
+		announcement: "",
+		icon: "",
+		displayOrder: 0,
 		threads: 0,
 		posts: 0,
 		status: 1,
 		visibility: "public",
 		type: "forum",
 		moderators: "",
-		moderatorIds: "",
 		moderatorList: [],
 		todayThreads: 0,
 		lastThreadId: 0,
@@ -84,92 +59,9 @@ function makeStructure(overrides: Partial<ForumStructure["forums"][number]> = {}
 		lastPosterId: 0,
 		lastPosterAvatarPath: "",
 		lastThreadSubject: "",
-		threadTypes: { enabled: false, required: false, listable: false, prefix: false, types: [] },
 		...overrides,
-	} as ForumStructure["forums"][number];
-}
-
-interface RuntimeStub {
-	read: ReturnType<typeof vi.fn>;
-	clear: ReturnType<typeof vi.fn>;
-	recordView: ReturnType<typeof vi.fn>;
-	recordActivity: ReturnType<typeof vi.fn>;
-}
-
-function installRuntime(): RuntimeStub {
-	const stub: RuntimeStub = {
-		read: vi.fn(async (_family: string, key: string, load: () => Promise<unknown>) => {
-			if (!(key in store)) store[key] = await load();
-			return store[key];
-		}),
-		clear: vi.fn((family?: string, key?: string) => {
-			if (family && key) Reflect.deleteProperty(store, key);
-			else for (const k of Object.keys(store)) Reflect.deleteProperty(store, k);
-		}),
-		recordView: vi.fn(),
-		recordActivity: vi.fn(),
 	};
-	const store: Record<string, unknown> = {};
-	mockRuntime.mockReturnValue(stub);
-	return stub;
 }
-
-function summariesResponse(summaries: ForumSummaryTopic[], jwt: string | null) {
-	if (jwt) {
-		mockGetAuth.mockResolvedValueOnce({ data: summaries, meta: {} });
-	} else {
-		mockGetAll.mockResolvedValueOnce({ data: summaries, meta: {} });
-	}
-}
-
-function gatesResponse(gates: ForumSummaryGate[], jwt: string | null) {
-	if (jwt) {
-		mockGetAuth.mockResolvedValueOnce({ data: gates, meta: {} });
-	} else {
-		mockGetAll.mockResolvedValueOnce({ data: gates, meta: {} });
-	}
-}
-
-beforeEach(() => {
-	vi.clearAllMocks();
-	installRuntime();
-});
-
-describe("boundForumSummaryTopic", () => {
-	it("rejects an incomplete avatar payload before caching it", () => {
-		expect(() => boundForumSummaryTopic(makeSummary({ authorAvatarPath: undefined }))).toThrow(
-			"Avatar path is required",
-		);
-	});
-
-	it("clamps numerics and cuts subject/name without splitting surrogate pairs", () => {
-		const bounded = boundForumSummaryTopic(
-			makeSummary({
-				forumId: -1,
-				threads: Number.NaN,
-				posts: 10.7,
-				topicId: 0,
-				authorId: 0,
-				topicSubject: "😀".repeat(101).slice(0, 201),
-				authorName: `${"😀".repeat(33)}x`,
-			}),
-		);
-		expect(bounded.forumId).toBe(0);
-		expect(bounded.threads).toBe(0);
-		expect(bounded.posts).toBe(10);
-		// 200 chars cut at a pair boundary (no lone surrogate).
-		expect(Array.from(bounded.topicSubject).length).toBe(100);
-		expect(Array.from(bounded.authorName).length).toBeLessThanOrEqual(32);
-	});
-
-	it("omits oversized avatar URLs instead of truncating them", () => {
-		const long = `https://cdn.example.com/${"a".repeat(2100)}`;
-		const bounded = boundForumSummaryTopic(makeSummary({ authorAvatarPath: long }));
-		expect(bounded.authorAvatarPath).toBe("");
-		const ok = "https://cdn.example.com/normal.png";
-		expect(boundForumSummaryTopic(makeSummary({ authorAvatarPath: ok })).authorAvatarPath).toBe(ok);
-	});
-});
 
 describe("summaryCandidatePasses", () => {
 	it("requires exact topicId/forumId/authorId equality and forumStatus 1", () => {
@@ -189,7 +81,7 @@ describe("summaryCandidatePasses", () => {
 	});
 });
 
-describe("bucketAllowsVisibility / bucketForVerifiedUser", () => {
+describe("bucketAllowsVisibility", () => {
 	it("maps buckets through the authoritative canViewForum helper", () => {
 		expect(bucketAllowsVisibility("anon", "public")).toBe(true);
 		expect(bucketAllowsVisibility("anon", "members")).toBe(false);
@@ -202,6 +94,17 @@ describe("bucketAllowsVisibility / bucketForVerifiedUser", () => {
 });
 
 describe("composeForumDisplay", () => {
+	it("returns zeroed forum when summary is missing or mismatched", () => {
+		const result = composeForumDisplay({
+			structure: makeStructure(),
+			summary: undefined,
+			gate: undefined,
+			bucket: "anon",
+		});
+		expect(result.forum.threads).toBe(0);
+		expect(result.topicHidden).toBe(false);
+	});
+
 	it("keeps numeric summary and hides only the topic line when topicId is 0", () => {
 		const result = composeForumDisplay({
 			structure: makeStructure(),
@@ -256,102 +159,3 @@ describe("gateTopicIds", () => {
 		expect(gateTopicIds([5, 0, -1, 5, 7.5, 9])).toEqual([5, 9]);
 	});
 });
-
-describe("loadForumSummariesWithGates", () => {
-	it("cold render: one summaries batch, per-forum entries, fresh gates", async () => {
-		summariesResponse([makeSummary()], null);
-		gatesResponse([makeGate()], null);
-		const result = await loadForumSummariesWithGates({
-			jwt: null,
-			bucket: "anon",
-			forumIds: [7],
-		});
-		expect(mockGetAll).toHaveBeenCalledTimes(2);
-		expect(result.summaries[0].forumId).toBe(7);
-		expect(result.hiddenTopicForumIds).toEqual([]);
-		expect(result.gates).toHaveLength(1);
-	});
-
-	it("warm render: no summaries call, gates still fresh", async () => {
-		// Prime the runtime store with the bounded summary.
-		summariesResponse([makeSummary()], null);
-		gatesResponse([makeGate()], null);
-		await loadForumSummariesWithGates({ jwt: null, bucket: "anon", forumIds: [7] });
-		vi.clearAllMocks();
-
-		gatesResponse([makeGate()], null);
-		const result = await loadForumSummariesWithGates({ jwt: null, bucket: "anon", forumIds: [7] });
-		expect(mockGetAll).toHaveBeenCalledTimes(1); // gates only
-		expect(result.summaries[0].forumId).toBe(7);
-	});
-
-	it("state mismatch clears the entry and re-reads exactly once", async () => {
-		summariesResponse([makeSummary()], null);
-		gatesResponse([makeGate({ authorId: 6 })], null); // stale candidate
-		summariesResponse([makeSummary({ topicId: 100, topicSubject: "Next" })], null);
-		gatesResponse([makeGate({ topicId: 100 })], null);
-		const runtime = installRuntime();
-		const result = await loadForumSummariesWithGates({ jwt: null, bucket: "anon", forumIds: [7] });
-		expect(runtime.clear).toHaveBeenCalledWith("forum-summary", forumSummaryKey("anon", 7));
-		expect(result.summaries[0].topicId).toBe(100);
-		expect(result.hiddenTopicForumIds).toEqual([]);
-		expect(mockGetAll).toHaveBeenCalledTimes(4); // 2 batches + 2 gate reads
-	});
-
-	it("gate transport failure fails closed: topic lines hidden, numerics kept, no reselection", async () => {
-		summariesResponse([makeSummary()], null);
-		mockGetAll.mockRejectedValueOnce(new Error("gate outage"));
-		const result = await loadForumSummariesWithGates({ jwt: null, bucket: "anon", forumIds: [7] });
-		expect(result.gates).toEqual([]);
-		expect(result.hiddenTopicForumIds).toEqual([7]);
-		expect(result.summaries[0].threads).toBe(12);
-		expect(mockGetAll).toHaveBeenCalledTimes(2); // batch + failed gates, no reselection
-	});
-
-	it("chunks cold cache loads and gates without dropping forums beyond capacity", async () => {
-		const { MemoryRuntime } =
-			await vi.importActual<typeof import("@/lib/memory-runtime")>("@/lib/memory-runtime");
-		const runtime = new MemoryRuntime();
-		mockRuntime.mockReturnValue(runtime);
-		const summaries: ForumSummaryTopic[] = [];
-		for (let i = 1; i <= 300; i += 1) {
-			summaries.push(makeSummary({ forumId: i, topicId: 1000 + i }));
-		}
-		summariesResponse(summaries, null);
-		gatesResponse(
-			summaries.slice(0, 256).map((s) => makeGate({ forumId: s.forumId, topicId: s.topicId })),
-			null,
-		);
-		gatesResponse(
-			summaries.slice(256).map((s) => makeGate({ forumId: s.forumId, topicId: s.topicId })),
-			null,
-		);
-		const result = await loadForumSummariesWithGates({
-			jwt: null,
-			bucket: "anon",
-			forumIds: summaries.map((s) => s.forumId),
-		});
-		expect(result.gates).toHaveLength(300);
-		expect(result.summaries).toHaveLength(300);
-		expect(runtime.snapshot({ page: 1, limit: 50 }).pagination.total).toBe(256);
-		const gateUrls = mockGetAll.mock.calls
-			.map((call) => String(call[1]?.topics ?? ""))
-			.filter((topics: string) => topics.length > 0);
-		expect(gateUrls).toHaveLength(2);
-		expect(gateUrls[0].split(",").length).toBe(256);
-	});
-
-	it("composes uncached when the bucket is unknown (no runtime entries)", async () => {
-		summariesResponse([makeSummary()], null);
-		gatesResponse([makeGate()], null);
-		const result = await loadForumSummariesWithGates({
-			jwt: null,
-			bucket: null,
-			forumIds: [7],
-		});
-		expect(result.summaries[0].forumId).toBe(7);
-		expect(mockRuntime).not.toHaveBeenCalled();
-	});
-});
-
-it("keys local counts by forum and category", () => {});

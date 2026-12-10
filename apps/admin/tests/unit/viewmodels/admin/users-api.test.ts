@@ -15,19 +15,15 @@ vi.mock("@/lib/api-client", async () => ({
 import { ApiError, apiClient } from "@/lib/api-client";
 import {
 	banUser,
-	batchSetRole,
 	batchSetStatus,
 	fetchUser,
-	fetchUsers,
 	fetchUsersByIds,
-	nukeUser,
 	purgeUser,
 	unbanUser,
 	updateUser,
 } from "@/viewmodels/admin/users";
 
 const mockGet = apiClient.get as ReturnType<typeof vi.fn>;
-const mockGetList = apiClient.getList as ReturnType<typeof vi.fn>;
 const mockPost = apiClient.post as ReturnType<typeof vi.fn>;
 const mockPatch = apiClient.patch as ReturnType<typeof vi.fn>;
 
@@ -36,15 +32,6 @@ beforeEach(() => {
 });
 
 describe("users API functions", () => {
-	it("fetchUsers calls getList with correct params", async () => {
-		mockGetList.mockResolvedValue({ data: [], meta: {} });
-		await fetchUsers({ page: 1, limit: 20, username: "john" });
-		expect(mockGetList).toHaveBeenCalledWith(
-			"/api/admin/users",
-			expect.objectContaining({ page: 1, username: "john" }),
-		);
-	});
-
 	it("fetchUser calls get with user id", async () => {
 		mockGet.mockResolvedValue({ data: { id: 1 } });
 		const user = await fetchUser(1);
@@ -74,13 +61,6 @@ describe("users API functions", () => {
 		expect(mockPost).toHaveBeenCalledWith("/api/admin/users/42/unban");
 		expect(result.unbanned).toBe(true);
 		expect(result.previousStatus).toBe(-1);
-	});
-
-	it("nukeUser calls post", async () => {
-		mockPost.mockResolvedValue({ data: { nuked: true, deletedThreads: 5, deletedPosts: 20 } });
-		const result = await nukeUser(42);
-		expect(mockPost).toHaveBeenCalledWith("/api/admin/users/42/nuke");
-		expect(result.nuked).toBe(true);
 	});
 
 	it("keeps a successful purge receipt without a follow-up read", async () => {
@@ -134,13 +114,6 @@ describe("users API functions", () => {
 		expect(result.count).toBe(3);
 	});
 
-	it("batchSetRole calls post", async () => {
-		mockPost.mockResolvedValue({ data: { updated: true, count: 2 } });
-		const result = await batchSetRole([1, 2], 1);
-		expect(mockPost).toHaveBeenCalledWith("/api/admin/users/batch-role", { ids: [1, 2], role: 1 });
-		expect(result.count).toBe(2);
-	});
-
 	it.each([
 		null,
 		{},
@@ -150,13 +123,11 @@ describe("users API functions", () => {
 	])("refuses an incomplete user batch receipt: %j", async (data) => {
 		mockPost.mockResolvedValue({ data });
 		await expect(batchSetStatus([1, 2], -1)).rejects.toThrow("部分用户未完成更新");
-		await expect(batchSetRole([1, 2], 1)).rejects.toThrow("部分用户未完成更新");
 	});
 
 	it("checks the unique target count for duplicate IDs", async () => {
 		mockPost.mockResolvedValue({ data: { updated: true, count: 2 } });
 		expect((await batchSetStatus([1, 1, 2], -1)).count).toBe(2);
-		expect((await batchSetRole([1, 1, 2], 1)).count).toBe(2);
 	});
 
 	it("fetchUsersByIds returns empty for empty ids", async () => {

@@ -1,6 +1,6 @@
 // Pure helpers for the Admin KV cache controls UI.
 
-import { CACHE_TTL_SECONDS, type CacheTier } from "@ellie/types";
+import type { CacheTier } from "@ellie/types";
 
 export type { CacheTier };
 
@@ -13,8 +13,6 @@ export type Footprint =
 	| { kind: "unknown" };
 
 export type CountKind = "observed" | "at-least" | "unknown";
-
-export const TIER_SECONDS = CACHE_TTL_SECONDS;
 
 export function tierFromTtl(ttl: number | "sticky" | "variable"): CacheTier | null {
 	if (ttl === 60) return "SHORT";

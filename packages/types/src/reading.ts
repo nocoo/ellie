@@ -1,6 +1,5 @@
 /** Offset-page and forum-summary HTTP contract for migrated statistics. */
 
-export const THREAD_COUNT_PATH = "/api/v1/threads/count";
 export const FORUM_SUMMARIES_PATH = "/api/v1/forums/summaries";
 export const FORUM_SUMMARY_GATES_PATH = "/api/v1/forums/summary-gates";
 

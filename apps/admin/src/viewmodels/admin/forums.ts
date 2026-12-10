@@ -204,11 +204,6 @@ export async function fetchForums(): Promise<PaginatedResponse<Forum>> {
 	return apiClient.getList<Forum>("/api/admin/forums");
 }
 
-export async function fetchForum(id: number): Promise<Forum> {
-	const res = await apiClient.get<Forum>(`/api/admin/forums/${id}`);
-	return res.data;
-}
-
 export async function createForum(data: ForumCreate): Promise<Forum> {
 	const res = await apiClient.post<Forum>("/api/admin/forums", data);
 	return res.data;
@@ -228,13 +223,5 @@ export async function mergeForums(sourceId: number, targetForumId: number): Prom
 	const res = await apiClient.post<MergeResult>(`/api/admin/forums/${sourceId}/merge`, {
 		targetForumId,
 	});
-	return res.data;
-}
-
-export async function reorderForums(orders: ReorderItem[]): Promise<ReorderResult> {
-	const res = await apiClient.post<ReorderResult>("/api/admin/forums/reorder", { orders });
-	if (res.data?.updated !== true || res.data.count !== orders.length) {
-		throw new Error("排序未完整保存，请刷新列表后重试");
-	}
 	return res.data;
 }

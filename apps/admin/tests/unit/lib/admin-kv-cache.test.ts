@@ -6,7 +6,6 @@ import {
 	formatFootprint,
 	formatTtl,
 	mutationNotice,
-	TIER_SECONDS,
 	tierFromTtl,
 } from "../../../src/lib/admin-kv-cache";
 
@@ -15,7 +14,6 @@ describe("tierFromTtl", () => {
 		expect(tierFromTtl(60)).toBe("SHORT");
 		expect(tierFromTtl(1800)).toBe("MEDIUM");
 		expect(tierFromTtl(3600)).toBe("HOUR");
-		expect(TIER_SECONDS.HOUR).toBe(3600);
 		expect(tierFromTtl(86400)).toBe("LONG");
 		expect(tierFromTtl(300)).toBeNull();
 		expect(tierFromTtl("sticky")).toBeNull();

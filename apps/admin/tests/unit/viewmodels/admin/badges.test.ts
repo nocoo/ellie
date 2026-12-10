@@ -8,7 +8,6 @@ import {
 	ipBanStateVariant,
 	reportStatusVariant,
 	reportTypeVariant,
-	STATISTICS_DONE_VARIANT,
 	threadClosedVariant,
 	threadDigestVariant,
 	threadHighlightVariant,
@@ -154,8 +153,5 @@ describe("badges — ipBanExpiryVariant", () => {
 describe("badges — fixed-marker constants", () => {
 	it("first-post marker is info (highlighted)", () => {
 		expect(FIRST_POST_VARIANT).toBe("info");
-	});
-	it("statistics done marker is success", () => {
-		expect(STATISTICS_DONE_VARIANT).toBe("success");
 	});
 });

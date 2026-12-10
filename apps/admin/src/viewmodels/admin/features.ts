@@ -209,13 +209,6 @@ export function getChangedSettings(
 	return changed;
 }
 
-/**
- * Get all feature setting keys from FEATURE_GROUPS.
- */
-export function getAllFeatureKeys(): string[] {
-	return FEATURE_GROUPS.flatMap((group) => group.fields.map((field) => field.key));
-}
-
 // ---------------------------------------------------------------------------
 // Client-side API
 // ---------------------------------------------------------------------------

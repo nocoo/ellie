@@ -1,5 +1,5 @@
 import { ApiError } from "@ellie/shared";
-import { apiClient, type PaginatedResponse } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -208,10 +208,6 @@ export function statusLabel(status: number): string {
 // API functions
 // ---------------------------------------------------------------------------
 
-export async function fetchUsers(filters: UserFilters): Promise<PaginatedResponse<User>> {
-	return apiClient.getList<User>("/api/admin/users", buildUserSearchParams(filters));
-}
-
 export async function fetchUser(id: number): Promise<User> {
 	const res = await apiClient.get<User>(`/api/admin/users/${id}`);
 	return res.data;
@@ -229,11 +225,6 @@ export async function banUser(id: number, deleteContent?: boolean): Promise<BanR
 
 export async function unbanUser(id: number): Promise<UnbanResult> {
 	const res = await apiClient.post<UnbanResult>(`/api/admin/users/${id}/unban`);
-	return res.data;
-}
-
-export async function nukeUser(id: number): Promise<NukeResult> {
-	const res = await apiClient.post<NukeResult>(`/api/admin/users/${id}/nuke`);
 	return res.data;
 }
 
@@ -273,14 +264,6 @@ export async function purgeUser(id: number): Promise<PurgeResult> {
 
 export async function batchSetStatus(ids: number[], status: number): Promise<BatchResult> {
 	const res = await apiClient.post<BatchResult>("/api/admin/users/batch-status", { ids, status });
-	if (res.data?.updated !== true || res.data.count !== new Set(ids).size) {
-		throw new Error("部分用户未完成更新，请刷新列表后重试");
-	}
-	return res.data;
-}
-
-export async function batchSetRole(ids: number[], role: number): Promise<BatchResult> {
-	const res = await apiClient.post<BatchResult>("/api/admin/users/batch-role", { ids, role });
 	if (res.data?.updated !== true || res.data.count !== new Set(ids).size) {
 		throw new Error("部分用户未完成更新，请刷新列表后重试");
 	}

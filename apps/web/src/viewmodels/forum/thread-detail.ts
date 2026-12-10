@@ -6,13 +6,7 @@ import type { User } from "@ellie/types";
 import {
 	type Attachment,
 	canDeletePost,
-	canDeleteThread,
 	canEditPost,
-	canEditThreadSubject,
-	canManageThread,
-	canModerate,
-	canMoveThread,
-	canReplyToThread,
 	type decodeHighlight,
 	type getThreadBadges,
 	type Post,
@@ -52,32 +46,6 @@ export interface ThreadDetailData {
 	canDeleteThread: boolean;
 	/** Can edit thread subject (author on open thread, or moderator/admin) */
 	canEditSubject: boolean;
-}
-
-/**
- * Check if a user can edit a thread's subject.
- *
- * Mirrors the worker-side `canEditThreadSubject` permission:
- *   - moderator (Admin/SuperMod/Mod-in-forum) always allowed
- *   - else active author on a non-closed thread
- *
- * Used by `thread-detail.server.ts` to gate the Pencil pen icon (PC only).
- */
-export function checkCanEditSubject(
-	user: User | null,
-	thread: { id: number; authorId: number; closed: number },
-	forum: { moderators: string },
-): boolean {
-	return canEditThreadSubject(user, thread, forum);
-}
-
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
-/** Extract unique author IDs from a post list. */
-export function uniqueAuthorIds(posts: Post[]): number[] {
-	return [...new Set(posts.map((p) => p.authorId))];
 }
 
 /** Group attachments by their postId. */
@@ -126,35 +94,6 @@ export function enrichPosts(
 			canEdit: canEditPost(currentUser, post, forum),
 		};
 	});
-}
-
-/** Check if a user can reply to a thread. */
-export function checkCanReply(user: User | null, thread: Thread): boolean {
-	return canReplyToThread(user, thread);
-}
-
-/** Check if a user can moderate in a forum. */
-export function checkCanModerate(user: User | null, forum: { moderators: string }): boolean {
-	return canModerate(user, forum);
-}
-
-/** Check if a user can manage thread (sticky/highlight/digest/close). */
-export function checkCanManageThread(user: User | null, forum: { moderators: string }): boolean {
-	return canManageThread(user, forum);
-}
-
-/** Check if a user can move thread (SuperMod/Admin only). */
-export function checkCanMoveThread(user: User | null): boolean {
-	return canMoveThread(user);
-}
-
-/** Check if a user can delete thread (SuperMod/Admin or author). */
-export function checkCanDeleteThread(
-	user: User | null,
-	thread: { authorId: number },
-	forum: { moderators: string },
-): boolean {
-	return canDeleteThread(user, thread, forum);
 }
 
 /** Get the floor number display text. */

@@ -1,4 +1,4 @@
-import { apiClient, type PaginatedResponse } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -67,15 +67,6 @@ export function formatExpiry(expiresAt: number | null): string {
 // API functions
 // ---------------------------------------------------------------------------
 
-export async function fetchIpBans(filters: IpBanFilters): Promise<PaginatedResponse<IpBan>> {
-	return apiClient.getList<IpBan>("/api/admin/ip-bans", buildIpBanSearchParams(filters));
-}
-
-export async function fetchIpBan(id: number): Promise<IpBan> {
-	const res = await apiClient.get<IpBan>(`/api/admin/ip-bans/${id}`);
-	return res.data;
-}
-
 export async function createIpBan(data: IpBanCreate): Promise<IpBan> {
 	const res = await apiClient.post<IpBan>("/api/admin/ip-bans", data);
 	return res.data;
@@ -93,10 +84,5 @@ export async function deleteIpBan(id: number): Promise<{ deleted: boolean }> {
 
 export async function batchDeleteIpBans(ids: number[]): Promise<BatchResult> {
 	const res = await apiClient.post<BatchResult>("/api/admin/ip-bans/batch-delete", { ids });
-	return res.data;
-}
-
-export async function checkIp(ip: string): Promise<IpCheckResult> {
-	const res = await apiClient.get<IpCheckResult>("/api/admin/ip-bans/check-ip", { ip });
 	return res.data;
 }

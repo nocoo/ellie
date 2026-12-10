@@ -141,52 +141,6 @@ export enum ForumType {
 }
 
 /**
- * Forum status — maps to Doc02 forums.status
- *
- * Placeholder (-1) is used for FK integrity when the original forum was deleted.
- */
-export enum ForumStatus {
-	Placeholder = -1, // FK integrity placeholder
-	Hidden = 0, // Disabled, not shown
-	Normal = 1, // Active forum
-	Paused = 2, // Temporarily closed for posting
-	QQGroup = 3, // QQ group integration
-}
-
-/**
- * Thread closed state — maps to Doc02 threads.closed
- *
- * Values > 1 indicate the thread was merged into another thread.
- */
-export enum ThreadClosedState {
-	Open = 0, // Open for replies
-	Closed = 1, // Locked
-	// > 1: Merged into thread with tid=closed value
-}
-
-/**
- * Digest level — maps to Doc02 threads.digest (精华级别)
- */
-export enum DigestLevel {
-	None = 0, // Not digest
-	Level1 = 1, // ★
-	Level2 = 2, // ★★
-	Level3 = 3, // ★★★
-}
-
-/**
- * Post visibility — maps to Doc02 posts.invisible
- */
-export enum PostVisibility {
-	DeletedByUser = -5, // Soft delete by user
-	Draft = -3, // Saved but not published
-	AwaitingReview = -2, // Awaiting moderator review
-	DeletedByMod = -1, // Deleted by moderator
-	Visible = 0, // Normal visible post
-	PendingReview = 1, // Pending approval
-}
-
-/**
  * User gender — maps to Doc02 users.gender
  */
 export enum Gender {

@@ -29,7 +29,7 @@ import {
 	mutationNotice,
 	tierFromTtl,
 } from "@/lib/admin-kv-cache";
-import { readAdminKvJson, writeAdminKvJson } from "@/lib/admin-kv-fetch";
+import { apiClient } from "@/lib/api-client";
 
 interface OverviewRow {
 	family: string;
@@ -96,10 +96,14 @@ export default function AdminKvMonitorPage() {
 		setLoading(true);
 		setError(null);
 		try {
-			const data = await readAdminKvJson<{ families: OverviewRow[]; observedAt: number | null }>(
-				capture ? "/api/admin/kv/snapshot" : "/api/admin/kv/overview",
-				capture ? { method: "POST", body: {} } : {},
-			);
+			const { data } = capture
+				? await apiClient.post<{ families: OverviewRow[]; observedAt: number | null }>(
+						"/api/admin/kv/snapshot",
+						{},
+					)
+				: await apiClient.get<{ families: OverviewRow[]; observedAt: number | null }>(
+						"/api/admin/kv/overview",
+					);
 			setRows(data.families);
 			setObservedAt(data.observedAt ?? null);
 		} catch (err) {
@@ -168,7 +172,7 @@ export default function AdminKvMonitorPage() {
 		setNotice(null);
 		try {
 			if (confirm.kind === "invalidate" && confirm.action) {
-				const data = await writeAdminKvJson<{
+				const { data } = await apiClient.post<{
 					outcome?: string;
 					error?: { message?: string; code?: string };
 				}>("/api/admin/kv/refresh", { family: confirm.family, action: confirm.action });
@@ -190,7 +194,7 @@ export default function AdminKvMonitorPage() {
 					);
 				}
 			} else if (confirm.kind === "delete" && confirm.rawKey) {
-				const data = await writeAdminKvJson<{
+				const { data } = await apiClient.post<{
 					outcome: "deleted" | "failed" | "not-allowed";
 					error?: { message?: string; code?: string };
 				}>("/api/admin/kv/delete", { family: confirm.family, key: confirm.rawKey });

@@ -154,14 +154,6 @@ export async function fetchReports(
 }
 
 /**
- * Fetch single report detail.
- */
-export async function fetchReport(id: number): Promise<Report> {
-	const res = await apiClient.get<Report>(`/api/admin/reports/${id}`);
-	return res.data;
-}
-
-/**
  * Update report status (resolve or dismiss).
  */
 export async function updateReportStatus(id: number, status: ReportStatus): Promise<Report> {
@@ -175,11 +167,4 @@ export async function updateReportStatus(id: number, status: ReportStatus): Prom
 export async function batchDeleteReports(ids: number[]): Promise<BatchResult> {
 	const res = await apiClient.post<BatchResult>("/api/admin/reports/batch-delete", { ids });
 	return res.data;
-}
-
-/**
- * Delete a single report (convenience wrapper).
- */
-export async function deleteReport(id: number): Promise<BatchResult> {
-	return batchDeleteReports([id]);
 }
