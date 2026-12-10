@@ -74,6 +74,17 @@ const reportConfig: EntityConfig = {
 	canDelete: true,
 	batchDelete: true,
 	batchLimit: 100,
+
+	async afterBatchDelete(deletedRows, env, _origin, request) {
+		if (!request) return;
+		const ids = deletedRows.map((row) => row.id as number);
+		await writeAdminLog(env, resolveActor(request, env), {
+			action: "report.batch_delete",
+			targetType: "report",
+			targetId: null,
+			details: { ids, count: ids.length },
+		});
+	},
 };
 
 // ─── GET /api/admin/reports ───────────────────────────────────────
@@ -232,71 +243,4 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 	return jsonNoStoreResponse(toReport(updated as Record<string, unknown>), origin);
 };
 
-// ─── POST /api/admin/reports/batch-delete ────────────────────────
-//
-// F3-a: wrap the generic CRUD batch-delete handler so we can emit an audit
-// row only when the underlying mutation succeeds (HTTP 2xx). Failure paths
-// are intentionally not logged — keeps admin_logs as a "what changed" trail,
-// not an attempted-action trail.
-
-const batchDeleteInner = createBatchDeleteHandler(reportConfig);
-
-export const batchDelete = async (request: Request, env: Env): Promise<Response> => {
-	// Snapshot the requested ids before the body stream is consumed by the
-	// inner handler. We re-build a fresh Request so the inner handler still
-	// has a body to parse.
-	let ids: unknown[] = [];
-	let bodyText = "";
-	try {
-		bodyText = await request.text();
-		const parsed = JSON.parse(bodyText) as { ids?: unknown[] };
-		if (Array.isArray(parsed?.ids)) ids = parsed.ids;
-	} catch {
-		// fall through — inner handler will return its own 400
-	}
-
-	// Coerce ids the same way createBatchDeleteHandler does (Number(id) +
-	// drop NaN), then snapshot which ones actually exist *before* the
-	// inner handler deletes them. We log only what we know was really
-	// removed, not the caller's intent.
-	const numericIds = ids
-		.map((id) => Number(id))
-		.filter((id): id is number => !Number.isNaN(id))
-		.slice(0, 100);
-
-	let existingIds: number[] = [];
-	if (numericIds.length > 0) {
-		try {
-			const placeholders = numericIds.map(() => "?").join(",");
-			const rows = await env.DB.prepare(`SELECT id FROM reports WHERE id IN (${placeholders})`)
-				.bind(...numericIds)
-				.all<{ id: number }>();
-			existingIds = (rows.results ?? []).map((r) => r.id);
-		} catch {
-			// best-effort snapshot — fall through with []
-		}
-	}
-
-	const innerReq = new Request(request.url, {
-		method: request.method,
-		headers: request.headers,
-		body: bodyText,
-	});
-
-	const res = await batchDeleteInner(innerReq, env);
-
-	if (res.status >= 200 && res.status < 300) {
-		// reportConfig has no beforeDelete skip path, so the snapshot of
-		// rows that existed at the moment of the SELECT is the exact set
-		// the inner CRUD handler will have deleted. No need to re-parse
-		// inner's response body.
-		await writeAdminLog(env, resolveActor(request, env), {
-			action: "report.batch_delete",
-			targetType: "report",
-			targetId: null,
-			details: { ids: existingIds, count: existingIds.length },
-		});
-	}
-
-	return res;
-};
+export const batchDelete = createBatchDeleteHandler(reportConfig);

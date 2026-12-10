@@ -1151,7 +1151,9 @@ describe("admin forum handlers", () => {
 			const created = makeD1ForumRow({ id: 99, name: "New Forum" });
 			const { db, calls } = createMockDb({
 				firstResults: { "SELECT * FROM forums WHERE id": created },
-				runResults: { "INSERT INTO forums": { success: true, meta: { last_row_id: 99 } } },
+				runResults: {
+					"INSERT INTO forums": { success: true, meta: { last_row_id: 99, changes: 1 } },
+				},
 			});
 			const res = await create(
 				actorReq("POST", "/api/admin/forums", {

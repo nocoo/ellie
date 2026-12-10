@@ -150,12 +150,18 @@ export interface EntityConfig {
 	) => Promise<Record<string, unknown>[]>;
 
 	// ─── Lifecycle hooks (no user identity — admin auth is Key B only) ───
-	beforeCreate?: (data: Record<string, unknown>, env: Env, origin?: string) => Promise<HookResult>;
+	beforeCreate?: (
+		data: Record<string, unknown>,
+		env: Env,
+		origin?: string,
+		request?: Request,
+	) => Promise<HookResult>;
 	afterCreate?: (
 		id: number,
 		data: Record<string, unknown>,
 		env: Env,
 		origin?: string,
+		request?: Request,
 	) => Promise<void>;
 	beforeUpdate?: (
 		id: number,
@@ -163,6 +169,7 @@ export interface EntityConfig {
 		existing: Record<string, unknown>,
 		env: Env,
 		origin?: string,
+		request?: Request,
 	) => Promise<HookResult>;
 	afterUpdate?: (
 		id: number,
@@ -170,19 +177,65 @@ export interface EntityConfig {
 		existing: Record<string, unknown>,
 		env: Env,
 		origin?: string,
+		request?: Request,
+		body?: Record<string, unknown>,
 	) => Promise<void>;
 	beforeDelete?: (
 		id: number,
 		existing: Record<string, unknown>,
 		env: Env,
 		origin?: string,
+		request?: Request,
 	) => Promise<HookResult>;
 	afterDelete?: (
 		id: number,
 		existing: Record<string, unknown>,
 		env: Env,
 		origin?: string,
+		request?: Request,
 	) => Promise<void>;
+	afterBatchDelete?: (
+		deletedRows: Record<string, unknown>[],
+		env: Env,
+		origin?: string,
+		request?: Request,
+	) => Promise<void>;
+}
+
+export function diffUpdateFields(
+	fields: FieldDef[],
+	body: Record<string, unknown>,
+	existing: Record<string, unknown>,
+	lengthFields?: Record<string, string>,
+): Record<string, unknown> | null {
+	const changedFields: string[] = [];
+	const before: Record<string, unknown> = {};
+	const after: Record<string, unknown> = {};
+	const lengths: Record<string, number> = {};
+
+	for (const { name, column } of fields) {
+		if (!(name in body)) continue;
+		const incoming = body[name];
+		const current = existing[column];
+		if (incoming === current) continue;
+		changedFields.push(name);
+		const prefix = lengthFields?.[name];
+		if (prefix) {
+			lengths[`${prefix}LengthBefore`] = typeof current === "string" ? current.length : 0;
+			lengths[`${prefix}LengthAfter`] = typeof incoming === "string" ? incoming.length : 0;
+		} else {
+			before[name] = current ?? null;
+			after[name] = incoming ?? null;
+		}
+	}
+
+	if (changedFields.length === 0) return null;
+	const details: Record<string, unknown> = { changedFields, ...lengths };
+	if (Object.keys(before).length > 0) {
+		details.before = before;
+		details.after = after;
+	}
+	return details;
 }
 
 // ─── Internal helpers ─────────────────────────────────────────────
@@ -582,7 +635,7 @@ export function createCreateHandler(config: EntityConfig) {
 		const { data } = fieldResult;
 
 		if (config.beforeCreate) {
-			const hookResult = await config.beforeCreate(data, env, origin);
+			const hookResult = await config.beforeCreate(data, env, origin, request);
 			if (hookResult instanceof Response) return hookResult;
 		}
 
@@ -597,7 +650,7 @@ export function createCreateHandler(config: EntityConfig) {
 		const changes = result.meta.changes ?? 0;
 		const newId = result.meta.last_row_id;
 		if (changes > 0) {
-			if (config.afterCreate && newId) await config.afterCreate(newId, data, env, origin);
+			if (config.afterCreate && newId) await config.afterCreate(newId, data, env, origin, request);
 			await invalidateAdminEntityCache(env, config.table);
 		}
 
@@ -618,6 +671,8 @@ async function applyEntityUpdate(
 	data: Record<string, unknown>,
 	existingRecord: Record<string, unknown>,
 	origin?: string,
+	request?: Request,
+	body?: Record<string, unknown>,
 ): Promise<void> {
 	const setClauses = Object.keys(data).map((col) => `${col} = ?`);
 	const written = await env.DB.prepare(
@@ -629,7 +684,8 @@ async function applyEntityUpdate(
 
 	const changes = written.meta.changes ?? 0;
 	if (changes > 0) {
-		if (config.afterUpdate) await config.afterUpdate(id, data, existingRecord, env, origin);
+		if (config.afterUpdate)
+			await config.afterUpdate(id, data, existingRecord, env, origin, request, body);
 		await invalidateAdminEntityCache(env, config.table);
 	}
 }
@@ -661,6 +717,7 @@ export function createUpdateHandler(config: EntityConfig) {
 				existing as Record<string, unknown>,
 				env,
 				origin,
+				request,
 			);
 			if (hookResult instanceof Response) return hookResult;
 		}
@@ -669,7 +726,7 @@ export function createUpdateHandler(config: EntityConfig) {
 		const hasRealChanges = Object.entries(data).some(([col, val]) => existingRecord[col] !== val);
 
 		if (hasRealChanges) {
-			await applyEntityUpdate(env, config, id, data, existingRecord, origin);
+			await applyEntityUpdate(env, config, id, data, existingRecord, origin, request, bodyResult);
 		}
 
 		const row = await fetchRow(env, config.table, config.columns, id);
@@ -705,6 +762,7 @@ export function createRemoveHandler(config: EntityConfig) {
 				existing as Record<string, unknown>,
 				env,
 				origin,
+				request,
 			);
 			if (hookResult instanceof Response) return hookResult;
 		}
@@ -714,7 +772,7 @@ export function createRemoveHandler(config: EntityConfig) {
 		const changes = written.meta.changes ?? 0;
 		if (changes > 0) {
 			if (config.afterDelete)
-				await config.afterDelete(id, existing as Record<string, unknown>, env, origin);
+				await config.afterDelete(id, existing as Record<string, unknown>, env, origin, request);
 			await invalidateAdminEntityCache(env, config.table);
 		}
 
@@ -778,7 +836,7 @@ export function createBatchDeleteHandler(config: EntityConfig) {
 		const results = await Promise.all(
 			numericIds.map(async (id) => {
 				const existing = await fetchRowFull(env, config.table, id);
-				if (!existing) return 0;
+				if (!existing) return null;
 
 				if (config.beforeDelete) {
 					const hookResult = await config.beforeDelete(
@@ -786,8 +844,9 @@ export function createBatchDeleteHandler(config: EntityConfig) {
 						existing as Record<string, unknown>,
 						env,
 						origin,
+						request,
 					);
-					if (hookResult instanceof Response) return 0;
+					if (hookResult instanceof Response) return null;
 				}
 
 				const written = await env.DB.prepare(`DELETE FROM ${config.table} WHERE id = ?`)
@@ -798,13 +857,15 @@ export function createBatchDeleteHandler(config: EntityConfig) {
 				if (changes > 0) {
 					if (config.afterDelete)
 						await config.afterDelete(id, existing as Record<string, unknown>, env, origin);
-					return 1;
+					return existing as Record<string, unknown>;
 				}
-				return 0;
+				return null;
 			}),
 		);
-		const count = results.reduce<number>((sum, n) => sum + n, 0);
+		const deletedRows = results.filter((row): row is Record<string, unknown> => row !== null);
+		const count = deletedRows.length;
 		if (count > 0) {
+			if (config.afterBatchDelete) await config.afterBatchDelete(deletedRows, env, origin, request);
 			await invalidateAdminEntityCache(env, config.table);
 		}
 

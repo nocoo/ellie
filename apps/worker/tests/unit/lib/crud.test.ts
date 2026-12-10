@@ -7,6 +7,7 @@ import {
 	createListHandler,
 	createRemoveHandler,
 	createUpdateHandler,
+	diffUpdateFields,
 } from "../../../src/lib/crud";
 import { createMockDb, makeEnv } from "../../helpers";
 
@@ -1673,5 +1674,85 @@ describe("createBatchDeleteHandler", () => {
 		for (const call of deleteCalls) {
 			expect(typeof call.params[0]).toBe("number");
 		}
+	});
+
+	it("should pass deleted rows and request to afterBatchDelete without passing request to afterDelete", async () => {
+		const afterDelete = vi.fn(async () => {});
+		const afterBatchDelete = vi.fn(async () => {});
+		const rowsById = new Map([
+			[1, { id: 1, name: "A", some_value: 10 }],
+			[3, { id: 3, name: "C", some_value: 30 }],
+		]);
+		const { db } = createMockDb({
+			firstResults: {
+				"SELECT * FROM test_items WHERE id": ([id]: unknown[]) => rowsById.get(Number(id)) ?? null,
+			},
+		});
+		const env = makeEnv({ DB: db });
+		const handler = createBatchDeleteHandler(makeTestConfig({ afterDelete, afterBatchDelete }));
+		const req = makeJsonRequest("/api/admin/test-items/batch-delete", { ids: [1, 2, 3] });
+
+		const res = await handler(req, env);
+		expect(res.status).toBe(200);
+		expect(afterDelete).toHaveBeenCalledTimes(2);
+		for (const call of afterDelete.mock.calls) {
+			expect(call[4]).toBeUndefined();
+		}
+		expect(afterBatchDelete).toHaveBeenCalledTimes(1);
+		expect(afterBatchDelete.mock.calls[0]?.[0]).toEqual([
+			{ id: 1, name: "A", some_value: 10 },
+			{ id: 3, name: "C", some_value: 30 },
+		]);
+		expect(afterBatchDelete.mock.calls[0]?.[3]).toBe(req);
+	});
+});
+
+describe("diffUpdateFields", () => {
+	const fields = [
+		{ name: "title", column: "title" },
+		{ name: "content", column: "content" },
+		{ name: "status", column: "status" },
+		{ name: "forumId", column: "forum_id" },
+	];
+
+	it("returns null when no declared fields changed", () => {
+		const existing = { title: "Same", content: "Body", status: 1, forum_id: 5 };
+		expect(
+			diffUpdateFields(fields, { title: "Same", status: 1, unknownField: 99 }, existing, {
+				title: "title",
+			}),
+		).toBeNull();
+	});
+
+	it("records length-only metadata for PII fields without raw values", () => {
+		const existing = { title: "Old", content: "Old body", status: 1, forum_id: 5 };
+		const diff = diffUpdateFields(
+			fields,
+			{ title: "Secret New Title", content: "Secret New Body" },
+			existing,
+			{ title: "title", content: "body" },
+		);
+		expect(diff).toEqual({
+			changedFields: ["title", "content"],
+			titleLengthBefore: 3,
+			titleLengthAfter: "Secret New Title".length,
+			bodyLengthBefore: 8,
+			bodyLengthAfter: "Secret New Body".length,
+		});
+		expect(JSON.stringify(diff)).not.toContain("Secret");
+	});
+
+	it("records before/after for non-length fields alongside length fields", () => {
+		const existing = { title: "Old", content: "Body", status: 0, forum_id: 5 };
+		const diff = diffUpdateFields(fields, { title: "New", status: 1, forumId: 9 }, existing, {
+			title: "title",
+		});
+		expect(diff).toEqual({
+			changedFields: ["title", "status", "forumId"],
+			titleLengthBefore: 3,
+			titleLengthAfter: 3,
+			before: { status: 0, forumId: 5 },
+			after: { status: 1, forumId: 9 },
+		});
 	});
 });

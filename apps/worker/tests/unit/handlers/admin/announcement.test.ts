@@ -503,7 +503,9 @@ describe("admin announcement handlers", () => {
 			const row = makeAnnRow({ id: 99 });
 			const { db, calls } = createMockDb({
 				firstResults: { SELECT: row },
-				runResults: { "INSERT INTO announcements": { success: true, meta: { last_row_id: 99 } } },
+				runResults: {
+					"INSERT INTO announcements": { success: true, meta: { last_row_id: 99, changes: 1 } },
+				},
 			});
 			const env = makeEnv({ DB: db });
 			const titleText = "Important announcement!";
@@ -609,11 +611,15 @@ describe("admin announcement handlers", () => {
 		});
 
 		it("batch-delete writes announcement.batch_delete only when existing > 0", async () => {
+			const rowsById = new Map([
+				[1, makeAnnRow({ id: 1 })],
+				[2, makeAnnRow({ id: 2 })],
+			]);
 			const { db, calls } = createMockDb({
-				allResults: {
-					"SELECT id FROM announcements WHERE id IN": [{ id: 1 }, { id: 2 }],
+				firstResults: {
+					"SELECT * FROM announcements WHERE id": ([id]: unknown[]) =>
+						rowsById.get(Number(id)) ?? null,
 				},
-				firstResults: { "SELECT * FROM announcements WHERE id": makeAnnRow() },
 			});
 			const env = makeEnv({ DB: db });
 			const res = await announcement.batchDelete(
@@ -630,8 +636,7 @@ describe("admin announcement handlers", () => {
 
 		it("batch-delete with no existing rows does NOT write audit row", async () => {
 			const { db, calls } = createMockDb({
-				allResults: { "SELECT id FROM announcements WHERE id IN": [] },
-				firstResults: { "SELECT * FROM announcements WHERE id": makeAnnRow() },
+				firstResults: { "SELECT * FROM announcements WHERE id": null },
 			});
 			const env = makeEnv({ DB: db });
 			const res = await announcement.batchDelete(

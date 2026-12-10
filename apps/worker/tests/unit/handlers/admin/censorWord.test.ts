@@ -496,7 +496,9 @@ describe("admin censorWord handlers", () => {
 					"SELECT id FROM censor_words WHERE find": null,
 					"SELECT * FROM censor_words WHERE id": row,
 				},
-				runResults: { "INSERT INTO censor_words": { success: true, meta: { last_row_id: 11 } } },
+				runResults: {
+					"INSERT INTO censor_words": { success: true, meta: { last_row_id: 11, changes: 1 } },
+				},
 			});
 			const env = makeEnv({ DB: db });
 			const res = await create(
@@ -575,11 +577,15 @@ describe("admin censorWord handlers", () => {
 		});
 
 		it("batch-delete writes censor_word.batch_delete only when existing > 0", async () => {
+			const rowsById = new Map([
+				[1, makeCensorWordRow({ id: 1 })],
+				[2, makeCensorWordRow({ id: 2 })],
+			]);
 			const { db, calls } = createMockDb({
-				allResults: {
-					"SELECT id FROM censor_words WHERE id IN": [{ id: 1 }, { id: 2 }],
+				firstResults: {
+					"SELECT * FROM censor_words WHERE id": ([id]: unknown[]) =>
+						rowsById.get(Number(id)) ?? null,
 				},
-				firstResults: { "SELECT * FROM censor_words WHERE id": makeCensorWordRow() },
 			});
 			const env = makeEnv({ DB: db });
 			const res = await batchDelete(
@@ -596,8 +602,7 @@ describe("admin censorWord handlers", () => {
 
 		it("batch-delete with no existing rows does NOT write audit row", async () => {
 			const { db, calls } = createMockDb({
-				allResults: { "SELECT id FROM censor_words WHERE id IN": [] },
-				firstResults: { "SELECT * FROM censor_words WHERE id": makeCensorWordRow() },
+				firstResults: { "SELECT * FROM censor_words WHERE id": null },
 			});
 			const env = makeEnv({ DB: db });
 			const res = await batchDelete(

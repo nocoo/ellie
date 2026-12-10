@@ -21,6 +21,7 @@ import {
 	createGetByIdHandler,
 	createListHandler,
 	createUpdateHandler,
+	diffUpdateFields,
 	RECENT_TIME_INDEX_FLOOR,
 } from "../../lib/crud";
 import { confirmedBatch } from "../../lib/d1-write";
@@ -73,83 +74,35 @@ const postConfig: EntityConfig = {
 					: null,
 		},
 	],
-	async afterUpdate(id, data, existing, env) {
+	async afterUpdate(id, data, existing, env, _origin, request, body) {
 		if (data.content !== existing.content) await bumpPostEntityGen(env, id);
+		if (request && body) {
+			const diff = diffUpdateFields(postConfig.updateFields ?? [], body, existing, {
+				content: "content",
+			});
+			if (diff) {
+				await writeAdminLog(env, resolveActor(request, env), {
+					action: "post.update",
+					targetType: "post",
+					targetId: id,
+					details: {
+						threadId: existing.thread_id ?? null,
+						forumId: existing.forum_id ?? null,
+						authorId: existing.author_id ?? null,
+						contentChanged: true,
+						...diff,
+					},
+				});
+			}
+		}
 	},
 };
 
 // ─── CRUD Handlers ───────────────────────────────────────────────
 
-/** #31 GET /api/admin/posts — List posts with filters and offset pagination */
 export const list = createListHandler(postConfig);
-
-/** #32 GET /api/admin/posts/:id — Get post by ID */
 export const getById = createGetByIdHandler(postConfig);
-
-/** #33 PATCH /api/admin/posts/:id — Edit post content */
-// F3-b: wrap framework handler so we can audit post.update on success only,
-// recording length-only metadata (no raw content) and skipping no-ops.
-
-const updateInner = createUpdateHandler(postConfig);
-
-export const update = async (request: Request, env: Env): Promise<Response> => {
-	const id = parseIdFromPath(request);
-
-	let body: Record<string, unknown> = {};
-	let bodyText = "";
-	let existing: Record<string, unknown> | null = null;
-	try {
-		bodyText = await request.text();
-		body = JSON.parse(bodyText) as Record<string, unknown>;
-	} catch {
-		// inner returns its own 400
-	}
-	if (id !== null) {
-		try {
-			existing = (await env.DB.prepare("SELECT * FROM posts WHERE id = ?")
-				.bind(id)
-				.first()) as Record<string, unknown> | null;
-		} catch {
-			// best-effort
-		}
-	}
-
-	const innerReq = new Request(request.url, {
-		method: request.method,
-		headers: request.headers,
-		body: bodyText,
-	});
-
-	const res = await updateInner(innerReq, env);
-
-	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-		const incomingContent = typeof body.content === "string" ? body.content : null;
-		const previousContent =
-			typeof existing.content === "string" ? (existing.content as string) : "";
-		const contentChanged = incomingContent !== null && incomingContent !== previousContent;
-
-		// No-op skip: only "content" is updateable on posts; if it didn't
-		// actually change value, don't emit an audit row.
-		if (contentChanged) {
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "post.update",
-				targetType: "post",
-				targetId: id,
-				details: {
-					threadId: existing.thread_id ?? null,
-					forumId: existing.forum_id ?? null,
-					authorId: existing.author_id ?? null,
-					contentLengthBefore: previousContent.length,
-					contentLengthAfter: incomingContent.length,
-					contentChanged: true,
-					changedFields: ["content"],
-				},
-			});
-		}
-	}
-
-	return res;
-};
+export const update = createUpdateHandler(postConfig);
 
 /** #34 DELETE /api/admin/posts/:id — Delete post (refuses first post) */
 export const remove = async (request: Request, env: Env) => {

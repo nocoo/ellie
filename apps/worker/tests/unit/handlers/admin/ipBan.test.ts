@@ -677,14 +677,14 @@ describe("admin ipBan handlers", () => {
 		});
 
 		it("batch-delete writes ip_ban.batch_delete only when existing > 0", async () => {
+			const rowsById = new Map([
+				[1, makeIpBanRow({ id: 1, ip: "10.0.0.1" })],
+				[2, makeIpBanRow({ id: 2, ip: "10.0.0.2" })],
+			]);
 			const { db, calls } = createMockDb({
-				allResults: {
-					"SELECT id, ip FROM ip_bans WHERE id IN": [
-						{ id: 1, ip: "10.0.0.1" },
-						{ id: 2, ip: "10.0.0.2" },
-					],
+				firstResults: {
+					"SELECT * FROM ip_bans WHERE id": ([id]: unknown[]) => rowsById.get(Number(id)) ?? null,
 				},
-				firstResults: { "SELECT * FROM ip_bans WHERE id": makeIpBanRow() },
 			});
 			const env = makeEnv({ DB: db });
 			const res = await batchDelete(
@@ -703,8 +703,7 @@ describe("admin ipBan handlers", () => {
 
 		it("batch-delete with no existing rows does NOT write audit row", async () => {
 			const { db, calls } = createMockDb({
-				allResults: { "SELECT id, ip FROM ip_bans WHERE id IN": [] },
-				firstResults: { "SELECT * FROM ip_bans WHERE id": makeIpBanRow() },
+				firstResults: { "SELECT * FROM ip_bans WHERE id": null },
 			});
 			const env = makeEnv({ DB: db });
 			const res = await batchDelete(

@@ -18,11 +18,12 @@ import {
 	createListHandler,
 	createRemoveHandler,
 	createUpdateHandler,
+	diffUpdateFields,
 } from "../../lib/crud";
 import { confirmedBatch } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
 import { toForum } from "../../lib/mappers";
-import { parseIdFromPath, parsePathSegment } from "../../lib/parseId";
+import { parsePathSegment } from "../../lib/parseId";
 import { recalcForumMetadata } from "../../lib/recalcMetadata";
 import { jsonNoStoreResponse } from "../../lib/response";
 import { STICKY_GLOBAL } from "../../lib/visibility";
@@ -254,14 +255,28 @@ const forumConfig: EntityConfig = {
 		}
 	},
 
-	// Invalidate forum tree + volatile cache after any structural change
-	async afterCreate(_id, _data, env) {
+	async afterCreate(id, data, env, _origin, request) {
 		await Promise.all([
 			invalidateForumStructureV2(env),
 			invalidateAdminEntityCache(env, "forum_thread_types"),
 		]);
+		if (request) {
+			const description = typeof data.description === "string" ? data.description : "";
+			await writeAdminLog(env, resolveActor(request, env), {
+				action: "forum.create",
+				targetType: "forum",
+				targetId: id,
+				details: {
+					name: data.name ?? null,
+					type: data.type ?? "forum",
+					parentId: data.parent_id ?? 0,
+					visibility: data.visibility ?? "public",
+					descriptionLength: description.length,
+				},
+			});
+		}
 	},
-	async afterUpdate(id, data, existing, env) {
+	async afterUpdate(id, data, existing, env, _origin, request, body) {
 		const changed = Object.fromEntries(
 			Object.entries(data).filter(([key, value]) => value !== existing[key]),
 		);
@@ -286,226 +301,50 @@ const forumConfig: EntityConfig = {
 			ops.push(invalidateThreadListForForums(env, [id]), invalidateRecommendedCache(env, id));
 		if (globalThread) ops.push(bumpThreadListGenAll(env));
 		await Promise.all(ops);
+
+		if (request && body) {
+			const diff = diffUpdateFields(forumConfig.updateFields ?? [], body, existing, {
+				description: "description",
+			});
+			if (diff) {
+				await writeAdminLog(env, resolveActor(request, env), {
+					action: "forum.update",
+					targetType: "forum",
+					targetId: id,
+					details: { parentId: existing.parent_id ?? null, ...diff },
+				});
+			}
+		}
 	},
-	async afterDelete(id, _existing, env) {
+	async afterDelete(id, existing, env, _origin, request) {
 		await Promise.all([
 			invalidateAdminEntityCache(env, "forum_thread_types"),
 			invalidateForumStructureV2(env),
 			invalidateThreadListForForums(env, [id]),
 			invalidateRecommendedCache(env, id),
 		]);
+		if (request) {
+			await writeAdminLog(env, resolveActor(request, env), {
+				action: "forum.delete",
+				targetType: "forum",
+				targetId: id,
+				details: {
+					name: existing.name ?? null,
+					parentId: existing.parent_id ?? null,
+					type: existing.type ?? null,
+				},
+			});
+		}
 	},
 };
 
 // ─── CRUD handlers (factory-generated) ───────────────────────────
 
-/** #18 GET /api/admin/forums */
 export const list = createListHandler(forumConfig);
-
-/** #19 GET /api/admin/forums/:id */
 export const getById = createGetByIdHandler(forumConfig);
-
-// ─── F3-c helpers ────────────────────────────────────────────────
-// Map of body field name → existing-row column for diff detection. Mirrors
-// forumConfig.updateFields. `description` is intentionally only ever logged
-// as a length / changed-flag — never the raw value.
-
-const FORUM_UPDATE_FIELD_TO_COLUMN: Record<string, string> = {
-	name: "name",
-	description: "description",
-	icon: "icon",
-	displayOrder: "display_order",
-	status: "status",
-	type: "type",
-	parentId: "parent_id",
-	moderators: "moderators",
-	moderatorIds: "moderator_ids",
-	visibility: "visibility",
-};
-
-interface ForumUpdateDiff {
-	changedFields: string[];
-	before: Record<string, unknown>;
-	after: Record<string, unknown>;
-	descriptionLengthBefore?: number;
-	descriptionLengthAfter?: number;
-}
-
-function buildForumUpdateDiff(
-	body: Record<string, unknown>,
-	existing: Record<string, unknown>,
-): ForumUpdateDiff {
-	const changedFields: string[] = [];
-	const before: Record<string, unknown> = {};
-	const after: Record<string, unknown> = {};
-	let descriptionLengthBefore: number | undefined;
-	let descriptionLengthAfter: number | undefined;
-
-	for (const [field, column] of Object.entries(FORUM_UPDATE_FIELD_TO_COLUMN)) {
-		if (!(field in body)) continue;
-		const incoming = body[field];
-		const current = existing[column];
-		if (incoming === current) continue;
-		changedFields.push(field);
-		if (field === "description") {
-			descriptionLengthBefore = typeof current === "string" ? current.length : 0;
-			descriptionLengthAfter = typeof incoming === "string" ? incoming.length : 0;
-		} else {
-			before[field] = current ?? null;
-			after[field] = incoming ?? null;
-		}
-	}
-
-	return { changedFields, before, after, descriptionLengthBefore, descriptionLengthAfter };
-}
-
-// ─── CRUD handlers wrapped for audit ─────────────────────────────
-
-/** #20 POST /api/admin/forums */
-const createInner = createCreateHandler(forumConfig);
-
-export const create = async (request: Request, env: Env): Promise<Response> => {
-	// Snapshot body so we can capture submitted name/type/parentId for audit.
-	let body: Record<string, unknown> = {};
-	let bodyText = "";
-	try {
-		bodyText = await request.text();
-		body = JSON.parse(bodyText) as Record<string, unknown>;
-	} catch {
-		// inner returns its own 400
-	}
-
-	const innerReq = new Request(request.url, {
-		method: request.method,
-		headers: request.headers,
-		body: bodyText,
-	});
-
-	const res = await createInner(innerReq, env);
-
-	if (res.status >= 200 && res.status < 300) {
-		// Inner returns the created row in `data`. Clone to avoid consuming
-		// the response body the framework already produced.
-		let newId: number | null = null;
-		try {
-			const clone = res.clone();
-			const json = (await clone.json()) as { data?: { id?: number } };
-			newId = json?.data?.id ?? null;
-		} catch {
-			// best-effort
-		}
-		const description = typeof body.description === "string" ? body.description : "";
-		await writeAdminLog(env, resolveActor(request, env), {
-			action: "forum.create",
-			targetType: "forum",
-			targetId: newId,
-			details: {
-				name: typeof body.name === "string" ? body.name : null,
-				type: typeof body.type === "string" ? body.type : "forum",
-				parentId: typeof body.parentId === "number" ? body.parentId : 0,
-				visibility: typeof body.visibility === "string" ? body.visibility : "public",
-				descriptionLength: description.length,
-			},
-		});
-	}
-
-	return res;
-};
-
-/** #21 PATCH /api/admin/forums/:id */
-const updateInner = createUpdateHandler(forumConfig);
-
-export const update = async (request: Request, env: Env): Promise<Response> => {
-	const id = parseIdFromPath(request);
-
-	let body: Record<string, unknown> = {};
-	let bodyText = "";
-	let existing: Record<string, unknown> | null = null;
-	try {
-		bodyText = await request.text();
-		body = JSON.parse(bodyText) as Record<string, unknown>;
-	} catch {
-		// inner returns 400
-	}
-	if (id !== null) {
-		try {
-			existing = (await env.DB.prepare("SELECT * FROM forums WHERE id = ?")
-				.bind(id)
-				.first()) as Record<string, unknown> | null;
-		} catch {
-			// best-effort snapshot
-		}
-	}
-
-	const innerReq = new Request(request.url, {
-		method: request.method,
-		headers: request.headers,
-		body: bodyText,
-	});
-
-	const res = await updateInner(innerReq, env);
-
-	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-		const diff = buildForumUpdateDiff(body, existing);
-		if (diff.changedFields.length > 0) {
-			const details: Record<string, unknown> = {
-				parentId: existing.parent_id ?? null,
-				changedFields: diff.changedFields,
-			};
-			if (diff.descriptionLengthBefore !== undefined) {
-				details.descriptionLengthBefore = diff.descriptionLengthBefore;
-				details.descriptionLengthAfter = diff.descriptionLengthAfter;
-			}
-			if (Object.keys(diff.before).length > 0) {
-				details.before = diff.before;
-				details.after = diff.after;
-			}
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "forum.update",
-				targetType: "forum",
-				targetId: id,
-				details,
-			});
-		}
-	}
-
-	return res;
-};
-
-/** #22 DELETE /api/admin/forums/:id */
-const removeInner = createRemoveHandler(forumConfig);
-
-export const remove = async (request: Request, env: Env): Promise<Response> => {
-	const id = parseIdFromPath(request);
-
-	let existing: Record<string, unknown> | null = null;
-	if (id !== null) {
-		try {
-			existing = (await env.DB.prepare("SELECT * FROM forums WHERE id = ?")
-				.bind(id)
-				.first()) as Record<string, unknown> | null;
-		} catch {
-			// best-effort snapshot
-		}
-	}
-
-	const res = await removeInner(request, env);
-
-	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-		await writeAdminLog(env, resolveActor(request, env), {
-			action: "forum.delete",
-			targetType: "forum",
-			targetId: id,
-			details: {
-				name: existing.name ?? null,
-				parentId: existing.parent_id ?? null,
-				type: existing.type ?? null,
-			},
-		});
-	}
-
-	return res;
-};
+export const create = createCreateHandler(forumConfig);
+export const update = createUpdateHandler(forumConfig);
+export const remove = createRemoveHandler(forumConfig);
 
 // ─── Custom endpoints ────────────────────────────────────────────
 

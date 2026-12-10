@@ -416,14 +416,17 @@ export function createMockDb(config?: {
 	// table read. Direct matches always win; the fallback only fires when no
 	// direct match is found, preserving the more-specific `SELECT id FROM ...`
 	// merge target lookup.
-	function matchFirst(sql: string): unknown {
+	function resolveFirst(val: unknown, params: unknown[]): unknown {
+		return typeof val === "function" ? (val as (p: unknown[]) => unknown)(params) : val;
+	}
+	function matchFirst(sql: string, params: unknown[]): unknown {
 		if (!config?.firstResults) return null;
 		for (const [key, val] of Object.entries(config.firstResults)) {
-			if (sql.includes(key)) return val;
+			if (sql.includes(key)) return resolveFirst(val, params);
 		}
 		for (const [key, val] of Object.entries(config.firstResults)) {
 			if (key.startsWith("SELECT * ") && sql.includes(key.slice("SELECT * ".length))) {
-				return val;
+				return resolveFirst(val, params);
 			}
 		}
 		return null;
@@ -456,7 +459,7 @@ export function createMockDb(config?: {
 					calls.push({ sql, params });
 					return {
 						__sql: sql,
-						first: vi.fn(async () => matchFirst(sql)),
+						first: vi.fn(async () => matchFirst(sql, params)),
 						all: vi.fn(async () => {
 							const r = matchAll(sql);
 							return { success: true, results: r ?? [], meta: {} };
@@ -469,7 +472,7 @@ export function createMockDb(config?: {
 				// Also support parameterless calls
 				first: vi.fn(async () => {
 					calls.push({ sql, params: [] });
-					return matchFirst(sql);
+					return matchFirst(sql, []);
 				}),
 				all: vi.fn(async () => {
 					calls.push({ sql, params: [] });

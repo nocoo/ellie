@@ -18,6 +18,7 @@ import {
 	createGetByIdHandler,
 	createListHandler,
 	createUpdateHandler,
+	diffUpdateFields,
 	RECENT_TIME_INDEX_FLOOR,
 } from "../../lib/crud";
 import { confirmedBatch, confirmedRun } from "../../lib/d1-write";
@@ -193,7 +194,7 @@ const threadConfig: EntityConfig = {
 		return undefined;
 	},
 
-	async afterUpdate(id, data, existing, env) {
+	async afterUpdate(id, data, existing, env, _origin, request, body) {
 		if (Object.keys(data).every((field) => data[field] === existing[field])) return;
 		// Move side effects: update posts' forum_id and adjust forum counts
 		const movedForum = data.forum_id !== undefined && data.forum_id !== existing.forum_id;
@@ -273,137 +274,39 @@ const threadConfig: EntityConfig = {
 			ops.push(bumpDigestGen(env));
 		}
 		await Promise.all(ops);
+		await auditThreadUpdate(id, existing, env, request, body);
 	},
 };
 
+async function auditThreadUpdate(
+	id: number,
+	existing: Record<string, unknown>,
+	env: Env,
+	request?: Request,
+	body?: Record<string, unknown>,
+): Promise<void> {
+	if (!request || !body) return;
+	const diff = diffUpdateFields(threadConfig.updateFields ?? [], body, existing, {
+		subject: "subject",
+	});
+	if (!diff) return;
+	await writeAdminLog(env, resolveActor(request, env), {
+		action: "thread.update",
+		targetType: "thread",
+		targetId: id,
+		details: {
+			forumId: existing.forum_id ?? null,
+			authorId: existing.author_id ?? null,
+			...diff,
+		},
+	});
+}
+
 // ─── CRUD handlers ───────────────────────────────────────────────
 
-/** #25 GET /api/admin/threads — List threads with filters */
 export const list = createListHandler(threadConfig);
-
-/** #26 GET /api/admin/threads/:id — Get thread by ID */
 export const getById = createGetByIdHandler(threadConfig);
-
-// ─── F3-b helpers ────────────────────────────────────────────────
-// Map of body field name → existing-row column for diff detection. Mirrors
-// threadConfig.updateFields. Subject is logged as length only (PII-light).
-
-const UPDATE_FIELD_TO_COLUMN: Record<string, string> = {
-	subject: "subject",
-	sticky: "sticky",
-	digest: "digest",
-	closed: "closed",
-	highlight: "highlight",
-	forumId: "forum_id",
-};
-
-interface ThreadUpdateDiff {
-	changedFields: string[];
-	before: Record<string, unknown>;
-	after: Record<string, unknown>;
-	subjectLengthBefore?: number;
-	subjectLengthAfter?: number;
-}
-
-function buildThreadUpdateDiff(
-	body: Record<string, unknown>,
-	existing: Record<string, unknown>,
-): ThreadUpdateDiff {
-	const changedFields: string[] = [];
-	const before: Record<string, unknown> = {};
-	const after: Record<string, unknown> = {};
-	let subjectLengthBefore: number | undefined;
-	let subjectLengthAfter: number | undefined;
-
-	for (const [field, column] of Object.entries(UPDATE_FIELD_TO_COLUMN)) {
-		if (!(field in body)) continue;
-		const incoming = body[field];
-		const current = existing[column];
-		// Treat string/number identity as the only signal we care about; deep
-		// compare not needed because all updateFields are scalars.
-		if (incoming === current) continue;
-		changedFields.push(field);
-		if (field === "subject") {
-			subjectLengthBefore = typeof current === "string" ? current.length : 0;
-			subjectLengthAfter = typeof incoming === "string" ? incoming.length : 0;
-		} else {
-			before[field] = current ?? null;
-			after[field] = incoming ?? null;
-		}
-	}
-
-	return { changedFields, before, after, subjectLengthBefore, subjectLengthAfter };
-}
-
-// ─── #27 PATCH /api/admin/threads/:id — Unified update ───────────
-// F3-b: wrap the framework handler so we can emit thread.update only on
-// successful (2xx) mutations, with a no-op skip when no field actually
-// changed value. The inner handler still runs the SQL — we only add an
-// audit row, not new business behavior.
-
-const updateInner = createUpdateHandler(threadConfig);
-
-export const update = async (request: Request, env: Env): Promise<Response> => {
-	const id = parseIdFromPath(request);
-
-	// Snapshot body + existing row before the inner handler consumes the
-	// request stream. Failures here just skip audit — the inner handler
-	// owns validation and will return its own 4xx.
-	let body: Record<string, unknown> = {};
-	let bodyText = "";
-	let existing: Record<string, unknown> | null = null;
-	try {
-		bodyText = await request.text();
-		body = JSON.parse(bodyText) as Record<string, unknown>;
-	} catch {
-		// fall through; inner handler will 400
-	}
-	if (id !== null) {
-		try {
-			existing = (await env.DB.prepare("SELECT * FROM threads WHERE id = ?")
-				.bind(id)
-				.first()) as Record<string, unknown> | null;
-		} catch {
-			// best-effort snapshot
-		}
-	}
-
-	const innerReq = new Request(request.url, {
-		method: request.method,
-		headers: request.headers,
-		body: bodyText,
-	});
-
-	const res = await updateInner(innerReq, env);
-
-	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-		const diff = buildThreadUpdateDiff(body, existing);
-		// Skip audit on semantic no-op so admin_logs stays signal-rich.
-		if (diff.changedFields.length > 0) {
-			const details: Record<string, unknown> = {
-				forumId: existing.forum_id ?? null,
-				authorId: existing.author_id ?? null,
-				changedFields: diff.changedFields,
-			};
-			if (diff.subjectLengthBefore !== undefined) {
-				details.subjectLengthBefore = diff.subjectLengthBefore;
-				details.subjectLengthAfter = diff.subjectLengthAfter;
-			}
-			if (Object.keys(diff.before).length > 0) {
-				details.before = diff.before;
-				details.after = diff.after;
-			}
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "thread.update",
-				targetType: "thread",
-				targetId: id,
-				details,
-			});
-		}
-	}
-
-	return res;
-};
+export const update = createUpdateHandler(threadConfig);
 
 // ─── Custom delete handler (#28) ─────────────────────────────────
 // Custom because response includes postsDeleted (not supported by createRemoveHandler)

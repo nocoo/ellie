@@ -9,10 +9,10 @@ import {
 	createListHandler,
 	createRemoveHandler,
 	createUpdateHandler,
+	diffUpdateFields,
 } from "../../lib/crud";
 import type { Env } from "../../lib/env";
 import { toCensorWord } from "../../lib/mappers";
-import { parseIdFromPath } from "../../lib/parseId";
 import { jsonNoStoreResponse } from "../../lib/response";
 
 import { errorResponse } from "../../middleware/error";
@@ -169,127 +169,35 @@ const censorWordConfig: EntityConfig = {
 			data.replacement = "";
 		}
 	},
-};
 
-// ─── CRUD handlers (factory-generated) ───────────────────────────
-
-/** #54 GET /api/admin/censor-words */
-export const list = createListHandler(censorWordConfig);
-
-/** #55 GET /api/admin/censor-words/:id */
-export const getById = createGetByIdHandler(censorWordConfig);
-
-/** #56 POST /api/admin/censor-words */
-const censorCreateInner = createCreateHandler(censorWordConfig);
-
-export const create = async (request: Request, env: Env): Promise<Response> => {
-	let body: Record<string, unknown> = {};
-	let bodyText = "";
-	try {
-		bodyText = await request.text();
-		body = JSON.parse(bodyText) as Record<string, unknown>;
-	} catch {
-		// inner returns 400
-	}
-	const innerReq = new Request(request.url, {
-		method: request.method,
-		headers: request.headers,
-		body: bodyText,
-	});
-	const res = await censorCreateInner(innerReq, env);
-	if (res.status >= 200 && res.status < 300) {
-		let newId: number | null = null;
-		try {
-			const json = (await res.clone().json()) as { data?: { id?: number } };
-			newId = json?.data?.id ?? null;
-		} catch {
-			// best-effort
-		}
+	async afterCreate(id, data, env, _origin, request) {
+		if (!request) return;
 		await writeAdminLog(env, resolveActor(request, env), {
 			action: "censor_word.create",
 			targetType: "censor_word",
-			targetId: newId,
+			targetId: id,
 			details: {
-				find: typeof body.find === "string" ? body.find : null,
-				replacement: typeof body.replacement === "string" ? body.replacement : "",
-				action: typeof body.action === "string" ? body.action : "replace",
+				find: data.find ?? null,
+				replacement: data.replacement ?? "",
+				action: data.action ?? "replace",
 			},
 		});
-	}
-	return res;
-};
+	},
 
-/** #57 PATCH /api/admin/censor-words/:id */
-const censorUpdateInner = createUpdateHandler(censorWordConfig);
+	async afterUpdate(id, _data, existing, env, _origin, request, body) {
+		if (!request || !body) return;
+		const details = diffUpdateFields(censorWordConfig.updateFields ?? [], body, existing);
+		if (!details) return;
+		await writeAdminLog(env, resolveActor(request, env), {
+			action: "censor_word.update",
+			targetType: "censor_word",
+			targetId: id,
+			details,
+		});
+	},
 
-export const update = async (request: Request, env: Env): Promise<Response> => {
-	const id = parseIdFromPath(request);
-	let body: Record<string, unknown> = {};
-	let bodyText = "";
-	let existing: Record<string, unknown> | null = null;
-	try {
-		bodyText = await request.text();
-		body = JSON.parse(bodyText) as Record<string, unknown>;
-	} catch {
-		// inner 400
-	}
-	if (id !== null) {
-		try {
-			existing = (await env.DB.prepare("SELECT * FROM censor_words WHERE id = ?")
-				.bind(id)
-				.first()) as Record<string, unknown> | null;
-		} catch {
-			// best-effort
-		}
-	}
-	const innerReq = new Request(request.url, {
-		method: request.method,
-		headers: request.headers,
-		body: bodyText,
-	});
-	const res = await censorUpdateInner(innerReq, env);
-	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-		const changedFields: string[] = [];
-		const before: Record<string, unknown> = {};
-		const after: Record<string, unknown> = {};
-		for (const field of ["find", "replacement", "action"] as const) {
-			if (!(field in body)) continue;
-			const incoming = body[field];
-			const current = existing[field];
-			if (incoming === current) continue;
-			changedFields.push(field);
-			before[field] = current ?? null;
-			after[field] = incoming ?? null;
-		}
-		if (changedFields.length > 0) {
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "censor_word.update",
-				targetType: "censor_word",
-				targetId: id,
-				details: { changedFields, before, after },
-			});
-		}
-	}
-	return res;
-};
-
-/** #58 DELETE /api/admin/censor-words/:id */
-const censorRemoveInner = createRemoveHandler(censorWordConfig);
-
-export const remove = async (request: Request, env: Env): Promise<Response> => {
-	const id = parseIdFromPath(request);
-	let existing: Record<string, unknown> | null = null;
-	if (id !== null) {
-		try {
-			existing = (await env.DB.prepare("SELECT * FROM censor_words WHERE id = ?")
-				.bind(id)
-				.first()) as Record<string, unknown> | null;
-		} catch {
-			// best-effort
-		}
-	}
-	const res = await censorRemoveInner(request, env);
-	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
+	async afterDelete(id, existing, env, _origin, request) {
+		if (!request) return;
 		await writeAdminLog(env, resolveActor(request, env), {
 			action: "censor_word.delete",
 			targetType: "censor_word",
@@ -300,58 +208,28 @@ export const remove = async (request: Request, env: Env): Promise<Response> => {
 				action: existing.action ?? null,
 			},
 		});
-	}
-	return res;
-};
+	},
 
-/** #59 POST /api/admin/censor-words/batch-delete */
-const censorBatchDeleteInner = createBatchDeleteHandler(censorWordConfig);
-
-export const batchDelete = async (request: Request, env: Env): Promise<Response> => {
-	let ids: unknown[] = [];
-	let bodyText = "";
-	try {
-		bodyText = await request.text();
-		const parsed = JSON.parse(bodyText) as { ids?: unknown[] };
-		if (Array.isArray(parsed?.ids)) ids = parsed.ids;
-	} catch {
-		// inner 400
-	}
-	const numericIds = ids
-		.map((id) => Number(id))
-		.filter((id): id is number => !Number.isNaN(id))
-		.slice(0, censorWordConfig.batchLimit ?? 100);
-
-	let existingIds: number[] = [];
-	if (numericIds.length > 0) {
-		try {
-			const placeholders = numericIds.map(() => "?").join(",");
-			const rows = await env.DB.prepare(`SELECT id FROM censor_words WHERE id IN (${placeholders})`)
-				.bind(...numericIds)
-				.all<{ id: number }>();
-			existingIds = (rows.results ?? []).map((r) => r.id);
-		} catch {
-			// fall through
-		}
-	}
-
-	const innerReq = new Request(request.url, {
-		method: request.method,
-		headers: request.headers,
-		body: bodyText,
-	});
-	const res = await censorBatchDeleteInner(innerReq, env);
-
-	if (res.status >= 200 && res.status < 300 && existingIds.length > 0) {
+	async afterBatchDelete(deletedRows, env, _origin, request) {
+		if (!request) return;
+		const ids = deletedRows.map((row) => row.id as number);
 		await writeAdminLog(env, resolveActor(request, env), {
 			action: "censor_word.batch_delete",
 			targetType: "censor_word",
 			targetId: null,
-			details: { ids: existingIds, count: existingIds.length },
+			details: { ids, count: ids.length },
 		});
-	}
-	return res;
+	},
 };
+
+// ─── CRUD handlers (factory-generated) ───────────────────────────
+
+export const list = createListHandler(censorWordConfig);
+export const getById = createGetByIdHandler(censorWordConfig);
+export const create = createCreateHandler(censorWordConfig);
+export const update = createUpdateHandler(censorWordConfig);
+export const remove = createRemoveHandler(censorWordConfig);
+export const batchDelete = createBatchDeleteHandler(censorWordConfig);
 
 // ─── Custom endpoint ─────────────────────────────────────────────
 

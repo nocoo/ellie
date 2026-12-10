@@ -498,12 +498,14 @@ describe("admin report handlers", () => {
 		});
 
 		it("batch-delete writes one report.batch_delete row with existing ids in details", async () => {
-			// Snapshot SELECT IN returns all 3 as existing; per-id fetchRowFull
-			// also returns rows so the inner CRUD handler counts 3.
+			const rowsById = new Map([
+				[1, { id: 1 }],
+				[2, { id: 2 }],
+				[3, { id: 3 }],
+			]);
 			const { db, calls } = createMockDb({
-				firstResults: { "FROM reports WHERE id = ?": { id: 1 } },
-				allResults: {
-					"SELECT id FROM reports WHERE id IN": [{ id: 1 }, { id: 2 }, { id: 3 }],
+				firstResults: {
+					"FROM reports WHERE id = ?": ([id]: unknown[]) => rowsById.get(Number(id)) ?? null,
 				},
 			});
 			const res = await report.batchDelete(
@@ -533,10 +535,13 @@ describe("admin report handlers", () => {
 		// B3: numeric-string ids (e.g. "1","2") must be coerced via Number()
 		// to match CRUD inner-handler behavior, then audit-logged as numbers.
 		it("batch-delete coerces numeric-string ids and audits the actual deleted set", async () => {
+			const rowsById = new Map([
+				[1, { id: 1 }],
+				[2, { id: 2 }],
+			]);
 			const { db, calls } = createMockDb({
-				firstResults: { "FROM reports WHERE id = ?": { id: 1 } },
-				allResults: {
-					"SELECT id FROM reports WHERE id IN": [{ id: 1 }, { id: 2 }],
+				firstResults: {
+					"FROM reports WHERE id = ?": ([id]: unknown[]) => rowsById.get(Number(id)) ?? null,
 				},
 			});
 			const res = await report.batchDelete(
@@ -554,12 +559,10 @@ describe("admin report handlers", () => {
 		// B3: when caller asks to delete ids that don't exist, audit must
 		// reflect only the rows actually removed, not the requested ids.
 		it("batch-delete with mixed existing/missing ids only audits the existing ones", async () => {
-			// Snapshot SELECT returns only id=1 — that's the source of truth
-			// for what we audit, since reportConfig has no beforeDelete skip.
+			const rowsById = new Map([[1, { id: 1 }]]);
 			const { db, calls } = createMockDb({
-				firstResults: { "FROM reports WHERE id = ?": { id: 1 } },
-				allResults: {
-					"SELECT id FROM reports WHERE id IN": [{ id: 1 }],
+				firstResults: {
+					"FROM reports WHERE id = ?": ([id]: unknown[]) => rowsById.get(Number(id)) ?? null,
 				},
 			});
 			const res = await report.batchDelete(
