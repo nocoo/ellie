@@ -7,8 +7,7 @@ import type { CFRequest, Env } from "../../src/lib/env";
  * upload auth branch, 404 fallback, error handler, and scheduled.
  */
 
-// Mock all handler dynamic imports to isolate router logic
-const mockHandler = () => vi.fn(async () => new Response("ok", { status: 200 }));
+const mockHandler = vi.hoisted(() => () => vi.fn(async () => new Response("ok", { status: 200 })));
 
 vi.mock("../../src/handlers/live", () => ({
 	live: mockHandler(),
@@ -34,6 +33,7 @@ vi.mock("../../src/handlers/thread-edit", () => ({
 vi.mock("../../src/handlers/post", () => ({
 	list: mockHandler(),
 	getById: mockHandler(),
+	locate: mockHandler(),
 	create: mockHandler(),
 }));
 vi.mock("../../src/handlers/stats", () => ({
@@ -119,6 +119,7 @@ vi.mock("../../src/handlers/user", () => ({
 	listPosts: mockHandler(),
 	listDigest: mockHandler(),
 	search: mockHandler(),
+	batchGet: mockHandler(),
 }));
 vi.mock("../../src/handlers/search", () => ({
 	searchThreads: mockHandler(),
@@ -133,6 +134,7 @@ vi.mock("../../src/handlers/settings", () => ({
 }));
 vi.mock("../../src/handlers/attachment", () => ({
 	listByPost: mockHandler(),
+	batchByPostIds: mockHandler(),
 }));
 vi.mock("../../src/handlers/admin/forum", () => ({
 	list: mockHandler(),
@@ -163,7 +165,9 @@ vi.mock("../../src/handlers/admin/user", () => ({
 	getById: mockHandler(),
 	update: mockHandler(),
 	ban: mockHandler(),
+	unban: mockHandler(),
 	nuke: mockHandler(),
+	purge: mockHandler(),
 	batchFetch: mockHandler(),
 	batchStatus: mockHandler(),
 	batchRole: mockHandler(),
@@ -175,6 +179,8 @@ vi.mock("../../src/handlers/admin/statistics", () => ({
 	recalcForums: mockHandler(),
 	recalcThreads: mockHandler(),
 	recalcUsers: mockHandler(),
+	recalcPostForumIds: mockHandler(),
+	getStatsJob: mockHandler(),
 }));
 vi.mock("../../src/handlers/admin/attachment", () => ({
 	list: mockHandler(),

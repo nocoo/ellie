@@ -6,9 +6,12 @@ import { KV_REGISTRY } from "../../../../src/lib/cache/kv-registry";
 const sourceRoot = resolve(__dirname, "../../../../src");
 const router = readFileSync(join(sourceRoot, "routes.ts"), "utf8");
 const docs = readFileSync(resolve(sourceRoot, "../../../docs/20-worker-kv-reference.md"), "utf8");
+const importAliases = new Map(
+	[...router.matchAll(/^import \* as (\w+) from "\.\/([^"]+)";$/gm)].map((m) => [m[1], m[2]]),
+);
 const reads = [
 	...router.matchAll(
-		/method:\s*"GET",[\s\S]*?handle:\s*async\s*\([^)]*\)\s*=>\s*\(\s*await import\("([^"]+)"\)\s*\)\.(\w+)\(([^;{}]+)/g,
+		/(?:route|regex)\(\s*"GET"\s*,\s*(?:"[^"]+"|\/(?:\\\/|\[[^\]]*\]|[^/\n])+\/)\s*,\s*(?:(toCtx|toEnv)\((\w+)\.(\w+)\)|\([^)]*\)\s*=>\s*(\w+)\.(\w+)\()/g,
 	),
 ];
 const documented = [
@@ -44,18 +47,25 @@ function sourceFiles(directory: string): string[] {
 describe("cache architecture boundaries", () => {
 	it("documents every GET entry and forwards the execution context for cached reads", () => {
 		// A new router shape must update this audit instead of silently evading it.
-		expect(reads.length).toBe([...router.matchAll(/method:\s*"GET"/g)].length);
-		const targets = reads.map((match) => `${match[1].replace(/^\.\//, "")}.${match[2]}`);
+		expect(reads.length).toBe([...router.matchAll(/(?:route|regex)\(\s*"GET"/g)].length);
+		const resolveTarget = (match: RegExpMatchArray) => {
+			const alias = match[2] ?? match[4];
+			const fn = match[3] ?? match[5];
+			const mod = importAliases.get(alias);
+			if (!mod) throw new Error(`Unknown import alias in routes.ts: ${alias}`);
+			return `${mod}.${fn}`;
+		};
+		const targets = reads.map(resolveTarget);
 		expect(documented.map((row) => row[1]).sort()).toEqual([...targets].sort());
 		for (const read of reads) {
-			const target = `${read[1].replace(/^\.\//, "")}.${read[2]}`;
+			const target = resolveTarget(read);
 			const row = documented.find((entry) => entry[1] === target);
 			if (!row) throw new Error(`Undocumented GET entry: ${target}`);
 			expect(row[5].trim(), `${target} needs behavior evidence or an exception reason`).not.toBe(
 				"",
 			);
 			if (row[3] === "明确例外") continue;
-			expect(read[3], `${target} must forward ctx`).toMatch(/\bctx\b/);
+			expect(read[1], `${target} must forward ctx via toCtx`).toBe("toCtx");
 			const families = [...row[4].matchAll(/`([^`]+)`/g)].map((match) => match[1]);
 			expect(families.length, `${target} must name its registered families`).toBeGreaterThan(0);
 			for (const family of families) {

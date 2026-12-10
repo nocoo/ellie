@@ -194,4 +194,24 @@ describe("L2 audit CLI keeps route coverage strict", () => {
 		expect(concrete.stdout).toMatch(/Routes hit\s+: 2/);
 		expect(concrete.stdout).toMatch(/Unmatched calls\s+: 0/);
 	});
+
+	test("parses static route() and regex() helper declarations", () => {
+		write(
+			"apps/worker/src/routes.ts",
+			String.raw`route("GET", "/api/v1/forums", toCtx(forum.list)),
+regex("PATCH", /^\/api\/v1\/threads\/\d+$/, toEnv(threadEdit.editThreadSubject)),`,
+		);
+		write(
+			"tests/integration/fast/routes.fast.test.ts",
+			[
+				'workerFetch(env, "/api/v1/forums", { method: "GET" });',
+				// biome-ignore lint/suspicious/noTemplateCurlyInString: fixture code must retain template expression.
+				'workerFetch(env, `/api/v1/threads/${id}`, { method: "PATCH" });',
+			].join("\n"),
+		);
+		const result = audit("--strict-coverage");
+		expect(result.status).toBe(0);
+		expect(result.stdout).toMatch(/Routes hit\s+: 2/);
+		expect(result.stdout).toMatch(/Unmatched calls\s+: 0/);
+	});
 });

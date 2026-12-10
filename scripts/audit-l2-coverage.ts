@@ -127,13 +127,13 @@ function parseRouter(): Route[] {
 	const src = readFileSync(ROUTER_FILE, "utf8");
 	const routes: Route[] = [];
 	const entryRe =
-		/\{\s*method:\s*"([A-Z]+)"\s*,\s*(?:path:\s*"([^"]+)"|pattern:\s*\/((?:\\\/|\[[^\]]*\]|[^/\n])+)\/)/g;
+		/(?:\{\s*method:\s*"([A-Z]+)"\s*,\s*(?:path:\s*"([^"]+)"|pattern:\s*\/((?:\\\/|\[[^\]]*\]|[^/\n])+)\/)|(?:route|regex)\(\s*"([A-Z]+)"\s*,\s*(?:"([^"]+)"|\/((?:\\\/|\[[^\]]*\]|[^/\n])+)\/))/g;
 
 	let m: RegExpExecArray | null = entryRe.exec(src);
 	while (m) {
-		const method = m[1];
-		const literalPath = m[2];
-		const patternSrc = m[3];
+		const method = m[1] ?? m[4];
+		const literalPath = m[2] ?? m[5];
+		const patternSrc = m[3] ?? m[6];
 		const line = lineNumberAt(src, m.index);
 		if (literalPath !== undefined) {
 			routes.push({
