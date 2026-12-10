@@ -1,82 +1,23 @@
 import { CACHE_TTL_SECONDS, type CacheTier } from "@ellie/types";
 
-// KV registry — single source of truth for every KV key family the
-// Worker writes today, together with recognized legacy keys. Drives
-// the admin "KV monitor" page so the UI can show:
-//   - what is declared (status: shipped / planned / historical /
-//     dead-builder-reserved)
-//   - what is currently stored (count via KV.list per family prefix)
-//   - what is missing / stale (count == 0 on a shipped family)
-//   - what is sensitive (key NAME and VALUE have separate sensitivity
-//     flags; see masking helpers in admin/kv.ts)
-//
-// The registry is also used by the architecture-guard test
-// (`tests/unit/lib/cache/kv-registry.test.ts`) which keeps an allowlist
-// of all `env.KV.put(...)` callsites in `apps/worker/src` and fails when
-// a new prefix shows up that is not registered. This is a reminder, not
-// a perfect static analysis; update the allowlist when you add a new
-// KV write.
-//
-// CRITICAL: this file is data only. No `env`, no I/O, no imports from
-// the runtime cache layer. Pure types + literals so it stays cheap to
-// read from the admin UI and easy to unit-test.
+// KV registry — data-only source of truth for every KV key family written by the Worker.
+// No `env`, no I/O, no runtime cache imports.
 
 export type KvCategory =
-	| "cache" // read-through business cache (forum/thread/etc.)
-	| "gen" // sticky generation token (epoch.ts)
-	| "session" // refresh tokens, email verify
-	| "rate-limit" // login/register/check-username/email lockouts
+	| "cache"
+	| "gen"
+	| "session"
+	| "rate-limit"
 	| "stats"
 	| "sticky-stats"
 	| "snapshot"
 	| "throttle";
 
-/**
- * Lifecycle of a key family.
- *
- * - `shipped`: at least one production code path writes this key today.
- * - `planned`: builder + helper wired but no live writer yet (waiting
- *   on a future phase). Registry entry exists so the UI can show
- *   "expected but absent" without flagging it as a regression.
- * - `historical`: previously-live family that has been cleaned up.
- *   Listed here only so leftover KV rows from old deployments are
- *   recognized in the UI.
- * - `dead-builder-reserved`: the key BUILDER exists in keys.ts but has
- *   no live caller; reserved for a future v2 schema migration. UI
- *   should not flag count==0 as a regression.
- */
 export type KvStatus = "shipped";
-
-/**
- * Sensitivity of the KEY NAME itself.
- *
- * - `public`: key name carries no secret material (numeric ids, fixed
- *   labels). Safe to show in sample lists.
- * - `mask`: key suffix encodes a user identifier or IP; UI must mask
- *   before display (see `maskKeyName` in admin/kv.ts).
- * - `hide`: key name itself is a credential (e.g. `refresh:<token>`).
- *   UI must never return sample keys for this family.
- */
 export type KvNameSensitivity = "public" | "mask" | "hide";
-
-/**
- * Sensitivity of the VALUE.
- *
- * - `public`: safe to return raw.
- * - `mask-value`: only return size + type + scrubbed shape (e.g. login
- *   counter integer is fine, but we still gate behind admin).
- * - `no-read`: handler MUST refuse to return the value at all
- *   (refresh tokens, email verification codes).
- */
 export type KvValueSensitivity = "public" | "mask-value" | "no-read";
+export type KvKeyKind = "prefix" | "exact";
 
-/**
- * Refresh / expire action exposed on the admin UI.
- *
- * Action `kind` is what the UI button does. The `requires` array names
- * extra parameters the UI must collect (forumId, exact key, …) — typed
- * so the front end cannot accidentally invent new variants.
- */
 export type KvRefreshAction =
 	| { kind: "bump-forum-tree" }
 	| { kind: "bump-thread-list-all" }
@@ -88,45 +29,16 @@ export type KvRefreshAction =
 	| { kind: "delete-user-mini"; requires: ["userId"] }
 	| { kind: "none" };
 
-/**
- * How `listPrefix` is interpreted when listing / resolving keys.
- *
- * - `prefix`: family owns all keys whose name `startsWith(listPrefix)`.
- *   This is the default for v2 cache families like `forum:tree:v2:`.
- * - `exact`: family owns exactly ONE literal key whose name equals
- *   `listPrefix`. This is required for singletons such as `settings:all`
- *   so they don't accidentally swallow `settings:all:v2`
- *   etc.
- */
-export type KvKeyKind = "prefix" | "exact";
-
 export interface KvFamilySpec {
-	/** Stable family identifier — used in API params and metrics rows. */
 	family: string;
-	/** Human-readable label for the admin UI. */
 	displayName: string;
 	category: KvCategory;
 	status: KvStatus;
-	/** Prefix passed to `KV.list({prefix})` to enumerate keys in this family. */
 	listPrefix: string;
-	/**
-	 * Singleton vs prefix family. Defaults to `"prefix"` when unset.
-	 * Singleton (`exact`) means this family is one literal key whose name
-	 * equals `listPrefix` — used for `settings:all`, gen tokens like
-	 * `forum:tree:gen`, and the global `thread:list:gen:all`.
-	 */
 	keyKind?: KvKeyKind;
-	/** Human-readable expected key pattern — for UI tooltip only. */
 	pattern: string;
-	/**
-	 * TTL in seconds. `"sticky"` means no TTL set (generation tokens).
-	 * `"variable"` means callers compute a TTL per write (e.g. email_verify
-	 * `remaining`).
-	 */
 	ttl: number | "sticky" | "variable";
-	/** Present only for enrolled business snapshots, never runtime state. */
 	tier?: CacheTier;
-	/** Static loader group; implementations stay outside this data-only registry. */
 	loader?:
 		| "reading"
 		| "peripheral"
@@ -140,14 +52,11 @@ export interface KvFamilySpec {
 	nameSensitivity: KvNameSensitivity;
 	valueSensitivity: KvValueSensitivity;
 	refresh: KvRefreshAction;
-	/**
-	 * Names of the gen keys whose current value should be embedded into the
-	 * "current" key pattern shown by the UI. Empty for non-gen-keyed
-	 * families (literal TTL, session, rate-limit, stats).
-	 */
 	genKeys?: string[];
 	description: string;
 }
+
+const NONE: KvRefreshAction = { kind: "none" };
 
 function businessFamily(
 	family: string,
@@ -155,7 +64,7 @@ function businessFamily(
 	tier: CacheTier,
 	loader: NonNullable<KvFamilySpec["loader"]>,
 	description: string,
-	refresh: KvRefreshAction = { kind: "none" },
+	overrides: Partial<KvFamilySpec> = {},
 ): KvFamilySpec {
 	return {
 		family,
@@ -169,52 +78,111 @@ function businessFamily(
 		loader,
 		nameSensitivity: "public",
 		valueSensitivity: "public",
-		refresh,
+		refresh: NONE,
 		description,
+		...overrides,
 	};
 }
 
-/**
- * The canonical registry. Order shapes the UI section order: business
- * cache first, then gens, then auth/session/rate-limit, then stats,
- * then planned / dead-builder / historical at the bottom.
- *
- * NOTE on dead-builder-reserved entries (`settings:all:v2`): the key
- * builder exists in `apps/worker/src/lib/cache/keys.ts` but has no live
- * caller. We list it so the UI does not flag count==0 as a regression.
- */
-export const KV_REGISTRY: readonly KvFamilySpec[] = [
-	{
-		family: "monitor:snapshot",
-		displayName: "管理员手动快照",
-		category: "stats",
+function genFamily(
+	family: string,
+	displayName: string,
+	listPrefix: string,
+	pattern: string,
+	description: string,
+	overrides: Partial<KvFamilySpec> = {},
+): KvFamilySpec {
+	return {
+		family,
+		displayName,
+		category: "gen",
 		status: "shipped",
-		keyKind: "exact",
-		listPrefix: "admin:kv:snapshot:v1",
-		pattern: "admin:kv:snapshot:v1",
+		listPrefix,
+		pattern,
 		ttl: "sticky",
 		nameSensitivity: "public",
 		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description:
-			"Latest bounded metadata snapshot; replaced only by an explicit administrator capture.",
-	},
+		refresh: NONE,
+		description,
+		...overrides,
+	};
+}
+
+function runtimeFamily(
+	family: string,
+	displayName: string,
+	category: KvCategory,
+	listPrefix: string,
+	pattern: string,
+	ttl: KvFamilySpec["ttl"],
+	description: string,
+	overrides: Partial<KvFamilySpec> = {},
+): KvFamilySpec {
+	return {
+		family,
+		displayName,
+		category,
+		status: "shipped",
+		listPrefix,
+		pattern,
+		ttl,
+		nameSensitivity: "public",
+		valueSensitivity: "public",
+		refresh: NONE,
+		description,
+		...overrides,
+	};
+}
+
+function rateLimitFamily(
+	family: string,
+	displayName: string,
+	ttl: number,
+	description: string,
+): KvFamilySpec {
+	return runtimeFamily(
+		family,
+		displayName,
+		"rate-limit",
+		`${family}:`,
+		`${family}:<ip>`,
+		ttl,
+		description,
+		{
+			nameSensitivity: "mask",
+			valueSensitivity: "mask-value",
+		},
+	);
+}
+
+export const KV_REGISTRY: readonly KvFamilySpec[] = [
+	runtimeFamily(
+		"monitor:snapshot",
+		"管理员手动快照",
+		"stats",
+		"admin:kv:snapshot:v1",
+		"admin:kv:snapshot:v1",
+		"sticky",
+		"Latest bounded metadata snapshot; replaced only by an explicit administrator capture.",
+		{ keyKind: "exact" },
+	),
 	...["user:self", "user:checkin", "user:posting-preview", "pm:list", "pm:entity", "pm:unread"].map(
-		(family): KvFamilySpec => ({
-			...businessFamily(
+		(family): KvFamilySpec =>
+			businessFamily(
 				family,
 				family,
 				"SHORT",
 				"private",
 				"Private display data scoped to the original user; fresh authentication/ownership checks before response. Preview is restricted; management never performs read/visit effects.",
+				{
+					...(family === "user:self"
+						? { listPrefix: "user:self:v2:", pattern: "user:self:v2:<userId>" }
+						: family === "user:checkin"
+							? { listPrefix: `${family}:`, pattern: `${family}:<userId>` }
+							: {}),
+					valueSensitivity: "mask-value",
+				},
 			),
-			...(family === "user:self"
-				? { listPrefix: "user:self:v2:", pattern: "user:self:v2:<userId>" }
-				: family === "user:checkin"
-					? { listPrefix: `${family}:`, pattern: `${family}:<userId>` }
-					: {}),
-			valueSensitivity: "mask-value",
-		}),
 	),
 	businessFamily(
 		"admin:display",
@@ -223,16 +191,14 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		"admin-report",
 		"Static normalized administrative displays; operation checks stay authoritative.",
 	),
-	{
-		...businessFamily(
-			"admin:analytics",
-			"后台统计与历史聚合",
-			"MEDIUM",
-			"admin-report",
-			"On-demand maintained totals, KPI snapshots and date-range aggregates; invalidated after completed recalibration.",
-		),
-		genKeys: ["stats:reports:gen"],
-	},
+	businessFamily(
+		"admin:analytics",
+		"后台统计与历史聚合",
+		"MEDIUM",
+		"admin-report",
+		"On-demand maintained totals, KPI snapshots and date-range aggregates; invalidated after completed recalibration.",
+		{ genKeys: ["stats:reports:gen"] },
+	),
 	...["admin:settings", "admin:users:staff", "admin:thread-types"].map((family) =>
 		businessFamily(
 			family,
@@ -242,47 +208,30 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 			"Static administrative display; writes and authorization remain authoritative.",
 		),
 	),
-	{
-		family: "gen:pm:user",
-		displayName: "Mailbox generation",
-		category: "gen",
-		status: "shipped",
-		listPrefix: "pm:user:gen:",
-		pattern: "pm:user:gen:<userId>",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "no-read",
-		refresh: { kind: "none" },
-		description: "Per-user mailbox mutations; no credential data.",
-	},
-	{
-		family: "gen:stats:reports",
-		displayName: "Report generation",
-		category: "gen",
-		status: "shipped",
-		listPrefix: "stats:reports:gen",
-		keyKind: "exact",
-		pattern: "stats:reports:gen",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "no-read",
-		refresh: { kind: "none" },
-		description: "Changed only after completed statistics recalibration.",
-	},
-	{
-		family: "gen:admin:entity",
-		displayName: "Admin entity generation",
-		category: "gen",
-		status: "shipped",
-		listPrefix: "admin:entity:gen:",
-		pattern: "admin:entity:gen:<resource>",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "no-read",
-		refresh: { kind: "none" },
-		description: "Scoped administrative resource mutation epoch.",
-	},
-
+	genFamily(
+		"gen:pm:user",
+		"Mailbox generation",
+		"pm:user:gen:",
+		"pm:user:gen:<userId>",
+		"Per-user mailbox mutations; no credential data.",
+		{ valueSensitivity: "no-read" },
+	),
+	genFamily(
+		"gen:stats:reports",
+		"Report generation",
+		"stats:reports:gen",
+		"stats:reports:gen",
+		"Changed only after completed statistics recalibration.",
+		{ keyKind: "exact", valueSensitivity: "no-read" },
+	),
+	genFamily(
+		"gen:admin:entity",
+		"Admin entity generation",
+		"admin:entity:gen:",
+		"admin:entity:gen:<resource>",
+		"Scoped administrative resource mutation epoch.",
+		{ valueSensitivity: "no-read" },
+	),
 	businessFamily(
 		"search:threads",
 		"主题搜索",
@@ -325,17 +274,14 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		"user",
 		"Normalized prefix search; active users only.",
 	),
-	{
-		...businessFamily(
-			"user:stats",
-			"用户动态统计",
-			"SHORT",
-			"user",
-			"User counters and check-in display; actual writes validate current rows.",
-		),
-		listPrefix: "user:stats:",
-		pattern: "user:stats:<id>",
-	},
+	businessFamily(
+		"user:stats",
+		"用户动态统计",
+		"SHORT",
+		"user",
+		"User counters and check-in display; actual writes validate current rows.",
+		{ listPrefix: "user:stats:", pattern: "user:stats:<id>" },
+	),
 	businessFamily(
 		"admin:entity:count",
 		"后台筛选总数",
@@ -363,7 +309,7 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		"MEDIUM",
 		"reading",
 		"Internal raw entity; current thread/forum permission gates precede every response.",
-		{ kind: "bump-thread-meta", requires: ["threadId"] },
+		{ refresh: { kind: "bump-thread-meta", requires: ["threadId"] } },
 	),
 	businessFamily(
 		"thread:list",
@@ -371,7 +317,7 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		"SHORT",
 		"reading",
 		"Independent page memberships and per-forum/type totals; all normalized page/cursor/filter combinations and global announcements are shared without renewing dependencies.",
-		{ kind: "bump-thread-list-forum", requires: ["forumId"] },
+		{ refresh: { kind: "bump-thread-list-forum", requires: ["forumId"] } },
 	),
 	businessFamily(
 		"post:entity",
@@ -386,7 +332,7 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		"SHORT",
 		"reading",
 		"IDs and positions for all valid cursors and limits.",
-		{ kind: "bump-post-list", requires: ["threadId"] },
+		{ refresh: { kind: "bump-post-list", requires: ["threadId"] } },
 	),
 	businessFamily(
 		"post:attachments",
@@ -416,468 +362,292 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		"reading",
 		"Per-post active rating rows; response author projection stays request-scoped.",
 	),
-	...["post:entity", "post:attachments", "recommended"].map(
-		(family): KvFamilySpec => ({
-			family: `gen:${family}`,
-			displayName: `${family} generation`,
-			category: "gen",
-			status: "shipped",
-			listPrefix: `${family}:gen:`,
-			pattern: `${family}:gen:<id>`,
-			ttl: "sticky",
-			nameSensitivity: "public",
-			valueSensitivity: "no-read",
-			refresh: { kind: "none" },
-			description: "Scoped mutation epoch, never a business snapshot.",
-		}),
+	...["post:entity", "post:attachments", "recommended"].map((family) =>
+		genFamily(
+			`gen:${family}`,
+			`${family} generation`,
+			`${family}:gen:`,
+			`${family}:gen:<id>`,
+			"Scoped mutation epoch, never a business snapshot.",
+			{ valueSensitivity: "no-read" },
+		),
 	),
-
-	// ─── Business cache (gen-keyed) ────────────────────────────────
-	{
-		family: "forum:tree:v2",
-		displayName: "Forum tree (visibility-bucketed)",
-		category: "cache",
-		status: "shipped",
-		listPrefix: "forum:tree:v2:",
-		pattern: "forum:tree:v2:<bucket>:g<forumTreeGen>",
-		ttl: 3600,
-		tier: "HOUR",
-		loader: "forum",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "bump-forum-tree" },
-		genKeys: ["forum:tree:gen"],
-		description: "Cached forum hierarchy per visibility bucket. Bumped by forum CRUD.",
-	},
-	// ─── Per-user mini cache (live v1) ─────────────────────────────
-	{
-		family: "user:mini:v3",
-		displayName: "User mini profile (v3, path-only)",
-		category: "cache",
-		status: "shipped",
-		listPrefix: "user:mini:v3:",
-		pattern: "user:mini:v3:<userId>",
-		ttl: 86400,
-		tier: "LONG",
-		loader: "peripheral",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "delete-user-mini", requires: ["userId"] },
-		description:
-			"Path-only user mini cache with explicit avatarPath and batched profile hydration.",
-	},
-	// ─── IP lookup cache (Phase G.6) ───────────────────────────────
-	{
-		family: "ip-lookup",
-		displayName: "IP lookup result (echo.nocoo.cloud)",
-		category: "cache",
-		status: "shipped",
-		listPrefix: "ip-lookup:",
-		pattern: "ip-lookup:<ip>",
-		ttl: 86400,
-		tier: "LONG",
-		loader: "ip",
-		// Suffix is the queried IP — masked in admin UI like other ip-keyed
-		// families (login-ip / reg-ip).
-		nameSensitivity: "mask",
-		// Value contains geo / ASN / raw upstream payload — not strictly
-		// secret but PII-adjacent. Flag as mask-value so the KV monitor
-		// scrubs shape rather than dumping raw to a non-handler page;
-		// the dedicated admin ip-lookup handler is the only intended
-		// reader and returns the cached payload directly.
-		valueSensitivity: "mask-value",
-		refresh: { kind: "delete-literal", requires: ["key"] },
-		description:
-			"Read-through cache of admin ip-lookup queries (handlers/admin/ip-lookup.ts). Suffix is the queried IP. Populated only via the admin handler — public callers never touch this prefix.",
-	},
-	// ─── Digest cache (visibility-bucketed, gen-keyed) ───────────────
-	{
-		family: "digest:stats",
-		displayName: "Digest stats (per visibility bucket)",
-		category: "cache",
-		status: "shipped",
-		listPrefix: "cache:v3:digest:stats:",
-		pattern: "cache:v3:digest:stats:<hash>",
-		ttl: 86400,
-		tier: "LONG",
-		loader: "catalog",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "bump-digest" },
-		genKeys: ["digest:gen"],
-		description:
-			"Shared per-forum/year/level aggregates for stats and filters; current ACL projection and digest generation invalidation.",
-	},
-	{
-		family: "digest:filters",
-		displayName: "Digest filters (per visibility bucket)",
-		category: "cache",
-		status: "shipped",
-		listPrefix: "cache:v3:digest:filters:",
-		pattern: "cache:v3:digest:filters:<hash>",
-		ttl: 86400,
-		tier: "LONG",
-		loader: "catalog",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "bump-digest" },
-		genKeys: ["digest:gen"],
-		description: "Legacy descriptor retained for management; live filters reuse digest:stats.",
-	},
-	// ─── Recommended threads cache (per forum) ─────────────────────
-	{
-		family: "recommended:threads",
-		displayName: "Recommended threads (per forum)",
-		category: "cache",
-		status: "shipped",
-		listPrefix: "cache:v3:recommended:threads:",
-		pattern: "cache:v3:recommended:threads:<hash>",
-		ttl: 86400,
-		tier: "LONG",
-		loader: "catalog",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "delete-literal", requires: ["key"] },
-		description:
-			"Cached recommended threads list for each forum. Invalidated on recommend/unrecommend.",
-	},
-	// ─── Thread types cache (per forum) ────────────────────────────
-	{
-		family: "thread-types",
-		displayName: "Thread types (per forum)",
-		category: "cache",
-		status: "shipped",
-		listPrefix: "thread-types:",
-		pattern: "thread-types:<forumId>",
-		ttl: 86400,
-		tier: "LONG",
-		loader: "catalog",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "delete-literal", requires: ["key"] },
-		description:
-			"Cached thread types (主题分类) list for each forum. Invalidated on admin changes.",
-	},
-	// ─── Settings + public stats (literal keys) ────────────────────
-	{
-		family: "settings:all",
-		displayName: "Settings (all, single key)",
-		category: "cache",
-		status: "shipped",
-		listPrefix: "settings:all",
-		keyKind: "exact",
-		pattern: "settings:all",
-		ttl: 86400,
-		tier: "LONG",
-		loader: "peripheral",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "delete-literal", requires: ["key"] },
-		description: "Single literal key holding admin settings JSON (lib/settings.ts).",
-	},
-	{
-		family: "statistics:daily:v1",
-		displayName: "Daily statistics base",
-		category: "sticky-stats",
-		status: "shipped",
-		listPrefix: "statistics:daily:v1",
-		keyKind: "exact",
-		pattern: "statistics:daily:v1",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description:
-			"Persistent daily statistics rebuilt at 03:00 Asia/Shanghai; foreground reads never recount.",
-	},
-	{
-		family: "statistics:daily:delta:v1",
-		displayName: "Daily statistics optimistic overlay",
-		category: "sticky-stats",
-		status: "shipped",
-		listPrefix: "statistics:daily:v1:delta:",
-		pattern: "statistics:daily:v1:delta:<version>",
-		ttl: 604800,
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description:
-			"Approximate mutation overlay scoped to its daily base version; daily rebuild repairs drift.",
-	},
-	{
-		family: "activity:recent:v1",
-		displayName: "Recent topic activity",
-		category: "snapshot",
-		status: "shipped",
-		listPrefix: "activity:recent:v1",
-		keyKind: "exact",
-		pattern: "activity:recent:v1",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "mask-value",
-		refresh: { kind: "none" },
-		description:
-			"Bounded 24-hour activity snapshot, updated on posting and rebuilt nightly; current permissions gate every response.",
-	},
-	{
-		family: "statistics:changed:v1",
-		displayName: "Forums awaiting statistics correction",
-		category: "sticky-stats",
-		status: "shipped",
-		listPrefix: "statistics:changed:v1:",
-		pattern: "statistics:changed:v1:<forumId>:<eventId>",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description:
-			"Independent mutation markers acknowledged only after a successful daily statistics publication.",
-	},
-	{
-		family: "reading:config:v1",
-		displayName: "Forum configuration snapshot",
-		category: "snapshot",
-		status: "shipped",
-		listPrefix: "reading:v1:config:",
-		pattern: "reading:v1:config:<forumId>:<bucket>",
-		ttl: 86400,
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description:
-			"Bounded forum configuration restored by the signed reading flow; structural writes invalidate selections.",
-	},
-	{
-		family: "reading:recommended:v1",
-		displayName: "Recommendation ID snapshot",
-		category: "snapshot",
-		status: "shipped",
-		listPrefix: "reading:v1:recommended:",
-		pattern: "reading:v1:recommended:<forumId>",
-		ttl: 1800,
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description:
-			"Recommendation IDs restored by the signed reading flow; recommendation writes invalidate selections.",
-	},
-	{
-		family: "reading:page:v1",
-		displayName: "Hot-page membership snapshot",
-		category: "snapshot",
-		status: "shipped",
-		listPrefix: "reading:v1:page:",
-		pattern: "reading:v1:page:<forumId>:<bucket>:<typeId>:<limit>:<page>",
-		ttl: 300,
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description:
-			"First three pages store membership and order only; current authorization remains a D1 check.",
-	},
-	// ─── Auth refresh tokens + email verify ────────────────────────
-	{
-		family: "refresh",
-		displayName: "Refresh tokens",
-		category: "session",
-		status: "shipped",
-		listPrefix: "refresh:",
-		pattern: "refresh:<refreshTokenString>",
-		ttl: "variable",
-		nameSensitivity: "hide",
-		valueSensitivity: "no-read",
-		refresh: { kind: "none" },
-		description:
-			"Per-session refresh tokens (handlers/auth.ts). Key NAME contains the token itself — hidden entirely; only count is shown.",
-	},
-	{
-		family: "email_verify",
-		displayName: "Email verify codes",
-		category: "session",
-		status: "shipped",
-		listPrefix: "email_verify:",
-		pattern: "email_verify:<userId>",
-		ttl: "variable",
-		nameSensitivity: "mask",
-		valueSensitivity: "no-read",
-		refresh: { kind: "none" },
-		description:
-			"Email verification code records (lib/email-verify.ts). userId masked. NOTE: prefix overlaps with email_verify_lock — UI filters by exact prefix.",
-	},
-	{
-		family: "email_verify_lock",
-		displayName: "Email verify send-lock",
-		category: "session",
-		status: "shipped",
-		listPrefix: "email_verify_lock:",
-		pattern: "email_verify_lock:<userId>",
-		ttl: "variable",
-		nameSensitivity: "mask",
-		valueSensitivity: "no-read",
-		refresh: { kind: "none" },
-		description: "Send-lock to prevent duplicate verification email sends (lib/email-verify.ts).",
-	},
-	// ─── Rate-limit families ───────────────────────────────────────
-	{
-		family: "login-ip",
-		displayName: "Login rate-limit (per IP)",
-		category: "rate-limit",
-		status: "shipped",
-		listPrefix: "login-ip:",
-		pattern: "login-ip:<ip>",
-		ttl: 3600,
-		nameSensitivity: "mask",
-		valueSensitivity: "mask-value",
-		refresh: { kind: "none" },
-		description: "Failed login attempt counter per IP (handlers/auth.ts). IP masked (1.2.*.*).",
-	},
-	{
-		family: "login-lockout-ip",
-		displayName: "Login lockout (per IP)",
-		category: "rate-limit",
-		status: "shipped",
-		listPrefix: "login-lockout-ip:",
-		pattern: "login-lockout-ip:<ip>",
-		ttl: 86400,
-		nameSensitivity: "mask",
-		valueSensitivity: "mask-value",
-		refresh: { kind: "none" },
-		description: "24h IP lockout after repeated login failures (handlers/auth.ts).",
-	},
-	{
-		family: "reg-ip",
-		displayName: "Register rate-limit (per IP)",
-		category: "rate-limit",
-		status: "shipped",
-		listPrefix: "reg-ip:",
-		pattern: "reg-ip:<ip>",
-		ttl: 60,
-		nameSensitivity: "mask",
-		valueSensitivity: "mask-value",
-		refresh: { kind: "none" },
-		description: "Per-IP registration attempt counter (handlers/auth.ts).",
-	},
-	{
-		family: "chk-usr-ip",
-		displayName: "Check-username rate-limit (per IP)",
-		category: "rate-limit",
-		status: "shipped",
-		listPrefix: "chk-usr-ip:",
-		pattern: "chk-usr-ip:<ip>",
-		ttl: 60,
-		nameSensitivity: "mask",
-		valueSensitivity: "mask-value",
-		refresh: { kind: "none" },
-		description: "Per-IP username-availability rate-limit (handlers/auth.ts).",
-	},
-	// ─── Generation tokens (sticky, no TTL) ────────────────────────
-	{
-		family: "gen:forum:tree",
-		displayName: "Gen — forum:tree",
-		category: "gen",
-		status: "shipped",
-		listPrefix: "forum:tree:gen",
-		keyKind: "exact",
-		pattern: "forum:tree:gen",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "bump-forum-tree" },
-		description:
-			"Generation token for the schema-3 forum tree. Bumped by structural forum writes; the established family name is retained.",
-	},
-	{
-		family: "gen:thread:list:all",
-		displayName: "Gen — thread:list (global)",
-		category: "gen",
-		status: "shipped",
-		listPrefix: "thread:list:gen:all",
-		keyKind: "exact",
-		pattern: "thread:list:gen:all",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "bump-thread-list-all" },
-		description:
-			"Global thread-list generation for global-announcement changes and explicit group invalidation. Known forum changes use scoped generations.",
-	},
-	{
-		family: "gen:thread:list:per-forum",
-		displayName: "Gen — thread:list (per-forum)",
-		category: "gen",
-		status: "shipped",
-		listPrefix: "thread:list:gen:",
-		pattern: "thread:list:gen:<forumId>",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "bump-thread-list-forum", requires: ["forumId"] },
-		description:
-			"Per-forum thread-list gens. The global `thread:list:gen:all` is split into its own family above so resolveFamilyForKey routes the literal name to the global bumper.",
-	},
-	{
-		family: "gen:digest",
-		displayName: "Gen — digest",
-		category: "gen",
-		status: "shipped",
-		listPrefix: "digest:gen",
-		keyKind: "exact",
-		pattern: "digest:gen",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "bump-digest" },
-		description: "Generation token for digest:list membership, bumped by digest-affecting writes.",
-	},
-	{
-		family: "gen:thread:meta",
-		displayName: "Gen — thread:meta",
-		category: "gen",
-		status: "shipped",
-		listPrefix: "thread:meta:gen:",
-		pattern: "thread:meta:gen:<threadId>",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "bump-thread-meta", requires: ["threadId"] },
-		description: "Per-thread generation for thread:entity snapshots.",
-	},
-	{
-		family: "gen:post:list",
-		displayName: "Gen — post:list",
-		category: "gen",
-		status: "shipped",
-		listPrefix: "post:list:gen:",
-		pattern: "post:list:gen:<threadId>",
-		ttl: "sticky",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "bump-post-list", requires: ["threadId"] },
-		description:
-			"Per-thread generation for post:page membership, post:entity and post:attachments.",
-	},
-	{
-		family: "user:public:v3",
-		displayName: "用户公开资料",
-		category: "cache",
-		status: "shipped",
-		listPrefix: "user:public:v3:",
-		pattern: "user:public:v3:<userId>:<viewerBucket>",
-		ttl: 1800,
-		tier: "MEDIUM",
-		loader: "user",
-		nameSensitivity: "public",
-		valueSensitivity: "public",
-		refresh: { kind: "none" },
-		description:
-			"Schema-3 public-user projection, separated into public and staff audiences with the established key name retained.",
-	},
+	businessFamily(
+		"forum:tree:v2",
+		"Forum tree (visibility-bucketed)",
+		"HOUR",
+		"forum",
+		"Cached forum hierarchy per visibility bucket. Bumped by forum CRUD.",
+		{
+			listPrefix: "forum:tree:v2:",
+			pattern: "forum:tree:v2:<bucket>:g<forumTreeGen>",
+			refresh: { kind: "bump-forum-tree" },
+			genKeys: ["forum:tree:gen"],
+		},
+	),
+	businessFamily(
+		"user:mini:v3",
+		"User mini profile (v3, path-only)",
+		"LONG",
+		"peripheral",
+		"Path-only user mini cache with explicit avatarPath and batched profile hydration.",
+		{
+			listPrefix: "user:mini:v3:",
+			pattern: "user:mini:v3:<userId>",
+			refresh: { kind: "delete-user-mini", requires: ["userId"] },
+		},
+	),
+	businessFamily(
+		"ip-lookup",
+		"IP lookup result (echo.nocoo.cloud)",
+		"LONG",
+		"ip",
+		"Read-through cache of admin ip-lookup queries (handlers/admin/ip-lookup.ts). Suffix is the queried IP. Populated only via the admin handler — public callers never touch this prefix.",
+		{
+			listPrefix: "ip-lookup:",
+			pattern: "ip-lookup:<ip>",
+			nameSensitivity: "mask",
+			valueSensitivity: "mask-value",
+			refresh: { kind: "delete-literal", requires: ["key"] },
+		},
+	),
+	businessFamily(
+		"digest:stats",
+		"Digest stats (per visibility bucket)",
+		"LONG",
+		"catalog",
+		"Shared per-forum/year/level aggregates for stats and filters; current ACL projection and digest generation invalidation.",
+		{
+			pattern: "cache:v3:digest:stats:<hash>",
+			refresh: { kind: "bump-digest" },
+			genKeys: ["digest:gen"],
+		},
+	),
+	businessFamily(
+		"digest:filters",
+		"Digest filters (per visibility bucket)",
+		"LONG",
+		"catalog",
+		"Legacy descriptor retained for management; live filters reuse digest:stats.",
+		{
+			pattern: "cache:v3:digest:filters:<hash>",
+			refresh: { kind: "bump-digest" },
+			genKeys: ["digest:gen"],
+		},
+	),
+	businessFamily(
+		"recommended:threads",
+		"Recommended threads (per forum)",
+		"LONG",
+		"catalog",
+		"Cached recommended threads list for each forum. Invalidated on recommend/unrecommend.",
+		{
+			pattern: "cache:v3:recommended:threads:<hash>",
+			refresh: { kind: "delete-literal", requires: ["key"] },
+		},
+	),
+	businessFamily(
+		"thread-types",
+		"Thread types (per forum)",
+		"LONG",
+		"catalog",
+		"Cached thread types (主题分类) list for each forum. Invalidated on admin changes.",
+		{
+			listPrefix: "thread-types:",
+			pattern: "thread-types:<forumId>",
+			refresh: { kind: "delete-literal", requires: ["key"] },
+		},
+	),
+	businessFamily(
+		"settings:all",
+		"Settings (all, single key)",
+		"LONG",
+		"peripheral",
+		"Single literal key holding admin settings JSON (lib/settings.ts).",
+		{
+			listPrefix: "settings:all",
+			keyKind: "exact",
+			pattern: "settings:all",
+			refresh: { kind: "delete-literal", requires: ["key"] },
+		},
+	),
+	runtimeFamily(
+		"statistics:daily:v1",
+		"Daily statistics base",
+		"sticky-stats",
+		"statistics:daily:v1",
+		"statistics:daily:v1",
+		"sticky",
+		"Persistent daily statistics rebuilt at 03:00 Asia/Shanghai; foreground reads never recount.",
+		{ keyKind: "exact" },
+	),
+	runtimeFamily(
+		"statistics:daily:delta:v1",
+		"Daily statistics optimistic overlay",
+		"sticky-stats",
+		"statistics:daily:v1:delta:",
+		"statistics:daily:v1:delta:<version>",
+		604800,
+		"Approximate mutation overlay scoped to its daily base version; daily rebuild repairs drift.",
+	),
+	runtimeFamily(
+		"activity:recent:v1",
+		"Recent topic activity",
+		"snapshot",
+		"activity:recent:v1",
+		"activity:recent:v1",
+		"sticky",
+		"Bounded 24-hour activity snapshot, updated on posting and rebuilt nightly; current permissions gate every response.",
+		{ keyKind: "exact", valueSensitivity: "mask-value" },
+	),
+	runtimeFamily(
+		"statistics:changed:v1",
+		"Forums awaiting statistics correction",
+		"sticky-stats",
+		"statistics:changed:v1:",
+		"statistics:changed:v1:<forumId>:<eventId>",
+		"sticky",
+		"Independent mutation markers acknowledged only after a successful daily statistics publication.",
+	),
+	runtimeFamily(
+		"reading:config:v1",
+		"Forum configuration snapshot",
+		"snapshot",
+		"reading:v1:config:",
+		"reading:v1:config:<forumId>:<bucket>",
+		86400,
+		"Bounded forum configuration restored by the signed reading flow; structural writes invalidate selections.",
+	),
+	runtimeFamily(
+		"reading:recommended:v1",
+		"Recommendation ID snapshot",
+		"snapshot",
+		"reading:v1:recommended:",
+		"reading:v1:recommended:<forumId>",
+		1800,
+		"Recommendation IDs restored by the signed reading flow; recommendation writes invalidate selections.",
+	),
+	runtimeFamily(
+		"reading:page:v1",
+		"Hot-page membership snapshot",
+		"snapshot",
+		"reading:v1:page:",
+		"reading:v1:page:<forumId>:<bucket>:<typeId>:<limit>:<page>",
+		300,
+		"First three pages store membership and order only; current authorization remains a D1 check.",
+	),
+	runtimeFamily(
+		"refresh",
+		"Refresh tokens",
+		"session",
+		"refresh:",
+		"refresh:<refreshTokenString>",
+		"variable",
+		"Per-session refresh tokens (handlers/auth.ts). Key NAME contains the token itself — hidden entirely; only count is shown.",
+		{ nameSensitivity: "hide", valueSensitivity: "no-read" },
+	),
+	runtimeFamily(
+		"email_verify",
+		"Email verify codes",
+		"session",
+		"email_verify:",
+		"email_verify:<userId>",
+		"variable",
+		"Email verification code records (lib/email-verify.ts). userId masked. NOTE: prefix overlaps with email_verify_lock — UI filters by exact prefix.",
+		{ nameSensitivity: "mask", valueSensitivity: "no-read" },
+	),
+	runtimeFamily(
+		"email_verify_lock",
+		"Email verify send-lock",
+		"session",
+		"email_verify_lock:",
+		"email_verify_lock:<userId>",
+		"variable",
+		"Send-lock to prevent duplicate verification email sends (lib/email-verify.ts).",
+		{ nameSensitivity: "mask", valueSensitivity: "no-read" },
+	),
+	rateLimitFamily(
+		"login-ip",
+		"Login rate-limit (per IP)",
+		3600,
+		"Failed login attempt counter per IP (handlers/auth.ts). IP masked (1.2.*.*).",
+	),
+	rateLimitFamily(
+		"login-lockout-ip",
+		"Login lockout (per IP)",
+		86400,
+		"24h IP lockout after repeated login failures (handlers/auth.ts).",
+	),
+	rateLimitFamily(
+		"reg-ip",
+		"Register rate-limit (per IP)",
+		60,
+		"Per-IP registration attempt counter (handlers/auth.ts).",
+	),
+	rateLimitFamily(
+		"chk-usr-ip",
+		"Check-username rate-limit (per IP)",
+		60,
+		"Per-IP username-availability rate-limit (handlers/auth.ts).",
+	),
+	genFamily(
+		"gen:forum:tree",
+		"Gen — forum:tree",
+		"forum:tree:gen",
+		"forum:tree:gen",
+		"Generation token for the schema-3 forum tree. Bumped by structural forum writes; the established family name is retained.",
+		{ keyKind: "exact", refresh: { kind: "bump-forum-tree" } },
+	),
+	genFamily(
+		"gen:thread:list:all",
+		"Gen — thread:list (global)",
+		"thread:list:gen:all",
+		"thread:list:gen:all",
+		"Global thread-list generation for global-announcement changes and explicit group invalidation. Known forum changes use scoped generations.",
+		{ keyKind: "exact", refresh: { kind: "bump-thread-list-all" } },
+	),
+	genFamily(
+		"gen:thread:list:per-forum",
+		"Gen — thread:list (per-forum)",
+		"thread:list:gen:",
+		"thread:list:gen:<forumId>",
+		"Per-forum thread-list gens. The global `thread:list:gen:all` is split into its own family above so resolveFamilyForKey routes the literal name to the global bumper.",
+		{ refresh: { kind: "bump-thread-list-forum", requires: ["forumId"] } },
+	),
+	genFamily(
+		"gen:digest",
+		"Gen — digest",
+		"digest:gen",
+		"digest:gen",
+		"Generation token for digest:list membership, bumped by digest-affecting writes.",
+		{ keyKind: "exact", refresh: { kind: "bump-digest" } },
+	),
+	genFamily(
+		"gen:thread:meta",
+		"Gen — thread:meta",
+		"thread:meta:gen:",
+		"thread:meta:gen:<threadId>",
+		"Per-thread generation for thread:entity snapshots.",
+		{ refresh: { kind: "bump-thread-meta", requires: ["threadId"] } },
+	),
+	genFamily(
+		"gen:post:list",
+		"Gen — post:list",
+		"post:list:gen:",
+		"post:list:gen:<threadId>",
+		"Per-thread generation for post:page membership, post:entity and post:attachments.",
+		{ refresh: { kind: "bump-post-list", requires: ["threadId"] } },
+	),
+	businessFamily(
+		"user:public:v3",
+		"用户公开资料",
+		"MEDIUM",
+		"user",
+		"Schema-3 public-user projection, separated into public and staff audiences with the established key name retained.",
+		{ listPrefix: "user:public:v3:", pattern: "user:public:v3:<userId>:<viewerBucket>" },
+	),
 ];
 
-/**
- * Find a registry entry by exact family identifier. Returns null when
- * the family is unknown so admin handlers can return a 404.
- */
 export function findFamily(family: string): KvFamilySpec | null {
 	for (const spec of KV_REGISTRY) {
 		if (spec.family === family) return spec;
@@ -886,21 +656,7 @@ export function findFamily(family: string): KvFamilySpec | null {
 }
 
 /**
- * Return the registry entry that best owns a raw KV key. Used by the
- * admin "list" endpoint to attach a family to each returned key, so
- * the UI can render the right sensitivity badge.
- *
- * Resolution rule:
- *   1. An `exact` family wins iff `key === listPrefix` (singletons).
- *   2. Otherwise the longest matching `listPrefix` (with ties broken by
- *      declaration order) for `prefix`-kind families. `exact` families
- *      whose `listPrefix !== key` are skipped here so that, e.g.,
- *      `settings:all:v2:foo` is NOT swallowed by the singleton
- *      `settings:all`.
- *
- * This handles overlaps like `user:mini:` / `user:mini:v2:` correctly,
- * and the global `thread:list:gen:all` (exact) sitting next to the
- * per-forum prefix `thread:list:gen:`.
+ * Exact (singleton) families win iff `key === listPrefix`; otherwise longest matching `listPrefix`.
  */
 export function resolveFamilyForKey(key: string): KvFamilySpec | null {
 	for (const spec of KV_REGISTRY) {
@@ -920,17 +676,6 @@ export function resolveFamilyForKey(key: string): KvFamilySpec | null {
 	return best;
 }
 
-/**
- * Allowlist of every literal / template KV-key prefix the Worker writes
- * today. The architecture-guard test in
- * `tests/unit/lib/cache/kv-registry.test.ts` checks that this allowlist
- * matches the set of prefixes detected via grep on `apps/worker/src`.
- *
- * When you add a new `env.KV.put(...)` callsite, register the family
- * here AND in `KV_REGISTRY`. If the callsite is genuinely outside the
- * monitor scope (e.g. a one-off test fixture), document it in this
- * file and add the prefix to ALLOWLIST_OUT_OF_SCOPE below instead.
- */
 export const KV_PUT_PREFIX_ALLOWLIST: readonly string[] = [
 	"activity:recent:v1",
 	"statistics:changed:v1:",
@@ -939,7 +684,6 @@ export const KV_PUT_PREFIX_ALLOWLIST: readonly string[] = [
 	"reading:v1:config:",
 	"reading:v1:recommended:",
 	"reading:v1:page:",
-
 	"forum:tree:v2:",
 	"user:mini:v3:",
 	"ip-lookup:",
@@ -961,11 +705,4 @@ export const KV_PUT_PREFIX_ALLOWLIST: readonly string[] = [
 	"admin:entity:gen:",
 ];
 
-/**
- * Prefixes deliberately NOT in the registry. Listed only so the
- * architecture-guard test can give a clear "you wrote this elsewhere
- * — is that intentional?" signal instead of failing silently.
- */
-export const KV_PUT_PREFIX_OUT_OF_SCOPE: readonly string[] = [
-	// (none today)
-];
+export const KV_PUT_PREFIX_OUT_OF_SCOPE: readonly string[] = [];

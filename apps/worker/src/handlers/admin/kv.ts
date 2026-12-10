@@ -2,7 +2,12 @@
 // All endpoints are gated by Key B at the router level (`apiKey` middleware).
 
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import { captureMonitorSnapshot, readMonitorSnapshot } from "../../lib/cache/admin-monitor-read";
+import {
+	captureMonitorSnapshot,
+	familyActions,
+	maskKeyName,
+	readMonitorSnapshot,
+} from "../../lib/cache/admin-monitor-read";
 import {
 	bumpDigestGen,
 	bumpForumTreeGen,
@@ -11,7 +16,7 @@ import {
 	bumpThreadListGenAll,
 	bumpThreadMetaGen,
 } from "../../lib/cache/invalidate";
-import { findFamily, type KvFamilySpec, resolveFamilyForKey } from "../../lib/cache/kv-registry";
+import { findFamily, resolveFamilyForKey } from "../../lib/cache/kv-registry";
 import { CacheManagementError, deleteCacheEntry } from "../../lib/cache/manage";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
@@ -20,78 +25,8 @@ import { errorResponse } from "../../middleware/error";
 
 const UNAVAILABLE_GEN = "!unavailable";
 
-async function shortHash(input: string): Promise<string> {
-	const data = new TextEncoder().encode(input);
-	const buf = await crypto.subtle.digest("SHA-256", data);
-	const bytes = new Uint8Array(buf);
-	let out = "";
-	for (let i = 0; i < 3; i++) {
-		out += bytes[i].toString(16).padStart(2, "0");
-	}
-	return out;
-}
-
-function maskIpSuffix(suffix: string): string {
-	if (suffix.includes(".")) {
-		const parts = suffix.split(".");
-		if (parts.length === 4) return `${parts[0]}.${parts[1]}.*.*`;
-	}
-	if (suffix.includes(":")) {
-		const parts = suffix.split(":");
-		if (parts.length >= 4) return `${parts.slice(0, 4).join(":")}::*`;
-	}
-	return "***";
-}
-
-async function maskKeyName(key: string, family: KvFamilySpec): Promise<string> {
-	if (family.nameSensitivity === "public") return key;
-	if (family.nameSensitivity === "hide") return "[hidden]";
-	const suffix = key.slice(family.listPrefix.length);
-	if (suffix.length === 0) return key;
-	switch (family.family) {
-		case "login-ip":
-		case "login-lockout-ip":
-		case "reg-ip":
-		case "chk-usr-ip":
-			return `${family.listPrefix}${maskIpSuffix(suffix)}`;
-		case "email_verify":
-		case "email_verify_lock":
-			return `${family.listPrefix}u_${await shortHash(suffix)}`;
-		default:
-			return `${family.listPrefix}***`;
-	}
-}
-
 function isUnavailableGen(value: string): boolean {
 	return value === UNAVAILABLE_GEN || value.includes(UNAVAILABLE_GEN);
-}
-
-function isRuntimeFamily(spec: KvFamilySpec): boolean {
-	return (
-		spec.category === "session" ||
-		spec.category === "rate-limit" ||
-		spec.category === "throttle" ||
-		spec.category === "gen" ||
-		spec.category === "sticky-stats" ||
-		spec.category === "snapshot"
-	);
-}
-
-function canDeleteFamilyEntry(spec: KvFamilySpec): {
-	allowed: boolean;
-	restriction: string | null;
-} {
-	const runtime = isRuntimeFamily(spec);
-	const hide = spec.nameSensitivity === "hide";
-	const allowed = !!spec.tier && spec.valueSensitivity !== "no-read" && !hide;
-	const restriction = runtime
-		? "runtime-state"
-		: hide
-			? "name-hidden"
-			: spec.valueSensitivity === "no-read"
-				? "value-forbidden"
-				: null;
-	return { allowed, restriction };
 }
 
 async function parseBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -203,46 +138,32 @@ async function finishGroupBump(
 			: typeof extra.threadId === "number"
 				? extra.threadId
 				: null;
-	if (isUnavailableGen(newGen)) {
-		await writeAdminLog(env, actor, {
-			action: "kv.bump_gen",
-			targetType: "kv_family",
-			targetId,
-			details: { family: spec.family, gen, newGen, outcome: "failed" },
-		});
-		return jsonNoStoreResponse(
-			{
-				ok: false,
-				family: spec.family,
-				...extra,
-				newGen,
-				outcome: "failed",
-				rebuilt: false,
-				observedAt: Date.now(),
-				error: {
-					code: "KV_INVALIDATE_UNAVAILABLE",
-					message: "generation bump was not confirmed",
-				},
-				consistencyNote: "written-not-globally-visible",
-			},
-			origin,
-		);
-	}
+	const failed = isUnavailableGen(newGen);
 	await writeAdminLog(env, actor, {
 		action: "kv.bump_gen",
 		targetType: "kv_family",
 		targetId,
-		details: { family: spec.family, gen, newGen },
+		details: failed
+			? { family: spec.family, gen, newGen, outcome: "failed" }
+			: { family: spec.family, gen, newGen },
 	});
 	return jsonNoStoreResponse(
 		{
-			ok: true,
+			ok: !failed,
 			family: spec.family,
 			...extra,
 			newGen,
-			outcome: "invalidated",
+			outcome: failed ? "failed" : "invalidated",
 			rebuilt: false,
 			observedAt: Date.now(),
+			...(failed
+				? {
+						error: {
+							code: "KV_INVALIDATE_UNAVAILABLE",
+							message: "generation bump was not confirmed",
+						},
+					}
+				: {}),
 			consistencyNote: "written-not-globally-visible",
 		},
 		origin,
@@ -386,8 +307,8 @@ export const deleteEntry = async (
 	if (!targetSpec || targetSpec.family !== spec.family) {
 		return errorResponse("KV_KEY_FAMILY_MISMATCH", 400, { family: spec.family, key }, origin);
 	}
-	const gate = canDeleteFamilyEntry(spec);
-	if (!gate.allowed) {
+	const gate = familyActions(spec);
+	if (!gate.deleteEntry) {
 		return jsonNoStoreResponse(
 			{
 				outcome: "not-allowed",

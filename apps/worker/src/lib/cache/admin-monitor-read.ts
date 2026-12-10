@@ -73,7 +73,7 @@ function isRuntimeFamily(spec: KvFamilySpec): boolean {
 	);
 }
 
-function familyActions(spec: KvFamilySpec): MonitorOverviewRow["actions"] {
+export function familyActions(spec: KvFamilySpec): MonitorOverviewRow["actions"] {
 	const hide = spec.nameSensitivity === "hide";
 	return {
 		deleteEntry: !!spec.tier && spec.valueSensitivity !== "no-read" && !hide,
@@ -121,7 +121,7 @@ function maskIpSuffix(suffix: string): string {
 	return "***";
 }
 
-async function maskKeyName(key: string, family: KvFamilySpec): Promise<string> {
+export async function maskKeyName(key: string, family: KvFamilySpec): Promise<string> {
 	if (family.nameSensitivity === "public") return key;
 	if (family.nameSensitivity === "hide") return "[hidden]";
 	const suffix = key.slice(family.listPrefix.length);

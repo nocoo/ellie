@@ -559,22 +559,28 @@ function countOf(row: { cnt?: number; total?: number } | null | undefined): numb
 	return Number(row?.cnt ?? row?.total ?? 0);
 }
 
-export async function loadReportsList(env: Env, d: CacheDescriptor) {
-	const p = d.params;
+function buildFilters(pairs: readonly [string, unknown][]): {
+	conditions: string[];
+	binds: unknown[];
+} {
 	const conditions: string[] = [];
 	const binds: unknown[] = [];
-	if (p.status !== null) {
-		conditions.push("r.status = ?");
-		binds.push(p.status);
+	for (const [clause, value] of pairs) {
+		if (value !== null) {
+			conditions.push(clause);
+			binds.push(value);
+		}
 	}
-	if (p.type !== null) {
-		conditions.push("r.type = ?");
-		binds.push(p.type);
-	}
-	if (p.reporterId !== null) {
-		conditions.push("r.reporter_id = ?");
-		binds.push(p.reporterId);
-	}
+	return { conditions, binds };
+}
+
+export async function loadReportsList(env: Env, d: CacheDescriptor) {
+	const p = d.params;
+	const { conditions, binds } = buildFilters([
+		["r.status = ?", p.status],
+		["r.type = ?", p.type],
+		["r.reporter_id = ?", p.reporterId],
+	]);
 	const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
 	const page = Number(p.page);
 	const limit = Number(p.limit);
@@ -630,27 +636,31 @@ async function loadOverview(env: Env, d: CacheDescriptor) {
 		today: { newUsers: get(0), newThreads: get(1), newPosts: get(2), checkins: get(3) },
 	};
 }
+async function loadCheckinDailySeries(env: Env, endDate: unknown, days: number, nowSec: number) {
+	const startIso = dayLocalToIso(Math.floor((nowSec + OFFSET) / DAY) - (days - 1));
+	const rs = await env.DB.prepare(`
+		SELECT date_local AS date_local,
+		       COUNT(*) AS count
+		FROM checkin_history
+		WHERE date_local >= ? AND date_local <= ?
+		GROUP BY date_local
+		ORDER BY date_local ASC
+	`)
+		.bind(startIso, endDate)
+		.all<{ date_local: string; count: number }>();
+	return fillDailyByIso(requireAll(rs, "Checkin trend could not be loaded"), days, nowSec);
+}
+
 async function loadTrend(env: Env, d: CacheDescriptor) {
 	const nowSec = shanghaiStart(String(d.params.date));
 	const metric = d.params.metric as TrendMetric;
 	const range = d.params.range as Range;
 	const days = rangeDays(range);
 	if (metric === "checkins") {
-		const startIso = dayLocalToIso(Math.floor((nowSec + OFFSET) / DAY) - (days - 1));
-		const rs = await env.DB.prepare(`
-			SELECT date_local AS date_local,
-			       COUNT(*) AS count
-			FROM checkin_history
-			WHERE date_local >= ? AND date_local <= ?
-			GROUP BY date_local
-			ORDER BY date_local ASC
-		`)
-			.bind(startIso, d.params.date)
-			.all<{ date_local: string; count: number }>();
 		return {
 			metric,
 			range,
-			series: fillDailyByIso(requireAll(rs, "Checkin trend could not be loaded"), days, nowSec),
+			series: await loadCheckinDailySeries(env, d.params.date, days, nowSec),
 		};
 	}
 	const column = metric === "users" ? "reg_date" : "created_at";
@@ -705,21 +715,9 @@ async function loadForumDist(env: Env, d: CacheDescriptor) {
 async function loadCheckinTrend(env: Env, d: CacheDescriptor) {
 	const nowSec = shanghaiStart(String(d.params.date));
 	const range = d.params.range as Range;
-	const days = rangeDays(range);
-	const startIso = dayLocalToIso(Math.floor((nowSec + OFFSET) / DAY) - (days - 1));
-	const rs = await env.DB.prepare(`
-		SELECT date_local AS date_local,
-		       COUNT(*) AS count
-		FROM checkin_history
-		WHERE date_local >= ? AND date_local <= ?
-		GROUP BY date_local
-		ORDER BY date_local ASC
-	`)
-		.bind(startIso, d.params.date)
-		.all<{ date_local: string; count: number }>();
 	return {
 		range,
-		series: fillDailyByIso(requireAll(rs, "Checkin trend could not be loaded"), days, nowSec),
+		series: await loadCheckinDailySeries(env, d.params.date, rangeDays(range), nowSec),
 	};
 }
 
@@ -761,20 +759,12 @@ export async function loadLoginsKpi(env: Env, d: CacheDescriptor) {
 }
 export async function loadLoginsList(env: Env, d: CacheDescriptor) {
 	const p = d.params;
-	const conditions = ["created_at >= ?"];
-	const binds: unknown[] = [shanghaiStart(String(p.date))];
-	if (p.ok !== null) {
-		conditions.push("ok = ?");
-		binds.push(p.ok);
-	}
-	if (p.kind !== null) {
-		conditions.push("kind = ?");
-		binds.push(p.kind);
-	}
-	if (p.errorCode !== null) {
-		conditions.push("error_code = ?");
-		binds.push(p.errorCode);
-	}
+	const { conditions, binds } = buildFilters([
+		["created_at >= ?", shanghaiStart(String(p.date))],
+		["ok = ?", p.ok],
+		["kind = ?", p.kind],
+		["error_code = ?", p.errorCode],
+	]);
 	const where = conditions.join(" AND ");
 	const page = Number(p.page);
 	const limit = Number(p.limit);
@@ -904,32 +894,14 @@ export async function loadStatsTotals(env: Env, _d: CacheDescriptor) {
 
 export async function loadAdminLogsList(env: Env, d: CacheDescriptor) {
 	const p = d.params;
-	const conditions: string[] = [];
-	const binds: unknown[] = [];
-	if (p.adminId !== null) {
-		conditions.push("admin_id = ?");
-		binds.push(p.adminId);
-	}
-	if (p.action !== null) {
-		conditions.push("action = ?");
-		binds.push(p.action);
-	}
-	if (p.targetType !== null) {
-		conditions.push("target_type = ?");
-		binds.push(p.targetType);
-	}
-	if (p.targetId !== null) {
-		conditions.push("target_id = ?");
-		binds.push(p.targetId);
-	}
-	if (p.startDate !== null) {
-		conditions.push("created_at >= ?");
-		binds.push(p.startDate);
-	}
-	if (p.endDate !== null) {
-		conditions.push("created_at <= ?");
-		binds.push(p.endDate);
-	}
+	const { conditions, binds } = buildFilters([
+		["admin_id = ?", p.adminId],
+		["action = ?", p.action],
+		["target_type = ?", p.targetType],
+		["target_id = ?", p.targetId],
+		["created_at >= ?", p.startDate],
+		["created_at <= ?", p.endDate],
+	]);
 	const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
 	const page = Number(p.page);
 	const limit = Number(p.limit);
