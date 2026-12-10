@@ -155,9 +155,7 @@ it("retains only the latest selection for a thread and rejects an omitted replac
 	expect(mocks.post.mock.calls[1][1]).toMatchObject({ cachedRevision: null, includeDisplay: true });
 	mocks.post.mockResolvedValueOnce(response({ display: { ...display, posts: [] } }));
 	await loadThreadContext({ ...params, last: true });
-	expect(runtime.snapshot({ page: 1, limit: 50, family: "thread-detail" }).pagination.total).toBe(
-		1,
-	);
+	expect(runtime.inspect("thread-detail").entries).toHaveLength(1);
 	mocks.post.mockResolvedValueOnce(response());
 	await expect(loadThreadContext(params)).rejects.toThrow("Incomplete");
 });
@@ -221,9 +219,7 @@ it.each([Date.UTC(2026, 8, 24, 1), Date.UTC(2026, 8, 24, 15, 59)])(
 		mocks.runtime.mockReturnValue(runtime);
 		mocks.post.mockResolvedValueOnce(response({ display, stats: { totalThreads: 1 } }));
 		await loadThreadContext(params);
-		const expiry = Date.parse(
-			runtime.snapshot({ page: 1, limit: 50, family: "thread-detail" }).entries[0].expiresAt,
-		);
+		const expiry = Date.parse(runtime.inspect("thread-detail").entries[0].expiresAt);
 		now = expiry - 1;
 		mocks.post.mockImplementationOnce(async () => {
 			now = expiry;

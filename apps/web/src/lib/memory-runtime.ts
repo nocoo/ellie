@@ -1,26 +1,20 @@
 import "server-only";
 
 import {
-	boundMemoryCachePreview,
 	FORUM_LIST_MAX_ENTRY_BYTES,
 	FORUM_LIST_PAYLOAD_LIMIT_BYTES,
 	MEMORY_CACHE_FAMILIES,
 	MEMORY_CACHE_FAMILY_CAPACITY,
-	MEMORY_CACHE_HISTORY_LIMIT,
+	MEMORY_CACHE_KEY_MAX,
 	MEMORY_CACHE_PAYLOAD_LIMIT_BYTES,
 	MEMORY_CACHE_TTL_MS,
 	type MemoryCacheFamilyId,
-	type MemoryCacheFamilyStats,
-	type MemoryCacheHistorySample,
-	type MemoryCacheOverview,
-	type MemoryCacheQuery,
 	observedAtInRange,
 	parseStatisticsBatchResult,
 	STATISTICS_BATCH_PATH,
 	STATISTICS_WRITE_HEADER,
 	type StatisticsBatchRequest,
 	type StatisticsBatchResult,
-	VERSION,
 } from "@ellie/types";
 
 const MAX_FLIGHTS = 64;
@@ -41,7 +35,6 @@ interface Entry {
 	createdAt: number;
 	expiresAt: number;
 	bytes: number;
-	preview: string;
 }
 
 interface Flight {
@@ -56,11 +49,45 @@ export interface MemoryLoadToken {
 	startedAt: number;
 }
 
+export interface MemoryFamilyStats {
+	id: MemoryCacheFamilyId;
+	entries: number;
+	maxEntries: number;
+	hits: number;
+	misses: number;
+	evictions: number;
+	loadErrors: number;
+}
+
+export interface MemoryInspectEntry {
+	family: MemoryCacheFamilyId;
+	key: string;
+	expiresAt: string;
+	estimatedBytes: number;
+}
+
+export interface MemoryInspectBuffers {
+	pendingThreads: number;
+	pendingViews: number;
+	pendingUsers: number;
+	flushing: boolean;
+	unconfirmedViews: number;
+	droppedViews: number;
+	droppedActivities: number;
+}
+
+export interface MemoryInspectSnapshot {
+	estimatedPayloadBytes: number;
+	families: MemoryFamilyStats[];
+	entries: MemoryInspectEntry[];
+	buffers: MemoryInspectBuffers;
+}
+
 interface Family {
 	epoch: number;
 	entries: Map<string, Entry>;
 	flights: Map<string, Flight>;
-	stats: MemoryCacheFamilyStats;
+	stats: MemoryFamilyStats;
 }
 
 interface Activity {
@@ -124,66 +151,19 @@ function positiveId(value: number): boolean {
 	return Number.isSafeInteger(value) && value > 0;
 }
 
-function iso(time: number | null): string | null {
-	return time === null ? null : new Date(time).toISOString();
-}
-
-function safePreview(value: unknown): string {
-	if (typeof value === "number") return String(value);
-	if (!value || typeof value !== "object") return "";
-	const source = value as Record<string, unknown>;
-	if (
-		Array.isArray(source.forums) &&
-		Array.isArray(source.summaries) &&
-		Array.isArray(source.digest)
-	) {
-		return JSON.stringify({
-			forums: source.forums.length,
-			summaries: source.summaries.length,
-			digest: source.digest.length,
-		});
-	}
-	const fields = [
-		"total",
-		"threads",
-		"posts",
-		"todayThreads",
-		"forumId",
-		"topicId",
-		"todayPosts",
-		"yesterdayPosts",
-		"totalThreads",
-		"totalPosts",
-		"totalMembers",
-		"totalOnline",
-	];
-	return JSON.stringify(
-		Object.fromEntries(
-			fields
-				.filter((key) => typeof source[key] === "number" && Number.isFinite(source[key]))
-				.map((key) => [key, source[key]]),
-		),
-	);
-}
-
 export class MemoryRuntime {
 	readonly id = crypto.randomUUID();
 	private readonly now: () => number;
 	private readonly send: Sender;
-	private readonly startedAt: number;
 	private readonly families = new Map<MemoryCacheFamilyId, Family>();
-	private readonly views = new Map<number, { increment: number; at: number }>();
+	private readonly views = new Map<number, number>();
 	private readonly activities = new Map<number, Activity>();
-	private readonly history: MemoryCacheHistorySample[] = [];
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private flushPromise: Promise<void> | null = null;
 	private trackedFlights = 0;
 	private reservedViews = 0;
 	private reservedActivities = 0;
 	private detachedViews = 0;
-	private detachedAt: number | null = null;
-	private lastFlushAt: number | null = null;
-	private lastSuccessAt: number | null = null;
 	private unconfirmedViews = 0;
 	private droppedViews = 0;
 	private droppedActivities = 0;
@@ -192,8 +172,7 @@ export class MemoryRuntime {
 	constructor(options: { now?: () => number; send?: Sender } = {}) {
 		this.now = options.now ?? Date.now;
 		this.send = options.send ?? sendBatch;
-		this.startedAt = this.now();
-		this.lastScheduledFlush = this.startedAt;
+		this.lastScheduledFlush = this.now();
 		for (const id of MEMORY_CACHE_FAMILIES)
 			this.families.set(id, {
 				epoch: 0,
@@ -217,8 +196,7 @@ export class MemoryRuntime {
 			this.trackedFlights * 512 +
 			(this.views.size + this.reservedViews) * 96 +
 			this.activities.size * 128 +
-			this.reservedActivities * 96 +
-			this.history.length * 128;
+			this.reservedActivities * 96;
 		for (const family of this.families.values()) {
 			for (const entry of family.entries.values()) bytes += entry.bytes;
 		}
@@ -275,7 +253,7 @@ export class MemoryRuntime {
 			!family ||
 			token.instanceId !== this.id ||
 			token.epoch !== family.epoch ||
-			key.length > 256 ||
+			key.length > MEMORY_CACHE_KEY_MAX ||
 			day(token.startedAt) !== day(now) ||
 			(family.entries.get(key)?.createdAt ?? 0) > token.startedAt
 		)
@@ -291,11 +269,8 @@ export class MemoryRuntime {
 			: Math.min(token.startedAt + ttl, (day(now) + 1) * DAY_MS - SHANGHAI_OFFSET);
 		if (expiresAt <= now) return false;
 		const encoded = JSON.stringify(value);
-		const preview = boundMemoryCachePreview(safePreview(value));
 		const bytes =
-			encoded === undefined
-				? Infinity
-				: Buffer.byteLength(encoded) + Buffer.byteLength(preview) + key.length * 2 + 256;
+			encoded === undefined ? Infinity : Buffer.byteLength(encoded) + key.length * 2 + 256;
 		const entryLimit = isForumRead
 			? 384 * 1024 + 1024
 			: isHomeDisplay
@@ -320,7 +295,6 @@ export class MemoryRuntime {
 			createdAt: now,
 			expiresAt,
 			bytes,
-			preview,
 		});
 		return true;
 	}
@@ -361,7 +335,7 @@ export class MemoryRuntime {
 	async read<T>(id: MemoryCacheFamilyId, key: string, load: () => Promise<T>): Promise<T> {
 		const family = this.families.get(id);
 		if (!family) throw new Error("Unknown memory cache family");
-		if (key.length > 256) {
+		if (key.length > MEMORY_CACHE_KEY_MAX) {
 			family.stats.loadErrors++;
 			throw new Error("Memory cache key is too long");
 		}
@@ -431,16 +405,16 @@ export class MemoryRuntime {
 
 	recordView(threadId: number): void {
 		if (!positiveId(threadId)) return;
-		const item = this.views.get(threadId);
-		if (item && item.increment < 1000) {
-			item.increment++;
+		const increment = this.views.get(threadId);
+		if (increment !== undefined && increment < 1000) {
+			this.views.set(threadId, increment + 1);
 			return;
 		}
-		if (item || this.views.size + this.reservedViews >= MAX_VIEWS) {
+		if (increment !== undefined || this.views.size + this.reservedViews >= MAX_VIEWS) {
 			this.droppedViews++;
 			return;
 		}
-		this.views.set(threadId, { increment: 1, at: this.now() });
+		this.views.set(threadId, 1);
 	}
 
 	recordActivity(userId: number, observedAt = Math.floor(this.now() / 1000)): void {
@@ -487,14 +461,7 @@ export class MemoryRuntime {
 	private async flushDetached(): Promise<void> {
 		this.prune();
 		const now = this.now();
-		this.lastFlushAt = now;
-		const views = [...this.views].map(([threadId, value]) => ({
-			threadId,
-			increment: value.increment,
-		}));
-		this.detachedAt = this.views.size
-			? Math.min(...[...this.views.values()].map((item) => item.at))
-			: null;
+		const views = [...this.views].map(([threadId, increment]) => ({ threadId, increment }));
 		this.reservedViews = views.length;
 		this.detachedViews = views.reduce((sum, item) => sum + item.increment, 0);
 		this.views.clear();
@@ -523,7 +490,6 @@ export class MemoryRuntime {
 					const status = result?.views[index].status ?? "unconfirmed";
 					if (status === "unconfirmed") this.unconfirmedViews += item.increment;
 					else if (status === "rejected") this.droppedViews += item.increment;
-					else this.lastSuccessAt = this.now();
 					this.detachedViews -= item.increment;
 				}
 				this.accountActivities(body, result);
@@ -532,7 +498,6 @@ export class MemoryRuntime {
 			this.reservedViews = 0;
 			this.reservedActivities = 0;
 			this.detachedViews = 0;
-			this.detachedAt = null;
 		}
 	}
 
@@ -544,10 +509,8 @@ export class MemoryRuntime {
 			const current = this.activities.get(item.userId);
 			if (!current) continue;
 			const status = result?.activities[index].status ?? "unconfirmed";
-			if (status === "confirmed") {
-				current.lastSuccess = this.now();
-				this.lastSuccessAt = this.now();
-			} else this.droppedActivities++;
+			if (status === "confirmed") current.lastSuccess = this.now();
+			else this.droppedActivities++;
 			if (current.observedAt === item.observedAt) current.dirty = false;
 		}
 	}
@@ -557,12 +520,6 @@ export class MemoryRuntime {
 		this.timer = setInterval(() => {
 			this.prune();
 			const now = this.now();
-			this.history.push({
-				at: new Date(now).toISOString(),
-				estimatedPayloadBytes: this.payloadBytes(),
-				pendingViews: this.pendingViews(),
-			});
-			if (this.history.length > MEMORY_CACHE_HISTORY_LIMIT) this.history.shift();
 			if (now - this.lastScheduledFlush >= MEMORY_CACHE_TTL_MS) {
 				this.lastScheduledFlush = now;
 				void this.flush();
@@ -578,63 +535,41 @@ export class MemoryRuntime {
 
 	private pendingViews(): number {
 		return (
-			this.detachedViews + [...this.views.values()].reduce((sum, item) => sum + item.increment, 0)
+			this.detachedViews + [...this.views.values()].reduce((sum, increment) => sum + increment, 0)
 		);
 	}
 
-	snapshot(query: MemoryCacheQuery): MemoryCacheOverview {
+	inspect(family?: MemoryCacheFamilyId): MemoryInspectSnapshot {
 		this.prune();
-		const now = this.now();
-		const usage = process.memoryUsage();
-		const entries = [...this.families]
-			.filter(([id]) => !query.family || id === query.family)
-			.flatMap(([family, state]) =>
-				[...state.entries].map(([key, entry]) => ({
-					family,
+		const entries: MemoryInspectEntry[] = [];
+		for (const [id, state] of this.families) {
+			if (family && id !== family) continue;
+			for (const [key, entry] of state.entries) {
+				entries.push({
+					family: id,
 					key,
-					createdAt: new Date(entry.createdAt).toISOString(),
 					expiresAt: new Date(entry.expiresAt).toISOString(),
 					estimatedBytes: entry.bytes,
-					preview: entry.preview,
-				})),
-			);
-		const dirtyActivities = [...this.activities.values()].filter((item) => item.dirty);
-		const pendingAt = [...this.views.values()]
-			.map((item) => item.at)
-			.concat(dirtyActivities.map((item) => item.at));
-		if (this.detachedAt !== null) pendingAt.push(this.detachedAt);
+				});
+			}
+		}
+		const pendingUsers = [...this.activities.values()].filter((item) => item.dirty).length;
 		return {
-			instance: {
-				id: this.id,
-				version: VERSION,
-				startedAt: new Date(this.startedAt).toISOString(),
-				uptimeMs: Math.max(0, now - this.startedAt),
-			},
-			memory: {
-				rssBytes: usage.rss,
-				heapUsedBytes: usage.heapUsed,
-				estimatedPayloadBytes: this.payloadBytes(),
-				payloadLimitBytes: MEMORY_CACHE_PAYLOAD_LIMIT_BYTES,
-			},
-			families: [...this.families.values()].map((family) => ({
-				...family.stats,
-				entries: family.entries.size,
+			estimatedPayloadBytes: this.payloadBytes(),
+			families: [...this.families.values()].map((item) => ({
+				...item.stats,
+				entries: item.entries.size,
 			})),
-			entries: entries.slice((query.page - 1) * query.limit, query.page * query.limit),
-			pagination: { page: query.page, limit: query.limit, total: entries.length },
+			entries,
 			buffers: {
 				pendingThreads: this.views.size + this.reservedViews,
 				pendingViews: this.pendingViews(),
-				pendingUsers: dirtyActivities.length,
-				oldestPendingAt: pendingAt.length ? iso(Math.min(...pendingAt)) : null,
+				pendingUsers,
 				flushing: this.flushPromise !== null,
-				lastFlushAt: iso(this.lastFlushAt),
-				lastSuccessAt: iso(this.lastSuccessAt),
 				unconfirmedViews: this.unconfirmedViews,
 				droppedViews: this.droppedViews,
 				droppedActivities: this.droppedActivities,
 			},
-			history: this.history.map((sample) => ({ ...sample })),
 		};
 	}
 }

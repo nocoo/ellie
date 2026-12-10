@@ -190,7 +190,7 @@ These instructions describe a future authorized deployment, not deployment evide
 | Runtime      | Variable                   | Purpose                                                                                           |
 | ------------ | -------------------------- | ------------------------------------------------------------------------------------------------- |
 | Web + Worker | `WEB_STATISTICS_WRITE_KEY` | Dedicated bounded statistical batch writes; never distributed to CLI or browsers                  |
-| Web + Admin  | `MEMORY_CACHE_ADMIN_KEY`   | Admin server access to the Web memory management route                                            |
+| Web + Admin  | `MEMORY_CACHE_ADMIN_KEY`   | Admin server-to-server access to Web's internal memory-invalidation route                         |
 | Admin        | `WEB_MEMORY_ADMIN_URL`     | Explicit internal Web service origin, normally `http://web:7031` in the documented Docker network |
 
 Use distinct generated secrets for the two capabilities. Configure runtime secrets
@@ -209,9 +209,8 @@ Deployment order after authorization:
    the today-visits Durable Object. Preserve historical DO migration tags.
 3. Deploy Web and Admin together. The interval before Web cutover may lose
    approximate events; overlapping old and new view writers is forbidden.
-4. Verify Web instance ID/version/start time through authenticated Admin, fill and
-   clear a display cache, and confirm a manual flush cannot overlap a timed flush.
-   Confirm business authorization and anonymous/hidden content protection.
+4. Verify Admin-to-Web stateless cache invalidation (`POST /api/internal/memory-cache`)
+   and confirm business authorization and anonymous/hidden content protection.
 5. Observe workload-normalized Worker/KV/D1 usage and process memory; do not infer
    savings from a local cache hit rate alone.
 

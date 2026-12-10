@@ -9,7 +9,7 @@ interface CensorWordListResponse {
 	data: CensorWord[];
 }
 
-const ADMIN_SMOKE_ROUTES: ReadonlyArray<{ path: string; allowUpstream503?: boolean }> = [
+const ADMIN_SMOKE_ROUTES: ReadonlyArray<{ path: string }> = [
 	{ path: "/admin/threads" },
 	{ path: "/admin/threads/1" },
 	{ path: "/admin/users/3" },
@@ -27,7 +27,6 @@ const ADMIN_SMOKE_ROUTES: ReadonlyArray<{ path: string; allowUpstream503?: boole
 	{ path: "/admin/statistics/recalc" },
 	{ path: "/admin/statistics/calibrate" },
 	{ path: "/admin/statistics/kv" },
-	{ path: "/admin/statistics/memory", allowUpstream503: true },
 ];
 
 test.describe("Feature: Admin Operational Smoke", () => {
@@ -45,19 +44,14 @@ test.describe("Feature: Admin Operational Smoke", () => {
 
 		const pageErrors: string[] = [];
 		const serverErrors: string[] = [];
-		let allowMemory503 = false;
 
 		page.on("pageerror", (err) => pageErrors.push(err.message));
 		page.on("response", (res) => {
 			if (res.status() < 500) return;
-			if (allowMemory503 && res.status() === 503 && res.url().includes("/api/admin/memory-cache")) {
-				return;
-			}
 			serverErrors.push(`${res.status()} ${res.url()}`);
 		});
 
 		for (const route of ADMIN_SMOKE_ROUTES) {
-			allowMemory503 = route.allowUpstream503 === true;
 			const response = await page.goto(route.path);
 			expect(response?.status(), `HTTP status on ${route.path}`).toBeLessThan(400);
 			await expect(page).not.toHaveURL(/\/login(\?|$)/);

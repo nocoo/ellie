@@ -7,11 +7,12 @@ change. Application display caches and lossy statistical buffers reside in the
 Web Next.js process. D1 remains authoritative; Worker content authorization is
 not replaced by memory state.
 
-The admin memory-management path is Browser → authenticated Admin BFF
-(`/api/admin/memory-cache`) → Web (`/api/internal/memory-cache`) over the configured
-internal service origin. It does not traverse Worker or KV. Admin retains session,
-whitelist and CSRF checks. Web separately requires `X-Ellie-Memory-Key`, checks
-instance identity on mutations and never caches management responses.
+Admin invalidates Web display memory directly via server-to-server
+`POST /api/internal/memory-cache` (`{ action: "clear" }`) over the configured
+internal service origin (`WEB_MEMORY_ADMIN_URL`). It does not traverse Worker or
+KV, and there is no browser-facing `/api/admin/memory-cache` BFF or `GET` overview
+endpoint. Web requires `X-Ellie-Memory-Key`, supports optional `instanceId`
+fencing on mutations, and returns `no-store` responses.
 
 Web submits bounded view/activity batches to Worker
 `POST /api/internal/statistics/batch`, authenticated by the independent
@@ -43,8 +44,9 @@ Regular Worker envelopes retain generated `meta.timestamp` and `meta.requestId`.
 The batch and memory-management envelopes are defined separately in shared types.
 
 See document 29 for removed analytics/presence endpoints, paging semantics,
-safe current-content checks and coordinated deployment requirements. The phase 2
-management API observes one configured Web instance, not an aggregate of replicas.
+safe current-content checks and coordinated deployment requirements. The internal
+memory-invalidation channel targets one configured Web instance, not an aggregate
+of replicas.
 
 ## Overview
 
@@ -431,7 +433,6 @@ The absolute thirty-minute expiry is capped at Shanghai midnight; the existing
 minute timer prunes idle entries. Hits do not renew expiry. Restart starts cold
 from D1. Successful mutations reuse the existing notification path to invalidate
 memory separately from Worker KV, including rating creation/revocation.
-The Admin memory panel lists and clears this family through its existing contract.
 Home, list and thread loaders recheck retained snapshots after the Worker response;
 expiry, clear or an incompatible replacement triggers one full refill. Missing
 optional statistics are omitted. A second incomplete refill fails without serving
@@ -508,10 +509,9 @@ never shared across requests.
 Successful Web business writes reuse `invalidateDisplayAfterWrite` to clear
 memory; existing Worker mutation helpers independently invalidate KV. Admin
 business writes remain direct and unthrottled. After success, Admin sends a
-bounded best-effort notification over the existing memory-management channel:
-read the instance ID and clear all display families, without flushing statistical
-buffers. An instance conflict gets one retry. Manual KV and memory controls
-remain independent. Notification failure converges via TTL; this channel targets
+bounded best-effort stateless notification (`POST /api/internal/memory-cache` with
+`{ action: "clear" }`) to clear display families without flushing statistical
+buffers. Notification failure converges via TTL; this channel targets
 one configured Web instance, not a broadcast to multiple replicas.
 
 ## Quiet-forum reads (v1.14.10)

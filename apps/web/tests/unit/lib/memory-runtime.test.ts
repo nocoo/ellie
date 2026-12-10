@@ -1,8 +1,11 @@
-import type { StatisticsBatchRequest, StatisticsBatchResult } from "@ellie/types";
+import {
+	MEMORY_CACHE_PAYLOAD_LIMIT_BYTES,
+	type StatisticsBatchRequest,
+	type StatisticsBatchResult,
+} from "@ellie/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getMemoryRuntime, MemoryRuntime, readBoundedJson } from "@/lib/memory-runtime";
 
-const query = { page: 1, limit: 100 };
 const confirm = async (body: StatisticsBatchRequest): Promise<StatisticsBatchResult> => ({
 	views: body.views.map((item) => ({ ...item, status: "confirmed" })),
 	activities: body.activities.map((item) => ({ ...item, status: "confirmed" })),
@@ -40,17 +43,15 @@ describe("bounded process cache", () => {
 		expect(b.total).toBe(2);
 		expect(load).toHaveBeenCalledTimes(1);
 		expect(await runtime.read("forum-summary", "anon:1", load)).toEqual({ total: 2 });
-		const before = runtime.snapshot(query);
-		runtime.snapshot(query);
-		expect(runtime.snapshot(query).families).toEqual(before.families);
+		const before = runtime.inspect();
+		runtime.inspect();
+		expect(runtime.inspect().families).toEqual(before.families);
 		now += 6 * 60 * 60_000;
 		const fail = vi.fn().mockRejectedValue(new Error("offline"));
 		await expect(runtime.read("forum-summary", "anon:1", fail)).rejects.toThrow("offline");
 		await expect(runtime.read("forum-summary", "anon:1", fail)).rejects.toThrow("offline");
 		expect(fail).toHaveBeenCalledTimes(2);
-		expect(runtime.snapshot(query).families.find((f) => f.id === "forum-summary")?.loadErrors).toBe(
-			2,
-		);
+		expect(runtime.inspect().families.find((f) => f.id === "forum-summary")?.loadErrors).toBe(2);
 	});
 
 	it("clear deduplicates new loads and fences old completion", async () => {
@@ -69,9 +70,9 @@ describe("bounded process cache", () => {
 		expect(await old).toBe(2);
 		expect(await runtime.read("forum-summary", "a", async () => 4)).toBe(3);
 		runtime.clear("home-display");
-		expect(runtime.snapshot(query).entries).toHaveLength(1);
+		expect(runtime.inspect().entries).toHaveLength(1);
 		runtime.clear();
-		expect(runtime.snapshot(query).entries).toEqual([]);
+		expect(runtime.inspect().entries).toEqual([]);
 	});
 
 	it("repeated clears cannot exceed the tracked-flight cap", async () => {
@@ -85,43 +86,43 @@ describe("bounded process cache", () => {
 		await expect(runtime.read("forum-summary", "same", async () => 3)).rejects.toThrow(
 			"capacity exceeded",
 		);
-		expect(runtime.snapshot(query).entries).toEqual([]);
+		expect(runtime.inspect().entries).toEqual([]);
 		old.resolve(2);
 		await Promise.all(tasks);
 		await runtime.read("forum-summary", "same", async () => 4);
-		expect(runtime.snapshot(query).entries).toHaveLength(1);
+		expect(runtime.inspect().entries).toHaveLength(1);
 	});
 
 	it("expires at Shanghai midnight, including a load spanning the boundary", async () => {
 		let now = Date.UTC(2026, 8, 23, 15, 59, 59);
 		const runtime = new MemoryRuntime({ now: () => now });
 		await runtime.read("home-display", "site", async () => ({ todayPosts: 4 }));
-		expect(runtime.snapshot(query).entries[0].expiresAt).toBe("2026-09-23T16:00:00.000Z");
+		expect(runtime.inspect().entries[0].expiresAt).toBe("2026-09-23T16:00:00.000Z");
 		await runtime.read("forum-summary", "cached", async () => 7);
-		expect(runtime.snapshot({ ...query, family: "forum-summary" }).entries[0].expiresAt).toBe(
-			"2026-09-23T16:00:00.000Z",
-		);
+		expect(runtime.inspect("forum-summary").entries[0].expiresAt).toBe("2026-09-23T16:00:00.000Z");
 		const value = deferred<number>();
 		const old = runtime.read("forum-summary", "1", () => value.promise);
 		now += 1000;
 		value.resolve(1);
 		await old;
-		expect(runtime.snapshot(query).entries).toEqual([]);
+		expect(runtime.inspect().entries).toEqual([]);
 	});
 
 	it("actively prunes five-minute summaries without an expiry-triggering read", async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(Date.UTC(2026, 8, 24, 0));
+		const start = Date.UTC(2026, 8, 24, 0);
+		vi.setSystemTime(start);
 		const runtime = new MemoryRuntime({ send: confirm });
 		runtime.admit("count", 42, runtime.capture("forum-summary"));
+		const beforeBytes = runtime.inspect().estimatedPayloadBytes;
 		runtime.start();
 		try {
 			await vi.advanceTimersByTimeAsync(5 * 60_000);
-			const snapshot = runtime.snapshot({ ...query, family: "forum-summary" });
-			expect(snapshot.entries).toEqual([]);
-			expect(snapshot.history.at(-1)?.estimatedPayloadBytes).toBeLessThan(
-				snapshot.history.at(-2)?.estimatedPayloadBytes as number,
-			);
+			vi.setSystemTime(start + 1);
+			const after = runtime.inspect("forum-summary");
+			expect(after.entries).toEqual([]);
+			expect(after.estimatedPayloadBytes).toBeLessThan(beforeBytes);
+			expect(runtime.peek("forum-summary", "count")).toBeUndefined();
 		} finally {
 			runtime.stop();
 		}
@@ -133,13 +134,12 @@ describe("bounded process cache", () => {
 			expect(await runtime.read("forum-summary", String(i), async () => ({ forumId: i }))).toEqual({
 				forumId: i,
 			});
-		const snapshot = runtime.snapshot({ family: "forum-summary", page: 3, limit: 100 });
-		expect(snapshot.pagination).toEqual({ page: 3, limit: 100, total: 256 });
-		expect(snapshot.entries).toHaveLength(56);
+		const snapshot = runtime.inspect("forum-summary");
+		expect(snapshot.entries).toHaveLength(256);
 		expect(snapshot.families.find((f) => f.id === "forum-summary")?.evictions).toBe(4);
 	});
 
-	it("bounds tracked flights, payload and previews without leaking topic content", async () => {
+	it("bounds tracked flights and payload limits", async () => {
 		const runtime = new MemoryRuntime();
 		const value = deferred<number>();
 		const tasks = Array.from({ length: 64 }, (_, id) =>
@@ -154,23 +154,12 @@ describe("bounded process cache", () => {
 		expect(rejected.every((result) => result.status === "rejected")).toBe(true);
 		expect(overflow).not.toHaveBeenCalled();
 		const duplicate = runtime.read("forum-summary", "0", overflow);
-		expect(runtime.snapshot(query).pagination.total).toBe(0);
+		expect(runtime.inspect().entries).toHaveLength(0);
 		value.resolve(1);
 		await Promise.all(tasks);
 		expect(await duplicate).toBe(1);
 		expect(overflow).not.toHaveBeenCalled();
 		expect(await runtime.read("forum-summary", "overflow", overflow)).toBe(12);
-		await runtime.read("forum-summary", "private", async () => ({
-			topicId: 1,
-			topicSubject: "secret",
-			authorName: "private-user",
-			authorAvatarPath: "",
-			forumId: 2,
-		}));
-		const entry = runtime
-			.snapshot({ ...query, family: "forum-summary", limit: 100 })
-			.entries.find((item) => item.key === "private");
-		expect(entry?.preview).toBe('{"forumId":2,"topicId":1}');
 		await runtime.read("forum-summary", "oversize", async () => "a".repeat(20_000));
 		await expect(runtime.read("forum-summary", "a".repeat(257), overflow)).rejects.toThrow(
 			"key is too long",
@@ -180,8 +169,8 @@ describe("bounded process cache", () => {
 				total: 1,
 				bounded: "a".repeat(15_000),
 			}));
-		const snapshot = runtime.snapshot(query);
-		expect(snapshot.memory.estimatedPayloadBytes).toBeLessThan(snapshot.memory.payloadLimitBytes);
+		const snapshot = runtime.inspect();
+		expect(snapshot.estimatedPayloadBytes).toBeLessThan(MEMORY_CACHE_PAYLOAD_LIMIT_BYTES);
 		expect(snapshot.families.find((f) => f.id === "forum-summary")?.entries).toBeLessThan(1024);
 	});
 });
@@ -196,11 +185,11 @@ describe("forum-list family memory", () => {
 		expect(await runtime.read("forum-list", listKey(1, 1), async () => ({ filler }))).toEqual({
 			filler,
 		});
-		expect(runtime.snapshot({ ...query, family: "forum-list" }).entries).toHaveLength(1);
+		expect(runtime.inspect("forum-list").entries).toHaveLength(1);
 		await runtime.read("forum-list", listKey(1, 2), async () => ({
 			filler: "y".repeat(140 * 1024),
 		}));
-		expect(runtime.snapshot({ ...query, family: "forum-list" }).entries).toHaveLength(1);
+		expect(runtime.inspect("forum-list").entries).toHaveLength(1);
 	});
 
 	it("caps at 128 entries with LRU eviction when entries stay under the byte cap", async () => {
@@ -208,9 +197,7 @@ describe("forum-list family memory", () => {
 		for (let i = 0; i < 200; i++) {
 			await runtime.read("forum-list", listKey(1, i + 1, 50, null), async () => ({ value: i }));
 		}
-		const familyStats = runtime
-			.snapshot({ ...query, family: "forum-list" })
-			.families.find((f) => f.id === "forum-list");
+		const familyStats = runtime.inspect("forum-list").families.find((f) => f.id === "forum-list");
 		expect(familyStats?.entries).toBe(128);
 		expect(familyStats?.evictions).toBeGreaterThanOrEqual(72);
 	});
@@ -221,7 +208,7 @@ describe("forum-list family memory", () => {
 		for (let i = 0; i < 200; i++) {
 			await runtime.read("forum-list", listKey(1, i + 1, 50, null), async () => ({ filler }));
 		}
-		const snapshot = runtime.snapshot({ ...query, family: "forum-list" });
+		const snapshot = runtime.inspect("forum-list");
 		const totalBytes = snapshot.entries
 			.map((e) => e.estimatedBytes)
 			.reduce((sum, item) => sum + item, 0);
@@ -237,22 +224,14 @@ describe("forum-list family memory", () => {
 			await runtime.read("home-display", `home:${i}`, async () => ({ homeFiller }));
 		}
 		await runtime.read("forum-summary", "fs:1", async () => ({ summary: "keep-me" }));
-		const homeBefore = runtime
-			.snapshot({ ...query, family: "home-display" })
-			.entries.map((e) => e.key);
-		const summaryBefore = runtime
-			.snapshot({ ...query, family: "forum-summary" })
-			.entries.map((e) => e.key);
+		const homeBefore = runtime.inspect("home-display").entries.map((e) => e.key);
+		const summaryBefore = runtime.inspect("forum-summary").entries.map((e) => e.key);
 		const listFiller = "l".repeat(120 * 1024);
 		for (let i = 0; i < 64; i++) {
 			await runtime.read("forum-list", listKey(1, i + 1, 50, null), async () => ({ listFiller }));
 		}
-		const homeAfter = runtime
-			.snapshot({ ...query, family: "home-display" })
-			.entries.map((e) => e.key);
-		const summaryAfter = runtime
-			.snapshot({ ...query, family: "forum-summary" })
-			.entries.map((e) => e.key);
+		const homeAfter = runtime.inspect("home-display").entries.map((e) => e.key);
+		const summaryAfter = runtime.inspect("forum-summary").entries.map((e) => e.key);
 		expect(homeAfter).toEqual(homeBefore);
 		expect(summaryAfter).toEqual(summaryBefore);
 	});
@@ -273,35 +252,27 @@ describe("forum-list family memory", () => {
 		await runtime.read("thread-detail", "thread:extra", async () => ({
 			filler: "x".repeat(190 * 1024),
 		}));
-		expect(runtime.snapshot(query).memory.estimatedPayloadBytes).toBeGreaterThan(
-			7 * 1024 * 1024 - 32 * 1024,
-		);
-		const homeBefore = runtime
-			.snapshot({ ...query, family: "home-display" })
-			.entries.map((e) => e.key);
+		expect(runtime.inspect().estimatedPayloadBytes).toBeGreaterThan(7 * 1024 * 1024 - 32 * 1024);
+		const homeBefore = runtime.inspect("home-display").entries.map((e) => e.key);
 		await runtime.read("forum-list", listKey(99, 1), async () => ({
 			listFiller: "l".repeat(120 * 1024),
 		}));
-		expect(runtime.snapshot({ ...query, family: "forum-list" }).entries).toEqual([]);
-		expect(
-			runtime.snapshot({ ...query, family: "home-display" }).entries.map((e) => e.key),
-		).toEqual(homeBefore);
+		expect(runtime.inspect("forum-list").entries).toEqual([]);
+		expect(runtime.inspect("home-display").entries.map((e) => e.key)).toEqual(homeBefore);
 	});
 
 	it("uses the 30-minute TTL capped by Shanghai midnight and rejects fills that cross it", async () => {
 		let now = Date.UTC(2026, 8, 23, 15, 59, 59);
 		const runtime = new MemoryRuntime({ now: () => now });
 		await runtime.read("forum-list", listKey(7, 1), async () => ({ value: 1 }));
-		expect(runtime.snapshot({ ...query, family: "forum-list" }).entries[0].expiresAt).toBe(
-			"2026-09-23T16:00:00.000Z",
-		);
+		expect(runtime.inspect("forum-list").entries[0].expiresAt).toBe("2026-09-23T16:00:00.000Z");
 		const value = deferred<{ value: number }>();
 		const old = runtime.read("forum-list", listKey(8, 1), () => value.promise);
 		now += 1_000;
 		value.resolve({ value: 2 });
 		const resolved = await old;
 		expect(resolved).toEqual({ value: 2 });
-		expect(runtime.snapshot({ ...query, family: "forum-list" }).entries).toEqual([]);
+		expect(runtime.inspect("forum-list").entries).toEqual([]);
 	});
 
 	it("clearPrefix evicts matching keys, leaves others, bumps epoch even with no matches", async () => {
@@ -309,22 +280,21 @@ describe("forum-list family memory", () => {
 		await runtime.read("forum-list", listKey(9, 1), async () => ({ value: 1 }));
 		await runtime.read("forum-list", listKey(9, 2), async () => ({ value: 2 }));
 		await runtime.read("forum-list", listKey(10, 1), async () => ({ value: 3 }));
-		const family = runtime
-			.snapshot({ ...query, family: "forum-list" })
-			.families.find((f) => f.id === "forum-list") ?? { entries: 0, evictions: 0 };
+		const family = runtime.inspect("forum-list").families.find((f) => f.id === "forum-list") ?? {
+			entries: 0,
+			evictions: 0,
+		};
 		expect(family.entries).toBe(3);
 		const epochBefore = runtime.capture("forum-list").epoch;
 		runtime.clearPrefix("forum-list", "forum:9:bucket:");
-		const keys = runtime.snapshot({ ...query, family: "forum-list" }).entries.map((e) => e.key);
+		const keys = runtime.inspect("forum-list").entries.map((e) => e.key);
 		expect(keys).toEqual([listKey(10, 1)]);
 		expect(runtime.capture("forum-list").epoch).toBe(epochBefore + 1);
 		runtime.clearPrefix("forum-list", "forum:999:bucket:");
 		expect(runtime.capture("forum-list").epoch).toBe(epochBefore + 2);
-		expect(runtime.snapshot({ ...query, family: "forum-list" }).entries.map((e) => e.key)).toEqual([
-			listKey(10, 1),
-		]);
+		expect(runtime.inspect("forum-list").entries.map((e) => e.key)).toEqual([listKey(10, 1)]);
 		runtime.clearPrefix("forum-summary", "forum:9:bucket:");
-		expect(runtime.snapshot({ ...query, family: "forum-summary" }).entries).toEqual([]);
+		expect(runtime.inspect("forum-summary").entries).toEqual([]);
 	});
 
 	it("clearPrefix fences an in-flight fill for a matching key", async () => {
@@ -335,7 +305,7 @@ describe("forum-list family memory", () => {
 		value.resolve({ value: 7 });
 		const resolved = await pending;
 		expect(resolved).toEqual({ value: 7 });
-		expect(runtime.snapshot({ ...query, family: "forum-list" }).entries).toEqual([]);
+		expect(runtime.inspect("forum-list").entries).toEqual([]);
 	});
 });
 
@@ -349,13 +319,13 @@ describe("lossy statistics buffer", () => {
 		expect(runtime.flush()).toBe(first);
 		await Promise.resolve();
 		runtime.recordView(1);
-		expect(runtime.snapshot(query).buffers).toMatchObject({ flushing: true, pendingViews: 2 });
+		expect(runtime.inspect().buffers).toMatchObject({ flushing: true, pendingViews: 2 });
 		response.resolve(await confirm({ views: [{ threadId: 1, increment: 1 }], activities: [] }));
 		await first;
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(runtime.snapshot(query).buffers).toMatchObject({ pendingViews: 1, flushing: false });
+		expect(runtime.inspect().buffers).toMatchObject({ pendingViews: 1, flushing: false });
 		runtime.clear();
-		expect(runtime.snapshot(query).buffers.pendingViews).toBe(1);
+		expect(runtime.inspect().buffers.pendingViews).toBe(1);
 	});
 
 	it("bounds detached plus active view IDs and per-thread increments", async () => {
@@ -367,19 +337,19 @@ describe("lossy statistics buffer", () => {
 		const runtime = new MemoryRuntime({ send });
 		for (let id = 1; id <= 2049; id++) runtime.recordView(id);
 		for (let i = 0; i < 1000; i++) runtime.recordView(1);
-		expect(runtime.snapshot(query).buffers).toMatchObject({
+		expect(runtime.inspect().buffers).toMatchObject({
 			pendingThreads: 2048,
 			droppedViews: 2,
 		});
 		const flush = runtime.flush();
 		await Promise.resolve();
 		runtime.recordView(3000);
-		expect(runtime.snapshot(query).buffers.droppedViews).toBe(3);
+		expect(runtime.inspect().buffers.droppedViews).toBe(3);
 		response.resolve(await confirm(send.mock.calls[0][0]));
 		await flush;
 		expect(send).toHaveBeenCalledTimes(8);
 		expect(send.mock.calls.every(([body]) => body.views.length <= 256)).toBe(true);
-		expect(runtime.snapshot(query).buffers.pendingViews).toBe(0);
+		expect(runtime.inspect().buffers.pendingViews).toBe(0);
 	});
 
 	it("accounts rejected and uncertain views without retrying them", async () => {
@@ -399,7 +369,7 @@ describe("lossy statistics buffer", () => {
 		await runtime.flush();
 		await runtime.flush();
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(runtime.snapshot(query).buffers).toMatchObject({
+		expect(runtime.inspect().buffers).toMatchObject({
 			droppedViews: 1,
 			unconfirmedViews: 2,
 			pendingViews: 0,
@@ -416,7 +386,7 @@ describe("lossy statistics buffer", () => {
 			runtime.recordView(i);
 			await runtime.flush();
 		}
-		expect(runtime.snapshot(query).buffers.unconfirmedViews).toBe(2);
+		expect(runtime.inspect().buffers.unconfirmedViews).toBe(2);
 	});
 
 	it("throttles activities, preserves newer in-flight observations without invalidating daily statistics", async () => {
@@ -434,14 +404,14 @@ describe("lossy statistics buffer", () => {
 		runtime.recordActivity(1);
 		response.resolve(await confirm(send.mock.calls[0][0]));
 		await flush;
-		expect(runtime.snapshot(query).entries).toHaveLength(0);
-		expect(runtime.snapshot(query).buffers.pendingUsers).toBe(1);
+		expect(runtime.inspect().entries).toHaveLength(0);
+		expect(runtime.inspect().buffers.pendingUsers).toBe(1);
 		await runtime.flush();
 		expect(send).toHaveBeenCalledTimes(1);
 		now += 900_000;
 		await runtime.flush();
 		expect(send).toHaveBeenCalledTimes(2);
-		expect(runtime.snapshot(query).buffers.pendingUsers).toBe(0);
+		expect(runtime.inspect().buffers.pendingUsers).toBe(0);
 	});
 
 	it("caps user observations, rejects invalid events and reclaims clean users", async () => {
@@ -452,17 +422,17 @@ describe("lossy statistics buffer", () => {
 			runtime.recordActivity(id);
 		}
 		runtime.recordActivity(1, 0);
-		expect(runtime.snapshot(query).buffers.pendingUsers).toBe(0);
+		expect(runtime.inspect().buffers.pendingUsers).toBe(0);
 		for (let id = 1; id <= 4097; id++) runtime.recordActivity(id);
-		expect(runtime.snapshot(query).buffers).toMatchObject({
+		expect(runtime.inspect().buffers).toMatchObject({
 			pendingUsers: 4096,
 			droppedActivities: 1,
 		});
 		await runtime.flush();
 		runtime.recordActivity(5000);
-		expect(runtime.snapshot(query).buffers.pendingUsers).toBe(1);
+		expect(runtime.inspect().buffers.pendingUsers).toBe(1);
 		now += 86_400_000;
-		expect(runtime.snapshot(query).buffers).toMatchObject({
+		expect(runtime.inspect().buffers).toMatchObject({
 			pendingUsers: 0,
 			droppedActivities: 2,
 		});
@@ -483,11 +453,11 @@ describe("lossy statistics buffer", () => {
 		const flushing = runtime.flush();
 		await secondStarted.promise;
 		for (let id = 5000; id < 5256; id++) runtime.recordActivity(id);
-		expect(runtime.snapshot(query).buffers.droppedActivities).toBe(256);
+		expect(runtime.inspect().buffers.droppedActivities).toBe(256);
 		blocked.resolve(await confirm(send.mock.calls[1][0]));
 		await flushing;
 		runtime.recordActivity(5000);
-		expect(runtime.snapshot(query).buffers.pendingUsers).toBe(1);
+		expect(runtime.inspect().buffers.pendingUsers).toBe(1);
 	});
 
 	it("drops uncertain activity observations without retaining unlimited retries", async () => {
@@ -498,13 +468,13 @@ describe("lossy statistics buffer", () => {
 		});
 		runtime.recordActivity(1);
 		await runtime.flush();
-		expect(runtime.snapshot(query).buffers).toMatchObject({
+		expect(runtime.inspect().buffers).toMatchObject({
 			pendingUsers: 0,
 			droppedActivities: 1,
 		});
 	});
 
-	it("starts one timer and retains at most sixty samples", async () => {
+	it("starts one timer and flushes buffered statistics every five minutes", async () => {
 		vi.useFakeTimers();
 		const send = vi.fn(confirm);
 		const runtime = new MemoryRuntime({ send });
@@ -512,9 +482,9 @@ describe("lossy statistics buffer", () => {
 		runtime.start();
 		expect(vi.getTimerCount()).toBe(1);
 		runtime.recordView(1);
-		await vi.advanceTimersByTimeAsync(61 * 60_000);
+		await vi.advanceTimersByTimeAsync(5 * 60_000);
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(runtime.snapshot(query).history).toHaveLength(60);
+		expect(runtime.inspect().buffers.pendingViews).toBe(0);
 		runtime.stop();
 		expect(vi.getTimerCount()).toBe(0);
 	});
@@ -525,7 +495,7 @@ describe("lossy statistics buffer", () => {
 		await old.read("forum-summary", "1", async () => 2);
 		const restarted = new MemoryRuntime();
 		expect(restarted.id).not.toBe(old.id);
-		expect(restarted.snapshot(query).buffers.pendingViews).toBe(0);
+		expect(restarted.inspect().buffers.pendingViews).toBe(0);
 		expect(await restarted.read("forum-summary", "1", async () => 3)).toBe(3);
 	});
 });
@@ -547,7 +517,7 @@ describe("statistics transport", () => {
 			headers: { "X-Ellie-Statistics-Key": "test-statistics-only" },
 		});
 		expect(fetcher.mock.calls[0][1].headers).not.toHaveProperty("X-API-Key");
-		expect(runtime.snapshot(query).buffers.unconfirmedViews).toBe(0);
+		expect(runtime.inspect().buffers.unconfirmedViews).toBe(0);
 	});
 
 	it.each([503, 200])("does not trust missing or invalid accounting at HTTP %s", async (status) => {
@@ -560,7 +530,7 @@ describe("statistics transport", () => {
 		const runtime = new MemoryRuntime();
 		runtime.recordView(1);
 		await runtime.flush();
-		expect(runtime.snapshot(query).buffers.unconfirmedViews).toBe(1);
+		expect(runtime.inspect().buffers.unconfirmedViews).toBe(1);
 	});
 
 	it("fails closed without writer configuration", async () => {
@@ -568,7 +538,7 @@ describe("statistics transport", () => {
 		const runtime = new MemoryRuntime();
 		runtime.recordView(1);
 		await runtime.flush();
-		expect(runtime.snapshot(query).buffers.unconfirmedViews).toBe(1);
+		expect(runtime.inspect().buffers.unconfirmedViews).toBe(1);
 	});
 
 	it("bounds streamed JSON and releases the body reader", async () => {

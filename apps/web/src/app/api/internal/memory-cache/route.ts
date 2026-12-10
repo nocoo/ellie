@@ -3,10 +3,10 @@ import {
 	MEMORY_CACHE_ADMIN_HEADER,
 	MEMORY_CACHE_HTTP_STATUS,
 	MEMORY_CACHE_MESSAGES,
+	MEMORY_CACHE_NO_STORE,
 	type MemoryCacheErrorCode,
 	memoryCacheErrorEnvelope,
 	parseMemoryCacheMutation,
-	parseMemoryCacheQuery,
 } from "@ellie/types";
 import { getMemoryRuntime, readBoundedJson } from "@/lib/memory-runtime";
 
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 function respond(data: unknown, status = 200): Response {
-	return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+	return Response.json(data, { status, headers: { "Cache-Control": MEMORY_CACHE_NO_STORE } });
 }
 
 function fail(code: MemoryCacheErrorCode, message: string): Response {
@@ -29,14 +29,6 @@ function authorize(request: Request): Response | null {
 	if (!actual || !timingSafeEqual(digest(actual), digest(expected)))
 		return fail("UNAUTHORIZED", MEMORY_CACHE_MESSAGES.unauthorized);
 	return null;
-}
-
-export async function GET(request: Request): Promise<Response> {
-	const denied = authorize(request);
-	if (denied) return denied;
-	const query = parseMemoryCacheQuery(new URL(request.url).searchParams);
-	if (!query.ok) return fail(query.error.code, query.error.message);
-	return respond({ data: getMemoryRuntime().snapshot(query.value) });
 }
 
 export async function POST(request: Request): Promise<Response> {

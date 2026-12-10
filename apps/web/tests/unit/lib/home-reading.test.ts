@@ -126,10 +126,7 @@ describe("homepage context", () => {
 		await expect(loadHomeContext()).rejects.toThrow("capacity exceeded");
 		expect(mocks.post).toHaveBeenCalledTimes(1);
 		expect(peek).toHaveBeenCalledTimes(1);
-		expect(
-			runtime.snapshot({ page: 1, limit: 1 }).families.find((row) => row.id === "home-display")
-				?.loadErrors,
-		).toBe(1);
+		expect(runtime.inspect().families.find((row) => row.id === "home-display")?.loadErrors).toBe(1);
 		finish();
 		await Promise.all(otherLoads);
 		expect((await home).user).toEqual({ id: 9 });
@@ -340,9 +337,7 @@ it.each(["2026-09-24T08:00:00Z", "2026-09-24T15:59:50Z"])(
 		runtime = new MemoryRuntime({ now: () => now });
 		mocks.runtime.mockReturnValue(runtime);
 		runtime.admit("member", display, runtime.capture("home-display"));
-		const expiry = Date.parse(
-			runtime.snapshot({ family: "home-display", page: 1, limit: 1 }).entries[0].expiresAt,
-		);
+		const expiry = Date.parse(runtime.inspect("home-display").entries[0].expiresAt);
 		mocks.post.mockImplementationOnce(async () => {
 			now = expiry;
 			return { data: context() };

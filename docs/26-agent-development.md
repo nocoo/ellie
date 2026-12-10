@@ -87,7 +87,7 @@ those to the real names below (all gitignored) and fill in values.
 `AUTH_SECRET`, `AUTH_URL`, `WORKER_API_URL`, `FORUM_API_KEY`,
 `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CAP_API_ENDPOINT`,
 `WEB_STATISTICS_WRITE_KEY`, `MEMORY_CACHE_ADMIN_KEY`. The first matches Worker;
-the second matches Admin for process management. Missing keys disable their
+the second matches Admin for server-to-server display cache invalidation. Missing keys disable their
 respective internal operations. See `.env.local.example` for details.
 
 ### Admin (`apps/admin/.env.local`)

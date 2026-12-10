@@ -5,6 +5,13 @@
 The implementation-only scope below was completed. Production release was
 subsequently authorized on 2026-09-24; see [release observation](30-memory-cache-release-observation.md).
 
+> **Post-release simplification:** The Admin memory-cache monitoring UI
+> (`/admin/statistics/memory`), Admin BFF (`/api/admin/memory-cache`), Web
+> `GET /api/internal/memory-cache` overview/history endpoint, and
+> `scripts/verify-memory-runtime.ts` were subsequently removed. Web retains its
+> bounded in-process cache, batched statistics writer, and the authenticated
+> `POST /api/internal/memory-cache` stateless invalidation channel used by Admin.
+
 Documentation, implementation and local commits are authorized. Independent
 plan signoff was completed before implementation.
 Deployment, release and push are not authorized. Codex reviews before implementation;
