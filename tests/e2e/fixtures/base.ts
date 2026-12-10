@@ -2,7 +2,12 @@
 // Ref: docs/e2e-test-design.md §Fixtures
 // Pattern: surety project Page Object Model
 
-import { type BrowserContext, test as base, type Page } from "@playwright/test";
+import {
+	type BrowserContext,
+	test as base,
+	type Page,
+	request as playwrightRequest,
+} from "@playwright/test";
 
 // ---------------------------------------------------------------------------
 // E2E Test Credentials
@@ -52,33 +57,50 @@ async function performFormLogin(page: Page, configuredBaseURL?: string): Promise
 	// can take 60+ s and routinely blew the L3 job budget. Since NextAuth's
 	// authorize() doesn't validate the CAP token (the widget is purely a
 	// front-end speed bump against bots), we skip the widget entirely and
-	// drive the credentials callback directly through the API. This keeps the
-	// auth path real (real password hashing, real JWT mint, real cookies)
-	// while making `loginAs` deterministic and ~10× faster.
+	// drive the credentials callback directly through the API.
+	//
+	// Use an isolated APIRequestContext so concurrent /api/auth/session fetches
+	// from a page like /login cannot race with /api/auth/csrf and overwrite
+	// authjs.csrf-token in the shared browser context jar (Auth.js MissingCSRF).
 	const baseURL = page.url().startsWith("http") ? new URL(page.url()).origin : "";
 	const origin = configuredBaseURL || baseURL || "http://localhost:27031";
 
-	const csrfRes = await page.request.get(`${origin}/api/auth/csrf`);
-	if (!csrfRes.ok()) {
-		throw new Error(`csrf fetch failed: ${csrfRes.status()}`);
-	}
-	const { csrfToken } = (await csrfRes.json()) as { csrfToken: string };
+	const api = await playwrightRequest.newContext({ baseURL: origin });
+	try {
+		const csrfRes = await api.get("/api/auth/csrf");
+		if (!csrfRes.ok()) {
+			throw new Error(`csrf fetch failed: ${csrfRes.status()}`);
+		}
+		const { csrfToken } = (await csrfRes.json()) as { csrfToken: string };
 
-	const signInRes = await page.request.post(`${origin}/api/auth/callback/credentials`, {
-		form: {
-			csrfToken,
-			username: E2E_TEST_USER.username,
-			password: E2E_TEST_USER.password,
-			callbackUrl: `${origin}/`,
-			json: "true",
-		},
-		headers: {
-			"content-type": "application/x-www-form-urlencoded",
-			accept: "application/json",
-		},
-	});
-	if (!signInRes.ok()) {
-		throw new Error(`credentials callback failed: ${signInRes.status()}`);
+		const signInRes = await api.post("/api/auth/callback/credentials", {
+			form: {
+				csrfToken,
+				username: E2E_TEST_USER.username,
+				password: E2E_TEST_USER.password,
+				callbackUrl: `${origin}/`,
+				json: "true",
+			},
+			headers: {
+				"content-type": "application/x-www-form-urlencoded",
+				accept: "application/json",
+			},
+			maxRedirects: 0,
+		});
+		const location = signInRes.headers().location ?? "";
+		if (signInRes.status() >= 400 || location.includes("error=")) {
+			throw new Error(
+				`credentials callback failed: status=${signInRes.status()} location=${location}`,
+			);
+		}
+
+		const state = await api.storageState();
+		if (!state.cookies.some((c) => c.name.endsWith("authjs.session-token"))) {
+			throw new Error("credentials callback did not set authjs.session-token cookie");
+		}
+		await page.context().addCookies(state.cookies);
+	} finally {
+		await api.dispose();
 	}
 
 	// Materialise the session cookie on the page so later navigations see it.
