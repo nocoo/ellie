@@ -219,91 +219,59 @@ async function request<T>(
 // Public API methods
 // ---------------------------------------------------------------------------
 
+type SearchParams = Record<string, string | number | boolean | undefined | null>;
+
+async function call<T>(opts: RequestOptions): Promise<ApiResponse<T>> {
+	const result = await request<T>(opts);
+	return { data: result.data, meta: result.meta as ApiMeta };
+}
+
+async function callCursor<T>(opts: RequestOptions): Promise<CursorPaginatedResponse<T>> {
+	const result = await request<T[]>(opts);
+	return {
+		data: result.data,
+		meta: {
+			...(result.meta as ApiMeta),
+			nextCursor: (result.meta as CursorMeta).nextCursor ?? null,
+		},
+	};
+}
+
 export interface GetOptions {
-	/** Metadata and prefetch load data without creating a reading event. */
 	readPurpose?: "metadata" | "prefetch";
 }
 
 export const forumApi = {
-	async postRead<T>(path: string, body: unknown, bearerToken?: string): Promise<ApiResponse<T>> {
-		const result = await request<T>({ method: "POST", path, body, bearerToken, boundedRead: true });
-		return { data: result.data, meta: result.meta };
+	postRead<T>(path: string, body: unknown, bearerToken?: string): Promise<ApiResponse<T>> {
+		return call<T>({ method: "POST", path, body, bearerToken, boundedRead: true });
 	},
-	/** GET single resource: { data: T, meta } */
-	async get<T>(
-		path: string,
-		searchParams?: Record<string, string | number | boolean | undefined | null>,
-		options?: GetOptions,
-	): Promise<ApiResponse<T>> {
-		const result = await request<T>({
-			method: "GET",
-			path,
-			searchParams,
-			readPurpose: options?.readPurpose,
-		});
-		return { data: result.data, meta: result.meta as ApiMeta };
+	get<T>(path: string, searchParams?: SearchParams, options?: GetOptions): Promise<ApiResponse<T>> {
+		return call<T>({ method: "GET", path, searchParams, readPurpose: options?.readPurpose });
 	},
-
-	/** GET list (no pagination): { data: T[], meta } */
-	async getAll<T>(
-		path: string,
-		searchParams?: Record<string, string | number | boolean | undefined | null>,
-	): Promise<{ data: T[]; meta: ApiMeta }> {
-		const result = await request<T[]>({ method: "GET", path, searchParams });
-		return { data: result.data, meta: result.meta as ApiMeta };
+	getAll<T>(path: string, searchParams?: SearchParams): Promise<{ data: T[]; meta: ApiMeta }> {
+		return call<T[]>({ method: "GET", path, searchParams });
 	},
-
-	/** GET list with keyset cursor pagination: { data: T[], meta: { nextCursor } } */
-	async getCursor<T>(
-		path: string,
-		searchParams?: Record<string, string | number | boolean | undefined | null>,
-	): Promise<CursorPaginatedResponse<T>> {
-		const result = await request<T[]>({ method: "GET", path, searchParams });
-		return {
-			data: result.data,
-			meta: {
-				...(result.meta as ApiMeta),
-				nextCursor: (result.meta as CursorMeta).nextCursor ?? null,
-			},
-		};
+	getCursor<T>(path: string, searchParams?: SearchParams): Promise<CursorPaginatedResponse<T>> {
+		return callCursor<T>({ method: "GET", path, searchParams });
 	},
-
-	/** GET list with keyset cursor pagination + Bearer token */
-	async getCursorAuth<T>(
+	getCursorAuth<T>(
 		path: string,
 		bearerToken: string,
-		searchParams?: Record<string, string | number | boolean | undefined | null>,
+		searchParams?: SearchParams,
 	): Promise<CursorPaginatedResponse<T>> {
-		const result = await request<T[]>({ method: "GET", path, searchParams, bearerToken });
-		return {
-			data: result.data,
-			meta: {
-				...(result.meta as ApiMeta),
-				nextCursor: (result.meta as CursorMeta).nextCursor ?? null,
-			},
-		};
+		return callCursor<T>({ method: "GET", path, searchParams, bearerToken });
 	},
-
-	/** GET list with offset pagination: { data: T[], meta: { total, page, limit, pages } } */
-	async getPage<T>(
-		path: string,
-		searchParams?: Record<string, string | number | boolean | undefined | null>,
-	): Promise<PagePaginatedResponse<T>> {
+	async getPage<T>(path: string, searchParams?: SearchParams): Promise<PagePaginatedResponse<T>> {
 		const result = await request<T[]>({ method: "GET", path, searchParams });
-		return {
-			data: result.data,
-			meta: result.meta as PageMeta,
-		};
+		return { data: result.data, meta: result.meta as PageMeta };
 	},
-
-	/** GET with Bearer token (authenticated Worker API call) */
-	async getAuth<T>(
+	getAuth<T>(
 		path: string,
 		bearerToken: string,
-		searchParams?: Record<string, string | number | boolean | undefined | null>,
+		searchParams?: SearchParams,
 		client?: ClientContext,
 	): Promise<ApiResponse<T>> {
-		const result = await request<T>({
+		return call<T>({
 			method: "GET",
 			path,
 			searchParams,
@@ -311,46 +279,34 @@ export const forumApi = {
 			clientIP: client?.ip,
 			clientUA: client?.userAgent,
 		});
-		return { data: result.data, meta: result.meta as ApiMeta };
 	},
-
-	/** POST: { data: T, meta } */
-	async post<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<ApiResponse<T>> {
-		const result = await request<T>({ method: "POST", path, body, signal });
-		return { data: result.data, meta: result.meta as ApiMeta };
+	post<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<ApiResponse<T>> {
+		return call<T>({ method: "POST", path, body, signal });
 	},
-
-	/** POST with client IP forwarding (for rate-limited endpoints like login/register) */
-	async postWithIP<T>(
+	postWithIP<T>(
 		path: string,
 		body: unknown,
 		clientIP: string,
 		clientUA?: string,
 	): Promise<ApiResponse<T>> {
-		const result = await request<T>({ method: "POST", path, body, clientIP, clientUA });
-		return { data: result.data, meta: result.meta as ApiMeta };
+		return call<T>({ method: "POST", path, body, clientIP, clientUA });
 	},
-
-	/** GET with client IP forwarding (for rate-limited endpoints like check-username) */
-	async getWithIP<T>(
+	getWithIP<T>(
 		path: string,
-		searchParams: Record<string, string | number | boolean | undefined | null>,
+		searchParams: SearchParams,
 		clientIP: string,
 		clientUA?: string,
 	): Promise<ApiResponse<T>> {
-		const result = await request<T>({ method: "GET", path, searchParams, clientIP, clientUA });
-		return { data: result.data, meta: result.meta as ApiMeta };
+		return call<T>({ method: "GET", path, searchParams, clientIP, clientUA });
 	},
-
-	/** POST with Bearer token (authenticated Worker API call) */
-	async postAuth<T>(
+	postAuth<T>(
 		path: string,
 		body: unknown,
 		bearerToken: string,
 		client?: ClientContext,
 		signal?: AbortSignal,
 	): Promise<ApiResponse<T>> {
-		const result = await request<T>({
+		return call<T>({
 			method: "POST",
 			path,
 			body,
@@ -359,17 +315,14 @@ export const forumApi = {
 			clientUA: client?.userAgent,
 			signal,
 		});
-		return { data: result.data, meta: result.meta as ApiMeta };
 	},
-
-	/** PATCH with Bearer token (authenticated Worker API call) */
-	async patchAuth<T>(
+	patchAuth<T>(
 		path: string,
 		body: unknown,
 		bearerToken: string,
 		client?: ClientContext,
 	): Promise<ApiResponse<T>> {
-		const result = await request<T>({
+		return call<T>({
 			method: "PATCH",
 			path,
 			body,
@@ -377,14 +330,7 @@ export const forumApi = {
 			clientIP: client?.ip,
 			clientUA: client?.userAgent,
 		});
-		return { data: result.data, meta: result.meta as ApiMeta };
 	},
-
-	/**
-	 * POST that returns the Worker body unchanged. Used by Cap widget
-	 * challenge/redeem, which speak Cap-native JSON instead of the
-	 * `{ data, meta }` envelope.
-	 */
 	async postRaw(path: string, body: unknown, client?: ClientContext): Promise<Response> {
 		const url = new URL(path, getWorkerUrl());
 		const headers = buildHeaders({
@@ -401,15 +347,13 @@ export const forumApi = {
 			cache: "no-store",
 		});
 	},
-
-	/** DELETE with Bearer token (authenticated Worker API call) */
-	async deleteAuth<T>(
+	deleteAuth<T>(
 		path: string,
 		body: unknown,
 		bearerToken: string,
 		client?: ClientContext,
 	): Promise<ApiResponse<T>> {
-		const result = await request<T>({
+		return call<T>({
 			method: "DELETE",
 			path,
 			body,
@@ -417,7 +361,6 @@ export const forumApi = {
 			clientIP: client?.ip,
 			clientUA: client?.userAgent,
 		});
-		return { data: result.data, meta: result.meta as ApiMeta };
 	},
 };
 

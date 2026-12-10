@@ -30,17 +30,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "@/lib/api-client";
 import { getAvatarUrl } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
+import { useUserModActions } from "@/viewmodels/forum/use-user-mod-actions";
 import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
 import { formatLastActive, getRoleBadge, type RoleBadge } from "@/viewmodels/shared/user-display";
-import { useForumToast } from "./forum-toast";
 import { UserAvatar } from "./user-avatar";
-import {
-	MOD_ACTION_CONFIG,
-	type ModAction,
-	type ModActionMessage,
-	UserModActionDialog,
-	UserModActionDropdown,
-} from "./user-mod-action-controls";
+import { UserModActionDialog, UserModActionDropdown } from "./user-mod-action-controls";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -93,38 +87,24 @@ export function UserPopover({
 }: UserPopoverProps) {
 	const { data: session } = useSession();
 	const router = useRouter();
-	const toast = useForumToast();
 	const [open, setOpen] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [data, setData] = useState<UserPopoverData | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
-	// Mod action states
-	const [modAction, setModAction] = useState<ModAction>(null);
-	const [modActionLoading, setModActionLoading] = useState(false);
-	const actionPending = useRef(false);
 	const activeUserId = useRef(userId);
 	activeUserId.current = userId;
-	const [modActionMessage, setModActionMessage] = useState<ModActionMessage | null>(null);
 
-	// User status for moderation (fetched separately for admins)
-	const [userStatus, setUserStatus] = useState<number | null>(null);
-	const [statusError, setStatusError] = useState<string | null>(null);
-
-	// Resolve viewer identity: prefer props (for backward compat), fall back to session
 	const viewerRole = viewerRoleProp ?? session?.user?.role ?? 0;
 	const viewerUserId =
 		viewerUserIdProp ?? (session?.user?.id ? Number.parseInt(session.user.id, 10) : null);
 
-	// Staff: Admin (1), SuperMod (2), Mod (3) — can see admin info section (IP, etc.)
 	const isStaff = viewerRole >= 1;
-	// Can manage users (mute/ban/nuke): Admin (1) or SuperMod (2) only
-	// Matches canAccessAdmin() in @ellie/types and Worker moderation handlers
 	const canManageUsers = viewerRole === 1 || viewerRole === 2;
 	const isSelf = viewerUserId === userId;
 
 	const fetchUser = useCallback(async () => {
-		if (data?.user.id === userId) return; // Already loaded
+		if (data?.user.id === userId) return;
 		setLoading(true);
 		setError(null);
 		try {
@@ -138,71 +118,28 @@ export function UserPopover({
 		}
 	}, [userId, data?.user.id]);
 
-	// Fetch user status for moderation (Admin/SuperMod only)
-	const fetchUserStatus = useCallback(async () => {
-		if (!canManageUsers || isSelf) return;
-		setStatusError(null);
-		try {
-			const res = await apiClient.get<{ status: number }>(
-				`/api/v1/moderation/users/${userId}/status`,
-			);
-			if (activeUserId.current === userId) setUserStatus(res.data.status);
-		} catch {
-			if (activeUserId.current === userId) setStatusError("管理状态加载失败");
-		}
-	}, [userId, canManageUsers, isSelf]);
+	const onAfterModSuccess = useCallback(async () => {
+		setData(null);
+		await fetchUser();
+		return true;
+	}, [fetchUser]);
 
-	// Execute mod action
-	const executeModAction = useCallback(async () => {
-		if (!modAction || !data?.user || userStatus === null || actionPending.current) return;
-		actionPending.current = true;
-		const config = MOD_ACTION_CONFIG[modAction];
-		setModActionLoading(true);
-		setModActionMessage(null);
-		try {
-			await apiClient.post(config.endpoint(userId), {});
-			setModActionMessage({ type: "success", text: `${config.title}成功` });
-			toast.success(`${config.title}成功`);
-			setModAction(null);
-			// Refresh user data and status
-			setData(null);
-			setUserStatus(null);
-			await Promise.all([fetchUser(), fetchUserStatus()]);
-		} catch (err) {
-			const description = err instanceof Error ? err.message : "请稍后重试";
-			setModActionMessage({
-				type: "error",
-				text: `${config.title}失败: ${description}`,
-			});
-			toast.error({ title: `${config.title}失败`, description });
-		} finally {
-			actionPending.current = false;
-			setModActionLoading(false);
-		}
-	}, [modAction, userId, userStatus, data?.user, fetchUser, fetchUserStatus, toast]);
+	const mod = useUserModActions({
+		userId,
+		enabled: open && Boolean(data) && canManageUsers && !isSelf,
+		onAfterSuccess: onAfterModSuccess,
+	});
 
-	// Fetch user data when popover opens
 	useEffect(() => {
 		if (open && !data) {
-			fetchUser();
+			void fetchUser();
 		}
 	}, [open, data, fetchUser]);
 
-	// Fetch user status when popover opens and user data is loaded (for admins)
-	useEffect(() => {
-		if (open && data && canManageUsers && !isSelf && userStatus === null) {
-			fetchUserStatus();
-		}
-	}, [open, data, canManageUsers, isSelf, userStatus, fetchUserStatus]);
-
-	// Reset data when userId changes
 	// biome-ignore lint/correctness/useExhaustiveDependencies: userId is intentionally a dependency to reset state
 	useEffect(() => {
 		setData(null);
 		setError(null);
-		setUserStatus(null);
-		setStatusError(null);
-		setModActionMessage(null);
 	}, [userId]);
 
 	if (disabled) {
@@ -211,14 +148,14 @@ export function UserPopover({
 
 	const user = data?.user;
 	const roleBadge = user ? getRoleBadge(user.role) : null;
-	const userIsMuted = isUserMuted(userStatus);
-	const userIsBanned = isUserBanned(userStatus);
+	const userIsMuted = isUserMuted(mod.userStatus);
+	const userIsBanned = isUserBanned(mod.userStatus);
 
 	return (
 		<Popover
 			open={open}
 			onOpenChange={(next) => {
-				if (!actionPending.current) setOpen(next);
+				if (!mod.actionPendingRef.current) setOpen(next);
 			}}
 		>
 			<PopoverTrigger className={cn("cursor-pointer", triggerClassName)}>{children}</PopoverTrigger>
@@ -301,22 +238,18 @@ export function UserPopover({
 									</button>
 								)}
 
-								{/* Mod actions dropdown */}
 								{canManageUsers && !isSelf && (
 									<UserModActionDropdown
 										userIsMuted={userIsMuted}
 										userIsBanned={userIsBanned}
-										onAction={(action) => {
-											setModActionMessage(null);
-											setModAction(action);
-										}}
+										onAction={mod.selectAction}
 										align="start"
 										side="top"
 										trigger={
 											<Button
 												variant="ghost"
 												size="sm"
-												disabled={userStatus === null || modActionLoading}
+												disabled={mod.userStatus === null || mod.modActionLoading}
 												className="text-xs gap-1 text-basalt-muted-foreground"
 												title="管理操作"
 											>
@@ -328,7 +261,6 @@ export function UserPopover({
 								)}
 							</div>
 
-							{/* View profile link */}
 							<Link
 								prefetch={false}
 								href={`/users/${user.id}`}
@@ -340,25 +272,24 @@ export function UserPopover({
 							</Link>
 						</div>
 
-						{/* Mod action confirmation dialog */}
-						{statusError && (
+						{mod.statusError && (
 							<Button
 								variant="ghost"
 								size="sm"
-								onClick={() => void fetchUserStatus()}
+								onClick={() => void mod.fetchUserStatus()}
 								className="mx-4 mb-3 text-basalt-destructive"
 							>
-								{statusError}，重试
+								{mod.statusError}，重试
 							</Button>
 						)}
-						{modAction && (
+						{mod.modAction && (
 							<UserModActionDialog
-								modAction={modAction}
+								modAction={mod.modAction}
 								username={user.username}
-								message={modActionMessage}
-								loading={modActionLoading}
-								onClose={() => setModAction(null)}
-								onConfirm={executeModAction}
+								message={mod.modActionMessage}
+								loading={mod.modActionLoading}
+								onClose={() => mod.setModAction(null)}
+								onConfirm={mod.executeModAction}
 							/>
 						)}
 					</>

@@ -109,142 +109,107 @@ export function ThreadModMenu({
 	const [moveDialogOpen, setMoveDialogOpen] = useState(false);
 	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
-	const handleToggleClose = useCallback(async () => {
-		if (loadingRef.current) return;
-		loadingRef.current = true;
-		setLoading(true);
-		setError(null);
-		try {
-			await setThreadClosed(threadId, !closed);
-			toast.success(closed ? "主题已解锁" : "主题已关闭");
-			router.refresh();
-		} catch (err) {
-			const message = err instanceof ApiError ? err.message : "操作失败";
-			setError(message);
-			toast.error({ title: closed ? "解锁失败" : "关闭失败", description: message });
-		} finally {
-			loadingRef.current = false;
-			setLoading(false);
-		}
-	}, [threadId, closed, router, toast]);
-
-	const handleToggleRecommend = useCallback(async () => {
-		if (loadingRef.current) return;
-		loadingRef.current = true;
-		setLoading(true);
-		setError(null);
-		try {
-			if (isRecommended) {
-				await unrecommendThread(threadId);
-				toast.success("已取消推荐");
-			} else {
-				await recommendThread(threadId);
-				toast.success("已设为推荐");
-			}
-			router.refresh();
-		} catch (err) {
-			const message = err instanceof ApiError ? err.message : "操作失败";
-			setError(message);
-			toast.error({
-				title: isRecommended ? "取消推荐失败" : "推荐失败",
-				description: message,
-			});
-		} finally {
-			loadingRef.current = false;
-			setLoading(false);
-		}
-	}, [threadId, isRecommended, router, toast]);
-
-	const handleStickyChange = useCallback(
-		async (level: StickyLevel) => {
+	const runAction = useCallback(
+		async (opts: {
+			action: () => Promise<void>;
+			successMessage: string;
+			errorTitle: string;
+			errorFallback?: string;
+			onSuccess?: () => void;
+			navigateTo?: string;
+		}) => {
 			if (loadingRef.current) return;
 			loadingRef.current = true;
 			setLoading(true);
 			setError(null);
+			let navigated = false;
 			try {
-				await setThreadSticky(threadId, level);
-				setStickyDialogOpen(false);
-				toast.success("置顶已更新");
-				router.refresh();
+				await opts.action();
+				opts.onSuccess?.();
+				toast.success(opts.successMessage);
+				if (opts.navigateTo) {
+					navigated = true;
+					router.push(opts.navigateTo);
+				} else {
+					router.refresh();
+				}
 			} catch (err) {
-				const message = err instanceof ApiError ? err.message : "操作失败";
+				const message = err instanceof ApiError ? err.message : (opts.errorFallback ?? "操作失败");
 				setError(message);
-				toast.error({ title: "置顶失败", description: message });
+				toast.error({ title: opts.errorTitle, description: message });
 			} finally {
-				loadingRef.current = false;
-				setLoading(false);
+				if (!navigated) {
+					loadingRef.current = false;
+					setLoading(false);
+				}
 			}
 		},
-		[threadId, router, toast],
+		[router, toast],
+	);
+
+	const handleToggleClose = useCallback(
+		() =>
+			runAction({
+				action: () => setThreadClosed(threadId, !closed),
+				successMessage: closed ? "主题已解锁" : "主题已关闭",
+				errorTitle: closed ? "解锁失败" : "关闭失败",
+			}),
+		[runAction, threadId, closed],
+	);
+
+	const handleToggleRecommend = useCallback(
+		() =>
+			runAction({
+				action: () =>
+					(isRecommended ? unrecommendThread(threadId) : recommendThread(threadId)).then(() => {}),
+				successMessage: isRecommended ? "已取消推荐" : "已设为推荐",
+				errorTitle: isRecommended ? "取消推荐失败" : "推荐失败",
+			}),
+		[runAction, threadId, isRecommended],
+	);
+
+	const handleStickyChange = useCallback(
+		(level: StickyLevel) =>
+			runAction({
+				action: () => setThreadSticky(threadId, level),
+				onSuccess: () => setStickyDialogOpen(false),
+				successMessage: "置顶已更新",
+				errorTitle: "置顶失败",
+			}),
+		[runAction, threadId],
 	);
 
 	const handleDigestChange = useCallback(
-		async (level: number) => {
-			if (loadingRef.current) return;
-			loadingRef.current = true;
-			setLoading(true);
-			setError(null);
-			try {
-				await setThreadDigest(threadId, level);
-				setDigestDialogOpen(false);
-				toast.success("精华已更新");
-				router.refresh();
-			} catch (err) {
-				const message = err instanceof ApiError ? err.message : "操作失败";
-				setError(message);
-				toast.error({ title: "精华设置失败", description: message });
-			} finally {
-				loadingRef.current = false;
-				setLoading(false);
-			}
-		},
-		[threadId, router, toast],
+		(level: number) =>
+			runAction({
+				action: () => setThreadDigest(threadId, level),
+				onSuccess: () => setDigestDialogOpen(false),
+				successMessage: "精华已更新",
+				errorTitle: "精华设置失败",
+			}),
+		[runAction, threadId],
 	);
 
 	const handleHighlightChange = useCallback(
-		async (options: HighlightOptions) => {
-			if (loadingRef.current) return;
-			loadingRef.current = true;
-			setLoading(true);
-			setError(null);
-			try {
-				await setThreadHighlight(threadId, options);
-				setHighlightDialogOpen(false);
-				toast.success("高亮已更新");
-				router.refresh();
-			} catch (err) {
-				const message = err instanceof ApiError ? err.message : "操作失败";
-				setError(message);
-				toast.error({ title: "高亮设置失败", description: message });
-			} finally {
-				loadingRef.current = false;
-				setLoading(false);
-			}
-		},
-		[threadId, router, toast],
+		(options: HighlightOptions) =>
+			runAction({
+				action: () => setThreadHighlight(threadId, options),
+				onSuccess: () => setHighlightDialogOpen(false),
+				successMessage: "高亮已更新",
+				errorTitle: "高亮设置失败",
+			}),
+		[runAction, threadId],
 	);
 
 	const handleMove = useCallback(
-		async (targetForumId: number) => {
-			if (loadingRef.current) return;
-			loadingRef.current = true;
-			setLoading(true);
-			setError(null);
-			try {
-				await moveThread(threadId, targetForumId);
-				setMoveDialogOpen(false);
-				toast.success("主题已移动");
-				router.refresh();
-			} catch (err) {
-				const message = err instanceof ApiError ? err.message : "操作失败";
-				setError(message);
-				toast.error({ title: "移动失败", description: message });
-			} finally {
-				loadingRef.current = false;
-				setLoading(false);
-			}
-		},
-		[threadId, router, toast],
+		(targetForumId: number) =>
+			runAction({
+				action: () => moveThread(threadId, targetForumId),
+				onSuccess: () => setMoveDialogOpen(false),
+				successMessage: "主题已移动",
+				errorTitle: "移动失败",
+			}),
+		[runAction, threadId],
 	);
 
 	const handleDeleteClick = useCallback(() => {
@@ -252,24 +217,18 @@ export function ThreadModMenu({
 		setDeleteDialogOpen(true);
 	}, []);
 
-	const handleDeleteConfirm = useCallback(async () => {
-		if (loadingRef.current) return;
-		loadingRef.current = true;
-		setLoading(true);
-		setError(null);
-		try {
-			await deleteThread(threadId);
-			setDeleteDialogOpen(false);
-			toast.success("主题已删除");
-			router.push(`/forums/${forumId}`);
-		} catch (err) {
-			const message = err instanceof ApiError ? err.message : "删除失败";
-			setError(message);
-			toast.error({ title: "删除失败", description: message });
-			loadingRef.current = false;
-			setLoading(false);
-		}
-	}, [threadId, forumId, router, toast]);
+	const handleDeleteConfirm = useCallback(
+		() =>
+			runAction({
+				action: () => deleteThread(threadId),
+				onSuccess: () => setDeleteDialogOpen(false),
+				successMessage: "主题已删除",
+				errorTitle: "删除失败",
+				errorFallback: "删除失败",
+				navigateTo: `/forums/${forumId}`,
+			}),
+		[runAction, threadId, forumId],
+	);
 
 	if (!canManageThread && !canMoveThread && !canDeleteThread) {
 		return null;
