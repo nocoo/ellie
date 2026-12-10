@@ -5,17 +5,17 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { initLocalD1 } from "./local-d1";
 import { killTree, spawnDetached } from "./process-tree";
-import { seedDailyStatistics, TEST_WORKER_VARS } from "./test-worker-vars";
+import { seedDailyStatistics } from "./test-worker-vars";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(SCRIPT_DIR, "..", "..");
+const WORKER_DIR = resolve(REPO_ROOT, "apps/worker");
 
 export const L3_WORKER_PORT = 8788;
-export const L3_WORKER_URL = `http://localhost:${L3_WORKER_PORT}`;
-const L3_PERSIST_TO = ".wrangler/state/l3";
-const WRANGLER_CONFIG = "apps/worker/wrangler.toml";
+export const L3_WORKER_URL = `http://127.0.0.1:${L3_WORKER_PORT}`;
+const L3_PERSIST_TO = ".cloudflare/state/l3";
 const SEED_FILE = "scripts/seed-test-db.sql";
-const WRANGLER_BIN = resolve(REPO_ROOT, "apps/worker/node_modules/.bin/wrangler");
+const CF_BIN = resolve(REPO_ROOT, "node_modules/.bin/cf");
 
 const WORKER_READY_TIMEOUT_MS = 60_000;
 const DB_INIT_TIMEOUT_MS = 60_000;
@@ -61,31 +61,36 @@ export async function prepareLocalL3Database(): Promise<void> {
 	await initLocalD1({
 		persistTo: L3_PERSIST_TO,
 		repoRoot: REPO_ROOT,
-		wranglerBin: WRANGLER_BIN,
-		wranglerConfig: WRANGLER_CONFIG,
+		cfBin: CF_BIN,
 		seedFile: SEED_FILE,
 		timeoutMs: DB_INIT_TIMEOUT_MS,
 	});
 }
 
 export async function startLocalL3WorkerProcess(): Promise<LocalWorkerHandle> {
-	console.log(`🚀 Starting L3 Worker (wrangler dev --local) on port ${L3_WORKER_PORT}…`);
+	const persistAbs = resolve(REPO_ROOT, L3_PERSIST_TO);
+	console.log(`🚀 Starting L3 Worker (cf dev --mode test) on port ${L3_WORKER_PORT}…`);
 	const proc = spawnDetached(
-		WRANGLER_BIN,
+		CF_BIN,
 		[
 			"dev",
-			"-c",
-			WRANGLER_CONFIG,
+			"--mode",
+			"test",
+			"--",
+			"--host",
+			"127.0.0.1",
 			"--port",
 			String(L3_WORKER_PORT),
-			"--local",
-			"--persist-to",
-			L3_PERSIST_TO,
-			...Object.entries(TEST_WORKER_VARS).flatMap(([key, value]) => ["--var", `${key}:${value}`]),
+			"--strictPort",
 		],
 		{
-			cwd: REPO_ROOT,
-			env: { ...process.env, NODE_ENV: "test", CI: "true" },
+			cwd: WORKER_DIR,
+			env: {
+				...process.env,
+				NODE_ENV: "test",
+				CI: "true",
+				ELLIE_PERSIST_TO: persistAbs,
+			},
 		},
 	);
 

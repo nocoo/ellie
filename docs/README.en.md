@@ -54,10 +54,10 @@ Forum Cap defaults to same-origin `/api/v1/cap/`; the Worker needs `CAP_SECRET`.
 Initialize D1 in a separate local directory, then start the Worker:
 
 ```bash
-./apps/worker/node_modules/.bin/wrangler d1 migrations apply DB --local \
-  --persist-to .wrangler/state/dev -c apps/worker/wrangler.toml
-./apps/worker/node_modules/.bin/wrangler dev --local --persist-to .wrangler/state/dev \
-  -c apps/worker/wrangler.toml --port 8787
+cd apps/worker
+bunx cf d1 migrations apply 2b4bbcda-6a08-45bf-bbde-badfa4d73c8f --local \
+  --persist-to ../../.cloudflare/state/dev
+ELLIE_PERSIST_TO=../../.cloudflare/state/dev bunx cf dev -- --port 8787
 ```
 
 Start the forum in another terminal. Use a further terminal for the admin console when needed:
@@ -89,14 +89,14 @@ bun run test:l2:fast
 bun run test:e2e:api
 ```
 
-`test` runs unit tests across the TypeScript packages. `test:l2:fast` checks the Worker in-process using SQLite. `test:e2e:api` initializes local D1, seeds test records, and starts a real HTTP Worker. The HTTP runner prefers port 17031 and selects an available port if necessary; each run rebuilds `.wrangler/state/e2e`.
+`test` runs unit tests across the TypeScript packages. `test:l2:fast` checks the Worker in-process using SQLite. `test:e2e:api` initializes local D1, seeds test records, and starts a real HTTP Worker. The HTTP runner prefers port 17031 and selects an available port if necessary; each run rebuilds `.cloudflare/state/e2e`.
 
 ```bash
 bunx playwright install chromium
 bun run test:e2e:bdd
 ```
 
-The browser runner tests the forum and admin console sequentially, covering navigation, content, search, session state, mobile layouts, and admin operations. Both use a local Worker on port 8788 and `.wrangler/state/l3`. The forum uses port 27031; the admin console uses **7032**. Stop development services occupying those ports first. The runner rebuilds local test records and needs no remote test Worker.
+The browser runner tests the forum and admin console sequentially, covering navigation, content, search, session state, mobile layouts, and admin operations. Both use a local Worker on port 8788 and `.cloudflare/state/l3`. The forum uses port 27031; the admin console uses **7032**. Stop development services occupying those ports first. The runner rebuilds local test records and needs no remote test Worker.
 
 Forum tests establish sessions through the Credentials callback; admin tests inject test sessions. These browser tests do not verify the real Cap interface, Google OAuth, or email delivery.
 

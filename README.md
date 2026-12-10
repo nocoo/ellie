@@ -54,10 +54,10 @@ cp apps/admin/.env.local.example apps/admin/.env.local
 在本地独立目录初始化 D1，再启动 Worker：
 
 ```bash
-./apps/worker/node_modules/.bin/wrangler d1 migrations apply DB --local \
-  --persist-to .wrangler/state/dev -c apps/worker/wrangler.toml
-./apps/worker/node_modules/.bin/wrangler dev --local --persist-to .wrangler/state/dev \
-  -c apps/worker/wrangler.toml --port 8787
+cd apps/worker
+bunx cf d1 migrations apply 2b4bbcda-6a08-45bf-bbde-badfa4d73c8f --local \
+  --persist-to ../../.cloudflare/state/dev
+ELLIE_PERSIST_TO=../../.cloudflare/state/dev bunx cf dev -- --port 8787
 ```
 
 另开终端启动论坛；需要管理后台时再开一个终端：
@@ -89,14 +89,14 @@ bun run test:l2:fast
 bun run test:e2e:api
 ```
 
-`test` 运行各 TypeScript 包的单元测试；`test:l2:fast` 在进程内使用 SQLite 检查 Worker；`test:e2e:api` 自行初始化本地 D1、填入测试数据并启动真实 HTTP Worker。HTTP runner 默认用端口 17031，占用时选择空闲端口；每次重建 `.wrangler/state/e2e`。
+`test` 运行各 TypeScript 包的单元测试；`test:l2:fast` 在进程内使用 SQLite 检查 Worker；`test:e2e:api` 自行初始化本地 D1、填入测试数据并启动真实 HTTP Worker。HTTP runner 默认用端口 17031，占用时选择空闲端口；每次重建 `.cloudflare/state/e2e`。
 
 ```bash
 bunx playwright install chromium
 bun run test:e2e:bdd
 ```
 
-浏览器 runner 顺序运行论坛和后台，覆盖导航、内容、搜索、会话状态、移动端布局及后台操作。它们共用端口 8788 的本地 Worker 与 `.wrangler/state/l3`，论坛占用 27031，后台占用 **7032**；运行前停止占用这些端口的开发服务。runner 会重建本地测试数据，无需远程测试 Worker。
+浏览器 runner 顺序运行论坛和后台，覆盖导航、内容、搜索、会话状态、移动端布局及后台操作。它们共用端口 8788 的本地 Worker 与 `.cloudflare/state/l3`，论坛占用 27031，后台占用 **7032**；运行前停止占用这些端口的开发服务。runner 会重建本地测试数据，无需远程测试 Worker。
 
 论坛测试通过 Credentials 回调建立会话，后台测试注入测试会话。真实 Cap 界面、Google OAuth 和邮件投递不由这套浏览器测试验证。
 

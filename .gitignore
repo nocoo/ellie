@@ -51,7 +51,8 @@ target/
 *.dylib
 *.dll
 
-# Wrangler
+# Cloudflare CLI
+.cloudflare/
 .wrangler/
 
 # OS junk

@@ -15,7 +15,7 @@ export interface Env {
 	 * HMAC key for email-verification codes (docs/17 §6.2).
 	 * 6-digit codes are too small to resist offline brute-force after KV
 	 * exfiltration; HMAC with a server secret prevents that. Set via
-	 * `wrangler secret put EMAIL_VERIFY_HMAC_KEY`.
+	 * `cf workers secrets update EMAIL_VERIFY_HMAC_KEY --worker ellie`.
 	 *
 	 * Optional in the type because phase 3 only needs it for the new
 	 * email-verification handlers; other handlers continue to ignore it.
@@ -29,7 +29,7 @@ export interface Env {
 	 * API key for the IP-lookup upstream at `https://echo.nocoo.cloud/api/ip`
 	 * (Phase G.6, see docs/20 §ip-lookup). Sent as `X-Api-Key` header.
 	 *
-	 * Set ONLY via `wrangler secret put IP_LOOKUP_API_KEY` — do NOT add to
+	 * Set ONLY via `cf workers secrets update IP_LOOKUP_API_KEY --worker ellie` — do NOT add to
 	 * tracked `.dev.vars` / `.dev.vars.example` (admin BFF must never touch
 	 * this secret). When unset, the admin ip-lookup handler returns 503
 	 * `IP_LOOKUP_NOT_CONFIGURED` so the UI can show a clean configuration
@@ -45,7 +45,7 @@ export interface Env {
 	WEB_STATISTICS_WRITE_KEY?: string;
 	/**
 	 * HMAC secret for Cap.js challenges hosted in this Worker (capjs-core).
-	 * Set via `wrangler secret put CAP_SECRET`. Missing configuration
+	 * Set via `cf workers secrets update CAP_SECRET --worker ellie`. Missing configuration
 	 * fails closed: challenge/redeem return 503 and business handlers
 	 * reject captcha-gated writes.
 	 */

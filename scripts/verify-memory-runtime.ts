@@ -26,9 +26,6 @@ const authSecret = `local-memory-auth-${owner}`;
 const memoryKey = `local-memory-admin-${owner}`;
 const adminEmail = "e2e-admin@test.local";
 
-process.env.WRANGLER_HIDE_BANNER = "true";
-process.env.WRANGLER_SEND_METRICS = "false";
-
 async function request(url: string, init?: RequestInit): Promise<Response> {
 	assert.equal(new URL(url).hostname, "127.0.0.1");
 	return fetch(url, {
@@ -68,8 +65,8 @@ async function copyStandalone(app: "web" | "admin"): Promise<string> {
 	return join(appDir, "server.js");
 }
 
-function launch(command: string, args: string[], env: NodeJS.ProcessEnv): ChildProcess {
-	const child = spawnDetached(command, args, { cwd: root, env });
+function launch(command: string, args: string[], env: NodeJS.ProcessEnv, cwd = root): ChildProcess {
+	const child = spawnDetached(command, args, { cwd, env });
 	children.push(child);
 	return child;
 }
@@ -102,14 +99,13 @@ async function verify(): Promise<void> {
 	const adminOrigin = `http://127.0.0.1:${adminPort}`;
 	const webServer = await copyStandalone("web");
 	const adminServer = await copyStandalone("admin");
-	const wrangler = join(root, "apps/worker/node_modules/.bin/wrangler");
-	const config = "apps/worker/wrangler.toml";
+	const cfBin = join(root, "node_modules/.bin/cf");
+	const workerDir = join(root, "apps/worker");
 	const state = join(sandbox, "state");
 	const db = {
 		persistTo: state,
 		repoRoot: root,
-		wranglerBin: wrangler,
-		wranglerConfig: config,
+		cfBin,
 		seedFile: "scripts/seed-test-db.sql",
 	};
 	await migrateLocalD1(db);
@@ -118,8 +114,6 @@ async function verify(): Promise<void> {
 		PATH: process.env.PATH,
 		HOME: process.env.HOME,
 		TMPDIR: process.env.TMPDIR,
-		WRANGLER_HIDE_BANNER: "true",
-		WRANGLER_SEND_METRICS: "false",
 		NODE_ENV: "production",
 		HOSTNAME: "127.0.0.1",
 		WORKER_API_URL: workerOrigin,
@@ -134,21 +128,20 @@ async function verify(): Promise<void> {
 		WEB_STATISTICS_WRITE_KEY: TEST_WORKER_VARS.WEB_STATISTICS_WRITE_KEY,
 	};
 	const worker = launch(
-		wrangler,
+		cfBin,
 		[
 			"dev",
-			"-c",
-			config,
-			"--local",
-			"--ip",
+			"--mode",
+			"test",
+			"--",
+			"--host",
 			"127.0.0.1",
 			"--port",
 			String(workerPort),
-			"--persist-to",
-			state,
-			...Object.entries(TEST_WORKER_VARS).flatMap(([key, value]) => ["--var", `${key}:${value}`]),
+			"--strictPort",
 		],
-		{ ...env, NODE_ENV: "test" },
+		{ ...env, NODE_ENV: "test", ELLIE_PERSIST_TO: state },
+		workerDir,
 	);
 	await ready(workerOrigin, worker);
 	const webEnv = { ...env, PORT: String(webPort), AUTH_URL: webOrigin };

@@ -30,7 +30,7 @@ export default defineConfig({
 				// See apps/worker/src/test-support/d1-shim.ts (uses bun:sqlite).
 				"src/test-support/d1-shim.ts",
 				// Runtime migration SQL loader for L2-fast; equivalence checked by
-				// init-sql-equiv.bun.test.ts against wrangler.
+				// init-sql-equiv.bun.test.ts against cf d1 migrations.
 				"src/test-support/init-sql.ts",
 				"src/lib/cap-optional-stub.ts",
 			],

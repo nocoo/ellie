@@ -8,11 +8,12 @@ import { join, resolve } from "node:path";
 import { INIT_SQL } from "../../../src/test-support/init-sql";
 
 const REPO_ROOT = resolve(__dirname, "../../../../..");
-const WRANGLER_CONFIG = join(REPO_ROOT, "apps/worker/wrangler.toml");
-const WRANGLER_BIN = join(REPO_ROOT, "apps/worker/node_modules/.bin/wrangler");
+const WORKER_DIR = join(REPO_ROOT, "apps/worker");
+const CF_BIN = join(REPO_ROOT, "node_modules/.bin/cf");
+const D1_DATABASE_ID = "2b4bbcda-6a08-45bf-bbde-badfa4d73c8f";
 
 let persistDir: string;
-let wranglerSchema: SchemaRow[] = [];
+let cfSchema: SchemaRow[] = [];
 let initSqlSchema: SchemaRow[] = [];
 
 interface SchemaRow {
@@ -74,27 +75,17 @@ const SCHEMA_QUERY = `
 `;
 
 beforeAll(() => {
-	if (!existsSync(WRANGLER_BIN)) {
-		throw new Error(`wrangler bin not found at ${WRANGLER_BIN}`);
+	if (!existsSync(CF_BIN)) {
+		throw new Error(`cf bin not found at ${CF_BIN}`);
 	}
 
 	persistDir = mkdtempSync(join(tmpdir(), "ellie-init-sql-equiv-"));
 
 	const migrate = spawnSync(
-		WRANGLER_BIN,
-		[
-			"d1",
-			"migrations",
-			"apply",
-			"DB",
-			"--local",
-			"--persist-to",
-			persistDir,
-			"-c",
-			WRANGLER_CONFIG,
-		],
+		CF_BIN,
+		["d1", "migrations", "apply", D1_DATABASE_ID, "--local", "--persist-to", persistDir],
 		{
-			cwd: REPO_ROOT,
+			cwd: WORKER_DIR,
 			encoding: "utf8",
 			env: { ...process.env, CI: "true" },
 			input: "",
@@ -103,16 +94,16 @@ beforeAll(() => {
 	);
 	if (migrate.status !== 0) {
 		throw new Error(
-			`wrangler migrations apply failed (status=${migrate.status}):\nstdout: ${migrate.stdout}\nstderr: ${migrate.stderr}`,
+			`cf d1 migrations apply failed (status=${migrate.status}):\nstdout: ${migrate.stdout}\nstderr: ${migrate.stderr}`,
 		);
 	}
 
 	const sqlitePath = findD1SqliteFile(persistDir);
-	const wranglerDb = new Database(sqlitePath, { readonly: true });
+	const cfDb = new Database(sqlitePath, { readonly: true });
 	try {
-		wranglerSchema = wranglerDb.prepare(SCHEMA_QUERY).all() as SchemaRow[];
+		cfSchema = cfDb.prepare(SCHEMA_QUERY).all() as SchemaRow[];
 	} finally {
-		wranglerDb.close();
+		cfDb.close();
 	}
 
 	const initDb = new Database(":memory:");
@@ -128,36 +119,36 @@ afterAll(() => {
 	if (persistDir) rmSync(persistDir, { recursive: true, force: true });
 });
 
-test("wrangler-applied schema is non-empty (sanity)", () => {
-	expect(wranglerSchema.length).toBeGreaterThan(10);
+test("cf-applied schema is non-empty (sanity)", () => {
+	expect(cfSchema.length).toBeGreaterThan(10);
 });
 
 test("INIT_SQL-applied schema is non-empty (sanity)", () => {
 	expect(initSqlSchema.length).toBeGreaterThan(10);
 });
 
-test("INIT_SQL produces the same set of (type, name) objects as wrangler migrations", () => {
-	const wranglerKeys = wranglerSchema.map((r) => `${r.type}:${r.name}`).sort();
+test("INIT_SQL produces the same set of (type, name) objects as cf d1 migrations", () => {
+	const cfKeys = cfSchema.map((r) => `${r.type}:${r.name}`).sort();
 	const initKeys = initSqlSchema.map((r) => `${r.type}:${r.name}`).sort();
-	if (wranglerKeys.join("|") !== initKeys.join("|")) {
-		const onlyInWrangler = wranglerKeys.filter((k) => !initKeys.includes(k));
-		const onlyInInit = initKeys.filter((k) => !wranglerKeys.includes(k));
+	if (cfKeys.join("|") !== initKeys.join("|")) {
+		const onlyInCf = cfKeys.filter((k) => !initKeys.includes(k));
+		const onlyInInit = initKeys.filter((k) => !cfKeys.includes(k));
 		console.error("Schema object diff:");
-		console.error("  Only in wrangler:", onlyInWrangler);
+		console.error("  Only in cf:", onlyInCf);
 		console.error("  Only in INIT_SQL:", onlyInInit);
 	}
-	expect(initKeys).toEqual(wranglerKeys);
+	expect(initKeys).toEqual(cfKeys);
 });
 
-test("INIT_SQL produces an equivalent (normalized) schema hash to wrangler migrations", () => {
-	const wranglerHash = hashSchema(wranglerSchema);
+test("INIT_SQL produces an equivalent (normalized) schema hash to cf d1 migrations", () => {
+	const cfHash = hashSchema(cfSchema);
 	const initHash = hashSchema(initSqlSchema);
-	if (wranglerHash !== initHash) {
-		const byKey = new Map<string, { wrangler?: string; init?: string }>();
-		for (const r of wranglerSchema) {
+	if (cfHash !== initHash) {
+		const byKey = new Map<string, { cf?: string; init?: string }>();
+		for (const r of cfSchema) {
 			byKey.set(`${r.type}:${r.name}`, {
 				...(byKey.get(`${r.type}:${r.name}`) ?? {}),
-				wrangler: normalizeSql(r.sql),
+				cf: normalizeSql(r.sql),
 			});
 		}
 		for (const r of initSqlSchema) {
@@ -167,14 +158,14 @@ test("INIT_SQL produces an equivalent (normalized) schema hash to wrangler migra
 			});
 		}
 		const diffs: string[] = [];
-		for (const [key, { wrangler, init }] of byKey) {
-			if (wrangler !== init) {
-				diffs.push(`${key}:\n  wrangler: ${wrangler}\n  init    : ${init}`);
+		for (const [key, { cf, init }] of byKey) {
+			if (cf !== init) {
+				diffs.push(`${key}:\n  cf  : ${cf}\n  init: ${init}`);
 			}
 		}
 		console.error(`Schema content diff (${diffs.length} objects differ):`);
 		for (const d of diffs.slice(0, 5)) console.error(d);
 		if (diffs.length > 5) console.error(`  … ${diffs.length - 5} more`);
 	}
-	expect(initHash).toBe(wranglerHash);
+	expect(initHash).toBe(cfHash);
 });

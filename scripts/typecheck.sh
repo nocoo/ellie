@@ -39,4 +39,9 @@ for app in apps/web apps/admin; do
   fi
 done
 
+if [ ! -f "apps/worker/.cloudflare/types/index.d.ts" ]; then
+  echo "⚠️  apps/worker/.cloudflare/types/index.d.ts not found — generating..."
+  (cd apps/worker && bunx cf workers types)
+fi
+
 exec bunx tsc --build

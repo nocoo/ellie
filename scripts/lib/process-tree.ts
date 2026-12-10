@@ -16,7 +16,7 @@
  *   negative pid, which delivers the signal to every member of the group —
  *   including `next` and the `next-server` worker that next forks.
  *
- *   The same pattern applies to `wrangler dev`, which spawns a workerd
+ *   The same pattern applies to `cf dev`, which spawns a Vite + workerd
  *   grandchild; we use this helper for the Worker process too so the L3
  *   teardown story is uniform.
  *

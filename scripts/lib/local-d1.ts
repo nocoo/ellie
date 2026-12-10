@@ -8,27 +8,31 @@
  *
  * `initLocalD1` does:
  *   1. rm -rf <persistTo>           (fresh state every run)
- *   2. wrangler d1 migrations apply DB --local --persist-to <persistTo>
- *   3. wrangler d1 execute DB --local --persist-to <persistTo> --file <seedFile>
+ *   2. cf d1 migrations apply <databaseId> --local --persist-to <persistTo>
+ *   3. cf d1 raw <databaseId> --local --persist-to <persistTo> --sql=<seedSql>
  *
- * Steps 2 / 3 reuse the project's wrangler.toml main [[d1_databases]]
- * binding — the `--local` flag isolates everything to the persist dir,
- * so reusing the production DB *name* is safe.
+ * Steps 2 / 3 reuse the project's cloudflare.config.ts D1 binding —
+ * the `--local` flag isolates everything to the persist dir, so reusing
+ * the production DB UUID is safe.
  */
 
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { type Subprocess, spawn } from "bun";
 
+export const WORKER_D1_DATABASE_ID = "2b4bbcda-6a08-45bf-bbde-badfa4d73c8f";
+
 export interface LocalD1Options {
-	/** Path (relative to repoRoot) of the wrangler --persist-to dir. */
+	/** Path (relative to repoRoot, or absolute) of the cf --persist-to dir. */
 	persistTo: string;
 	/** Repo root. Absolute. */
 	repoRoot: string;
-	/** Path to wrangler binary. Absolute. */
-	wranglerBin: string;
-	/** Path (relative to repoRoot) of the wrangler config. */
-	wranglerConfig: string;
+	/** Path to cf binary. Absolute. */
+	cfBin: string;
+	/** Worker package directory (relative to repoRoot). Default "apps/worker". */
+	workerDir?: string;
+	/** D1 database UUID. Default WORKER_D1_DATABASE_ID. */
+	databaseId?: string;
 	/** Optional seed file (relative to repoRoot). Skipped if absent. */
 	seedFile?: string;
 	/** Per-step timeout (ms). Default 60s. */
@@ -41,7 +45,7 @@ function abs(repoRoot: string, p: string): string {
 	return resolve(repoRoot, p);
 }
 
-async function runWranglerOnce(
+async function runCfOnce(
 	bin: string,
 	args: string[],
 	cwd: string,
@@ -55,7 +59,7 @@ async function runWranglerOnce(
 		env: { ...process.env, CI: "true" },
 		stdout: "inherit",
 		stderr: "inherit",
-		stdin: "inherit",
+		stdin: "ignore",
 	});
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -88,20 +92,13 @@ export function cleanupPersistDir(opts: Pick<LocalD1Options, "persistTo" | "repo
 }
 
 export async function migrateLocalD1(opts: LocalD1Options): Promise<void> {
-	await runWranglerOnce(
-		opts.wranglerBin,
-		[
-			"d1",
-			"migrations",
-			"apply",
-			"DB",
-			"--local",
-			"--persist-to",
-			opts.persistTo,
-			"-c",
-			opts.wranglerConfig,
-		],
-		opts.repoRoot,
+	const workerCwd = abs(opts.repoRoot, opts.workerDir ?? "apps/worker");
+	const persistAbs = abs(opts.repoRoot, opts.persistTo);
+	const databaseId = opts.databaseId ?? WORKER_D1_DATABASE_ID;
+	await runCfOnce(
+		opts.cfBin,
+		["d1", "migrations", "apply", databaseId, "--local", "--persist-to", persistAbs],
+		workerCwd,
 		"Applying D1 migrations (local)",
 		opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
 	);
@@ -109,25 +106,19 @@ export async function migrateLocalD1(opts: LocalD1Options): Promise<void> {
 
 export async function seedLocalD1(opts: LocalD1Options): Promise<void> {
 	if (!opts.seedFile) return;
-	if (!existsSync(abs(opts.repoRoot, opts.seedFile))) {
+	const seedAbs = abs(opts.repoRoot, opts.seedFile);
+	if (!existsSync(seedAbs)) {
 		console.log(`⚠️  Seed file ${opts.seedFile} not found, skipping seed step`);
 		return;
 	}
-	await runWranglerOnce(
-		opts.wranglerBin,
-		[
-			"d1",
-			"execute",
-			"DB",
-			"--local",
-			"--persist-to",
-			opts.persistTo,
-			"-c",
-			opts.wranglerConfig,
-			"--file",
-			opts.seedFile,
-		],
-		opts.repoRoot,
+	const workerCwd = abs(opts.repoRoot, opts.workerDir ?? "apps/worker");
+	const persistAbs = abs(opts.repoRoot, opts.persistTo);
+	const databaseId = opts.databaseId ?? WORKER_D1_DATABASE_ID;
+	const sql = readFileSync(seedAbs, "utf8");
+	await runCfOnce(
+		opts.cfBin,
+		["d1", "raw", databaseId, "--local", "--persist-to", persistAbs, `--sql=${sql}`],
+		workerCwd,
 		"Seeding test data",
 		opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
 	);

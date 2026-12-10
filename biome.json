@@ -60,6 +60,7 @@
 			"!**/playwright-report",
 			"!**/*.sql",
 			"!**/*.sql.gz",
+			"!**/.cloudflare",
 			"!**/.wrangler",
 			"!**/*.d.ts",
 			"!**/*.tsbuildinfo",

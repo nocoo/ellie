@@ -1,5 +1,5 @@
 /**
- * Shared attempt/retry helpers for local wrangler test runners (L2/L3).
+ * Shared attempt/retry helpers for local cf dev test runners (L2/L3).
  *
  * Retries only transient worker/workerd failures. Real setup errors and
  * assertion regressions (worker still alive after a non-zero test exit)

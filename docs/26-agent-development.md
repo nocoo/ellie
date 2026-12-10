@@ -64,23 +64,23 @@ Browser → Next.js API Routes → Cloudflare Worker → D1/KV
 Three env files, one per app. Each has a tracked `.example` sibling — copy
 those to the real names below (all gitignored) and fill in values.
 
-| Real path               | Example file                    | Consumed by                                                                                                             |
-| ----------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `/.dev.vars` (root)     | `apps/worker/.dev.vars.example` | `wrangler dev` — `apps/worker/.dev.vars` MUST be a symlink → `../../.dev.vars` so worker + CLI dev builds read one file |
-| `apps/web/.env.local`   | `apps/web/.env.local.example`   | Next.js forum (port 7031)                                                                                               |
-| `apps/admin/.env.local` | `apps/admin/.env.local.example` | Next.js admin console (port 7032)                                                                                       |
+| Real path               | Example file                    | Consumed by                                                                                                       |
+| ----------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `/.dev.vars` (root)     | `apps/worker/.dev.vars.example` | `cf dev` — `apps/worker/.dev.vars` MUST be a symlink → `../../.dev.vars` so worker + CLI dev builds read one file |
+| `apps/web/.env.local`   | `apps/web/.env.local.example`   | Next.js forum (port 7031)                                                                                         |
+| `apps/admin/.env.local` | `apps/admin/.env.local.example` | Next.js admin console (port 7032)                                                                                 |
 
 ### Worker secrets (in `/.dev.vars`)
 
-| Variable                   | Required              | Purpose                                                                        |
-| -------------------------- | --------------------- | ------------------------------------------------------------------------------ |
-| `API_KEY`                  | ✓                     | Forum API key (Key A). Must match `apps/web/.env.local:FORUM_API_KEY`          |
-| `ADMIN_API_KEY`            | ✓                     | Admin API key (Key B). Must match `apps/admin/.env.local:ADMIN_API_KEY`        |
-| `JWT_SECRET`               | ✓                     | JWT signing secret for forum user tokens                                       |
-| `EMAIL_VERIFY_HMAC_KEY`    | optional              | HMAC for 6-digit email codes (docs/17). Without it `/auth/email/*` → 503       |
-| `DOVE_WEBHOOK_TOKEN`       | optional              | Dove mail relay bearer. Non-secret Dove config lives in `wrangler.toml [vars]` |
-| `IP_LOOKUP_API_KEY`        | optional              | Upstream IP-lookup key for admin panel. Without it → 503                       |
-| `WEB_STATISTICS_WRITE_KEY` | for statistics writes | Shared with Web only; independent statistics batch secret                      |
+| Variable                   | Required              | Purpose                                                                                    |
+| -------------------------- | --------------------- | ------------------------------------------------------------------------------------------ |
+| `API_KEY`                  | ✓                     | Forum API key (Key A). Must match `apps/web/.env.local:FORUM_API_KEY`                      |
+| `ADMIN_API_KEY`            | ✓                     | Admin API key (Key B). Must match `apps/admin/.env.local:ADMIN_API_KEY`                    |
+| `JWT_SECRET`               | ✓                     | JWT signing secret for forum user tokens                                                   |
+| `EMAIL_VERIFY_HMAC_KEY`    | optional              | HMAC for 6-digit email codes (docs/17). Without it `/auth/email/*` → 503                   |
+| `DOVE_WEBHOOK_TOKEN`       | optional              | Dove mail relay bearer. Non-secret Dove config lives in `apps/worker/cloudflare.config.ts` |
+| `IP_LOOKUP_API_KEY`        | optional              | Upstream IP-lookup key for admin panel. Without it → 503                                   |
+| `WEB_STATISTICS_WRITE_KEY` | for statistics writes | Shared with Web only; independent statistics batch secret                                  |
 
 ### Web (`apps/web/.env.local`)
 
@@ -103,17 +103,17 @@ Forum handlers accept `API_KEY` only; admin handlers accept
 `ADMIN_API_KEY` only. Never share the same value across both — leaking
 one must not grant the other's scope.
 
-**Wrangler commands** must specify config: `-c apps/worker/wrangler.toml`
+**Cloudflare CLI (`cf`) commands** run inside `apps/worker/` (reads `apps/worker/cloudflare.config.ts`):
 
 ```bash
-# Deploy Worker (standard: applies pending D1 migrations first)
+# Deploy Worker (standard: applies pending D1 migrations, builds, then deploys)
 bun run worker:deploy
 
 # Update secrets
-echo "<value>" | npx wrangler secret put API_KEY -c apps/worker/wrangler.toml
+cd apps/worker && bunx cf workers secrets update API_KEY --worker ellie
 
 # Local dev
-npx wrangler dev -c apps/worker/wrangler.toml
+bun run worker:dev
 ```
 
 ## Versions

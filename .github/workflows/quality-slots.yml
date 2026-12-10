@@ -116,7 +116,7 @@ jobs:
           runtime-version: ${{ env.BUN_VERSION }}
           node-version: ${{ env.NODE_VERSION }}
           install-policy: project
-      - run: bun run build
+      - run: bun run build && bun run worker:build
       - name: Record tested SHA
         id: record-sha
         if: always()
@@ -325,8 +325,8 @@ jobs:
           runtime-version: ${{ env.BUN_VERSION }}
           node-version: ${{ env.NODE_VERSION }}
           install-policy: project
-      - name: Wrangler deploy dry-run
-        run: cd apps/worker && bunx wrangler deploy --dry-run --outdir /tmp/worker-dry-run
+      - name: Cloudflare CLI build and deploy dry-run
+        run: cd apps/worker && bunx cf build && bunx cf deploy --prebuilt --dry-run
       - name: Record tested SHA
         id: record-sha
         if: always()

@@ -19,8 +19,9 @@
 		"start:forum": "bun run --filter web start",
 		"start:admin": "bun run --filter admin start",
 		"worker:dev": "bun run --filter '@ellie/worker' dev",
-		"worker:migrate:prod": "cd apps/worker && bun x wrangler d1 migrations apply tongjinet-db --remote",
-		"worker:deploy": "bun run worker:migrate:prod && bun run --filter '@ellie/worker' deploy",
+		"worker:build": "bun run --filter '@ellie/worker' build",
+		"worker:migrate:prod": "cd apps/worker && bunx cf d1 migrations apply 2b4bbcda-6a08-45bf-bbde-badfa4d73c8f",
+		"worker:deploy": "bun run worker:migrate:prod && bun run worker:build && bun run --filter '@ellie/worker' deploy",
 		"release": "bun run scripts/release.ts",
 		"test": "bash scripts/run-tests.sh",
 		"test:unit": "vitest run --experimental.fsModuleCache",
@@ -72,6 +73,7 @@
 		"@types/bun": "1.4.5",
 		"@types/node": "26.6.11",
 		"@vitest/coverage-v8": "5.1.2",
+		"cf": "1.0.0",
 		"happy-dom": "21.0.4",
 		"husky": "^9.1.7",
 		"lint-staged": "17.7.0",
@@ -120,7 +122,7 @@
 		"source-map-js": "1.2.2",
 		"tailwind-merge": "3.7.3",
 		"undici": "7.30.1",
-		"vite": "8.1.6",
+		"vite": "8.4.1",
 		"ws": "^8.21.0"
 	}
 }

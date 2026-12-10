@@ -4,11 +4,11 @@
 
 Ellie 的三个服务各自运行：论坛 `apps/web`（7031）、管理后台 `apps/admin`（7032）、Worker `apps/worker`（本地示例为 8787）。浏览器调用 Next.js 路由，Next.js 在服务端附带 API Key 请求 Worker。
 
-| 配置                                                      | 消费方       | 用途                                          |
-| --------------------------------------------------------- | ------------ | --------------------------------------------- |
-| 根 `.dev.vars`，通过 `apps/worker/.dev.vars` 符号链接共享 | Wrangler     | Worker API Key、JWT 与可选服务密钥            |
-| `apps/web/.env.local`                                     | Next.js 论坛 | 论坛 API Key、会话、站点地址与 Cap 端点       |
-| `apps/admin/.env.local`                                   | Next.js 后台 | 后台 API Key、会话、Google OAuth 与邮箱白名单 |
+| 配置                                                      | 消费方                | 用途                                          |
+| --------------------------------------------------------- | --------------------- | --------------------------------------------- |
+| 根 `.dev.vars`，通过 `apps/worker/.dev.vars` 符号链接共享 | Cloudflare CLI (`cf`) | Worker API Key、JWT 与可选服务密钥            |
+| `apps/web/.env.local`                                     | Next.js 论坛          | 论坛 API Key、会话、站点地址与 Cap 端点       |
+| `apps/admin/.env.local`                                   | Next.js 后台          | 后台 API Key、会话、Google OAuth 与邮箱白名单 |
 
 模板分别是 `apps/worker/.dev.vars.example`、`apps/web/.env.local.example`、`apps/admin/.env.local.example`。首次复制与启动命令见[中文 README](../README.md)和 [English README](README.en.md)。已有配置不要重复覆盖；如果 Worker 路径已有文件，先检查它是否为指向 `../../.dev.vars` 的链接。
 
@@ -16,13 +16,13 @@ Worker 的 `API_KEY` 对应论坛 `FORUM_API_KEY`；`ADMIN_API_KEY` 对应后台
 
 ## 本地数据初始化
 
-下面的命令从仓库根目录运行，使用仓库现有配置中的资源名称，但通过 `--local` 将数据保存到本机。`.wrangler/state/dev` 与自动测试目录分开。
+下面的命令在 `apps/worker` 目录运行，使用 `cloudflare.config.ts` 中的 D1 UUID，并通过 `--local` 将数据保存到本机。`.cloudflare/state/dev` 与自动测试目录分开。
 
 ```bash
-./apps/worker/node_modules/.bin/wrangler d1 migrations apply DB --local \
-  --persist-to .wrangler/state/dev -c apps/worker/wrangler.toml
-./apps/worker/node_modules/.bin/wrangler dev --local --persist-to .wrangler/state/dev \
-  -c apps/worker/wrangler.toml --port 8787
+cd apps/worker
+bunx cf d1 migrations apply 2b4bbcda-6a08-45bf-bbde-badfa4d73c8f --local \
+  --persist-to ../../.cloudflare/state/dev
+ELLIE_PERSIST_TO=../../.cloudflare/state/dev bunx cf dev -- --port 8787
 ```
 
 迁移目录是 `apps/worker/migrations/`。新库建立表、索引与少量默认状态，不包含已有社区的用户和帖子；通过后台建立版块，或单独准备导入数据。
@@ -31,8 +31,8 @@ Worker 的 `API_KEY` 对应论坛 `FORUM_API_KEY`；`ADMIN_API_KEY` 对应后台
 
 ## 登录与可选服务
 
-- 论坛使用用户名 / 密码，通过 Auth.js Credentials 调用 Worker 登录接口。Cap 控件默认打同源 `/api/v1/cap/`（Worker `capjs-core` 签发/核销）。注册、发码、举报会核销一次性 token；登录控件仍是网页摩擦，Credentials 回调不验 token。Worker 需要 `CAP_SECRET`（`wrangler secret put CAP_SECRET`）。
-- 发帖、回复等写入要求账号状态允许且邮箱已验证。验证码服务需要 Worker 的 `EMAIL_VERIFY_HMAC_KEY`、`DOVE_WEBHOOK_TOKEN`，以及 Wrangler 中的 `DOVE_BASE_URL`、`DOVE_PROJECT_ID`、`DOVE_TEMPLATE_SLUG`。示例配置的邮件服务并非可直接使用的公共演练接口。
+- 论坛使用用户名 / 密码，通过 Auth.js Credentials 调用 Worker 登录接口。Cap 控件默认打同源 `/api/v1/cap/`（Worker `capjs-core` 签发/核销）。注册、发码、举报会核销一次性 token；登录控件仍是网页摩擦，Credentials 回调不验 token。Worker 需要 `CAP_SECRET`（`cf workers secrets update CAP_SECRET --worker ellie`）。
+- 发帖、回复等写入要求账号状态允许且邮箱已验证。验证码服务需要 Worker 的 `EMAIL_VERIFY_HMAC_KEY`、`DOVE_WEBHOOK_TOKEN`，以及 `apps/worker/cloudflare.config.ts` 中的 `DOVE_BASE_URL`、`DOVE_PROJECT_ID`、`DOVE_TEMPLATE_SLUG`。示例配置的邮件服务并非可直接使用的公共演练接口。
 - 后台使用 Google OAuth 与 `ADMIN_EMAILS`。本地 Google OAuth Web 客户端的回调 URI 为 `http://localhost:7032/api/auth/callback/google`；它与论坛用户的版主 / 管理角色不是同一套登录配置。
 - Phase 2 replaces application visit analytics with bounded Next.js memory statistics. Configure `WEB_STATISTICS_WRITE_KEY` on Web and Worker; configure `MEMORY_CACHE_ADMIN_KEY` on Web/Admin and `WEB_MEMORY_ADMIN_URL` on Admin. TodayVisitsMemory and `ANALYTICS_INGEST_KEY` are retired. Admin IP lookup still uses `IP_LOOKUP_API_KEY`. See [the cutover plan](29-nextjs-memory-statistics.md); local implementation does not imply deployment.
 
@@ -42,14 +42,14 @@ Worker 的 `API_KEY` 对应论坛 `FORUM_API_KEY`；`ADMIN_API_KEY` 对应后台
 
 常用命令见 README。当前自动化入口的资源分配如下：
 
-| 命令                       | 运行范围与资源                                                        |
-| -------------------------- | --------------------------------------------------------------------- |
-| `bun run test`             | TypeScript 各包单元测试及 Bun 专用用例                                |
-| `bun run test:l2:fast`     | 进程内 Worker + 内存 SQLite                                           |
-| `bun run test:e2e:api`     | 本地 Worker；默认 17031，可自动选空闲端口；重建 `.wrangler/state/e2e` |
-| `bun run test:e2e:browser` | 论坛 Next.js 27031 + 本地 Worker 8788；重建 `.wrangler/state/l3`      |
-| `bun run test:e2e:admin`   | 后台 Next.js 7032 + 同一 Worker 端口 / 状态目录                       |
-| `bun run test:e2e:bdd`     | 顺序运行上述论坛、后台浏览器测试                                      |
+| 命令                       | 运行范围与资源                                                          |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `bun run test`             | TypeScript 各包单元测试及 Bun 专用用例                                  |
+| `bun run test:l2:fast`     | 进程内 Worker + 内存 SQLite                                             |
+| `bun run test:e2e:api`     | 本地 Worker；默认 17031，可自动选空闲端口；重建 `.cloudflare/state/e2e` |
+| `bun run test:e2e:browser` | 论坛 Next.js 27031 + 本地 Worker 8788；重建 `.cloudflare/state/l3`      |
+| `bun run test:e2e:admin`   | 后台 Next.js 7032 + 同一 Worker 端口 / 状态目录                         |
+| `bun run test:e2e:bdd`     | 顺序运行上述论坛、后台浏览器测试                                        |
 
 浏览器测试使用本地数据；论坛会话来自 Credentials 回调，后台由测试辅助函数生成签名会话。真实 Cap 操作场景被跳过，Google OAuth 与邮箱真实投递也未由此验证。测试前保持 8788、27031、7032 空闲；不要同时运行论坛和后台浏览器 runner。
 
@@ -59,6 +59,6 @@ Worker 的 `API_KEY` 对应论坛 `FORUM_API_KEY`；`ADMIN_API_KEY` 对应后台
 
 当前 [.github/workflows/release.yml](../.github/workflows/release.yml) 在 `main` CI 成功后构建并部署论坛与后台 Docker 镜像，外部检查地址为 `https://bbs.tongji.net` 与 `https://admin.tongji.net`。它不部署 Worker。
 
-Worker 使用独立流程，生产入口 `bun run worker:deploy` 会先应用待执行 D1 迁移，再部署代码。自行托管时，需先替换 `apps/worker/wrangler.toml` 的 D1、KV、R2、域名 / 邮件配置，设置自己的 Worker secrets 与 Next.js 环境。远程迁移脚本中的数据库名称也要与自己的资源对应。
+Worker 使用独立流程，生产入口 `bun run worker:deploy` 会先应用待执行 D1 迁移，再构建并部署代码。自行托管时，需先替换 `apps/worker/cloudflare.config.ts` 的 D1、KV、R2、域名 / 邮件配置，设置自己的 Worker secrets 与 Next.js 环境。远程迁移脚本中的 D1 数据库 UUID 也要与自己的资源对应。
 
 [Docker 部署说明](docker-deployment.md)保留镜像与服务器结构，但其中旧 `ellie.hexly.ai` 域名示例需要按当前工作流或自己的域名调整。不要将历史部署样例直接作为新环境的完整配置。

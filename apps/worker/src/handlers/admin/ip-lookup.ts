@@ -11,8 +11,8 @@
 //      with `cached: true`.
 //   3. Miss → fetch upstream `https://echo.nocoo.cloud/api/ip?ip=<ip>` with
 //      a 5s timeout and `X-Api-Key: <env.IP_LOOKUP_API_KEY>` header. The
-//      secret lives ONLY in the worker (`wrangler secret put
-//      IP_LOOKUP_API_KEY`); admin BFF never sees it.
+//      secret lives ONLY in the worker (`cf workers secrets update
+//      IP_LOOKUP_API_KEY --worker ellie`); admin BFF never sees it.
 //   4. Parse upstream response. Two guards:
 //      - response body must be a plain JSON object → otherwise
 //        `IP_LOOKUP_PARSE_FAILED` (502).

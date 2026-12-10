@@ -1,68 +1,62 @@
 /**
- * scripts/lib/local-worker — shared local wrangler worker lifecycle.
+ * scripts/lib/local-worker — shared local cf dev worker lifecycle.
  *
- * Used by run-l2.ts / run-l3.ts / run-l3-admin.ts. Pulls TEST_WORKER_VARS
- * from scripts/lib/test-worker-vars.ts (the single data source — adding a
- * new test-only env var is a one-liner there that immediately covers
- * L2/L3/L3-admin).
+ * Used by run-l2.ts / run-l3.ts / run-l3-admin.ts. Test-mode worker vars
+ * are configured in apps/worker/cloudflare.config.ts under `ctx.mode === "test"`,
+ * matching TEST_WORKER_VARS in scripts/lib/test-worker-vars.ts.
  *
  * See docs/23-local-test-stack.md §2.5 (review v4 #1) for why
  * ENVIRONMENT:test and ALLOWED_ORIGINS:* are mandatory.
  */
 
+import { resolve } from "node:path";
 import { type Subprocess, spawn } from "bun";
 import { TEST_WORKER_VARS } from "./test-worker-vars";
 
 export { TEST_WORKER_VARS };
 
 export interface LocalWorkerOptions {
-	/** Path (relative to repoRoot) of the wrangler --persist-to dir. */
+	/** Path (relative to repoRoot, or absolute) of the local persist state dir. */
 	persistTo: string;
-	/** Port for the wrangler dev server. */
+	/** Port for the cf dev server. */
 	port: number;
 	/** Repo root. Absolute. */
 	repoRoot: string;
-	/** Path to wrangler binary. Absolute. */
-	wranglerBin: string;
-	/** Path (relative to repoRoot) of the wrangler config. */
-	wranglerConfig: string;
-	/** Override or extend TEST_WORKER_VARS for this lifecycle. */
-	extraVars?: Record<string, string>;
+	/** Path to cf binary. Absolute. */
+	cfBin: string;
+	/** Worker package directory (relative to repoRoot). Default "apps/worker". */
+	workerDir?: string;
 }
 
 /**
- * Spawn `wrangler dev --local --persist-to <dir> --port <port>` with the
- * full TEST_WORKER_VARS clause. Returns the running Subprocess so the
- * caller can `await waitForWorker(...)` and later `.kill()` it.
+ * Spawn `cf dev --mode test -- --host 127.0.0.1 --port <port> --strictPort`
+ * with `ELLIE_PERSIST_TO` pointing at the isolated state directory.
  */
 export function startLocalWorker(opts: LocalWorkerOptions): Subprocess {
-	const vars = { ...TEST_WORKER_VARS, ...(opts.extraVars ?? {}) };
-	const varFlags = Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`]);
+	const workerCwd = resolve(opts.repoRoot, opts.workerDir ?? "apps/worker");
+	const persistAbs = resolve(opts.repoRoot, opts.persistTo);
 
-	console.log(`🚀 Starting Worker (wrangler dev --local) on port ${opts.port}…`);
+	console.log(`🚀 Starting Worker (cf dev --mode test) on port ${opts.port}…`);
 	const proc = spawn({
 		cmd: [
-			opts.wranglerBin,
+			opts.cfBin,
 			"dev",
-			"-c",
-			opts.wranglerConfig,
+			"--mode",
+			"test",
+			"--",
+			"--host",
+			"127.0.0.1",
 			"--port",
 			String(opts.port),
-			"--local",
-			"--persist-to",
-			opts.persistTo,
-			...varFlags,
+			"--strictPort",
 		],
-		cwd: opts.repoRoot,
-		// "inherit" prevents wrangler from blocking on full stdout/stderr pipe
-		// buffers during boot (the previous "pipe" config let the parent's
-		// undrained pipes fill, which made wrangler block on writes and never
-		// reach the ready state).
+		cwd: workerCwd,
 		stdout: "inherit",
 		stderr: "inherit",
 		env: {
 			...process.env,
 			NODE_ENV: "test",
+			ELLIE_PERSIST_TO: persistAbs,
 		},
 	});
 

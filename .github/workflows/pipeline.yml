@@ -54,11 +54,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: bun run worker:migrate:prod
-      - name: "D4: Deploy — Deploy Worker"
+      - name: "D4: Deploy — Build & Deploy Worker"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: bun run --filter '@ellie/worker' deploy
+        run: bun run worker:build && bun run --filter '@ellie/worker' deploy
       - name: "D5: Verify — Verify live Worker health"
         run: |
           for i in 1 2 3 4 5; do

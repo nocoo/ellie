@@ -7,7 +7,8 @@ Nested `apps/web/AGENTS.md` and `apps/admin/AGENTS.md` hold Next.js-generated ru
 
 ## Commands & Pitfalls
 
-- Local dev: `bun run dev:forum` (`ellie.dev.hexly.ai` -> `:7031`), `bun run dev:admin` (`ellie-admin.dev.hexly.ai` -> `:7032`), `bun run worker:dev` (`:8787`).
+- Local dev: `bun run dev:forum` (`ellie.dev.hexly.ai` -> `:7031`), `bun run dev:admin` (`ellie-admin.dev.hexly.ai` -> `:7032`), `bun run worker:dev` (`cf dev -- --port 8787`, config in `apps/worker/cloudflare.config.ts`).
+- Worker CLI (`cf@1.0.0`, run inside `apps/worker`): `bunx cf workers types` (writes `.cloudflare/types/index.d.ts`), `bunx cf build` (Build Output v1 at `.cloudflare/output/v1/workers/default/`), `bunx cf deploy --prebuilt --dry-run`, `bunx cf d1 migrations apply 2b4bbcda-6a08-45bf-bbde-badfa4d73c8f [--local --persist-to <dir>]`, `bunx cf workers secrets update <KEY> --worker ellie`.
 - Env files: symlink `apps/worker/.dev.vars` to root `.dev.vars`; keep separate `.env.local` files in `apps/web` and `apps/admin` (see `.example` templates).
 - Integration & BDD: `bun run test:l2` (local Worker API), `bun run gate:l2` (adds strict route audit), `bun run test:e2e:bdd` (forum then admin serially).
 
@@ -29,13 +30,13 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 - `L2 Runtime`: `N/A` (Worker unit tests run in Vitest; HTTP and in-process SQLite verified in `L3`).
 - `L4` splits into Web 1/2, Web 2/2, and Admin Chromium suites (currently boots `next dev` via `run-l3*.ts` rather than consuming `B1` artifacts); `G2` scans `bun.lock`.
 - `L1` enforces `test:coverage` (>=90% stmts/lines/funcs, >=85% branches; excl. `src/components/**`, `src/app/**`) + root Vitest & `bun:sqlite` tests.
-- `P1 Package`: splits into Docker `deps` smoke (sharing `ellie-web` BuildKit cache) and Worker `wrangler deploy --dry-run`.
+- `P1 Package`: splits into Docker `deps` smoke (sharing `ellie-web` BuildKit cache) and Worker `cf build && cf deploy --prebuilt --dry-run` (`.cloudflare/output`).
 
 ## Resources & Isolation
 
-| Lane                       | Endpoint / State                                                    | Boundary                                          |
-| -------------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
-| Dev                        | Forum `:7031`, Admin `:7032`, Worker `:8787`, `.wrangler/state/dev` | Daily local data; open via Caddy HTTPS domains    |
-| L2 API (`test:l2`)         | Worker `:17031` (or free port), `.wrangler/state/e2e`               | Local Miniflare/SQLite (`scripts/run-l2.ts`)      |
-| L3/L4 BDD (`test:e2e:bdd`) | Worker `:8788`, Forum `:27031`, Admin `:7032`, `.wrangler/state/l3` | Run forum then admin serially; keep ports free    |
-| Prod                       | `bbs.tongji.net`, `admin.tongji.net`, Cloudflare Worker             | Read-only unless authorized; Worker deploys first |
+| Lane                       | Endpoint / State                                                      | Boundary                                          |
+| -------------------------- | --------------------------------------------------------------------- | ------------------------------------------------- |
+| Dev                        | Forum `:7031`, Admin `:7032`, Worker `:8787`, `.cloudflare/state/dev` | Daily local data; open via Caddy HTTPS domains    |
+| L2 API (`test:l2`)         | Worker `:17031` (or free port), `.cloudflare/state/e2e`               | Local Miniflare/SQLite (`scripts/run-l2.ts`)      |
+| L3/L4 BDD (`test:e2e:bdd`) | Worker `:8788`, Forum `:27031`, Admin `:7032`, `.cloudflare/state/l3` | Run forum then admin serially; keep ports free    |
+| Prod                       | `bbs.tongji.net`, `admin.tongji.net`, Cloudflare Worker               | Read-only unless authorized; Worker deploys first |

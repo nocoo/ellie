@@ -23,10 +23,9 @@ const DB_INIT_TIMEOUT_MS = 60_000;
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(SCRIPT_DIR, "..");
 
-const PERSIST_TO = ".wrangler/state/e2e";
-const WRANGLER_CONFIG = "apps/worker/wrangler.toml";
+const PERSIST_TO = ".cloudflare/state/e2e";
 const SEED_FILE = "scripts/seed-test-db.sql";
-const WRANGLER_BIN = resolve(REPO_ROOT, "apps/worker/node_modules/.bin/wrangler");
+const CF_BIN = resolve(REPO_ROOT, "node_modules/.bin/cf");
 
 let workerProcess: Subprocess | null = null;
 
@@ -42,8 +41,7 @@ async function startWorker(): Promise<void> {
 		persistTo: PERSIST_TO,
 		port: TEST_PORT,
 		repoRoot: REPO_ROOT,
-		wranglerBin: WRANGLER_BIN,
-		wranglerConfig: WRANGLER_CONFIG,
+		cfBin: CF_BIN,
 	});
 	await waitForWorker(BASE_URL, workerProcess, WORKER_READY_TIMEOUT_MS);
 	await seedDailyStatistics(BASE_URL);
@@ -97,8 +95,7 @@ async function runOnce(attempt: number, totalAttempts: number): Promise<RunnerOu
 		await initLocalD1({
 			persistTo: PERSIST_TO,
 			repoRoot: REPO_ROOT,
-			wranglerBin: WRANGLER_BIN,
-			wranglerConfig: WRANGLER_CONFIG,
+			cfBin: CF_BIN,
 			seedFile: SEED_FILE,
 			timeoutMs: DB_INIT_TIMEOUT_MS,
 		});

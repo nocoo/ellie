@@ -7,7 +7,7 @@
  *
  * IMPORTANT: TEST_WORKER_VARS must include ENVIRONMENT:test and
  * ALLOWED_ORIGINS:*. Without them the worker falls back to the prod
- * \[vars\] block in apps/worker/wrangler.toml, which:
+ * default production env in apps/worker/cloudflare.config.ts, which:
  *   - leaves \`env.ENVIRONMENT === "production"\` (D1 isolation guard
  *     fails; \`/api/live\` reports the wrong env);
  *   - restricts CORS to https://ellie.worker.hexly.ai (local test
@@ -23,7 +23,7 @@ export const TEST_WORKER_VARS: Readonly<Record<string, string>> = Object.freeze(
 	ADMIN_API_KEY: "test-admin-api-key",
 	JWT_SECRET: "test-secret-key-for-jwt-hs256",
 	WEB_STATISTICS_WRITE_KEY: "test-web-statistics-write-key",
-	// Required: overrides prod [vars] in apps/worker/wrangler.toml so the
+	// Required: overrides prod env in apps/worker/cloudflare.config.ts so the
 	// worker runs in test mode (D1 isolation guard, /api/live reporting,
 	// any handler reading env.ENVIRONMENT).
 	ENVIRONMENT: "test",
