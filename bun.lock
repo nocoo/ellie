@@ -35,7 +35,7 @@
     },
     "apps/admin": {
       "name": "admin",
-      "version": "1.14.39",
+      "version": "1.14.40",
       "dependencies": {
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",
@@ -68,7 +68,7 @@
     },
     "apps/web": {
       "name": "web",
-      "version": "1.14.39",
+      "version": "1.14.40",
       "dependencies": {
         "@auth/core": "^0.41.3",
         "@base-ui/react": "1.9.0",
@@ -102,7 +102,7 @@
     },
     "apps/worker": {
       "name": "@ellie/worker",
-      "version": "1.14.39",
+      "version": "1.14.40",
       "dependencies": {
         "@cloudflare/workers-types": "5.20261201.1",
         "@ellie/shared": "workspace:*",
@@ -120,7 +120,7 @@
     },
     "packages/shared": {
       "name": "@ellie/shared",
-      "version": "1.14.39",
+      "version": "1.14.40",
       "dependencies": {
         "entities": "9.0.0",
         "sanitize-html": "2.18.2",
@@ -132,7 +132,7 @@
     },
     "packages/types": {
       "name": "@ellie/types",
-      "version": "1.14.39",
+      "version": "1.14.40",
     },
   },
   "trustedDependencies": [

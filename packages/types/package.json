@@ -1,6 +1,6 @@
 {
 	"name": "@ellie/types",
-	"version": "1.14.39",
+	"version": "1.14.40",
 	"private": true,
 	"type": "module",
 	"exports": "./src/index.ts"

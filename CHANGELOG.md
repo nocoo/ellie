@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.14.40] - 2026-12-10
+
+### Added
+
+- Add end-to-end Chromium smoke journeys covering forum and admin critical flows.
+
+### Changed
+
+- Consolidate Worker routing into a static declarative table, sink admin audit hooks into shared CRUD handlers, deduplicate auth, batch, moderation, and cache helpers, and fold Worker deployment into the unified CI/CD pipeline.
+- Consolidate forum `/api/v1` proxy routes and deduplicate shared helpers across `@ellie/shared`, `@ellie/types`, `apps/web`, and `apps/admin`, unifying admin CRUD hooks, dialogs, settings, `@nocoo/basalt` pagination, and moderation action hooks.
+- Deduplicate and table-drive unit test suites across Worker, Web, Admin, and shared packages while preserving full V8 coverage thresholds and strict L2 route coverage.
+- Upgrade workspace dependencies: `next` 16.5.1, `@tiptap/*` 3.35.2, and `lint-staged` 17.7.0.
+
+### Fixed
+
+- Set `created_at` when creating censor words in the Worker admin handler.
+- Isolate CSRF request context in Playwright `loginAs` helper.
+
+### Removed
+
+- Remove legacy Discuz migration tooling (`packages/migrate`), unused `packages/test-mocks`, Rust TUI workspace (`packages/cli-rs`), generated `.d.ts` and init-sql artifacts, dead code, unused dependencies, and archived docs.
+
 ## [1.14.39] - 2026-12-08
 
 ### Changed
