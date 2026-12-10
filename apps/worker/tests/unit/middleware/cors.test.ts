@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import {
-	configureAllowedOrigins,
-	corsHeaders,
-	withCorsHeaders,
-} from "../../../src/middleware/cors";
+import { configureAllowedOrigins, corsHeaders } from "../../../src/middleware/cors";
 
 // Reset to defaults after each test to avoid test pollution
 afterEach(() => {
@@ -121,54 +117,5 @@ describe("configureAllowedOrigins", () => {
 		expect(corsHeaders("https://single.com")["Access-Control-Allow-Origin"]).toBe(
 			"https://single.com",
 		);
-	});
-});
-
-describe("withCorsHeaders", () => {
-	it("should add CORS headers to an existing response", () => {
-		const original = new Response("hello", { status: 200 });
-		const result = withCorsHeaders(original);
-
-		expect(result.headers.get("Access-Control-Allow-Methods")).toBe(
-			"GET, POST, PATCH, DELETE, OPTIONS",
-		);
-		expect(result.headers.get("Access-Control-Allow-Headers")).toBe(
-			"Content-Type, Authorization, X-API-Key",
-		);
-		expect(result.headers.get("Access-Control-Max-Age")).toBe("86400");
-	});
-
-	it("should preserve original response status", () => {
-		const original = new Response("not found", { status: 404 });
-		const result = withCorsHeaders(original);
-
-		expect(result.status).toBe(404);
-	});
-
-	it("should preserve original response body", async () => {
-		const original = new Response("test body", { status: 200 });
-		const result = withCorsHeaders(original);
-
-		const text = await result.text();
-		expect(text).toBe("test body");
-	});
-
-	it("should preserve original response headers", () => {
-		const original = new Response("hello", {
-			status: 200,
-			headers: { "Content-Type": "application/json", "X-Custom": "value" },
-		});
-		const result = withCorsHeaders(original);
-
-		expect(result.headers.get("Content-Type")).toBe("application/json");
-		expect(result.headers.get("X-Custom")).toBe("value");
-	});
-
-	it("should preserve statusText", () => {
-		const original = new Response(null, { status: 204, statusText: "No Content" });
-		const result = withCorsHeaders(original);
-
-		expect(result.status).toBe(204);
-		expect(result.statusText).toBe("No Content");
 	});
 });

@@ -118,10 +118,6 @@ export async function loadForumSnapshot(
 		todayThreads: statistics?.forums[Number(row.id)]?.todayThreads ?? 0,
 	}));
 }
-export function lazyForumSnapshot(env: Env): () => Promise<ForumSnapshotRow[]> {
-	let task: Promise<ForumSnapshotRow[]> | undefined;
-	return () => (task ??= loadForumSnapshot(env));
-}
 export async function currentForums(
 	env: Env,
 	ancestorOf?: number,
@@ -183,14 +179,6 @@ export function isForumCacheData(d: CacheDescriptor, value: unknown): boolean {
 			)
 		);
 	return false;
-}
-export async function rebuildForumCache(
-	env: Env,
-	_ctx: ExecutionContext | undefined,
-	d: CacheDescriptor,
-): Promise<ForumTreePayloadV2> {
-	await forumCacheKey(env, d);
-	return buildForumTreePayload(await loadForumStructure(env), d.params.bucket as VisibilityBucket);
 }
 export async function getForumTreeV2(
 	env: Env,

@@ -50,26 +50,11 @@ export const POST_VISIBLE = "invisible = 0";
  */
 export const USER_ACTIVE = "status >= 0";
 
-/**
- * SQL condition for active forums.
- * status = 1: Active forum
- * status = 0: Hidden by admin
- * status = -1: Deleted
- * status = 2: Paused
- * status = 3: QQ group (special)
- */
-export const FORUM_ACTIVE = "status = 1";
-
-// ─── Table-prefixed versions for JOINs ───────────────────────
-
 /** Thread visibility with table prefix */
 export const threadVisible = (alias = "t") => `${alias}.sticky >= 0`;
 
 /** Post visibility with table prefix */
 export const postVisible = (alias = "p") => `${alias}.invisible = 0`;
-
-/** User active status with table prefix */
-export const userActive = (alias = "u") => `${alias}.status >= 0`;
 
 /** Forum active status with table prefix */
 export const forumActive = (alias = "f") => `${alias}.status = 1`;

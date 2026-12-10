@@ -467,15 +467,6 @@ async function loadAdminReport(env: Env, d: CacheDescriptor): Promise<unknown> {
 	return loader(env, d);
 }
 
-export async function rebuildAdminReportCache(
-	env: Env,
-	_ctx: ExecutionContext | undefined,
-	descriptor: CacheDescriptor,
-): Promise<unknown> {
-	validateAdminReportDescriptor(descriptor);
-	return loadAdminReport(env, descriptor);
-}
-
 export async function getAdminReport<T>(
 	env: Env,
 	ctx: ExecutionContext | undefined,

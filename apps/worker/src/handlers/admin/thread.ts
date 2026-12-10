@@ -1,7 +1,6 @@
 // Admin thread handlers — CRUD framework implementation
 // Endpoints #25-#30: list, getById, update, delete, batch-delete, batch-move
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
@@ -280,10 +279,10 @@ const threadConfig: EntityConfig = {
 // ─── CRUD handlers ───────────────────────────────────────────────
 
 /** #25 GET /api/admin/threads — List threads with filters */
-export const list = withEntityAuth(threadConfig, createListHandler(threadConfig));
+export const list = createListHandler(threadConfig);
 
 /** #26 GET /api/admin/threads/:id — Get thread by ID */
-export const getById = withEntityAuth(threadConfig, createGetByIdHandler(threadConfig));
+export const getById = createGetByIdHandler(threadConfig);
 
 // ─── F3-b helpers ────────────────────────────────────────────────
 // Map of body field name → existing-row column for diff detection. Mirrors
@@ -344,153 +343,147 @@ function buildThreadUpdateDiff(
 
 const updateInner = createUpdateHandler(threadConfig);
 
-export const update = withEntityAuth(
-	threadConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const id = parseIdFromPath(request);
+export const update = async (request: Request, env: Env): Promise<Response> => {
+	const id = parseIdFromPath(request);
 
-		// Snapshot body + existing row before the inner handler consumes the
-		// request stream. Failures here just skip audit — the inner handler
-		// owns validation and will return its own 4xx.
-		let body: Record<string, unknown> = {};
-		let bodyText = "";
-		let existing: Record<string, unknown> | null = null;
+	// Snapshot body + existing row before the inner handler consumes the
+	// request stream. Failures here just skip audit — the inner handler
+	// owns validation and will return its own 4xx.
+	let body: Record<string, unknown> = {};
+	let bodyText = "";
+	let existing: Record<string, unknown> | null = null;
+	try {
+		bodyText = await request.text();
+		body = JSON.parse(bodyText) as Record<string, unknown>;
+	} catch {
+		// fall through; inner handler will 400
+	}
+	if (id !== null) {
 		try {
-			bodyText = await request.text();
-			body = JSON.parse(bodyText) as Record<string, unknown>;
+			existing = (await env.DB.prepare("SELECT * FROM threads WHERE id = ?")
+				.bind(id)
+				.first()) as Record<string, unknown> | null;
 		} catch {
-			// fall through; inner handler will 400
+			// best-effort snapshot
 		}
-		if (id !== null) {
-			try {
-				existing = (await env.DB.prepare("SELECT * FROM threads WHERE id = ?")
-					.bind(id)
-					.first()) as Record<string, unknown> | null;
-			} catch {
-				// best-effort snapshot
+	}
+
+	const innerReq = new Request(request.url, {
+		method: request.method,
+		headers: request.headers,
+		body: bodyText,
+	});
+
+	const res = await updateInner(innerReq, env);
+
+	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
+		const diff = buildThreadUpdateDiff(body, existing);
+		// Skip audit on semantic no-op so admin_logs stays signal-rich.
+		if (diff.changedFields.length > 0) {
+			const details: Record<string, unknown> = {
+				forumId: existing.forum_id ?? null,
+				authorId: existing.author_id ?? null,
+				changedFields: diff.changedFields,
+			};
+			if (diff.subjectLengthBefore !== undefined) {
+				details.subjectLengthBefore = diff.subjectLengthBefore;
+				details.subjectLengthAfter = diff.subjectLengthAfter;
 			}
-		}
-
-		const innerReq = new Request(request.url, {
-			method: request.method,
-			headers: request.headers,
-			body: bodyText,
-		});
-
-		const res = await updateInner(innerReq, env);
-
-		if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-			const diff = buildThreadUpdateDiff(body, existing);
-			// Skip audit on semantic no-op so admin_logs stays signal-rich.
-			if (diff.changedFields.length > 0) {
-				const details: Record<string, unknown> = {
-					forumId: existing.forum_id ?? null,
-					authorId: existing.author_id ?? null,
-					changedFields: diff.changedFields,
-				};
-				if (diff.subjectLengthBefore !== undefined) {
-					details.subjectLengthBefore = diff.subjectLengthBefore;
-					details.subjectLengthAfter = diff.subjectLengthAfter;
-				}
-				if (Object.keys(diff.before).length > 0) {
-					details.before = diff.before;
-					details.after = diff.after;
-				}
-				await writeAdminLog(env, resolveActor(request, env), {
-					action: "thread.update",
-					targetType: "thread",
-					targetId: id,
-					details,
-				});
+			if (Object.keys(diff.before).length > 0) {
+				details.before = diff.before;
+				details.after = diff.after;
 			}
+			await writeAdminLog(env, resolveActor(request, env), {
+				action: "thread.update",
+				targetType: "thread",
+				targetId: id,
+				details,
+			});
 		}
+	}
 
-		return res;
-	},
-);
+	return res;
+};
 
 // ─── Custom delete handler (#28) ─────────────────────────────────
 // Custom because response includes postsDeleted (not supported by createRemoveHandler)
 
-export const remove = withEntityAuth(
-	threadConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const id = parseIdFromPath(request);
-		if (id === null) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid thread ID" }, origin);
-		}
+export const remove = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const id = parseIdFromPath(request);
+	if (id === null) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid thread ID" }, origin);
+	}
 
-		const thread = await env.DB.prepare("SELECT * FROM threads WHERE id = ?").bind(id).first();
-		if (!thread) {
-			return errorResponse("THREAD_NOT_FOUND", 404, undefined, origin);
-		}
+	const thread = await env.DB.prepare("SELECT * FROM threads WHERE id = ?").bind(id).first();
+	if (!thread) {
+		return errorResponse("THREAD_NOT_FOUND", 404, undefined, origin);
+	}
 
-		const threadRow = thread as {
-			forum_id: number;
-			author_id: number;
-			replies: number;
-			digest: number;
-			sticky: number;
-		};
+	const threadRow = thread as {
+		forum_id: number;
+		author_id: number;
+		replies: number;
+		digest: number;
+		sticky: number;
+	};
 
-		// Query post authors before deletion for user counter updates. The total
-		// post count for the thread is just the sum of these per-author counts,
-		// so we can skip the separate `SELECT COUNT(*)` round-trip.
-		const postAuthors = await env.DB.prepare(
-			"SELECT author_id, COUNT(*) as cnt FROM posts WHERE thread_id = ? GROUP BY author_id",
-		)
-			.bind(id)
-			.all();
-		if (!postAuthors.success) throw new Error("Thread deletion author query failed");
-		const authorCounts = new Map<number, number>();
-		let postsDeleted = 0;
-		for (const row of postAuthors.results as { author_id: number; cnt: number }[]) {
-			authorCounts.set(row.author_id, row.cnt);
-			postsDeleted += row.cnt;
-		}
+	// Query post authors before deletion for user counter updates. The total
+	// post count for the thread is just the sum of these per-author counts,
+	// so we can skip the separate `SELECT COUNT(*)` round-trip.
+	const postAuthors = await env.DB.prepare(
+		"SELECT author_id, COUNT(*) as cnt FROM posts WHERE thread_id = ? GROUP BY author_id",
+	)
+		.bind(id)
+		.all();
+	if (!postAuthors.success) throw new Error("Thread deletion author query failed");
+	const authorCounts = new Map<number, number>();
+	let postsDeleted = 0;
+	for (const row of postAuthors.results as { author_id: number; cnt: number }[]) {
+		authorCounts.set(row.author_id, row.cnt);
+		postsDeleted += row.cnt;
+	}
 
-		await confirmedBatch(env, [
-			...buildDeleteThreadChildStatements(env, [id]),
-			env.DB.prepare("DELETE FROM posts WHERE thread_id = ?").bind(id),
-			env.DB.prepare("DELETE FROM threads WHERE id = ?").bind(id),
-			...buildContentRecalcStatements(env, [], [threadRow.forum_id]),
-			...buildUserCounterDecrementStatements(env, authorCounts),
-			...buildUserCounterDecrementStatements(env, new Map([[threadRow.author_id, 1]]), "threads"),
-			...buildUserCounterDecrementStatements(
-				env,
-				threadRow.digest > 0 ? new Map([[threadRow.author_id, 1]]) : new Map(),
-				"digest_posts",
-			),
-		]);
-		const tail: Promise<unknown>[] = [
-			...["threads", "posts", "forums", "users", "attachments"].map((resource) =>
-				invalidateAdminEntityCache(env, resource),
-			),
-			bumpThreadMetaGen(env, id),
-			bumpPostListGen(env, id),
-			invalidateForumVolatileV2(env, threadRow.forum_id),
-			invalidateRecommendedCache(env, threadRow.forum_id),
-		];
-		if (threadRow.digest > 0) tail.push(bumpDigestGen(env));
-		if (threadRow.sticky === STICKY_GLOBAL) tail.push(bumpThreadListGenAll(env));
-		await Promise.all(tail);
+	await confirmedBatch(env, [
+		...buildDeleteThreadChildStatements(env, [id]),
+		env.DB.prepare("DELETE FROM posts WHERE thread_id = ?").bind(id),
+		env.DB.prepare("DELETE FROM threads WHERE id = ?").bind(id),
+		...buildContentRecalcStatements(env, [], [threadRow.forum_id]),
+		...buildUserCounterDecrementStatements(env, authorCounts),
+		...buildUserCounterDecrementStatements(env, new Map([[threadRow.author_id, 1]]), "threads"),
+		...buildUserCounterDecrementStatements(
+			env,
+			threadRow.digest > 0 ? new Map([[threadRow.author_id, 1]]) : new Map(),
+			"digest_posts",
+		),
+	]);
+	const tail: Promise<unknown>[] = [
+		...["threads", "posts", "forums", "users", "attachments"].map((resource) =>
+			invalidateAdminEntityCache(env, resource),
+		),
+		bumpThreadMetaGen(env, id),
+		bumpPostListGen(env, id),
+		invalidateForumVolatileV2(env, threadRow.forum_id),
+		invalidateRecommendedCache(env, threadRow.forum_id),
+	];
+	if (threadRow.digest > 0) tail.push(bumpDigestGen(env));
+	if (threadRow.sticky === STICKY_GLOBAL) tail.push(bumpThreadListGenAll(env));
+	await Promise.all(tail);
 
-		// F3-b: audit only after the mutation has committed.
-		await writeAdminLog(env, resolveActor(request, env), {
-			action: "thread.delete",
-			targetType: "thread",
-			targetId: id,
-			details: {
-				forumId: threadRow.forum_id,
-				authorId: threadRow.author_id,
-				postsDeleted,
-			},
-		});
+	// F3-b: audit only after the mutation has committed.
+	await writeAdminLog(env, resolveActor(request, env), {
+		action: "thread.delete",
+		targetType: "thread",
+		targetId: id,
+		details: {
+			forumId: threadRow.forum_id,
+			authorId: threadRow.author_id,
+			postsDeleted,
+		},
+	});
 
-		return jsonNoStoreResponse({ deleted: true, id, postsDeleted }, origin);
-	},
-);
+	return jsonNoStoreResponse({ deleted: true, id, postsDeleted }, origin);
+};
 
 // ─── Batch delete (#29) ──────────────────────────────────────────
 // Custom batch handler — cannot delegate to createBatchDeleteHandler because
@@ -504,270 +497,249 @@ export const remove = withEntityAuth(
 
 const THREAD_BATCH_LIMIT = 100;
 
-export const batchDelete = withEntityAuth(
-	threadConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const batchDelete = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		let body: Record<string, unknown>;
-		try {
-			body = (await request.json()) as Record<string, unknown>;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, undefined, origin);
-		}
+	let body: Record<string, unknown>;
+	try {
+		body = (await request.json()) as Record<string, unknown>;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, undefined, origin);
+	}
 
-		const { ids } = body;
-		if (!Array.isArray(ids) || ids.length === 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "ids must be a non-empty array" },
-				origin,
-			);
-		}
-		if (ids.length > THREAD_BATCH_LIMIT) {
-			return errorResponse(
-				"BATCH_LIMIT_EXCEEDED",
-				400,
-				{ message: `Maximum ${THREAD_BATCH_LIMIT} items per batch` },
-				origin,
-			);
-		}
+	const { ids } = body;
+	if (!Array.isArray(ids) || ids.length === 0) {
+		return errorResponse("INVALID_BODY", 400, { message: "ids must be a non-empty array" }, origin);
+	}
+	if (ids.length > THREAD_BATCH_LIMIT) {
+		return errorResponse(
+			"BATCH_LIMIT_EXCEEDED",
+			400,
+			{ message: `Maximum ${THREAD_BATCH_LIMIT} items per batch` },
+			origin,
+		);
+	}
 
-		// Dedupe + numeric coercion: prevents double-counter-decrement on the
-		// same id and matches the framework's recently added dedupe behavior.
-		const seen = new Set<number>();
-		const numericIds: number[] = [];
-		for (const raw of ids) {
-			const n = Number(raw);
-			if (Number.isNaN(n) || seen.has(n)) continue;
-			seen.add(n);
-			numericIds.push(n);
-		}
-		if (numericIds.length === 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "ids must contain valid numbers" },
-				origin,
-			);
-		}
+	// Dedupe + numeric coercion: prevents double-counter-decrement on the
+	// same id and matches the framework's recently added dedupe behavior.
+	const seen = new Set<number>();
+	const numericIds: number[] = [];
+	for (const raw of ids) {
+		const n = Number(raw);
+		if (Number.isNaN(n) || seen.has(n)) continue;
+		seen.add(n);
+		numericIds.push(n);
+	}
+	if (numericIds.length === 0) {
+		return errorResponse(
+			"INVALID_BODY",
+			400,
+			{ message: "ids must contain valid numbers" },
+			origin,
+		);
+	}
 
-		// Snapshot the actual existing threads (rows that aren't there shouldn't
-		// land in the audit row or the forum-counter math).
-		const placeholders = numericIds.map(() => "?").join(",");
-		const threads = await env.DB.prepare(
-			`SELECT id, forum_id, author_id, digest, sticky FROM threads WHERE id IN (${placeholders})`,
-		)
-			.bind(...numericIds)
-			.all<{ id: number; forum_id: number; author_id: number; digest: number; sticky: number }>();
-		if (!threads.success) throw new Error("Thread deletion snapshot failed");
-		const threadRows = threads.results;
+	// Snapshot the actual existing threads (rows that aren't there shouldn't
+	// land in the audit row or the forum-counter math).
+	const placeholders = numericIds.map(() => "?").join(",");
+	const threads = await env.DB.prepare(
+		`SELECT id, forum_id, author_id, digest, sticky FROM threads WHERE id IN (${placeholders})`,
+	)
+		.bind(...numericIds)
+		.all<{ id: number; forum_id: number; author_id: number; digest: number; sticky: number }>();
+	if (!threads.success) throw new Error("Thread deletion snapshot failed");
+	const threadRows = threads.results;
 
-		if (threadRows.length === 0) {
-			return jsonNoStoreResponse({ deleted: true, count: 0 }, origin);
-		}
+	if (threadRows.length === 0) {
+		return jsonNoStoreResponse({ deleted: true, count: 0 }, origin);
+	}
 
-		const existingIds = threadRows.map((t) => t.id);
-		const idsJson = JSON.stringify(existingIds);
-		const postAuthors = await env.DB.prepare(
-			"SELECT thread_id, author_id, COUNT(*) as cnt FROM posts WHERE thread_id IN (SELECT value FROM json_each(?)) GROUP BY thread_id, author_id",
-		)
-			.bind(idsJson)
-			.all<{ thread_id: number; author_id: number; cnt: number }>();
-		if (!postAuthors.success) throw new Error("Thread deletion author query failed");
-		const authorCounts = new Map<number, number>();
-		for (const row of postAuthors.results)
-			authorCounts.set(row.author_id, (authorCounts.get(row.author_id) ?? 0) + row.cnt);
-		const threadAuthorCounts = new Map<number, number>();
-		const digestAuthorCounts = new Map<number, number>();
-		for (const thread of threadRows) {
-			threadAuthorCounts.set(thread.author_id, (threadAuthorCounts.get(thread.author_id) ?? 0) + 1);
-			if (thread.digest > 0)
-				digestAuthorCounts.set(
-					thread.author_id,
-					(digestAuthorCounts.get(thread.author_id) ?? 0) + 1,
-				);
-		}
-		const affectedForumIds = [...new Set(threadRows.map((t) => t.forum_id))];
-		await confirmedBatch(env, [
-			...buildDeleteThreadChildStatements(env, existingIds),
-			env.DB.prepare("DELETE FROM posts WHERE thread_id IN (SELECT value FROM json_each(?))").bind(
-				idsJson,
-			),
-			env.DB.prepare("DELETE FROM threads WHERE id IN (SELECT value FROM json_each(?))").bind(
-				idsJson,
-			),
-			...buildContentRecalcStatements(env, [], affectedForumIds),
-			...buildUserCounterDecrementStatements(env, authorCounts),
-			...buildUserCounterDecrementStatements(env, threadAuthorCounts, "threads"),
-			...buildUserCounterDecrementStatements(env, digestAuthorCounts, "digest_posts"),
-		]);
+	const existingIds = threadRows.map((t) => t.id);
+	const idsJson = JSON.stringify(existingIds);
+	const postAuthors = await env.DB.prepare(
+		"SELECT thread_id, author_id, COUNT(*) as cnt FROM posts WHERE thread_id IN (SELECT value FROM json_each(?)) GROUP BY thread_id, author_id",
+	)
+		.bind(idsJson)
+		.all<{ thread_id: number; author_id: number; cnt: number }>();
+	if (!postAuthors.success) throw new Error("Thread deletion author query failed");
+	const authorCounts = new Map<number, number>();
+	for (const row of postAuthors.results)
+		authorCounts.set(row.author_id, (authorCounts.get(row.author_id) ?? 0) + row.cnt);
+	const threadAuthorCounts = new Map<number, number>();
+	const digestAuthorCounts = new Map<number, number>();
+	for (const thread of threadRows) {
+		threadAuthorCounts.set(thread.author_id, (threadAuthorCounts.get(thread.author_id) ?? 0) + 1);
+		if (thread.digest > 0)
+			digestAuthorCounts.set(thread.author_id, (digestAuthorCounts.get(thread.author_id) ?? 0) + 1);
+	}
+	const affectedForumIds = [...new Set(threadRows.map((t) => t.forum_id))];
+	await confirmedBatch(env, [
+		...buildDeleteThreadChildStatements(env, existingIds),
+		env.DB.prepare("DELETE FROM posts WHERE thread_id IN (SELECT value FROM json_each(?))").bind(
+			idsJson,
+		),
+		env.DB.prepare("DELETE FROM threads WHERE id IN (SELECT value FROM json_each(?))").bind(
+			idsJson,
+		),
+		...buildContentRecalcStatements(env, [], affectedForumIds),
+		...buildUserCounterDecrementStatements(env, authorCounts),
+		...buildUserCounterDecrementStatements(env, threadAuthorCounts, "threads"),
+		...buildUserCounterDecrementStatements(env, digestAuthorCounts, "digest_posts"),
+	]);
 
-		const hadDigestBatch = threadRows.some((t) => t.digest > 0);
-		const tailOps: Promise<unknown>[] = [
-			...["threads", "posts", "forums", "users", "attachments"].map((resource) =>
-				invalidateAdminEntityCache(env, resource),
-			),
-			invalidateThreadReading(env, existingIds, { posts: true }),
-			invalidateThreadListForForums(env, affectedForumIds),
-			...affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
-			writeAdminLog(env, resolveActor(request, env), {
-				action: "thread.batch_delete",
-				targetType: "thread",
-				targetId: null,
-				details: { ids: existingIds, count: existingIds.length },
-			}),
-		];
-		if (hadDigestBatch) tailOps.push(bumpDigestGen(env));
-		if (threadRows.some((t) => t.sticky === STICKY_GLOBAL)) tailOps.push(bumpThreadListGenAll(env));
-		await Promise.all(tailOps);
+	const hadDigestBatch = threadRows.some((t) => t.digest > 0);
+	const tailOps: Promise<unknown>[] = [
+		...["threads", "posts", "forums", "users", "attachments"].map((resource) =>
+			invalidateAdminEntityCache(env, resource),
+		),
+		invalidateThreadReading(env, existingIds, { posts: true }),
+		invalidateThreadListForForums(env, affectedForumIds),
+		...affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
+		writeAdminLog(env, resolveActor(request, env), {
+			action: "thread.batch_delete",
+			targetType: "thread",
+			targetId: null,
+			details: { ids: existingIds, count: existingIds.length },
+		}),
+	];
+	if (hadDigestBatch) tailOps.push(bumpDigestGen(env));
+	if (threadRows.some((t) => t.sticky === STICKY_GLOBAL)) tailOps.push(bumpThreadListGenAll(env));
+	await Promise.all(tailOps);
 
-		return jsonNoStoreResponse({ deleted: true, count: existingIds.length }, origin);
-	},
-);
+	return jsonNoStoreResponse({ deleted: true, count: existingIds.length }, origin);
+};
 
 // ─── Batch move (#30) ────────────────────────────────────────────
 
 const MAX_BATCH_SIZE = 100;
 
-export const batchMove = withEntityAuth(
-	threadConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const batchMove = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		let body: Record<string, unknown>;
-		try {
-			body = (await request.json()) as Record<string, unknown>;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
-		}
+	let body: Record<string, unknown>;
+	try {
+		body = (await request.json()) as Record<string, unknown>;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
+	}
 
-		// Validate ids
-		if (!Array.isArray(body.ids) || body.ids.length === 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "ids must be a non-empty array" },
-				origin,
-			);
-		}
-		if (body.ids.length > MAX_BATCH_SIZE) {
-			return errorResponse(
-				"BATCH_LIMIT_EXCEEDED",
-				400,
-				{ message: `Maximum ${MAX_BATCH_SIZE} threads per batch` },
-				origin,
-			);
-		}
-
-		const ids = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
-		if (ids.length === 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "ids must contain valid numbers" },
-				origin,
-			);
-		}
-
-		// Validate forumId
-		if (typeof body.forumId !== "number" || !Number.isInteger(body.forumId) || body.forumId <= 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "forumId must be a positive integer" },
-				origin,
-			);
-		}
-		const targetForumId = body.forumId;
-
-		// Validate target forum + fetch source threads in parallel — they're
-		// independent reads.
-		const placeholders = ids.map(() => "?").join(",");
-		const [targetForum, threads] = await Promise.all([
-			env.DB.prepare("SELECT id FROM forums WHERE id = ?").bind(targetForumId).first(),
-			env.DB.prepare(
-				`SELECT id, forum_id, replies, sticky, digest FROM threads WHERE id IN (${placeholders})`,
-			)
-				.bind(...ids)
-				.all(),
-		]);
-
-		if (!targetForum) {
-			return errorResponse("INVALID_BODY", 400, { message: "Target forum not found" }, origin);
-		}
-
-		if (!threads.success) throw new Error("Thread move snapshot failed");
-		const threadRows = threads.results as {
-			id: number;
-			forum_id: number;
-			replies: number;
-			sticky: number;
-			digest: number;
-		}[];
-		if (threadRows.length === 0) {
-			return jsonNoStoreResponse({ moved: true, count: 0, forumId: targetForumId }, origin);
-		}
-
-		// Filter out threads already in the target forum
-		const movable = threadRows.filter((t) => t.forum_id !== targetForumId);
-		if (movable.length === 0) {
-			return jsonNoStoreResponse({ moved: true, count: 0, forumId: targetForumId }, origin);
-		}
-
-		const sourceForumIds = [...new Set(movable.map((t) => t.forum_id))];
-		const movedForumIds = [...sourceForumIds, targetForumId];
-		const movedIdsJson = JSON.stringify(movable.map((t) => t.id));
-		await confirmedBatch(env, [
-			env.DB.prepare(
-				"UPDATE threads SET forum_id = ? WHERE id IN (SELECT value FROM json_each(?))",
-			).bind(targetForumId, movedIdsJson),
-			env.DB.prepare(
-				"UPDATE posts SET forum_id = ? WHERE thread_id IN (SELECT value FROM json_each(?))",
-			).bind(targetForumId, movedIdsJson),
-			env.DB.prepare(
-				"DELETE FROM forum_recommended_threads WHERE thread_id IN (SELECT value FROM json_each(?))",
-			).bind(movedIdsJson),
-			...buildContentRecalcStatements(env, [], movedForumIds),
-		]);
-
-		const invalidations: Promise<unknown>[] = [
-			...["threads", "posts", "forums"].map((resource) =>
-				invalidateAdminEntityCache(env, resource),
-			),
-			invalidateThreadReading(
-				env,
-				movable.map((thread) => thread.id),
-				{ posts: true },
-			),
-			invalidateThreadListForForums(env, movedForumIds),
-			...movedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
-		];
-		if (movable.some((t) => t.digest > 0)) invalidations.push(bumpDigestGen(env));
-		if (movable.some((t) => t.sticky === STICKY_GLOBAL))
-			invalidations.push(bumpThreadListGenAll(env));
-		await Promise.all(invalidations);
-
-		// F3-b: audit one row for the entire successful batch. fromForumIds
-		// is deduped (Map keys) so multi-source batches are searchable.
-		const movedIds = movable.map((t) => t.id);
-		const fromForumIds = sourceForumIds;
-		await writeAdminLog(env, resolveActor(request, env), {
-			action: "thread.batch_move",
-			targetType: "thread",
-			targetId: null,
-			details: {
-				ids: movedIds,
-				count: movable.length,
-				fromForumIds,
-				toForumId: targetForumId,
-			},
-		});
-
-		return jsonNoStoreResponse(
-			{ moved: true, count: movable.length, forumId: targetForumId },
+	// Validate ids
+	if (!Array.isArray(body.ids) || body.ids.length === 0) {
+		return errorResponse("INVALID_BODY", 400, { message: "ids must be a non-empty array" }, origin);
+	}
+	if (body.ids.length > MAX_BATCH_SIZE) {
+		return errorResponse(
+			"BATCH_LIMIT_EXCEEDED",
+			400,
+			{ message: `Maximum ${MAX_BATCH_SIZE} threads per batch` },
 			origin,
 		);
-	},
-);
+	}
+
+	const ids = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
+	if (ids.length === 0) {
+		return errorResponse(
+			"INVALID_BODY",
+			400,
+			{ message: "ids must contain valid numbers" },
+			origin,
+		);
+	}
+
+	// Validate forumId
+	if (typeof body.forumId !== "number" || !Number.isInteger(body.forumId) || body.forumId <= 0) {
+		return errorResponse(
+			"INVALID_BODY",
+			400,
+			{ message: "forumId must be a positive integer" },
+			origin,
+		);
+	}
+	const targetForumId = body.forumId;
+
+	// Validate target forum + fetch source threads in parallel — they're
+	// independent reads.
+	const placeholders = ids.map(() => "?").join(",");
+	const [targetForum, threads] = await Promise.all([
+		env.DB.prepare("SELECT id FROM forums WHERE id = ?").bind(targetForumId).first(),
+		env.DB.prepare(
+			`SELECT id, forum_id, replies, sticky, digest FROM threads WHERE id IN (${placeholders})`,
+		)
+			.bind(...ids)
+			.all(),
+	]);
+
+	if (!targetForum) {
+		return errorResponse("INVALID_BODY", 400, { message: "Target forum not found" }, origin);
+	}
+
+	if (!threads.success) throw new Error("Thread move snapshot failed");
+	const threadRows = threads.results as {
+		id: number;
+		forum_id: number;
+		replies: number;
+		sticky: number;
+		digest: number;
+	}[];
+	if (threadRows.length === 0) {
+		return jsonNoStoreResponse({ moved: true, count: 0, forumId: targetForumId }, origin);
+	}
+
+	// Filter out threads already in the target forum
+	const movable = threadRows.filter((t) => t.forum_id !== targetForumId);
+	if (movable.length === 0) {
+		return jsonNoStoreResponse({ moved: true, count: 0, forumId: targetForumId }, origin);
+	}
+
+	const sourceForumIds = [...new Set(movable.map((t) => t.forum_id))];
+	const movedForumIds = [...sourceForumIds, targetForumId];
+	const movedIdsJson = JSON.stringify(movable.map((t) => t.id));
+	await confirmedBatch(env, [
+		env.DB.prepare(
+			"UPDATE threads SET forum_id = ? WHERE id IN (SELECT value FROM json_each(?))",
+		).bind(targetForumId, movedIdsJson),
+		env.DB.prepare(
+			"UPDATE posts SET forum_id = ? WHERE thread_id IN (SELECT value FROM json_each(?))",
+		).bind(targetForumId, movedIdsJson),
+		env.DB.prepare(
+			"DELETE FROM forum_recommended_threads WHERE thread_id IN (SELECT value FROM json_each(?))",
+		).bind(movedIdsJson),
+		...buildContentRecalcStatements(env, [], movedForumIds),
+	]);
+
+	const invalidations: Promise<unknown>[] = [
+		...["threads", "posts", "forums"].map((resource) => invalidateAdminEntityCache(env, resource)),
+		invalidateThreadReading(
+			env,
+			movable.map((thread) => thread.id),
+			{ posts: true },
+		),
+		invalidateThreadListForForums(env, movedForumIds),
+		...movedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
+	];
+	if (movable.some((t) => t.digest > 0)) invalidations.push(bumpDigestGen(env));
+	if (movable.some((t) => t.sticky === STICKY_GLOBAL))
+		invalidations.push(bumpThreadListGenAll(env));
+	await Promise.all(invalidations);
+
+	// F3-b: audit one row for the entire successful batch. fromForumIds
+	// is deduped (Map keys) so multi-source batches are searchable.
+	const movedIds = movable.map((t) => t.id);
+	const fromForumIds = sourceForumIds;
+	await writeAdminLog(env, resolveActor(request, env), {
+		action: "thread.batch_move",
+		targetType: "thread",
+		targetId: null,
+		details: {
+			ids: movedIds,
+			count: movable.length,
+			fromForumIds,
+			toForumId: targetForumId,
+		},
+	});
+
+	return jsonNoStoreResponse(
+		{ moved: true, count: movable.length, forumId: targetForumId },
+		origin,
+	);
+};

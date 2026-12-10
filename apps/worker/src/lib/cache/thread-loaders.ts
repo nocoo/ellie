@@ -25,7 +25,6 @@ import {
 } from "./keys";
 import {
 	isThreadListCacheData,
-	rebuildThreadListCache,
 	threadListCacheKey,
 	validateThreadListDescriptor,
 } from "./thread-list-read";
@@ -833,42 +832,4 @@ export async function readingCacheKey(env: Env, descriptor: CacheDescriptor): Pr
 		]);
 	}
 	return dataCacheKey(family, params, scope, gens);
-}
-
-/** Static dispatch: no request closures, credentials, cache writes, or views. */
-export async function rebuildThreadCache(
-	env: Env,
-	ctx: ExecutionContext | undefined,
-	descriptor: CacheDescriptor,
-): Promise<unknown> {
-	if (descriptor.family === "thread:list") return rebuildThreadListCache(env, ctx, descriptor);
-	validateThreadCacheDescriptor(descriptor);
-	const p = descriptor.params;
-	const postId = p.postId as number;
-	const threadId = p.threadId as number;
-	switch (descriptor.family) {
-		case "thread:entity":
-			return (await loadThreadEntities(env, [threadId])).get(threadId) ?? null;
-		case "post:entity":
-			return (await loadPostEntities(env, [postId], threadId)).get(postId) ?? null;
-		case "post:page":
-			return loadPostPage(env, {
-				threadId,
-				limit: p.limit as number,
-				cursorPosition: p.cursorPosition as number | null,
-				last: p.last as boolean,
-			});
-		case "post:attachments":
-			return (await loadPostAttachments(env, [postId], threadId)).get(postId) ?? [];
-		case "post:comments":
-			return (await loadPostComments(env, [postId], p.limit as number | null)).get(postId) ?? [];
-		case "post:ratings":
-			return (
-				(await loadRatingAggregates(env, [postId])).get(postId) ?? { ...EMPTY_RATING_AGGREGATE }
-			);
-		case "post:rating-rows":
-			return loadRatingRows(env, postId);
-		default:
-			throw new Error("Unsupported reading cache family");
-	}
 }

@@ -122,15 +122,6 @@ describe("loginHistory — pure helpers", () => {
 		// also re-add the corresponding KV bypass.
 		expect(_internal as Record<string, unknown>).not.toHaveProperty("isTodayLoginsKpi");
 	});
-
-	it("loginHistoryConfig.mapper returns the row unchanged (identity)", () => {
-		// withEntityAuth never invokes mapper for these handlers — it's there
-		// only because EntityConfig requires it. Pin identity behavior so a
-		// future refactor that wires the mapper into a path can't silently
-		// reshape rows.
-		const row = { id: 1, foo: "bar" };
-		expect(_internal.loginHistoryConfig.mapper(row)).toEqual(row);
-	});
 });
 
 // ─── KPI handler ────────────────────────────────────────────────

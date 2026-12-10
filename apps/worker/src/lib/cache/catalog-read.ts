@@ -362,17 +362,6 @@ export async function loadDigestGroups(env: Env): Promise<DigestGroup[]> {
 	if (!result.success) throw new Error("Digest aggregates could not be loaded");
 	return result.results;
 }
-export async function rebuildCatalogCache(
-	env: Env,
-	_ctx: ExecutionContext | undefined,
-	d: CacheDescriptor,
-): Promise<unknown> {
-	validateCatalogDescriptor(d);
-	if (d.family === "thread-types") return loadThreadTypes(env, Number(d.params.forumId));
-	return d.family === "digest:stats" || d.family === "digest:filters"
-		? loadDigestGroups(env)
-		: loadCatalogPage(env, d);
-}
 export async function getCatalogPage(
 	env: Env,
 	ctx: ExecutionContext | undefined,

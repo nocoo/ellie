@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { list } from "../../../../src/handlers/admin/announcement";
-import { inspectCacheEntry, rebuildCacheEntry } from "../../../../src/lib/cache/manage";
 import { createAdminRequest } from "../../../helpers";
 import { readingFixture } from "../../lib/cache/thread-cache-fixture";
 
@@ -70,22 +69,6 @@ describe("admin announcement cache", () => {
 		const response = await read(query);
 		expect(response.data.map((row) => row.id)).toEqual(ids);
 		expect(response.meta.total).toBe(total);
-	});
-	it("rebuild preserves original filters and scope; inspect reads only KV", async () => {
-		await read("active=true&forumId=1&limit=2");
-		const key = [...f.values.keys()][0];
-		f.calls.length = 0;
-		expect(await inspectCacheEntry(f.env, key)).toMatchObject({ valid: true });
-		expect(f.calls).toHaveLength(0);
-		f.sqlite.exec("UPDATE announcements SET title = 'Rebuilt' WHERE id = 4");
-		const envelope = await rebuildCacheEntry(f.env, undefined, key);
-		expect(envelope).toMatchObject({
-			tier: "SHORT",
-			scope: "admin",
-			params: { entity: "announcements", query: "active=1&forumId=1&limit=2&page=1" },
-			data: { items: [{ id: 4, title: "Rebuilt" }, { id: 2 }] },
-		});
-		expect(f.calls.every((call) => call.mode !== "run")).toBe(true);
 	});
 	it("does not turn a failed SELECT into a cached empty list", async () => {
 		f.state.queryError = true;

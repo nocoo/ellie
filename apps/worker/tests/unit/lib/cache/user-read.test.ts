@@ -10,7 +10,6 @@ import {
 	loadUserPublicFromDb,
 	loadUserSearchFromDb,
 	loadUserStatsFromDb,
-	rebuildUserCache,
 	userCacheKey,
 	userHistoryScope,
 	validateUserCacheDescriptor,
@@ -383,19 +382,18 @@ describe("lib/cache/user-read — isUserCacheData validator branch table", () =>
 	});
 });
 
-describe("lib/cache/user-read — rebuildUserCache pure queries & safety", () => {
-	it("rebuildUserCache loads stable profile without leaking email or password", async () => {
+describe("lib/cache/user-read — pure DB loaders & safety", () => {
+	it("loads stable profile without leaking email or password", async () => {
 		f.sqlite
 			.prepare(
 				"UPDATE users SET email = 'secret@example.com', password_hash = 'hash123' WHERE id = 10",
 			)
 			.run();
 
-		const profile = (await rebuildUserCache(f.env, undefined, {
-			family: "user:public:v3",
-			scope: "public",
-			params: { id: 10, viewerBucket: "public" },
-		})) as Record<string, unknown>;
+		const profile = (await loadUserPublicFromDb(f.env, 10, false)) as unknown as Record<
+			string,
+			unknown
+		>;
 
 		expect(profile).toBeDefined();
 		expect(profile.id).toBe(10);
@@ -410,17 +408,16 @@ describe("lib/cache/user-read — rebuildUserCache pure queries & safety", () =>
 			.prepare("UPDATE users SET reg_ip = '10.0.0.1', last_ip = '10.0.0.2' WHERE id = 10")
 			.run();
 
-		const profile = (await rebuildUserCache(f.env, undefined, {
-			family: "user:public:v3",
-			scope: "staff",
-			params: { id: 10, viewerBucket: "staff" },
-		})) as Record<string, unknown>;
+		const profile = (await loadUserPublicFromDb(f.env, 10, true)) as unknown as Record<
+			string,
+			unknown
+		>;
 
 		expect(profile.regIp).toBe("10.0.0.1");
 		expect(profile.lastIp).toBe("10.0.0.2");
 	});
 
-	it("rebuilds user stats from users table and user_checkins", async () => {
+	it("loads user stats from users table and user_checkins", async () => {
 		f.sqlite
 			.prepare(
 				"UPDATE users SET threads = 3, posts = 7, credits = 50, coins = 20, digest_posts = 1, ol_time = 15, last_activity = 1700000000 WHERE id = 10",
@@ -432,11 +429,7 @@ describe("lib/cache/user-read — rebuildUserCache pure queries & safety", () =>
 			)
 			.run();
 
-		const stats = (await rebuildUserCache(f.env, undefined, {
-			family: "user:stats",
-			scope: "public",
-			params: { id: 10 },
-		})) as Record<string, unknown>;
+		const stats = (await loadUserStatsFromDb(f.env, 10)) as unknown as Record<string, unknown>;
 
 		expect(stats.threads).toBe(3);
 		expect(stats.posts).toBe(7);

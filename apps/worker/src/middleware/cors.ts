@@ -58,15 +58,3 @@ export function buildJsonHeaders(origin?: string): Record<string, string> {
 		"Content-Type": "application/json",
 	};
 }
-
-export function withCorsHeaders(response: Response): Response {
-	const headers = new Headers(response.headers);
-	for (const [key, value] of Object.entries(corsHeaders())) {
-		headers.set(key, value);
-	}
-	return new Response(response.body, {
-		status: response.status,
-		statusText: response.statusText,
-		headers,
-	});
-}

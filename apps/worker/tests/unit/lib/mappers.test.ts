@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	ANONYMOUS_AUTHOR_NAME,
-	enrichForumsWithUserCache,
 	enrichThreadsWithUserCache,
 	parseModeratorIds,
 	projectPublicAttachment,
@@ -1467,48 +1466,6 @@ describe("D1 row mappers", () => {
 	});
 
 	// ─── KV Cache Enrichment ──────────────────────────────────
-
-	describe("enrichForumsWithUserCache", () => {
-		it("should enrich forums with cached user info", () => {
-			const forums = [
-				toForum({ id: 1, last_poster_id: 10, last_poster: "old_name" } as Record<string, unknown>),
-			];
-			const userCache = new Map<number, UserMiniProfile>([
-				[
-					10,
-					{
-						id: 10,
-						username: "new_name",
-						role: 0,
-						groupTitle: "",
-						groupColor: "",
-						groupStars: 0,
-					},
-				],
-			]);
-
-			const enriched = enrichForumsWithUserCache(forums, userCache);
-
-			expect(enriched[0].lastPoster).toBe("new_name");
-		});
-
-		it("should return unchanged forum when user not in cache", () => {
-			const forums = [
-				toForum({ id: 1, last_poster_id: 99, last_poster: "unknown" } as Record<string, unknown>),
-			];
-			const userCache = new Map<number, UserMiniProfile>();
-
-			const enriched = enrichForumsWithUserCache(forums, userCache);
-
-			expect(enriched[0].lastPoster).toBe("unknown");
-		});
-
-		it("should handle empty forums array", () => {
-			const userCache = new Map<number, UserMiniProfile>();
-			const enriched = enrichForumsWithUserCache([], userCache);
-			expect(enriched).toEqual([]);
-		});
-	});
 
 	describe("enrichThreadsWithUserCache", () => {
 		it("should enrich threads with author and last poster info", () => {

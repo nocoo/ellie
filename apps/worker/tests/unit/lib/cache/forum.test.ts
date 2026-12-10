@@ -3,19 +3,15 @@
 // Covers bucket → context mapping, active+visibility filtering, payload
 // builders (tree / summary / meta), and post-cache-read shape validators.
 
-import type { Forum, ForumVisibility } from "@ellie/types";
+import type { Forum } from "@ellie/types";
 import { ForumType, UserRole } from "@ellie/types";
 import { describe, expect, it } from "vitest";
 import {
 	bucketToVisibilityContext,
-	buildForumMetaPayload,
 	buildForumSummaryPayload,
 	buildForumTreePayload,
 	filterForumsForBucket,
-	isForumMetaPayload,
-	isForumSummaryPayload,
 	isForumTreePayload,
-	isForumVisibleToBucket,
 } from "../../../../src/lib/cache/forum";
 
 // ─── Fixtures ─────────────────────────────────────────────────────
@@ -110,39 +106,6 @@ describe("cache/forum — filterForumsForBucket", () => {
 			makeForum({ id: 1, visibility: "public" }),
 		];
 		expect(filterForumsForBucket(reordered, "member").map((f) => f.id)).toEqual([5, 1]);
-	});
-});
-
-// ─── isForumVisibleToBucket ───────────────────────────────────────
-
-describe("cache/forum — isForumVisibleToBucket", () => {
-	it("null/undefined → false", () => {
-		expect(isForumVisibleToBucket(null, "anon")).toBe(false);
-		expect(isForumVisibleToBucket(undefined, "admin")).toBe(false);
-	});
-	it("inactive (status !== 1) → false even for admin", () => {
-		expect(
-			isForumVisibleToBucket({ status: 0, visibility: "public" as ForumVisibility }, "admin"),
-		).toBe(false);
-		expect(
-			isForumVisibleToBucket({ status: -1, visibility: "admin" as ForumVisibility }, "admin"),
-		).toBe(false);
-	});
-	it("active + visibility match → true", () => {
-		expect(
-			isForumVisibleToBucket({ status: 1, visibility: "admin" as ForumVisibility }, "admin"),
-		).toBe(true);
-		expect(
-			isForumVisibleToBucket({ status: 1, visibility: "public" as ForumVisibility }, "anon"),
-		).toBe(true);
-	});
-	it("active + visibility mismatch → false", () => {
-		expect(
-			isForumVisibleToBucket({ status: 1, visibility: "admin" as ForumVisibility }, "staff"),
-		).toBe(false);
-		expect(
-			isForumVisibleToBucket({ status: 1, visibility: "members" as ForumVisibility }, "anon"),
-		).toBe(false);
 	});
 });
 
@@ -273,36 +236,6 @@ describe("cache/forum — buildForumSummaryPayload", () => {
 	});
 });
 
-// ─── buildForumMetaPayload ────────────────────────────────────────
-
-describe("cache/forum — buildForumMetaPayload", () => {
-	it("returns null for inactive forum (would be 404)", () => {
-		const f = makeForum({ status: 0, visibility: "public" });
-		expect(buildForumMetaPayload(f, "anon")).toBeNull();
-		expect(buildForumMetaPayload(f, "admin")).toBeNull();
-	});
-
-	it("returns null when bucket cannot see (would be 403/404)", () => {
-		const f = makeForum({ status: 1, visibility: "admin" });
-		expect(buildForumMetaPayload(f, "anon")).toBeNull();
-		expect(buildForumMetaPayload(f, "member")).toBeNull();
-		expect(buildForumMetaPayload(f, "staff")).toBeNull();
-	});
-
-	it("returns {bucket, forum, anonAware} for active + visible", () => {
-		const f = makeForum({ id: 5, status: 1, visibility: "members" });
-		const payload = buildForumMetaPayload(f, "member");
-		expect(payload).toEqual({ bucket: "member", forum: f, anonAware: 1 });
-	});
-
-	it("admin sees admin-only active forum", () => {
-		const f = makeForum({ id: 6, status: 1, visibility: "admin" });
-		const payload = buildForumMetaPayload(f, "admin");
-		expect(payload?.bucket).toBe("admin");
-		expect(payload?.forum.id).toBe(6);
-	});
-});
-
 // ─── Validators ───────────────────────────────────────────────────
 
 describe("cache/forum — validators", () => {
@@ -349,86 +282,6 @@ describe("cache/forum — validators", () => {
 			isForumTreePayload({
 				bucket: "anon",
 				forums: [node({ threadTypes: { enabled: 0, required: 0, listable: 0, prefix: 0 } })],
-			}),
-		).toBe(false);
-	});
-
-	it("isForumSummaryPayload: accepts well-formed payload", () => {
-		// Empty aggregates: pass-through (no entries to validate).
-		expect(isForumSummaryPayload({ bucket: "member", aggregates: {} })).toBe(true);
-		// Populated aggregates require `anonAware: 1` on the first entry.
-		expect(
-			isForumSummaryPayload({
-				bucket: "admin",
-				aggregates: { 1: { anonAware: 1, lastPosterAvatarPath: "" } },
-			}),
-		).toBe(true);
-	});
-	it("isForumSummaryPayload: rejects bad shapes", () => {
-		expect(isForumSummaryPayload(null)).toBe(false);
-		expect(isForumSummaryPayload({ bucket: "x" })).toBe(false);
-		expect(isForumSummaryPayload({ aggregates: {} })).toBe(false);
-		expect(isForumSummaryPayload({ bucket: "x", aggregates: null })).toBe(false);
-		expect(isForumSummaryPayload({ bucket: 0, aggregates: {} })).toBe(false);
-	});
-	it("isForumSummaryPayload: rejects pre-mask aggregates (mig 0048)", () => {
-		// Aggregate without `anonAware` is from a build that may have
-		// leaked the original last-poster of an anonymous reply.
-		expect(isForumSummaryPayload({ bucket: "anon", aggregates: { 1: {} } })).toBe(false);
-	});
-
-	it("isForumMetaPayload: accepts well-formed payload", () => {
-		expect(
-			isForumMetaPayload({
-				bucket: "anon",
-				forum: { id: 1, threadTypes: tt, announcement: "", lastPosterAvatarPath: "" },
-				anonAware: 1,
-			}),
-		).toBe(true);
-	});
-	it("isForumMetaPayload: rejects bad shapes", () => {
-		expect(isForumMetaPayload(null)).toBe(false);
-		expect(isForumMetaPayload({ bucket: "anon" })).toBe(false);
-		expect(isForumMetaPayload({ forum: {} })).toBe(false);
-		expect(isForumMetaPayload({ bucket: "anon", forum: null })).toBe(false);
-		expect(isForumMetaPayload({ bucket: 0, forum: {} })).toBe(false);
-	});
-	it("isForumMetaPayload: rejects pre-mask payload missing anonAware (mig 0048)", () => {
-		expect(
-			isForumMetaPayload({
-				bucket: "anon",
-				forum: { id: 1, threadTypes: tt, announcement: "" },
-				// anonAware intentionally absent
-			}),
-		).toBe(false);
-	});
-	it("isForumMetaPayload: rejects pre-threadTypes forum payload (KV schema drift)", () => {
-		// `forum:meta:v2` payload written before commit ba100da6 lacks
-		// `forum.threadTypes` — getThreadTypes() would NPE on
-		// `cfg.enabled`. Must be rejected.
-		expect(isForumMetaPayload({ bucket: "anon", forum: { id: 1 } })).toBe(false);
-		expect(
-			isForumMetaPayload({
-				bucket: "anon",
-				forum: { id: 1, threadTypes: { enabled: true, required: true, listable: true } },
-			}),
-		).toBe(false);
-	});
-	it("isForumMetaPayload: rejects pre-announcement forum payload (mig 0044 drift)", () => {
-		// Payloads written before migration 0044 lack `forum.announcement`.
-		// Must be rejected so the meta read path falls back to D1 and
-		// rewrites with the populated column.
-		expect(isForumMetaPayload({ bucket: "anon", forum: { id: 1, threadTypes: tt } })).toBe(false);
-		expect(
-			isForumMetaPayload({
-				bucket: "anon",
-				forum: { id: 1, threadTypes: tt, announcement: null },
-			}),
-		).toBe(false);
-		expect(
-			isForumMetaPayload({
-				bucket: "anon",
-				forum: { id: 1, threadTypes: tt, announcement: 123 },
 			}),
 		).toBe(false);
 	});

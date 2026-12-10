@@ -9,7 +9,6 @@ import {
 	getAdminEntities,
 	isAdminEntityCacheData,
 	readAdminEntity,
-	rebuildAdminEntityCache,
 } from "../../../../src/lib/cache/admin-entity-read";
 import { createAdminRequest } from "../../../helpers";
 import { readingFixture } from "./thread-cache-fixture";
@@ -36,7 +35,7 @@ describe("lib/cache/admin-entity-read — descriptors, keys, and validation", ()
 			params: { entity: "users", id: 10 },
 		};
 		await expect(adminEntityCacheKey(f.env, desc)).rejects.toThrow("Admin scope is required");
-		await expect(rebuildAdminEntityCache(f.env, undefined, desc)).rejects.toThrow(
+		await expect(readAdminEntity(f.env, undefined, desc)).rejects.toThrow(
 			"Admin scope is required",
 		);
 	});
@@ -141,41 +140,43 @@ describe("lib/cache/admin-entity-read — descriptors, keys, and validation", ()
 	});
 });
 
-describe("lib/cache/admin-entity-read — pure static rebuild and data validation", () => {
-	it("rebuildAdminEntityCache rebuilds detail, list, and static collections", async () => {
-		// Detail rebuild
-		const user = (await rebuildAdminEntityCache(f.env, undefined, {
+describe("lib/cache/admin-entity-read — entity reads and data validation", () => {
+	it("readAdminEntity loads detail, list, and static collections", async () => {
+		const user = await readAdminEntity<{ id: number; username: string }>(f.env, undefined, {
 			family: "admin:entity:detail",
 			scope: "admin",
 			params: { entity: "users", id: 10 },
-		})) as { id: number; username: string };
+		});
 		expect(user).toBeDefined();
 		expect(user.id).toBe(10);
 		expect(user.username).toBe("alice");
 
-		// Missing detail rebuild returns null
-		const missingUser = await rebuildAdminEntityCache(f.env, undefined, {
+		const missingUser = await readAdminEntity(f.env, undefined, {
 			family: "admin:entity:detail",
 			scope: "admin",
 			params: { entity: "users", id: 99999 },
 		});
 		expect(missingUser).toBeNull();
 
-		// List rebuild
-		const list = (await rebuildAdminEntityCache(f.env, undefined, {
+		const list = await readAdminEntity<{
+			items: unknown[];
+			total: number;
+			page: number;
+			limit: number;
+			paginated: boolean;
+		}>(f.env, undefined, {
 			family: "admin:entity:list",
 			scope: "admin",
 			params: { entity: "users", query: "limit=20&page=1" },
-		})) as { items: unknown[]; total: number; page: number; limit: number; paginated: boolean };
+		});
 		expect(list.items.length).toBeGreaterThan(0);
 		expect(list.total).toBeGreaterThanOrEqual(5);
 
-		// Staff list rebuild (in fixture: mod 30 role 3, admin 1 role 1, super 2 role 2)
-		const staff = (await rebuildAdminEntityCache(f.env, undefined, {
+		const staff = await readAdminEntity<{ id: number; role: number }[]>(f.env, undefined, {
 			family: "admin:users:staff",
 			scope: "admin",
 			params: {},
-		})) as { id: number; role: number }[];
+		});
 		expect(staff.length).toBe(3);
 		expect(staff.map((s) => s.id).sort()).toEqual([1, 2, 30]);
 	});
@@ -186,10 +187,7 @@ describe("lib/cache/admin-entity-read — pure static rebuild and data validatio
 			scope: "admin",
 			params: { entity: "users", id: 10 },
 		};
-		const user = (await rebuildAdminEntityCache(f.env, undefined, detailDesc)) as Record<
-			string,
-			unknown
-		>;
+		const user = await readAdminEntity<Record<string, unknown>>(f.env, undefined, detailDesc);
 		expect(isAdminEntityCacheData(detailDesc, user)).toBe(true);
 		expect(isAdminEntityCacheData(detailDesc, { ...user, id: 20 })).toBe(false);
 		expect(isAdminEntityCacheData(detailDesc, { id: 10, username: "alice" })).toBe(false);
@@ -416,7 +414,7 @@ describe("lib/cache/admin-entity-read — fault tolerance & errors", () => {
 		f.state.queryError = true;
 
 		// List rebuild fails on D1 queryError
-		await expect(rebuildAdminEntityCache(f.env, undefined, listDesc)).rejects.toThrow();
+		await expect(readAdminEntity(f.env, undefined, listDesc)).rejects.toThrow();
 
 		// Batch load also throws on D1 failure
 		await expect(getAdminEntities(f.env, f.ctx, "users", [10])).rejects.toThrow();
@@ -449,13 +447,13 @@ it("shares filter totals across pages for one hour and invalidates after an admi
 	await read("status=-1");
 	expect(f.calls.filter((c) => c.sql.includes("COUNT(*)"))).toHaveLength(4);
 });
-it("validates and rebuilds count snapshots without reading any page rows", async () => {
+it("validates and loads count snapshots without reading any page rows", async () => {
 	const d = {
 		family: "admin:entity:count",
 		scope: "admin",
 		params: { entity: "users", query: "" },
 	};
-	expect(await rebuildAdminEntityCache(f.env, undefined, d)).toBe(5);
+	expect(await readAdminEntity(f.env, undefined, d)).toBe(5);
 	expect(f.calls).toHaveLength(1);
 	expect(isAdminEntityCacheData(d, 5)).toBe(true);
 	expect(isAdminEntityCacheData(d, -1)).toBe(false);
@@ -472,17 +470,5 @@ it("keeps a newly populated last page visible even with an older cached total", 
 	const body = await res.json();
 	expect(body.data).toHaveLength(1);
 	expect(body.meta.total).toBe(6);
-	expect(f.calls.filter((c) => c.sql.includes("COUNT(*)"))).toHaveLength(1);
-});
-
-it("explicitly rebuilding a list reads its authoritative total instead of the cached count", async () => {
-	const { list } = await import("../../../../src/handlers/admin/user");
-	const { rebuildCacheEntry } = await import("../../../../src/lib/cache/manage");
-	await list(createAdminRequest("GET", "/api/admin/users?limit=2"), f.env);
-	f.insert("users", { id: 99, username: "registered" });
-	f.calls.length = 0;
-	const entry = f.snapshots("admin:entity:list")[0];
-	const rebuilt = await rebuildCacheEntry(f.env, undefined, entry.key);
-	expect(rebuilt.data).toMatchObject({ total: 6 });
 	expect(f.calls.filter((c) => c.sql.includes("COUNT(*)"))).toHaveLength(1);
 });

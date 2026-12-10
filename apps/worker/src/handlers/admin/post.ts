@@ -2,7 +2,6 @@
 // Uses CRUD framework for reads/edits and atomic batches for deletions.
 // Custom handler for batch-delete (skipped first-post IDs in response).
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
@@ -82,10 +81,10 @@ const postConfig: EntityConfig = {
 // ─── CRUD Handlers ───────────────────────────────────────────────
 
 /** #31 GET /api/admin/posts — List posts with filters and offset pagination */
-export const list = withEntityAuth(postConfig, createListHandler(postConfig));
+export const list = createListHandler(postConfig);
 
 /** #32 GET /api/admin/posts/:id — Get post by ID */
-export const getById = withEntityAuth(postConfig, createGetByIdHandler(postConfig));
+export const getById = createGetByIdHandler(postConfig);
 
 /** #33 PATCH /api/admin/posts/:id — Edit post content */
 // F3-b: wrap framework handler so we can audit post.update on success only,
@@ -93,70 +92,67 @@ export const getById = withEntityAuth(postConfig, createGetByIdHandler(postConfi
 
 const updateInner = createUpdateHandler(postConfig);
 
-export const update = withEntityAuth(
-	postConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const id = parseIdFromPath(request);
+export const update = async (request: Request, env: Env): Promise<Response> => {
+	const id = parseIdFromPath(request);
 
-		let body: Record<string, unknown> = {};
-		let bodyText = "";
-		let existing: Record<string, unknown> | null = null;
+	let body: Record<string, unknown> = {};
+	let bodyText = "";
+	let existing: Record<string, unknown> | null = null;
+	try {
+		bodyText = await request.text();
+		body = JSON.parse(bodyText) as Record<string, unknown>;
+	} catch {
+		// inner returns its own 400
+	}
+	if (id !== null) {
 		try {
-			bodyText = await request.text();
-			body = JSON.parse(bodyText) as Record<string, unknown>;
+			existing = (await env.DB.prepare("SELECT * FROM posts WHERE id = ?")
+				.bind(id)
+				.first()) as Record<string, unknown> | null;
 		} catch {
-			// inner returns its own 400
+			// best-effort
 		}
-		if (id !== null) {
-			try {
-				existing = (await env.DB.prepare("SELECT * FROM posts WHERE id = ?")
-					.bind(id)
-					.first()) as Record<string, unknown> | null;
-			} catch {
-				// best-effort
-			}
+	}
+
+	const innerReq = new Request(request.url, {
+		method: request.method,
+		headers: request.headers,
+		body: bodyText,
+	});
+
+	const res = await updateInner(innerReq, env);
+
+	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
+		const incomingContent = typeof body.content === "string" ? body.content : null;
+		const previousContent =
+			typeof existing.content === "string" ? (existing.content as string) : "";
+		const contentChanged = incomingContent !== null && incomingContent !== previousContent;
+
+		// No-op skip: only "content" is updateable on posts; if it didn't
+		// actually change value, don't emit an audit row.
+		if (contentChanged) {
+			await writeAdminLog(env, resolveActor(request, env), {
+				action: "post.update",
+				targetType: "post",
+				targetId: id,
+				details: {
+					threadId: existing.thread_id ?? null,
+					forumId: existing.forum_id ?? null,
+					authorId: existing.author_id ?? null,
+					contentLengthBefore: previousContent.length,
+					contentLengthAfter: incomingContent.length,
+					contentChanged: true,
+					changedFields: ["content"],
+				},
+			});
 		}
+	}
 
-		const innerReq = new Request(request.url, {
-			method: request.method,
-			headers: request.headers,
-			body: bodyText,
-		});
-
-		const res = await updateInner(innerReq, env);
-
-		if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-			const incomingContent = typeof body.content === "string" ? body.content : null;
-			const previousContent =
-				typeof existing.content === "string" ? (existing.content as string) : "";
-			const contentChanged = incomingContent !== null && incomingContent !== previousContent;
-
-			// No-op skip: only "content" is updateable on posts; if it didn't
-			// actually change value, don't emit an audit row.
-			if (contentChanged) {
-				await writeAdminLog(env, resolveActor(request, env), {
-					action: "post.update",
-					targetType: "post",
-					targetId: id,
-					details: {
-						threadId: existing.thread_id ?? null,
-						forumId: existing.forum_id ?? null,
-						authorId: existing.author_id ?? null,
-						contentLengthBefore: previousContent.length,
-						contentLengthAfter: incomingContent.length,
-						contentChanged: true,
-						changedFields: ["content"],
-					},
-				});
-			}
-		}
-
-		return res;
-	},
-);
+	return res;
+};
 
 /** #34 DELETE /api/admin/posts/:id — Delete post (refuses first post) */
-export const remove = withEntityAuth(postConfig, async (request, env) => {
+export const remove = async (request: Request, env: Env) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const id = parseIdFromPath(request);
 	if (id === null)
@@ -209,7 +205,7 @@ export const remove = withEntityAuth(postConfig, async (request, env) => {
 		},
 	});
 	return jsonNoStoreResponse({ deleted: true, id }, origin);
-});
+};
 
 // ─── Custom Batch Delete (#35) ───────────────────────────────────
 // Cannot use createBatchDeleteHandler because the response must include
@@ -218,7 +214,7 @@ export const remove = withEntityAuth(postConfig, async (request, env) => {
 const MAX_BATCH_SIZE = 100;
 
 /** #35 POST /api/admin/posts/batch-delete — Batch delete posts, skip first posts */
-export const batchDelete = withEntityAuth(postConfig, async (request, env) => {
+export const batchDelete = async (request: Request, env: Env) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
 	let body: Record<string, unknown>;
@@ -312,4 +308,4 @@ export const batchDelete = withEntityAuth(postConfig, async (request, env) => {
 	await Promise.all(invalidations);
 
 	return jsonNoStoreResponse({ deleted: true, count: deletable.length, skipped }, origin);
-});
+};

@@ -1,9 +1,6 @@
 import type { CacheDescriptor } from "@ellie/types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	rebuildAdminReportCache,
-	shanghaiStart,
-} from "../../../../src/lib/cache/admin-report-read";
+import { getAdminReport, shanghaiStart } from "../../../../src/lib/cache/admin-report-read";
 import { readingFixture } from "./thread-cache-fixture";
 
 let f: ReturnType<typeof readingFixture>;
@@ -36,10 +33,10 @@ describe("admin forum distribution query budget", () => {
 				scope: "admin",
 				params: { resource: "analytics", operation: "forum-dist", date: "2026-09-17", range },
 			};
-			const value = (await rebuildAdminReportCache(f.env, undefined, d)) as {
+			const value = await getAdminReport<{
 				range: string;
 				rows: { forumId: number; forumName: string; posts: number }[];
-			};
+			}>(f.env, undefined, d);
 			expect(f.calls).toHaveLength(1);
 			const call = f.calls[0];
 			const legacySql = call.sql.replace(" INDEXED BY idx_posts_created", "");
@@ -54,8 +51,6 @@ describe("admin forum distribution query budget", () => {
 			});
 			// Existing report semantics include paused forums, but omit deleted/missing forums.
 			expect(value.rows.map((row) => row.forumId).sort()).toEqual([1, 2, 3]);
-			expect(f.env.KV.get).not.toHaveBeenCalled();
-			expect(f.env.KV.put).not.toHaveBeenCalled();
 			const plan = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${call.sql}`).all(...call.params);
 			const legacyPlan = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${legacySql}`).all(...call.params);
 			expect(legacyPlan.map((row) => String(row.detail)).join("\n")).toContain(

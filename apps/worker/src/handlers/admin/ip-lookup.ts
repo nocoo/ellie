@@ -21,7 +21,7 @@
 //        ≤ 8 KiB → keep raw verbatim alongside normalized fields.
 //   5. The unified cache module owns TTL, envelope validation, coalescing and writes.
 //
-// Auth: Key B (router-level) + `withEntityAuth` no-op identity wrapper.
+// Auth: Key B (router-level).
 // No role gate beyond admin; the handler is read-only and the cached
 // values are PII-adjacent geo/ASN data.
 

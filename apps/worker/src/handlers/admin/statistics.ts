@@ -1,7 +1,6 @@
 // Admin statistics handlers — recalculate denormalized counters
 // Provides endpoints to fix stale data from migrations or deletions.
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
 	bumpThreadListGen,
@@ -10,7 +9,6 @@ import {
 	invalidateThreadReading,
 } from "../../lib/cache/invalidate";
 import { cacheDelete } from "../../lib/cache/wrap";
-import type { EntityConfig } from "../../lib/crud";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
 import {
@@ -24,16 +22,6 @@ import {
 	tickJob,
 } from "../../lib/stats-job";
 import { errorResponse } from "../../middleware/error";
-
-// Dummy config for auth — statistics endpoints require admin role
-const statsConfig: EntityConfig = {
-	table: "forums",
-	entityName: "STATISTICS",
-	auth: "admin",
-	columns: "id",
-	mapper: (row) => row,
-	notFoundCode: "NOT_FOUND",
-};
 
 // D1 caps a prepared statement at 100 bound variables (not the 999 SQLite
 // default). IN_CHUNK must stay strictly below 100 for `WHERE col IN (?,?,…)`
@@ -335,18 +323,15 @@ export const forumsTicker: StatsJobTicker = {
 	},
 };
 
-export const recalcForums = withEntityAuth(
-	statsConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const body = await readJsonBody(request);
-		if (body === null) {
-			return errorResponse("INVALID_BODY", 400, undefined, origin);
-		}
-		const result = await tickJob(env, forumsTicker, body);
-		return tickResultToResponse(result, origin);
-	},
-);
+export const recalcForums = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const body = await readJsonBody(request);
+	if (body === null) {
+		return errorResponse("INVALID_BODY", 400, undefined, origin);
+	}
+	const result = await tickJob(env, forumsTicker, body);
+	return tickResultToResponse(result, origin);
+};
 
 // ─── POST /api/admin/statistics/recalc-threads ───────────────────────────────
 // Job-mode driver — one POST advances ONE batch of `DEFAULT_BATCH_SIZE`
@@ -623,18 +608,15 @@ export const threadsTicker: StatsJobTicker = {
 	},
 };
 
-export const recalcThreads = withEntityAuth(
-	statsConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const body = await readJsonBody(request);
-		if (body === null) {
-			return errorResponse("INVALID_BODY", 400, undefined, origin);
-		}
-		const result = await tickJob(env, threadsTicker, body);
-		return tickResultToResponse(result, origin);
-	},
-);
+export const recalcThreads = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const body = await readJsonBody(request);
+	if (body === null) {
+		return errorResponse("INVALID_BODY", 400, undefined, origin);
+	}
+	const result = await tickJob(env, threadsTicker, body);
+	return tickResultToResponse(result, origin);
+};
 
 // ─── POST /api/admin/statistics/recalc-users ─────────────────────────────────
 // Job-mode driver — one POST advances ONE batch of active users (cursor =
@@ -800,18 +782,15 @@ export const usersTicker: StatsJobTicker = {
 	},
 };
 
-export const recalcUsers = withEntityAuth(
-	statsConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const body = await readJsonBody(request);
-		if (body === null) {
-			return errorResponse("INVALID_BODY", 400, undefined, origin);
-		}
-		const result = await tickJob(env, usersTicker, body);
-		return tickResultToResponse(result, origin);
-	},
-);
+export const recalcUsers = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const body = await readJsonBody(request);
+	if (body === null) {
+		return errorResponse("INVALID_BODY", 400, undefined, origin);
+	}
+	const result = await tickJob(env, usersTicker, body);
+	return tickResultToResponse(result, origin);
+};
 
 // ─── POST /api/admin/statistics/recalc-post-forums ──────────────────────────
 // Sync posts.forum_id to match their thread's current forum_id. Job-mode
@@ -963,18 +942,15 @@ export const postForumsTicker: StatsJobTicker = {
 	},
 };
 
-export const recalcPostForumIds = withEntityAuth(
-	statsConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const body = await readJsonBody(request);
-		if (body === null) {
-			return errorResponse("INVALID_BODY", 400, undefined, origin);
-		}
-		const result = await tickJob(env, postForumsTicker, body);
-		return tickResultToResponse(result, origin);
-	},
-);
+export const recalcPostForumIds = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const body = await readJsonBody(request);
+	if (body === null) {
+		return errorResponse("INVALID_BODY", 400, undefined, origin);
+	}
+	const result = await tickJob(env, postForumsTicker, body);
+	return tickResultToResponse(result, origin);
+};
 
 // ─── GET /api/admin/statistics/job/:kind ─────────────────────────────────────
 // Read-only snapshot of the per-kind recalc job (see lib/stats-job.ts).
@@ -987,19 +963,16 @@ function parseStatsJobKind(value: string): StatsJobKind | null {
 	return (STATS_JOB_KINDS as readonly string[]).includes(value) ? (value as StatsJobKind) : null;
 }
 
-export const getStatsJob = withEntityAuth(
-	statsConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const url = new URL(request.url);
-		// Path shape: /api/admin/statistics/job/<kind>
-		const segments = url.pathname.split("/").filter(Boolean);
-		const rawKind = segments[segments.length - 1] ?? "";
-		const kind = parseStatsJobKind(rawKind);
-		if (!kind) {
-			return errorResponse("INVALID_KIND", 400, { kind: rawKind }, origin);
-		}
-		const payload = await readJob(env, kind);
-		return jsonNoStoreResponse(payload, origin);
-	},
-);
+export const getStatsJob = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const url = new URL(request.url);
+	// Path shape: /api/admin/statistics/job/<kind>
+	const segments = url.pathname.split("/").filter(Boolean);
+	const rawKind = segments[segments.length - 1] ?? "";
+	const kind = parseStatsJobKind(rawKind);
+	if (!kind) {
+		return errorResponse("INVALID_KIND", 400, { kind: rawKind }, origin);
+	}
+	const payload = await readJob(env, kind);
+	return jsonNoStoreResponse(payload, origin);
+};

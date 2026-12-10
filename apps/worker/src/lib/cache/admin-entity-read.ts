@@ -380,7 +380,6 @@ async function loadAdminEntity(
 	env: Env,
 	descriptor: CacheDescriptor,
 	config: EntityConfig | null,
-	freshCount = false,
 ): Promise<unknown> {
 	if (descriptor.family === "admin:entity:list" && config?.table === "announcements")
 		return (await import("../../handlers/admin/announcement")).loadAdminAnnouncements(
@@ -406,16 +405,8 @@ async function loadAdminEntity(
 	if (descriptor.family === "admin:entity:count")
 		return loadEntityCount(config, env, String(descriptor.params.query));
 	return descriptor.family === "admin:entity:list"
-		? loadEntityList(config, env, String(descriptor.params.query), undefined, freshCount)
+		? loadEntityList(config, env, String(descriptor.params.query))
 		: loadEntityDetail(config, env, Number(descriptor.params.id));
-}
-
-export async function rebuildAdminEntityCache(
-	env: Env,
-	_ctx: ExecutionContext | undefined,
-	descriptor: CacheDescriptor,
-): Promise<unknown> {
-	return loadAdminEntity(env, descriptor, await validate(descriptor), true);
 }
 
 function isAdminEntityData(d: CacheDescriptor, value: unknown, allowLongQuery = false): boolean {

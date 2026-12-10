@@ -1,5 +1,4 @@
 import type { User } from "@ellie/types";
-import { withEntityAuth } from "../../lib/adminHelpers";
 import {
 	type AdminLogActor,
 	resolveActor,
@@ -407,7 +406,7 @@ async function invalidateUserCachesForIds(env: Env, ids: number[]): Promise<void
 
 // ─── #36 GET /api/admin/users ────────────────────────────────────────────────
 
-export const list = withEntityAuth(userConfig, createListHandler(userConfig));
+export const list = createListHandler(userConfig);
 
 // ─── #37 GET /api/admin/users/:id ────────────────────────────────────────────
 // G.5: enrich the detail payload with the `online:<uid>` KV soft signal so the
@@ -422,128 +421,126 @@ export const list = withEntityAuth(userConfig, createListHandler(userConfig));
 // Falls through to a non-enriched response on any KV failure (offline) so the
 // detail endpoint never breaks because of a soft-signal lookup.
 
-export const getById = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const id = parsePathSegment(request, 0);
-		if (id === null) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
-		}
+export const getById = async (
+	request: Request,
+	env: Env,
+	ctx?: ExecutionContext,
+): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const id = parsePathSegment(request, 0);
+	if (id === null) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
+	}
 
-		const row = await readAdminEntity<User | null>(env, ctx, {
-			family: "admin:entity:detail",
-			params: { entity: "users", id },
-			scope: "admin",
-		});
-		if (!row) {
-			return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
-		}
-		return jsonNoStoreResponse(row, origin);
-	},
-);
+	const row = await readAdminEntity<User | null>(env, ctx, {
+		family: "admin:entity:detail",
+		params: { entity: "users", id },
+		scope: "admin",
+	});
+	if (!row) {
+		return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
+	}
+	return jsonNoStoreResponse(row, origin);
+};
 
 // ─── #38 PATCH /api/admin/users/:id ──────────────────────────────────────────
 
-export const update = withEntityAuth(userConfig, createUpdateHandler(userConfig));
+export const update = createUpdateHandler(userConfig);
 
 // ─── #39 POST /api/admin/users/:id/ban ───────────────────────────────────────
 
-export const ban = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const id = parsePathSegment(request, 1);
-		if (id === null) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
-		}
+export const ban = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const id = parsePathSegment(request, 1);
+	if (id === null) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
+	}
 
-		// Verify user exists. Pull status/role too so we can apply ALREADY_PURGED
-		// guard without a second query (D4-a).
-		const existing = await env.DB.prepare("SELECT id, status, role FROM users WHERE id = ?")
-			.bind(id)
-			.first<{ id: number; status: number; role: number }>();
-		if (!existing) {
-			return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
-		}
-		if (existing.status === -99) {
-			return errorResponse("ALREADY_PURGED", 409, undefined, origin);
-		}
+	// Verify user exists. Pull status/role too so we can apply ALREADY_PURGED
+	// guard without a second query (D4-a).
+	const existing = await env.DB.prepare("SELECT id, status, role FROM users WHERE id = ?")
+		.bind(id)
+		.first<{ id: number; status: number; role: number }>();
+	if (!existing) {
+		return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
+	}
+	if (existing.status === -99) {
+		return errorResponse("ALREADY_PURGED", 409, undefined, origin);
+	}
 
-		// Parse optional body
-		let body: Record<string, unknown>;
-		try {
-			body = (await request.json()) as Record<string, unknown>;
-		} catch {
-			body = {};
-		}
+	// Parse optional body
+	let body: Record<string, unknown>;
+	try {
+		body = (await request.json()) as Record<string, unknown>;
+	} catch {
+		body = {};
+	}
 
-		const deleteContent = body.deleteContent === true;
+	const deleteContent = body.deleteContent === true;
 
-		if (!deleteContent) {
-			const written = await confirmedRun(
-				env.DB.prepare("UPDATE users SET status = -1 WHERE id = ?").bind(id),
-			);
-			await Promise.all([
-				written.meta.changes > 0 && existing.status !== -1
-					? invalidateUserCachesForIds(env, [id])
-					: Promise.resolve(),
-				writeAdminLog(env, resolveActor(request, env), {
-					action: "user.ban",
-					targetType: "user",
-					targetId: id,
-					details: { mode: "ban", deletedContent: false },
-				}),
-			]);
-			return jsonNoStoreResponse({ banned: true, id, contentDeleted: false }, origin);
-		}
-
-		// Ban + delete all content
-		const result = await deleteUserContent(env, id);
-
-		// Audit and cache invalidation run after the deletion transaction commits.
-		const banDeleteOps: Promise<unknown>[] = [
+	if (!deleteContent) {
+		const written = await confirmedRun(
+			env.DB.prepare("UPDATE users SET status = -1 WHERE id = ?").bind(id),
+		);
+		await Promise.all([
+			written.meta.changes > 0 && existing.status !== -1
+				? invalidateUserCachesForIds(env, [id])
+				: Promise.resolve(),
 			writeAdminLog(env, resolveActor(request, env), {
 				action: "user.ban",
 				targetType: "user",
 				targetId: id,
-				details: {
-					mode: "ban_delete_content",
-					deletedContent: true,
-					deletedThreads: result.threadsDeleted,
-					deletedPosts: result.postsDeleted,
-				},
+				details: { mode: "ban", deletedContent: false },
 			}),
-			invalidateThreadListForForums(env, result.affectedForumIds),
-			invalidateThreadReading(env, result.affectedThreadIds, { posts: true }),
-			...result.affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
-			invalidateUserCachesForIds(env, [id, ...result.collateralAuthorIds]),
-		];
-		if (result.affectedThreadIds.length > 0)
-			banDeleteOps.push(invalidateAdminEntityCache(env, "threads"));
-		if (result.affectedForumIds.length > 0)
-			banDeleteOps.push(invalidateAdminEntityCache(env, "forums"));
-		if (result.postsDeleted > 0)
-			banDeleteOps.push(
-				invalidateAdminEntityCache(env, "posts"),
-				invalidateAdminEntityCache(env, "attachments"),
-			);
-		if (result.hadDigestThread) banDeleteOps.push(bumpDigestGen(env));
-		if (result.hadGlobalThread) banDeleteOps.push(bumpThreadListGenAll(env));
-		await Promise.all(banDeleteOps);
+		]);
+		return jsonNoStoreResponse({ banned: true, id, contentDeleted: false }, origin);
+	}
 
-		return jsonNoStoreResponse(
-			{
-				banned: true,
-				id,
-				contentDeleted: true,
-				threadsDeleted: result.threadsDeleted,
-				postsDeleted: result.postsDeleted,
+	// Ban + delete all content
+	const result = await deleteUserContent(env, id);
+
+	// Audit and cache invalidation run after the deletion transaction commits.
+	const banDeleteOps: Promise<unknown>[] = [
+		writeAdminLog(env, resolveActor(request, env), {
+			action: "user.ban",
+			targetType: "user",
+			targetId: id,
+			details: {
+				mode: "ban_delete_content",
+				deletedContent: true,
+				deletedThreads: result.threadsDeleted,
+				deletedPosts: result.postsDeleted,
 			},
-			origin,
+		}),
+		invalidateThreadListForForums(env, result.affectedForumIds),
+		invalidateThreadReading(env, result.affectedThreadIds, { posts: true }),
+		...result.affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
+		invalidateUserCachesForIds(env, [id, ...result.collateralAuthorIds]),
+	];
+	if (result.affectedThreadIds.length > 0)
+		banDeleteOps.push(invalidateAdminEntityCache(env, "threads"));
+	if (result.affectedForumIds.length > 0)
+		banDeleteOps.push(invalidateAdminEntityCache(env, "forums"));
+	if (result.postsDeleted > 0)
+		banDeleteOps.push(
+			invalidateAdminEntityCache(env, "posts"),
+			invalidateAdminEntityCache(env, "attachments"),
 		);
-	},
-);
+	if (result.hadDigestThread) banDeleteOps.push(bumpDigestGen(env));
+	if (result.hadGlobalThread) banDeleteOps.push(bumpThreadListGenAll(env));
+	await Promise.all(banDeleteOps);
+
+	return jsonNoStoreResponse(
+		{
+			banned: true,
+			id,
+			contentDeleted: true,
+			threadsDeleted: result.threadsDeleted,
+			postsDeleted: result.postsDeleted,
+		},
+		origin,
+	);
+};
 
 // ─── F3-a POST /api/admin/users/:id/unban ────────────────────────────────────
 //
@@ -556,114 +553,107 @@ export const ban = withEntityAuth(
 //   - INVALID_REQUEST  → user is not currently banned (status !== -1)
 // On success: status -1 → 0. role / credits / PII left untouched.
 
-export const unban = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const id = parsePathSegment(request, 1);
-		if (id === null) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
-		}
+export const unban = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const id = parsePathSegment(request, 1);
+	if (id === null) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
+	}
 
-		const existing = await env.DB.prepare("SELECT id, status, role FROM users WHERE id = ?")
-			.bind(id)
-			.first<{ id: number; status: number; role: number }>();
-		if (!existing) {
-			return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
-		}
-		if (existing.status === -99) {
-			return errorResponse("ALREADY_PURGED", 409, undefined, origin);
-		}
-		if (existing.status !== -1) {
-			return errorResponse(
-				"INVALID_REQUEST",
-				400,
-				{ message: "User is not currently banned" },
-				origin,
-			);
-		}
-
-		const written = await confirmedRun(
-			env.DB.prepare("UPDATE users SET status = 0 WHERE id = ?").bind(id),
+	const existing = await env.DB.prepare("SELECT id, status, role FROM users WHERE id = ?")
+		.bind(id)
+		.first<{ id: number; status: number; role: number }>();
+	if (!existing) {
+		return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
+	}
+	if (existing.status === -99) {
+		return errorResponse("ALREADY_PURGED", 409, undefined, origin);
+	}
+	if (existing.status !== -1) {
+		return errorResponse(
+			"INVALID_REQUEST",
+			400,
+			{ message: "User is not currently banned" },
+			origin,
 		);
-		await Promise.all([
-			written.meta.changes > 0 ? invalidateUserCachesForIds(env, [id]) : Promise.resolve(),
-			writeAdminLog(env, resolveActor(request, env), {
-				action: "user.unban",
-				targetType: "user",
-				targetId: id,
-				details: { previousStatus: existing.status },
-			}),
-		]);
+	}
 
-		return jsonNoStoreResponse({ unbanned: true, id, previousStatus: existing.status }, origin);
-	},
-);
+	const written = await confirmedRun(
+		env.DB.prepare("UPDATE users SET status = 0 WHERE id = ?").bind(id),
+	);
+	await Promise.all([
+		written.meta.changes > 0 ? invalidateUserCachesForIds(env, [id]) : Promise.resolve(),
+		writeAdminLog(env, resolveActor(request, env), {
+			action: "user.unban",
+			targetType: "user",
+			targetId: id,
+			details: { previousStatus: existing.status },
+		}),
+	]);
+
+	return jsonNoStoreResponse({ unbanned: true, id, previousStatus: existing.status }, origin);
+};
 
 // ─── #40 POST /api/admin/users/:id/nuke ──────────────────────────────────────
 
-export const nuke = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const id = parsePathSegment(request, 1);
-		if (id === null) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
-		}
+export const nuke = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const id = parsePathSegment(request, 1);
+	if (id === null) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
+	}
 
-		// Verify user exists + ALREADY_PURGED guard (D4-a)
-		const existing = await env.DB.prepare("SELECT id, status, role FROM users WHERE id = ?")
-			.bind(id)
-			.first<{ id: number; status: number; role: number }>();
-		if (!existing) {
-			return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
-		}
-		if (existing.status === -99) {
-			return errorResponse("ALREADY_PURGED", 409, undefined, origin);
-		}
+	// Verify user exists + ALREADY_PURGED guard (D4-a)
+	const existing = await env.DB.prepare("SELECT id, status, role FROM users WHERE id = ?")
+		.bind(id)
+		.first<{ id: number; status: number; role: number }>();
+	if (!existing) {
+		return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
+	}
+	if (existing.status === -99) {
+		return errorResponse("ALREADY_PURGED", 409, undefined, origin);
+	}
 
-		// Nuke = ban + delete content + zero credits (always deletes content)
-		const result = await deleteUserContent(env, id, { resetCredits: true });
+	// Nuke = ban + delete content + zero credits (always deletes content)
+	const result = await deleteUserContent(env, id, { resetCredits: true });
 
-		// Invalidate caches and write the audit after the atomic DB cleanup.
-		const nukeOps: Promise<unknown>[] = [
-			invalidateUserCachesForIds(env, [id, ...result.collateralAuthorIds]),
-			invalidateThreadListForForums(env, result.affectedForumIds),
-			invalidateThreadReading(env, result.affectedThreadIds, { posts: true }),
-			...result.affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
-			writeAdminLog(env, resolveActor(request, env), {
-				action: "user.nuke",
-				targetType: "user",
-				targetId: id,
-				details: {
-					deletedThreads: result.threadsDeleted,
-					deletedPosts: result.postsDeleted,
-				},
-			}),
-		];
-		if (result.affectedThreadIds.length > 0)
-			nukeOps.push(invalidateAdminEntityCache(env, "threads"));
-		if (result.affectedForumIds.length > 0) nukeOps.push(invalidateAdminEntityCache(env, "forums"));
-		if (result.postsDeleted > 0)
-			nukeOps.push(
-				invalidateAdminEntityCache(env, "posts"),
-				invalidateAdminEntityCache(env, "attachments"),
-			);
-		if (result.hadDigestThread) nukeOps.push(bumpDigestGen(env));
-		if (result.hadGlobalThread) nukeOps.push(bumpThreadListGenAll(env));
-		await Promise.all(nukeOps);
-
-		return jsonNoStoreResponse(
-			{
-				nuked: true,
-				id,
-				threadsDeleted: result.threadsDeleted,
-				postsDeleted: result.postsDeleted,
+	// Invalidate caches and write the audit after the atomic DB cleanup.
+	const nukeOps: Promise<unknown>[] = [
+		invalidateUserCachesForIds(env, [id, ...result.collateralAuthorIds]),
+		invalidateThreadListForForums(env, result.affectedForumIds),
+		invalidateThreadReading(env, result.affectedThreadIds, { posts: true }),
+		...result.affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
+		writeAdminLog(env, resolveActor(request, env), {
+			action: "user.nuke",
+			targetType: "user",
+			targetId: id,
+			details: {
+				deletedThreads: result.threadsDeleted,
+				deletedPosts: result.postsDeleted,
 			},
-			origin,
+		}),
+	];
+	if (result.affectedThreadIds.length > 0) nukeOps.push(invalidateAdminEntityCache(env, "threads"));
+	if (result.affectedForumIds.length > 0) nukeOps.push(invalidateAdminEntityCache(env, "forums"));
+	if (result.postsDeleted > 0)
+		nukeOps.push(
+			invalidateAdminEntityCache(env, "posts"),
+			invalidateAdminEntityCache(env, "attachments"),
 		);
-	},
-);
+	if (result.hadDigestThread) nukeOps.push(bumpDigestGen(env));
+	if (result.hadGlobalThread) nukeOps.push(bumpThreadListGenAll(env));
+	await Promise.all(nukeOps);
+
+	return jsonNoStoreResponse(
+		{
+			nuked: true,
+			id,
+			threadsDeleted: result.threadsDeleted,
+			postsDeleted: result.postsDeleted,
+		},
+		origin,
+	);
+};
 
 // ─── D4-b POST /api/admin/users/:id/purge ────────────────────────────────────
 // "彻底清除" — delete user content + tombstone the user row + best-effort R2.
@@ -1005,411 +995,389 @@ async function purgeObjectKeys(
 	return [...keys];
 }
 
-export const purge = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const id = parsePathSegment(request, 1);
-		if (id === null) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
-		}
+export const purge = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const id = parsePathSegment(request, 1);
+	if (id === null) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
+	}
 
-		const actorEmail = request.headers.get("X-Admin-Actor-Email") ?? "";
-		const actorName = request.headers.get("X-Admin-Actor-Name") ?? "";
+	const actorEmail = request.headers.get("X-Admin-Actor-Email") ?? "";
+	const actorName = request.headers.get("X-Admin-Actor-Name") ?? "";
 
-		const parsed = await parsePurgeBody(request);
-		if (!parsed.ok) return parsed.res;
+	const parsed = await parsePurgeBody(request);
+	if (!parsed.ok) return parsed.res;
 
-		const existing = await env.DB.prepare(
-			"SELECT id, username, status, role, avatar_path FROM users WHERE id = ?",
-		)
-			.bind(id)
-			.first<PurgeTarget>();
-		const guard = checkPurgeGuards(existing, origin);
-		if (guard) return guard;
-		// existing is non-null past the guard
-		const target = existing as PurgeTarget;
-		if (target.status === -99) {
-			return jsonNoStoreResponse({ purged: true, id, alreadyPurged: true }, origin);
-		}
+	const existing = await env.DB.prepare(
+		"SELECT id, username, status, role, avatar_path FROM users WHERE id = ?",
+	)
+		.bind(id)
+		.first<PurgeTarget>();
+	const guard = checkPurgeGuards(existing, origin);
+	if (guard) return guard;
+	// existing is non-null past the guard
+	const target = existing as PurgeTarget;
+	if (target.status === -99) {
+		return jsonNoStoreResponse({ purged: true, id, alreadyPurged: true }, origin);
+	}
 
-		const pre = await purgePreflight(env, id);
-		const nowSec = Math.floor(Date.now() / 1000);
-		const stmts = buildPurgeBatch(env, id, pre, nowSec, resolveActor(request, env));
+	const pre = await purgePreflight(env, id);
+	const nowSec = Math.floor(Date.now() / 1000);
+	const stmts = buildPurgeBatch(env, id, pre, nowSec, resolveActor(request, env));
 
+	try {
+		await confirmedBatch(env, stmts);
+	} catch (err) {
+		console.error("[purge] DB batch failed", { userId: id, err });
+		let committed = false;
 		try {
-			await confirmedBatch(env, stmts);
-		} catch (err) {
-			console.error("[purge] DB batch failed", { userId: id, err });
-			let committed = false;
-			try {
-				const row = await env.DB.prepare("SELECT status FROM users WHERE id = ?")
-					.bind(id)
-					.first<{ status: number }>();
-				committed = row?.status === -99;
-			} catch (readError) {
-				console.error("[purge] Cannot confirm commit", { userId: id, err: readError });
-			}
-			if (!committed) return errorResponse("PURGE_DB_FAILED", 500, undefined, origin);
+			const row = await env.DB.prepare("SELECT status FROM users WHERE id = ?")
+				.bind(id)
+				.first<{ status: number }>();
+			committed = row?.status === -99;
+		} catch (readError) {
+			console.error("[purge] Cannot confirm commit", { userId: id, err: readError });
 		}
+		if (!committed) return errorResponse("PURGE_DB_FAILED", 500, undefined, origin);
+	}
 
-		// Include survivors whose last-post metadata changed, and posts whose
-		// uploads were removed even though the post itself survived.
-		const purgeOps: Promise<unknown>[] = [
-			invalidateThreadListForForums(env, pre.affectedForumIds),
-			invalidateThreadReading(env, [...pre.ownedThreadIds, ...pre.survivorThreadIds], {
-				posts: true,
-			}),
-			...pre.affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
-			invalidateUserCachesForIds(env, [id, ...pre.collateralAuthorDelta.keys()]),
-		];
-		if (pre.ownedThreadIds.length > 0 || pre.survivorThreadIds.length > 0)
-			purgeOps.push(invalidateAdminEntityCache(env, "threads"));
-		if (pre.affectedForumIds.length > 0) purgeOps.push(invalidateAdminEntityCache(env, "forums"));
-		if (pre.allDeletedPostIds.length > 0) purgeOps.push(invalidateAdminEntityCache(env, "posts"));
-		if (pre.attachmentCount > 0) purgeOps.push(invalidateAdminEntityCache(env, "attachments"));
-		if (pre.hadDigestThread) purgeOps.push(bumpDigestGen(env));
-		if (pre.hadGlobalThread) purgeOps.push(bumpThreadListGenAll(env));
-		const invalidations = await Promise.allSettled(purgeOps);
-		for (const result of invalidations) {
-			if (result.status === "rejected") {
-				console.warn("[purge] Cache invalidation failed", { userId: id, err: result.reason });
-			}
+	// Include survivors whose last-post metadata changed, and posts whose
+	// uploads were removed even though the post itself survived.
+	const purgeOps: Promise<unknown>[] = [
+		invalidateThreadListForForums(env, pre.affectedForumIds),
+		invalidateThreadReading(env, [...pre.ownedThreadIds, ...pre.survivorThreadIds], {
+			posts: true,
+		}),
+		...pre.affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
+		invalidateUserCachesForIds(env, [id, ...pre.collateralAuthorDelta.keys()]),
+	];
+	if (pre.ownedThreadIds.length > 0 || pre.survivorThreadIds.length > 0)
+		purgeOps.push(invalidateAdminEntityCache(env, "threads"));
+	if (pre.affectedForumIds.length > 0) purgeOps.push(invalidateAdminEntityCache(env, "forums"));
+	if (pre.allDeletedPostIds.length > 0) purgeOps.push(invalidateAdminEntityCache(env, "posts"));
+	if (pre.attachmentCount > 0) purgeOps.push(invalidateAdminEntityCache(env, "attachments"));
+	if (pre.hadDigestThread) purgeOps.push(bumpDigestGen(env));
+	if (pre.hadGlobalThread) purgeOps.push(bumpThreadListGenAll(env));
+	const invalidations = await Promise.allSettled(purgeOps);
+	for (const result of invalidations) {
+		if (result.status === "rejected") {
+			console.warn("[purge] Cache invalidation failed", { userId: id, err: result.reason });
 		}
-		for (let start = 0; start < pre.attachmentPostIds.length; start += 50) {
-			await Promise.all(
-				pre.attachmentPostIds
-					.slice(start, start + 50)
-					.map((postId) => bumpPostAttachmentsGen(env, postId)),
-			);
-		}
-
-		const r2 = await purgeR2Cleanup(env, await purgeObjectKeys(env, target, pre.attachmentKeys));
-
-		return jsonNoStoreResponse(
-			{
-				purged: true,
-				id,
-				deleted: {
-					threads: pre.ownedThreads.length,
-					posts: pre.allDeletedPostIds.length,
-					comments: pre.commentCount,
-					attachments: pre.attachmentCount,
-					messages: pre.messageCount,
-				},
-				audit: { actorEmail, actorName },
-				r2: { deletedCount: r2.deletedCount, failed: r2.failed },
-			},
-			origin,
+	}
+	for (let start = 0; start < pre.attachmentPostIds.length; start += 50) {
+		await Promise.all(
+			pre.attachmentPostIds
+				.slice(start, start + 50)
+				.map((postId) => bumpPostAttachmentsGen(env, postId)),
 		);
-	},
-);
+	}
+
+	const r2 = await purgeR2Cleanup(env, await purgeObjectKeys(env, target, pre.attachmentKeys));
+
+	return jsonNoStoreResponse(
+		{
+			purged: true,
+			id,
+			deleted: {
+				threads: pre.ownedThreads.length,
+				posts: pre.allDeletedPostIds.length,
+				comments: pre.commentCount,
+				attachments: pre.attachmentCount,
+				messages: pre.messageCount,
+			},
+			audit: { actorEmail, actorName },
+			r2: { deletedCount: r2.deletedCount, failed: r2.failed },
+		},
+		origin,
+	);
+};
 
 // ─── #43 GET /api/admin/users/batch?ids=1,2,3 ───────────────────────────────
 
 const MAX_BATCH_FETCH = 100;
 
-export const batchFetch = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const url = new URL(request.url);
-		const raw = url.searchParams.get("ids");
-		if (!raw) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "ids query param required" }, origin);
-		}
+export const batchFetch = async (
+	request: Request,
+	env: Env,
+	ctx?: ExecutionContext,
+): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const url = new URL(request.url);
+	const raw = url.searchParams.get("ids");
+	if (!raw) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "ids query param required" }, origin);
+	}
 
-		const ids = raw
-			.split(",")
-			.map((s) => Number.parseInt(s.trim(), 10))
-			.filter((n) => Number.isSafeInteger(n) && n > 0);
+	const ids = raw
+		.split(",")
+		.map((s) => Number.parseInt(s.trim(), 10))
+		.filter((n) => Number.isSafeInteger(n) && n > 0);
 
-		if (ids.length === 0) {
-			return jsonNoStoreResponse([], origin);
-		}
-		if (ids.length > MAX_BATCH_FETCH) {
-			return errorResponse(
-				"BATCH_LIMIT_EXCEEDED",
-				400,
-				{ message: `Maximum ${MAX_BATCH_FETCH} IDs per request` },
-				origin,
-			);
-		}
+	if (ids.length === 0) {
+		return jsonNoStoreResponse([], origin);
+	}
+	if (ids.length > MAX_BATCH_FETCH) {
+		return errorResponse(
+			"BATCH_LIMIT_EXCEEDED",
+			400,
+			{ message: `Maximum ${MAX_BATCH_FETCH} IDs per request` },
+			origin,
+		);
+	}
 
-		const rows = await getAdminEntities<User>(env, ctx, "users", ids);
-		return jsonNoStoreResponse([...rows.values()], origin);
-	},
-);
+	const rows = await getAdminEntities<User>(env, ctx, "users", ids);
+	return jsonNoStoreResponse([...rows.values()], origin);
+};
 
 // ─── #41 POST /api/admin/users/batch-status ──────────────────────────────────
 
 const MAX_BATCH_SIZE = 100;
 const VALID_STATUSES = new Set([0, -1, -2]);
 
-export const batchStatus = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const batchStatus = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		let body: Record<string, unknown>;
-		try {
-			body = (await request.json()) as Record<string, unknown>;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, undefined, origin);
-		}
+	let body: Record<string, unknown>;
+	try {
+		body = (await request.json()) as Record<string, unknown>;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, undefined, origin);
+	}
 
-		if (!Array.isArray(body.ids) || body.ids.length === 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "ids must be a non-empty array" },
-				origin,
-			);
-		}
-		if (body.ids.length > MAX_BATCH_SIZE) {
-			return errorResponse(
-				"BATCH_LIMIT_EXCEEDED",
-				400,
-				{ message: `Maximum ${MAX_BATCH_SIZE} items per batch` },
-				origin,
-			);
-		}
-		if (typeof body.status !== "number" || !VALID_STATUSES.has(body.status)) {
-			return errorResponse("INVALID_BODY", 400, { message: "status must be 0, -1, or -2" }, origin);
-		}
-
-		// Parse and validate IDs
-		const ids = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
-
-		if (ids.length === 0) {
-			return jsonNoStoreResponse({ updated: true, count: 0 }, origin);
-		}
-
-		// D4-b: refuse if any target is already tombstoned. Whole batch fails
-		// — never silently skip; admin must explicitly drop the tombstoned ids.
-		const tombstoned = await fetchTombstoneIds(env, ids);
-		if (tombstoned.length > 0) {
-			return errorResponse("ALREADY_PURGED", 409, { tombstoneIds: tombstoned }, origin);
-		}
-
-		const written = await confirmedRun(
-			env.DB.prepare(
-				"UPDATE users SET status = ? WHERE id IN (SELECT value FROM json_each(?))",
-			).bind(body.status, JSON.stringify(ids)),
+	if (!Array.isArray(body.ids) || body.ids.length === 0) {
+		return errorResponse("INVALID_BODY", 400, { message: "ids must be a non-empty array" }, origin);
+	}
+	if (body.ids.length > MAX_BATCH_SIZE) {
+		return errorResponse(
+			"BATCH_LIMIT_EXCEEDED",
+			400,
+			{ message: `Maximum ${MAX_BATCH_SIZE} items per batch` },
+			origin,
 		);
+	}
+	if (typeof body.status !== "number" || !VALID_STATUSES.has(body.status)) {
+		return errorResponse("INVALID_BODY", 400, { message: "status must be 0, -1, or -2" }, origin);
+	}
 
-		// docs/20 §5: confirmed status changes invalidate all scoped user snapshots.
-		if (written.meta.changes > 0) await invalidateUserCachesForIds(env, ids);
+	// Parse and validate IDs
+	const ids = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
 
-		return jsonNoStoreResponse({ updated: true, count: written.meta.changes }, origin);
-	},
-);
+	if (ids.length === 0) {
+		return jsonNoStoreResponse({ updated: true, count: 0 }, origin);
+	}
+
+	// D4-b: refuse if any target is already tombstoned. Whole batch fails
+	// — never silently skip; admin must explicitly drop the tombstoned ids.
+	const tombstoned = await fetchTombstoneIds(env, ids);
+	if (tombstoned.length > 0) {
+		return errorResponse("ALREADY_PURGED", 409, { tombstoneIds: tombstoned }, origin);
+	}
+
+	const written = await confirmedRun(
+		env.DB.prepare("UPDATE users SET status = ? WHERE id IN (SELECT value FROM json_each(?))").bind(
+			body.status,
+			JSON.stringify(ids),
+		),
+	);
+
+	// docs/20 §5: confirmed status changes invalidate all scoped user snapshots.
+	if (written.meta.changes > 0) await invalidateUserCachesForIds(env, ids);
+
+	return jsonNoStoreResponse({ updated: true, count: written.meta.changes }, origin);
+};
 
 // ─── #42 POST /api/admin/users/batch-role ────────────────────────────────────
 
 const VALID_ROLES = new Set([0, 1, 2, 3]);
 
-export const batchRole = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const batchRole = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		let body: Record<string, unknown>;
-		try {
-			body = (await request.json()) as Record<string, unknown>;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, undefined, origin);
-		}
+	let body: Record<string, unknown>;
+	try {
+		body = (await request.json()) as Record<string, unknown>;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, undefined, origin);
+	}
 
-		if (!Array.isArray(body.ids) || body.ids.length === 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "ids must be a non-empty array" },
-				origin,
-			);
-		}
-		if (body.ids.length > MAX_BATCH_SIZE) {
-			return errorResponse(
-				"BATCH_LIMIT_EXCEEDED",
-				400,
-				{ message: `Maximum ${MAX_BATCH_SIZE} items per batch` },
-				origin,
-			);
-		}
-		if (typeof body.role !== "number" || !VALID_ROLES.has(body.role)) {
-			return errorResponse("INVALID_BODY", 400, { message: "role must be 0, 1, 2, or 3" }, origin);
-		}
-
-		// Parse and validate IDs
-		const ids = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
-
-		if (ids.length === 0) {
-			return jsonNoStoreResponse({ updated: true, count: 0 }, origin);
-		}
-
-		// D4-b: ALREADY_PURGED guard — same shape as batchStatus.
-		const tombstoned = await fetchTombstoneIds(env, ids);
-		if (tombstoned.length > 0) {
-			return errorResponse("ALREADY_PURGED", 409, { tombstoneIds: tombstoned }, origin);
-		}
-
-		const written = await confirmedRun(
-			env.DB.prepare("UPDATE users SET role = ? WHERE id IN (SELECT value FROM json_each(?))").bind(
-				body.role,
-				JSON.stringify(ids),
-			),
+	if (!Array.isArray(body.ids) || body.ids.length === 0) {
+		return errorResponse("INVALID_BODY", 400, { message: "ids must be a non-empty array" }, origin);
+	}
+	if (body.ids.length > MAX_BATCH_SIZE) {
+		return errorResponse(
+			"BATCH_LIMIT_EXCEEDED",
+			400,
+			{ message: `Maximum ${MAX_BATCH_SIZE} items per batch` },
+			origin,
 		);
+	}
+	if (typeof body.role !== "number" || !VALID_ROLES.has(body.role)) {
+		return errorResponse("INVALID_BODY", 400, { message: "role must be 0, 1, 2, or 3" }, origin);
+	}
 
-		// docs/20 §5: role change feeds the visibility bucket and the
-		// public profile group_title — invalidate per id (legacy + v2).
-		if (written.meta.changes > 0) await invalidateUserCachesForIds(env, ids);
+	// Parse and validate IDs
+	const ids = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
 
-		return jsonNoStoreResponse({ updated: true, count: written.meta.changes }, origin);
-	},
-);
+	if (ids.length === 0) {
+		return jsonNoStoreResponse({ updated: true, count: 0 }, origin);
+	}
+
+	// D4-b: ALREADY_PURGED guard — same shape as batchStatus.
+	const tombstoned = await fetchTombstoneIds(env, ids);
+	if (tombstoned.length > 0) {
+		return errorResponse("ALREADY_PURGED", 409, { tombstoneIds: tombstoned }, origin);
+	}
+
+	const written = await confirmedRun(
+		env.DB.prepare("UPDATE users SET role = ? WHERE id IN (SELECT value FROM json_each(?))").bind(
+			body.role,
+			JSON.stringify(ids),
+		),
+	);
+
+	// docs/20 §5: role change feeds the visibility bucket and the
+	// public profile group_title — invalidate per id (legacy + v2).
+	if (written.meta.changes > 0) await invalidateUserCachesForIds(env, ids);
+
+	return jsonNoStoreResponse({ updated: true, count: written.meta.changes }, origin);
+};
 
 // ─── POST /api/admin/users/:id/recalc-counters ──────────────────────────────
 // Recalculate a user's threads/posts/digest_posts counts from actual data.
 
-export const recalcCounters = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const id = parsePathSegment(request, 1); // /api/admin/users/:id/recalc-counters
-		if (id === null) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
-		}
+export const recalcCounters = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const id = parsePathSegment(request, 1); // /api/admin/users/:id/recalc-counters
+	if (id === null) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
+	}
 
-		// Verify user exists + ALREADY_PURGED guard (D4-b)
-		const user = await env.DB.prepare("SELECT id, status FROM users WHERE id = ?")
+	// Verify user exists + ALREADY_PURGED guard (D4-b)
+	const user = await env.DB.prepare("SELECT id, status FROM users WHERE id = ?")
+		.bind(id)
+		.first<{ id: number; status: number }>();
+	if (!user) {
+		return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
+	}
+	if (user.status === -99) {
+		return errorResponse("ALREADY_PURGED", 409, undefined, origin);
+	}
+
+	// Count threads authored by user
+	// Three independent counts — fan out via Promise.all.
+	const [threadsRow, postsRow, digestRow] = await Promise.all([
+		env.DB.prepare("SELECT COUNT(*) as cnt FROM threads WHERE author_id = ?")
 			.bind(id)
-			.first<{ id: number; status: number }>();
-		if (!user) {
-			return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
-		}
-		if (user.status === -99) {
-			return errorResponse("ALREADY_PURGED", 409, undefined, origin);
-		}
+			.first<{ cnt: number }>(),
+		env.DB.prepare("SELECT COUNT(*) as cnt FROM posts WHERE author_id = ?")
+			.bind(id)
+			.first<{ cnt: number }>(),
+		env.DB.prepare("SELECT COUNT(*) as cnt FROM threads WHERE author_id = ? AND digest > 0")
+			.bind(id)
+			.first<{ cnt: number }>(),
+	]);
 
-		// Count threads authored by user
-		// Three independent counts — fan out via Promise.all.
-		const [threadsRow, postsRow, digestRow] = await Promise.all([
-			env.DB.prepare("SELECT COUNT(*) as cnt FROM threads WHERE author_id = ?")
-				.bind(id)
-				.first<{ cnt: number }>(),
-			env.DB.prepare("SELECT COUNT(*) as cnt FROM posts WHERE author_id = ?")
-				.bind(id)
-				.first<{ cnt: number }>(),
-			env.DB.prepare("SELECT COUNT(*) as cnt FROM threads WHERE author_id = ? AND digest > 0")
-				.bind(id)
-				.first<{ cnt: number }>(),
-		]);
+	const threads = threadsRow?.cnt ?? 0;
+	const posts = postsRow?.cnt ?? 0;
+	const digestPosts = digestRow?.cnt ?? 0;
 
-		const threads = threadsRow?.cnt ?? 0;
-		const posts = postsRow?.cnt ?? 0;
-		const digestPosts = digestRow?.cnt ?? 0;
+	// Update user counters
+	const written = await confirmedRun(
+		env.DB.prepare("UPDATE users SET threads = ?, posts = ?, digest_posts = ? WHERE id = ?").bind(
+			threads,
+			posts,
+			digestPosts,
+			id,
+		),
+	);
 
-		// Update user counters
-		const written = await confirmedRun(
-			env.DB.prepare("UPDATE users SET threads = ?, posts = ?, digest_posts = ? WHERE id = ?").bind(
-				threads,
-				posts,
-				digestPosts,
-				id,
-			),
-		);
+	if (written.meta.changes > 0) await invalidateUserCachesForIds(env, [id]);
 
-		if (written.meta.changes > 0) await invalidateUserCachesForIds(env, [id]);
-
-		return jsonNoStoreResponse({ id, threads, posts, digestPosts }, origin);
-	},
-);
+	return jsonNoStoreResponse({ id, threads, posts, digestPosts }, origin);
+};
 
 // ─── POST /api/admin/users/batch-recalc-counters ────────────────────────────
 // Batch recalculate counters for multiple users (or all users if ids omitted).
 
 const MAX_BATCH_RECALC = 1000;
 
-export const batchRecalcCounters = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const batchRecalcCounters = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		let body: Record<string, unknown> = {};
-		try {
-			const text = await request.text();
-			if (text) body = JSON.parse(text) as Record<string, unknown>;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, undefined, origin);
+	let body: Record<string, unknown> = {};
+	try {
+		const text = await request.text();
+		if (text) body = JSON.parse(text) as Record<string, unknown>;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, undefined, origin);
+	}
+
+	let userIds: number[];
+
+	if (Array.isArray(body.ids) && body.ids.length > 0) {
+		// Specific user IDs provided
+		userIds = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
+		if (userIds.length > MAX_BATCH_RECALC) {
+			return errorResponse(
+				"BATCH_LIMIT_EXCEEDED",
+				400,
+				{ message: `Maximum ${MAX_BATCH_RECALC} users per batch` },
+				origin,
+			);
 		}
-
-		let userIds: number[];
-
-		if (Array.isArray(body.ids) && body.ids.length > 0) {
-			// Specific user IDs provided
-			userIds = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
-			if (userIds.length > MAX_BATCH_RECALC) {
-				return errorResponse(
-					"BATCH_LIMIT_EXCEEDED",
-					400,
-					{ message: `Maximum ${MAX_BATCH_RECALC} users per batch` },
-					origin,
-				);
-			}
-			// D4-b: explicit-id path may target tombstoned users — refuse the
-			// whole batch so the admin notices. Implicit "all active" path
-			// below already filters status >= 0 which excludes -99.
-			const tombstoned = await fetchTombstoneIds(env, userIds);
-			if (tombstoned.length > 0) {
-				return errorResponse("ALREADY_PURGED", 409, { tombstoneIds: tombstoned }, origin);
-			}
-		} else {
-			// No IDs provided - get all active user IDs (status >= 0)
-			const result = await env.DB.prepare(
-				`SELECT id FROM users WHERE status >= 0 LIMIT ${MAX_BATCH_RECALC}`,
-			).all();
-			if (!result.success) throw new Error("User counter snapshot failed");
-			userIds = result.results.map((r) => (r as { id: number }).id);
+		// D4-b: explicit-id path may target tombstoned users — refuse the
+		// whole batch so the admin notices. Implicit "all active" path
+		// below already filters status >= 0 which excludes -99.
+		const tombstoned = await fetchTombstoneIds(env, userIds);
+		if (tombstoned.length > 0) {
+			return errorResponse("ALREADY_PURGED", 409, { tombstoneIds: tombstoned }, origin);
 		}
+	} else {
+		// No IDs provided - get all active user IDs (status >= 0)
+		const result = await env.DB.prepare(
+			`SELECT id FROM users WHERE status >= 0 LIMIT ${MAX_BATCH_RECALC}`,
+		).all();
+		if (!result.success) throw new Error("User counter snapshot failed");
+		userIds = result.results.map((r) => (r as { id: number }).id);
+	}
 
-		if (userIds.length === 0) {
-			return jsonNoStoreResponse({ updated: 0 }, origin);
-		}
+	if (userIds.length === 0) {
+		return jsonNoStoreResponse({ updated: 0 }, origin);
+	}
 
-		// One statement keeps the whole update atomic and avoids a 1000-ID
-		// parameter list or a 1000-statement transaction.
-		const [written] = await confirmedBatch(env, [
-			env.DB.prepare(`UPDATE users SET
+	// One statement keeps the whole update atomic and avoids a 1000-ID
+	// parameter list or a 1000-statement transaction.
+	const [written] = await confirmedBatch(env, [
+		env.DB.prepare(`UPDATE users SET
 				threads = (SELECT COUNT(*) FROM threads WHERE author_id = users.id),
 				posts = (SELECT COUNT(*) FROM posts WHERE author_id = users.id),
 				digest_posts = (SELECT COUNT(*) FROM threads WHERE author_id = users.id AND digest > 0)
 				WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(userIds)),
-		]);
+	]);
 
-		// docs/20 §5: per-id user cache invalidation. Chunked
-		// to avoid fan-out storms when called with the implicit "all active
-		// users" path.
-		if (written.meta.changes > 0) await invalidateUserCachesForIds(env, userIds);
+	// docs/20 §5: per-id user cache invalidation. Chunked
+	// to avoid fan-out storms when called with the implicit "all active
+	// users" path.
+	if (written.meta.changes > 0) await invalidateUserCachesForIds(env, userIds);
 
-		return jsonNoStoreResponse({ updated: written.meta.changes }, origin);
-	},
-);
+	return jsonNoStoreResponse({ updated: written.meta.changes }, origin);
+};
 
 // ─── GET /api/admin/users/staff ─────────────────────────────────────────────
 // List all staff users (role > 0: Moderator, SuperMod, Admin).
 // Returns simplified list sorted by role (Admin first) then username.
 
-export const listStaff = withEntityAuth(
-	userConfig,
-	async (request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const listStaff = async (
+	request: Request,
+	env: Env,
+	ctx?: ExecutionContext,
+): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		const rows = await readAdminEntity<User[]>(env, ctx, {
-			family: "admin:users:staff",
-			params: {},
-			scope: "admin",
-		});
-		return jsonNoStoreResponse(rows, origin);
-	},
-);
+	const rows = await readAdminEntity<User[]>(env, ctx, {
+		family: "admin:users:staff",
+		params: {},
+		scope: "admin",
+	});
+	return jsonNoStoreResponse(rows, origin);
+};

@@ -2,9 +2,7 @@ import { invalidateAdminEntityCache, readAdminEntity } from "../../lib/cache/adm
 // Admin settings handler — #62 GET, #63 PUT /api/admin/settings
 // Custom handler (not CRUD factory) — settings use "get all + bulk update" pattern
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import type { EntityConfig } from "../../lib/crud";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
 import {
@@ -16,14 +14,6 @@ import {
 import { errorResponse } from "../../middleware/error";
 
 // ─── Config (for withEntityAuth pattern consistency) ─────────
-
-const settingsConfig: EntityConfig = {
-	table: "settings",
-	entityName: "SETTINGS",
-	auth: "admin",
-	columns: "",
-	mapper: (row) => row,
-};
 
 /**
  * Validate that a value is a JSON array of { label: string, url: string } objects.
@@ -248,7 +238,5 @@ function isSensitiveSettingsKey(key: string): boolean {
 	return SENSITIVE_KEY_SUBSTRINGS.some((needle) => lower.includes(needle));
 }
 
-// ─── Exports (wrapped with withEntityAuth) ──────────────────
-
-export const list = withEntityAuth(settingsConfig, listSettings);
-export const bulkUpdate = withEntityAuth(settingsConfig, bulkUpdateSettings);
+export const list = listSettings;
+export const bulkUpdate = bulkUpdateSettings;

@@ -19,7 +19,6 @@ import {
 	isThreadCacheData,
 	loadPostAccessBatch,
 	readingCacheKey,
-	rebuildThreadCache,
 	validateThreadCacheDescriptor,
 } from "../../../../src/lib/cache/thread-loaders";
 import { deferred, readingFixture } from "./thread-cache-fixture";
@@ -353,13 +352,6 @@ describe("reusable reading loaders", () => {
 		// A valid but unrelated thread descriptor cannot load this post's data.
 		expect((await getPostRows(f.env, undefined, [1], 2)).size).toBe(0);
 		expect((await getPostAttachments(f.env, undefined, [1], 2)).get(1)).toEqual([]);
-		expect(
-			await rebuildThreadCache(f.env, undefined, {
-				family: "post:entity",
-				scope: "internal",
-				params: { postId: 1, threadId: 2 },
-			}),
-		).toBeNull();
 		f.sqlite.exec("UPDATE attachments SET filename = 'edited.png' WHERE id = 1");
 		await bumpPostAttachmentsGen(f.env, 1);
 		expect((await getPostAttachments(f.env, undefined, [1], 1)).get(1)?.[0].filename).toBe(
@@ -401,33 +393,7 @@ describe("reusable reading loaders", () => {
 		}
 	});
 
-	it("rebuilds every family from validated params without cache I/O or side effects", async () => {
-		const descriptors: CacheDescriptor[] = [
-			{ family: "thread:list", scope: "internal", params: { kind: "announcements" } },
-			{ family: "thread:entity", scope: "internal", params: { threadId: 1 } },
-			...["post:entity", "post:attachments"].map((family) => ({
-				family,
-				scope: "internal",
-				params: { postId: 1, threadId: 1 },
-			})),
-			...["post:ratings", "post:rating-rows"].map((family) => ({
-				family,
-				scope: "internal",
-				params: { postId: 1 },
-			})),
-			{ family: "post:comments", scope: "internal", params: { postId: 1, limit: 20 } },
-			{
-				family: "post:page",
-				scope: "internal",
-				params: { threadId: 1, limit: 20, cursorPosition: null, last: false },
-			},
-		];
-		for (const descriptor of descriptors) {
-			const value = await rebuildThreadCache(f.env, undefined, descriptor);
-			expect(isThreadCacheData(descriptor, value), descriptor.family).toBe(true);
-		}
-		expect(f.values.size).toBe(0);
-		expect(f.calls.every((call) => call.mode !== "run")).toBe(true);
+	it("rejects invalid reading cache descriptors without I/O", async () => {
 		f.calls.length = 0;
 		for (const descriptor of [
 			{ family: "post:entity", scope: "admin", params: { postId: 1 } },
@@ -439,8 +405,9 @@ describe("reusable reading loaders", () => {
 			{ family: "post:entity", scope: "internal", params: { postId: 1, credential: "secret" } },
 			{ family: "unknown", scope: "internal", params: { postId: 1 } },
 			{ family: "thread:stats", scope: "internal", params: { threadId: 1 } },
-		])
-			await expect(rebuildThreadCache(f.env, undefined, descriptor)).rejects.toThrow();
+		]) {
+			await expect(readingCacheKey(f.env, descriptor)).rejects.toThrow();
+		}
 		expect(f.calls).toHaveLength(0);
 	});
 

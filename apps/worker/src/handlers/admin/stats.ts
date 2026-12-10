@@ -1,18 +1,8 @@
 // Admin stats handler — #61 GET /api/admin/stats
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { getAdminReport } from "../../lib/cache/admin-report-read";
-import type { EntityConfig } from "../../lib/crud";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
-
-const statsConfig: EntityConfig = {
-	table: "",
-	entityName: "STATS",
-	auth: "admin",
-	columns: "",
-	mapper: (row) => row,
-};
 
 async function getStats(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
@@ -26,4 +16,4 @@ async function getStats(request: Request, env: Env, ctx?: ExecutionContext): Pro
 	);
 }
 
-export const handleStats = withEntityAuth(statsConfig, getStats);
+export const handleStats = getStats;

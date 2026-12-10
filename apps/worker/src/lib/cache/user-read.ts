@@ -478,16 +478,3 @@ export async function getUserSearchCached(
 		},
 	);
 }
-export async function rebuildUserCache(
-	env: Env,
-	_ctx: ExecutionContext | undefined,
-	d: CacheDescriptor,
-): Promise<unknown> {
-	validateUserCacheDescriptor(d);
-	if (d.family === "user:public:v3")
-		return loadUserPublicFromDb(env, Number(d.params.id), d.scope === "staff");
-	if (d.family === "user:stats") return loadUserStatsFromDb(env, Number(d.params.id));
-	if (d.family === "user:search")
-		return loadUserSearchFromDb(env, String(d.params.q), Number(d.params.limit));
-	return loadUserHistory(env, d);
-}

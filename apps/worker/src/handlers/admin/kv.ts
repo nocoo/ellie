@@ -1,7 +1,6 @@
 // Admin KV cache controls — overview snapshot, refresh/invalidation, and key delete.
 // All endpoints are gated by Key B at the router level (`apiKey` middleware).
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { captureMonitorSnapshot, readMonitorSnapshot } from "../../lib/cache/admin-monitor-read";
 import {
@@ -14,20 +13,10 @@ import {
 } from "../../lib/cache/invalidate";
 import { findFamily, type KvFamilySpec, resolveFamilyForKey } from "../../lib/cache/kv-registry";
 import { CacheManagementError, deleteCacheEntry } from "../../lib/cache/manage";
-import type { EntityConfig } from "../../lib/crud";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
 import { invalidateUserCache } from "../../lib/user-cache";
 import { errorResponse } from "../../middleware/error";
-
-const kvConfig: EntityConfig = {
-	table: "forums",
-	entityName: "KV_MONITOR",
-	auth: "admin",
-	columns: "id",
-	mapper: (row) => row,
-	notFoundCode: "KV_FAMILY_NOT_FOUND",
-};
 
 const UNAVAILABLE_GEN = "!unavailable";
 
@@ -115,27 +104,29 @@ async function parseBody(request: Request): Promise<Record<string, unknown> | nu
 	}
 }
 
-export const overview = withEntityAuth(
-	kvConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const data = await readMonitorSnapshot(env);
-		return jsonNoStoreResponse(
-			data ?? { families: [], observedAt: null, source: "registry+kv-list-metadata" },
-			origin,
-		);
-	},
-);
+export const overview = async (
+	request: Request,
+	env: Env,
+	_ctx?: ExecutionContext,
+): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const data = await readMonitorSnapshot(env);
+	return jsonNoStoreResponse(
+		data ?? { families: [], observedAt: null, source: "registry+kv-list-metadata" },
+		origin,
+	);
+};
 
-export const snapshot = withEntityAuth(
-	kvConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		return jsonNoStoreResponse(
-			await captureMonitorSnapshot(env),
-			request.headers.get("Origin") ?? undefined,
-		);
-	},
-);
+export const snapshot = async (
+	request: Request,
+	env: Env,
+	_ctx?: ExecutionContext,
+): Promise<Response> => {
+	return jsonNoStoreResponse(
+		await captureMonitorSnapshot(env),
+		request.headers.get("Origin") ?? undefined,
+	);
+};
 
 const SIMPLE_BUMP_ACTIONS: Record<string, { gen: string; run: (env: Env) => Promise<string> }> = {
 	"bump-forum-tree": { gen: "forum:tree:gen", run: bumpForumTreeGen },
@@ -143,57 +134,58 @@ const SIMPLE_BUMP_ACTIONS: Record<string, { gen: string; run: (env: Env) => Prom
 	"bump-digest": { gen: "digest:gen", run: bumpDigestGen },
 };
 
-export const refresh = withEntityAuth(
-	kvConfig,
-	async (request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const body = await parseBody(request);
-		if (!body) return errorResponse("INVALID_BODY", 400, undefined, origin);
-		const familyParam = typeof body.family === "string" ? body.family : null;
-		if (!familyParam) return errorResponse("MISSING_FAMILY", 400, undefined, origin);
-		const spec = findFamily(familyParam);
-		if (!spec) return errorResponse("KV_FAMILY_NOT_FOUND", 404, undefined, origin);
-		const action = body.action as { kind?: string } | undefined;
-		const kind = action?.kind;
-		if (!kind || kind !== spec.refresh.kind) {
-			return errorResponse(
-				"KV_ACTION_MISMATCH",
-				400,
-				{ family: spec.family, expected: spec.refresh.kind, got: kind ?? null },
-				origin,
-			);
-		}
-		const actor = resolveActor(request, env);
+export const refresh = async (
+	request: Request,
+	env: Env,
+	ctx?: ExecutionContext,
+): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const body = await parseBody(request);
+	if (!body) return errorResponse("INVALID_BODY", 400, undefined, origin);
+	const familyParam = typeof body.family === "string" ? body.family : null;
+	if (!familyParam) return errorResponse("MISSING_FAMILY", 400, undefined, origin);
+	const spec = findFamily(familyParam);
+	if (!spec) return errorResponse("KV_FAMILY_NOT_FOUND", 404, undefined, origin);
+	const action = body.action as { kind?: string } | undefined;
+	const kind = action?.kind;
+	if (!kind || kind !== spec.refresh.kind) {
+		return errorResponse(
+			"KV_ACTION_MISMATCH",
+			400,
+			{ family: spec.family, expected: spec.refresh.kind, got: kind ?? null },
+			origin,
+		);
+	}
+	const actor = resolveActor(request, env);
 
-		const simpleBump = SIMPLE_BUMP_ACTIONS[spec.refresh.kind];
-		if (simpleBump) {
-			return finishGroupBump(
-				env,
-				actor,
-				spec,
-				simpleBump.gen,
-				await simpleBump.run(env),
-				origin,
-				ctx,
-			);
-		}
+	const simpleBump = SIMPLE_BUMP_ACTIONS[spec.refresh.kind];
+	if (simpleBump) {
+		return finishGroupBump(
+			env,
+			actor,
+			spec,
+			simpleBump.gen,
+			await simpleBump.run(env),
+			origin,
+			ctx,
+		);
+	}
 
-		switch (spec.refresh.kind) {
-			case "bump-thread-list-forum":
-				return refreshBumpThreadListForum(env, actor, spec, action, origin, ctx);
-			case "bump-thread-meta":
-			case "bump-post-list":
-				return refreshBumpThreadScoped(env, actor, spec, action, origin, ctx);
-			case "delete-literal":
-				return refreshDeleteLiteral(env, actor, spec, action, origin, ctx);
-			case "delete-user-mini":
-				return refreshDeleteUserMini(env, actor, spec, action, origin, ctx);
-			case "none":
-				return errorResponse("KV_ACTION_NOT_ALLOWED", 400, { family: spec.family }, origin);
-		}
-		return errorResponse("KV_ACTION_NOT_ALLOWED", 400, { family: spec.family }, origin);
-	},
-);
+	switch (spec.refresh.kind) {
+		case "bump-thread-list-forum":
+			return refreshBumpThreadListForum(env, actor, spec, action, origin, ctx);
+		case "bump-thread-meta":
+		case "bump-post-list":
+			return refreshBumpThreadScoped(env, actor, spec, action, origin, ctx);
+		case "delete-literal":
+			return refreshDeleteLiteral(env, actor, spec, action, origin, ctx);
+		case "delete-user-mini":
+			return refreshDeleteUserMini(env, actor, spec, action, origin, ctx);
+		case "none":
+			return errorResponse("KV_ACTION_NOT_ALLOWED", 400, { family: spec.family }, origin);
+	}
+	return errorResponse("KV_ACTION_NOT_ALLOWED", 400, { family: spec.family }, origin);
+};
 
 async function finishGroupBump(
 	env: Env,
@@ -376,75 +368,75 @@ async function refreshDeleteUserMini(
 	);
 }
 
-export const deleteEntry = withEntityAuth(
-	kvConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const body = await parseBody(request);
-		if (!body) return errorResponse("INVALID_BODY", 400, undefined, origin);
-		const familyParam = typeof body.family === "string" ? body.family : null;
-		const key = typeof body.key === "string" ? body.key : null;
-		if (!familyParam) return errorResponse("MISSING_FAMILY", 400, undefined, origin);
-		if (!key) return errorResponse("MISSING_KEY", 400, undefined, origin);
-		const spec = findFamily(familyParam);
-		if (!spec) return errorResponse("KV_FAMILY_NOT_FOUND", 404, undefined, origin);
-		const targetSpec = resolveFamilyForKey(key);
-		if (!targetSpec || targetSpec.family !== spec.family) {
-			return errorResponse("KV_KEY_FAMILY_MISMATCH", 400, { family: spec.family, key }, origin);
-		}
-		const gate = canDeleteFamilyEntry(spec);
-		if (!gate.allowed) {
-			return jsonNoStoreResponse(
-				{
-					outcome: "not-allowed",
-					deletedKeys: [],
-					observedAt: Date.now(),
-					error: { code: "KV_ACTION_NOT_ALLOWED", message: gate.restriction ?? "not-allowed" },
-					consistencyNote: "delete-sent-not-globally-visible",
-				},
-				origin,
-			);
-		}
-		const actor = resolveActor(request, env);
-		const masked = await maskKeyName(key, spec);
-		try {
-			await deleteCacheEntry(env, key);
-		} catch (err) {
-			console.warn("[admin/kv] deleteEntry failed", err);
-			const code = err instanceof CacheManagementError ? err.code : "KV_DELETE_FAILED";
-			const message =
-				err instanceof CacheManagementError ? err.message : "KV delete did not confirm";
-			await writeAdminLog(env, actor, {
-				action: "kv.delete_key",
-				targetType: "kv_key",
-				targetId: null,
-				details: { family: spec.family, maskedKey: masked, outcome: "failed", code },
-			});
-			return jsonNoStoreResponse(
-				{
-					outcome: code === "NOT_ALLOWED" ? "not-allowed" : "failed",
-					deletedKeys: [],
-					observedAt: Date.now(),
-					error: { code, message },
-					consistencyNote: "delete-sent-not-globally-visible",
-				},
-				origin,
-			);
-		}
-		await writeAdminLog(env, actor, {
-			action: "kv.delete_key",
-			targetType: "kv_key",
-			targetId: null,
-			details: { family: spec.family, maskedKey: masked, outcome: "deleted" },
-		});
+export const deleteEntry = async (
+	request: Request,
+	env: Env,
+	_ctx?: ExecutionContext,
+): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const body = await parseBody(request);
+	if (!body) return errorResponse("INVALID_BODY", 400, undefined, origin);
+	const familyParam = typeof body.family === "string" ? body.family : null;
+	const key = typeof body.key === "string" ? body.key : null;
+	if (!familyParam) return errorResponse("MISSING_FAMILY", 400, undefined, origin);
+	if (!key) return errorResponse("MISSING_KEY", 400, undefined, origin);
+	const spec = findFamily(familyParam);
+	if (!spec) return errorResponse("KV_FAMILY_NOT_FOUND", 404, undefined, origin);
+	const targetSpec = resolveFamilyForKey(key);
+	if (!targetSpec || targetSpec.family !== spec.family) {
+		return errorResponse("KV_KEY_FAMILY_MISMATCH", 400, { family: spec.family, key }, origin);
+	}
+	const gate = canDeleteFamilyEntry(spec);
+	if (!gate.allowed) {
 		return jsonNoStoreResponse(
 			{
-				outcome: "deleted",
-				deletedKeys: [masked],
+				outcome: "not-allowed",
+				deletedKeys: [],
 				observedAt: Date.now(),
+				error: { code: "KV_ACTION_NOT_ALLOWED", message: gate.restriction ?? "not-allowed" },
 				consistencyNote: "delete-sent-not-globally-visible",
 			},
 			origin,
 		);
-	},
-);
+	}
+	const actor = resolveActor(request, env);
+	const masked = await maskKeyName(key, spec);
+	try {
+		await deleteCacheEntry(env, key);
+	} catch (err) {
+		console.warn("[admin/kv] deleteEntry failed", err);
+		const code = err instanceof CacheManagementError ? err.code : "KV_DELETE_FAILED";
+		const message = err instanceof CacheManagementError ? err.message : "KV delete did not confirm";
+		await writeAdminLog(env, actor, {
+			action: "kv.delete_key",
+			targetType: "kv_key",
+			targetId: null,
+			details: { family: spec.family, maskedKey: masked, outcome: "failed", code },
+		});
+		return jsonNoStoreResponse(
+			{
+				outcome: code === "NOT_ALLOWED" ? "not-allowed" : "failed",
+				deletedKeys: [],
+				observedAt: Date.now(),
+				error: { code, message },
+				consistencyNote: "delete-sent-not-globally-visible",
+			},
+			origin,
+		);
+	}
+	await writeAdminLog(env, actor, {
+		action: "kv.delete_key",
+		targetType: "kv_key",
+		targetId: null,
+		details: { family: spec.family, maskedKey: masked, outcome: "deleted" },
+	});
+	return jsonNoStoreResponse(
+		{
+			outcome: "deleted",
+			deletedKeys: [masked],
+			observedAt: Date.now(),
+			consistencyNote: "delete-sent-not-globally-visible",
+		},
+		origin,
+	);
+};

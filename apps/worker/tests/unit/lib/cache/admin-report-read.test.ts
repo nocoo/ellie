@@ -12,7 +12,6 @@ import {
 	adminReportCacheKey,
 	getAdminReport,
 	isAdminReportCacheData,
-	rebuildAdminReportCache,
 	shanghaiStart,
 	validateAdminReportDescriptor,
 } from "../../../../src/lib/cache/admin-report-read";
@@ -119,7 +118,7 @@ describe("admin report cache keys and rebuild", () => {
 			),
 		).rejects.toThrow(/dimensions/);
 		await expect(
-			rebuildAdminReportCache(f.env, undefined, {
+			getAdminReport(f.env, undefined, {
 				...a,
 				params: { ...a.params, limit: "20 OFFSET 0" },
 			}),
@@ -127,7 +126,7 @@ describe("admin report cache keys and rebuild", () => {
 		expect(f.calls).toHaveLength(0);
 	});
 
-	it("MEDIUM keys include stats:reports:gen and rebuild never writes KV", async () => {
+	it("MEDIUM keys include stats:reports:gen", async () => {
 		const d = analytics({
 			resource: "analytics",
 			operation: "trend",
@@ -139,10 +138,9 @@ describe("admin report cache keys and rebuild", () => {
 		await f.env.KV.put("stats:reports:gen", "gen-2");
 		expect(await adminReportCacheKey(f.env, d)).not.toBe(before);
 		expect(f.calls).toHaveLength(0);
-		expect(
-			((await rebuildAdminReportCache(f.env, undefined, d)) as { series: unknown[] }).series,
-		).toHaveLength(7);
-		expect([...f.values.keys()].every((key) => !key.startsWith("cache:v3:"))).toBe(true);
+		expect((await getAdminReport<{ series: unknown[] }>(f.env, undefined, d)).series).toHaveLength(
+			7,
+		);
 	});
 });
 
@@ -433,7 +431,7 @@ describe("live handlers, auth gates, failures", () => {
 		);
 		expect((recovered as { id: number }).id).toBe(8);
 		await expect(
-			rebuildAdminReportCache(
+			getAdminReport(
 				f.env,
 				undefined,
 				analytics({

@@ -5,7 +5,6 @@ import {
 	getAdminEntities,
 	isAdminEntityCacheData,
 	readAdminEntity,
-	rebuildAdminEntityCache,
 } from "../../../../src/lib/cache/admin-entity-read";
 import { createCacheEnvelope } from "../../../../src/lib/cache/store";
 import type { AdminEntityList } from "../../../../src/lib/crud";
@@ -223,7 +222,7 @@ describe("Admin cache corruption cannot widen DTO fields or scopes", () => {
 	];
 	it.each(corruptions)("reloads a complete user instead of exposing %s", async (_label, mutate) => {
 		const descriptor = detail();
-		const good = (await rebuildAdminEntityCache(f.env, undefined, descriptor)) as Row;
+		const good = await readAdminEntity<Row>(f.env, undefined, descriptor);
 		await expectReload(descriptor, good, mutate(structuredClone(good)));
 	});
 
@@ -241,8 +240,8 @@ describe("Admin cache corruption cannot widen DTO fields or scopes", () => {
 	});
 
 	it("requires staff rows to satisfy the staff membership predicate", async () => {
-		const good = await rebuildAdminEntityCache(f.env, undefined, staff);
-		const ordinaryUser = await rebuildAdminEntityCache(f.env, undefined, detail());
+		const good = await readAdminEntity(f.env, undefined, staff);
+		const ordinaryUser = await readAdminEntity(f.env, undefined, detail());
 		await expectReload(staff, good, [ordinaryUser]);
 	});
 
@@ -279,7 +278,7 @@ describe("Admin cache corruption cannot widen DTO fields or scopes", () => {
 		["announcements", { forumIds: [1, 2] }],
 	] as const)("reloads malformed %s projections", async (entity, patch) => {
 		const descriptor = detail(entity, 1);
-		const good = (await rebuildAdminEntityCache(f.env, undefined, descriptor)) as Row;
+		const good = await readAdminEntity<Row>(f.env, undefined, descriptor);
 		await expectReload(descriptor, good, { ...good, ...patch });
 	});
 });
@@ -299,15 +298,15 @@ describe("Admin pagination is bound to the descriptor and registered config", ()
 	];
 	it.each(corruptions)("rejects %s on a canonical paginated user list", async (_label, mutate) => {
 		const descriptor = list("users", "limit=1&page=2");
-		const good = (await rebuildAdminEntityCache(f.env, undefined, descriptor)) as ListData;
+		const good = await readAdminEntity<ListData>(f.env, undefined, descriptor);
 		expect(good.items).toHaveLength(1);
 		await expectReload(descriptor, good, mutate(structuredClone(good)));
 	});
 
 	it("rejects the original 101-row paginated=false bypass under a page-2 key", async () => {
 		const descriptor = list("users", "limit=20&page=2");
-		const good = (await rebuildAdminEntityCache(f.env, undefined, descriptor)) as ListData;
-		const first = (await rebuildAdminEntityCache(f.env, undefined, list())) as ListData;
+		const good = await readAdminEntity<ListData>(f.env, undefined, descriptor);
+		const first = await readAdminEntity<ListData>(f.env, undefined, list());
 		await expectReload(descriptor, good, {
 			items: Array.from({ length: 101 }, (_, index) => ({ ...first.items[0], id: index + 100 })),
 			paginated: false,
@@ -319,7 +318,7 @@ describe("Admin pagination is bound to the descriptor and registered config", ()
 
 	it("rejects duplicate membership even when all rows fit the requested limit", async () => {
 		const descriptor = list();
-		const good = (await rebuildAdminEntityCache(f.env, undefined, descriptor)) as ListData;
+		const good = await readAdminEntity<ListData>(f.env, undefined, descriptor);
 		await expectReload(descriptor, good, { ...good, items: [good.items[0], good.items[0]] });
 	});
 
@@ -389,7 +388,7 @@ describe("Custom Admin collections have exact entry shapes", () => {
 		{ value: "[]", type: "json" },
 		[],
 	])("rejects malformed SettingEntry metadata: %j", async (entry) => {
-		const good = (await rebuildAdminEntityCache(f.env, undefined, settings)) as Row;
+		const good = await readAdminEntity<Row>(f.env, undefined, settings);
 		await expectReload(settings, good, { ...good, "forged.entry": entry });
 	});
 
@@ -420,24 +419,10 @@ describe("Custom Admin collections have exact entry shapes", () => {
 		["duplicate type ID", (row) => ({ ...row, types: [row.types[0], row.types[0]] })],
 	];
 	it.each(typeCorruptions)("rejects %s", async (_label, mutate) => {
-		const good = (await rebuildAdminEntityCache(f.env, undefined, threadTypes)) as ThreadTypes;
+		const good = await readAdminEntity<ThreadTypes>(f.env, undefined, threadTypes);
 		expect(isAdminEntityCacheData(threadTypes, good)).toBe(true);
 		await expectReload(threadTypes, good, mutate(structuredClone(good)));
 	});
-
-	it.each([settings, staff, threadTypes])(
-		"pure rebuild for $family reads only authoritative data",
-		async (descriptor) => {
-			const data = await rebuildAdminEntityCache(f.env, f.ctx, descriptor);
-			expect(isAdminEntityCacheData(descriptor, data)).toBe(true);
-			expect(f.calls.length).toBeGreaterThan(0);
-			expect(f.calls.every((call) => /^\s*SELECT\b/i.test(call.sql))).toBe(true);
-			expect(f.env.KV.get).not.toHaveBeenCalled();
-			expect(f.env.KV.put).not.toHaveBeenCalled();
-			expect(f.env.KV.delete).not.toHaveBeenCalled();
-			expect(f.ctx.waitUntil).not.toHaveBeenCalled();
-		},
-	);
 
 	it.each([settings, staff, threadTypes])(
 		"$family does not cache a failed D1 read as an empty collection",
@@ -475,7 +460,7 @@ describe("Admin descriptors remain exact and key checks stay D1-free", () => {
 	];
 	it.each(invalidDescriptors)("rejects invalid family/params/scope: %j", async (descriptor) => {
 		await expect(adminEntityCacheKey(f.env, descriptor)).rejects.toThrow();
-		await expect(rebuildAdminEntityCache(f.env, undefined, descriptor)).rejects.toThrow();
+		await expect(readAdminEntity(f.env, undefined, descriptor)).rejects.toThrow();
 		expect(isAdminEntityCacheData(descriptor, null)).toBe(false);
 		expect(isAdminEntityCacheData(descriptor, {})).toBe(false);
 		expect(f.calls).toHaveLength(0);
@@ -488,9 +473,6 @@ describe("Admin descriptors remain exact and key checks stay D1-free", () => {
 		f.insert("users", { id: 40, username });
 		const descriptor = list("users", `limit=20&page=1&username=${username}`);
 		await expect(adminEntityCacheKey(f.env, descriptor)).rejects.toThrow(
-			"Invalid admin list parameters",
-		);
-		await expect(rebuildAdminEntityCache(f.env, undefined, descriptor)).rejects.toThrow(
 			"Invalid admin list parameters",
 		);
 		const data = await readAdminEntity<ListData>(f.env, undefined, descriptor);

@@ -1,6 +1,6 @@
 import type { SQLInputValue } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadCatalogPage, rebuildCatalogCache } from "../../../../src/lib/cache/catalog-read";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { loadCatalogPage } from "../../../../src/lib/cache/catalog-read";
 import { readingFixture } from "./thread-cache-fixture";
 
 type Fixture = ReturnType<typeof readingFixture>;
@@ -130,15 +130,6 @@ describe("catalog query plan budget", () => {
 		).toBe(true);
 		expect(plan.some((row) => row.detail.includes("idx_threads_forum"))).toBe(false);
 		expectItemsMatchUnhinted(f, call.sql, call.params);
-
-		const puts = vi.mocked(f.env.KV.put).mock.calls.length;
-		const rebuilt = await rebuildCatalogCache(f.env, f.ctx, {
-			family: "recommended:threads",
-			scope: "internal",
-			params: { forumId: 1 },
-		});
-		expect(rebuilt).toEqual(page);
-		expect(vi.mocked(f.env.KV.put).mock.calls).toHaveLength(puts);
 	});
 
 	it("uses idx_threads_digest for sitewide digest lists including level and cursor pages", async () => {
@@ -205,10 +196,6 @@ describe("catalog query plan budget", () => {
 			),
 		).toBe(true);
 		expectItemsMatchUnhinted(f, levelCall.sql, levelCall.params);
-
-		const puts = vi.mocked(f.env.KV.put).mock.calls.length;
-		expect(await rebuildCatalogCache(f.env, f.ctx, sitewide)).toEqual(first);
-		expect(vi.mocked(f.env.KV.put).mock.calls).toHaveLength(puts);
 	});
 
 	it("uses digest subsets for per-forum and year filters", async () => {

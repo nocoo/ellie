@@ -1,7 +1,6 @@
 // Admin analytics handlers — query-only dashboard endpoints (P2).
 // Display reads go through admin-report-read. Writes never use this module.
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import {
 	ALLOWED_METRICS,
 	ALLOWED_RANGES,
@@ -14,18 +13,9 @@ import {
 	localTodayStart,
 	shanghaiDateLocal,
 } from "../../lib/cache/admin-report-read";
-import type { EntityConfig } from "../../lib/crud";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
 import { errorResponse } from "../../middleware/error";
-
-const analyticsConfig: EntityConfig = {
-	table: "",
-	entityName: "ANALYTICS",
-	auth: "admin",
-	columns: "",
-	mapper: (row) => row,
-};
 
 function parseRange(url: URL): (typeof ALLOWED_RANGES)[number] | null {
 	const raw = url.searchParams.get("range") ?? "7d";
@@ -127,10 +117,10 @@ async function checkinHandler(
 	);
 }
 
-export const getOverview = withEntityAuth(analyticsConfig, overviewHandler);
-export const getTrend = withEntityAuth(analyticsConfig, trendHandler);
-export const getForumDist = withEntityAuth(analyticsConfig, forumDistHandler);
-export const getCheckinTrend = withEntityAuth(analyticsConfig, checkinHandler);
+export const getOverview = overviewHandler;
+export const getTrend = trendHandler;
+export const getForumDist = forumDistHandler;
+export const getCheckinTrend = checkinHandler;
 
 export const _internal = {
 	localTodayStart,

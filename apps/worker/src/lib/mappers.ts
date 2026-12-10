@@ -649,27 +649,6 @@ export function toPublicUser(row: Record<string, unknown>, includeIp = false): P
 import type { UserMiniProfile } from "./user-cache";
 
 /**
- * Enrich forums with user info from KV cache.
- * Populates lastPosterAvatar from the user cache.
- */
-export function enrichForumsWithUserCache(
-	forums: Forum[],
-	userCache: Map<number, UserMiniProfile>,
-): Forum[] {
-	return forums.map((forum) => {
-		const user = userCache.get(forum.lastPosterId);
-		if (user) {
-			return {
-				...forum,
-				lastPoster: user.username, // Use cached username (may be updated)
-				lastPosterAvatarPath: user.avatarPath,
-			};
-		}
-		return forum;
-	});
-}
-
-/**
  * Enrich threads with user info from KV cache.
  * Populates authorAvatar and lastPosterAvatar from the user cache.
  */

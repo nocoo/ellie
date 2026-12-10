@@ -145,22 +145,6 @@ export async function getSetting<T extends string | number | boolean | object>(
 	return defaultValue;
 }
 
-/**
- * Authoritative setting reader that bypasses KV cache.
- * Use for security, permission gate, write-validation or token validation.
- */
-export async function getSettingFresh<T extends string | number | boolean | object>(
-	env: Env,
-	key: string,
-	defaultValue: T,
-): Promise<T> {
-	const row = await env.DB.prepare("SELECT value, type FROM settings WHERE key = ?")
-		.bind(key)
-		.first<{ value: string; type: string }>();
-	if (!row) return defaultValue;
-	return parseValue(row.value, row.type) as T;
-}
-
 /** Batch the current policy keys needed by one authorization decision. */
 export async function getSettingsFresh(env: Env, keys: readonly string[]): Promise<SettingsMap> {
 	if (!keys.length) return {};

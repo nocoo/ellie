@@ -1,7 +1,5 @@
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { invalidateStatisticsReports } from "../../lib/cache/invalidate";
 import { loadPublicStats } from "../../lib/cache/public-stats-read";
-import type { EntityConfig } from "../../lib/crud";
 import { confirmedBatch } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
@@ -33,14 +31,6 @@ interface CalibratePostResponse {
 }
 
 // ─── Entity config ───────────────────────────────────────────
-
-const calibrateConfig: EntityConfig = {
-	table: "",
-	entityName: "STATS_CALIBRATE",
-	auth: "admin",
-	columns: "",
-	mapper: (row) => row,
-};
 
 // ─── Counter keys ────────────────────────────────────────────
 
@@ -244,5 +234,5 @@ async function handlePost(request: Request, env: Env): Promise<Response> {
 
 // ─── Exports ─────────────────────────────────────────────────
 
-export const handleCalibrateGet = withEntityAuth(calibrateConfig, handleGet);
-export const handleCalibratePost = withEntityAuth(calibrateConfig, handlePost);
+export const handleCalibrateGet = handleGet;
+export const handleCalibratePost = handlePost;

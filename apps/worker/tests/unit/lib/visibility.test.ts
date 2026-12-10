@@ -6,7 +6,6 @@ import {
 	buildVisibilityContext,
 	canReadThreadContent,
 	canViewForumVisibility,
-	FORUM_ACTIVE,
 	forumActive,
 	isForumActive,
 	POST_VISIBLE,
@@ -17,7 +16,6 @@ import {
 	THREAD_VISIBLE,
 	threadVisible,
 	USER_ACTIVE,
-	userActive,
 } from "../../../src/lib/visibility";
 
 // ─── SQL Constants ─────────────────────────────────────────
@@ -27,7 +25,6 @@ describe("SQL constants", () => {
 		expect(THREAD_VISIBLE).toBe("sticky >= 0");
 		expect(POST_VISIBLE).toBe("invisible = 0");
 		expect(USER_ACTIVE).toBe("status >= 0");
-		expect(FORUM_ACTIVE).toBe("status = 1");
 	});
 });
 
@@ -37,14 +34,12 @@ describe("table-prefixed SQL helpers", () => {
 	it("uses default alias", () => {
 		expect(threadVisible()).toBe("t.sticky >= 0");
 		expect(postVisible()).toBe("p.invisible = 0");
-		expect(userActive()).toBe("u.status >= 0");
 		expect(forumActive()).toBe("f.status = 1");
 	});
 
 	it("uses custom alias", () => {
 		expect(threadVisible("th")).toBe("th.sticky >= 0");
 		expect(postVisible("posts")).toBe("posts.invisible = 0");
-		expect(userActive("usr")).toBe("usr.status >= 0");
 		expect(forumActive("forums")).toBe("forums.status = 1");
 	});
 });

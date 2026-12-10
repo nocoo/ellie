@@ -47,10 +47,8 @@ import { invalidateAdminEntityCache, readAdminEntity } from "../../lib/cache/adm
 // (per msg bb4aae2a) but the public `/forums/:id/thread-types` continues
 // to suppress it (see handlers/forum.ts).
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { bumpForumTreeGen, bumpThreadListGen } from "../../lib/cache/invalidate";
-import type { EntityConfig } from "../../lib/crud";
 import { confirmedBatch, confirmedRun } from "../../lib/d1-write";
 
 function hasConfirmedChanges(result: D1Result | D1Result[]): boolean {
@@ -75,17 +73,6 @@ import { parsePathSegment } from "../../lib/parseId";
 import { jsonNoStoreResponse } from "../../lib/response";
 import { errorResponse } from "../../middleware/error";
 import { invalidateThreadTypesCache } from "../forum";
-
-// EntityConfig is only used as the auth wrapper key for `withEntityAuth`;
-// CRUD here is custom because the table is forum-scoped and delete needs
-// soft-disable semantics that the generic factory does not model.
-const threadTypeAuthConfig: EntityConfig = {
-	table: "forum_thread_types",
-	entityName: "FORUM_THREAD_TYPE",
-	auth: "admin",
-	columns: "*",
-	mapper: (r) => r,
-};
 
 const MAX_REORDER_ITEMS = 200;
 const MAX_NAME_LEN = 100;
@@ -215,25 +202,26 @@ export async function loadAdminThreadTypes(env: Env, forumId: number) {
 	};
 }
 
-export const list = withEntityAuth(
-	threadTypeAuthConfig,
-	async (request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const list = async (
+	request: Request,
+	env: Env,
+	ctx?: ExecutionContext,
+): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		const forumId = parsePathSegment(request, 1);
-		if (!forumId || forumId <= 0) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
-		}
+	const forumId = parsePathSegment(request, 1);
+	if (!forumId || forumId <= 0) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
+	}
 
-		const data = await readAdminEntity<Awaited<ReturnType<typeof loadAdminThreadTypes>>>(env, ctx, {
-			family: "admin:thread-types",
-			params: { forumId },
-			scope: "admin",
-		});
-		if (!data) return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
-		return jsonNoStoreResponse(data, origin);
-	},
-);
+	const data = await readAdminEntity<Awaited<ReturnType<typeof loadAdminThreadTypes>>>(env, ctx, {
+		family: "admin:thread-types",
+		params: { forumId },
+		scope: "admin",
+	});
+	if (!data) return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
+	return jsonNoStoreResponse(data, origin);
+};
 
 // ─── Create ───────────────────────────────────────────────────────
 
@@ -281,181 +269,172 @@ function buildCreateAuditDetails(forumId: number, created: ThreadTypeRow): Recor
  * a manual backfill that mirrors a Discuz local id), we surface a 409
  * with `THREAD_TYPE_DUPLICATE_SOURCE_TYPEID` if it collides.
  */
-export const create = withEntityAuth(
-	threadTypeAuthConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const create = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		const forumId = parsePathSegment(request, 1);
-		if (!forumId || forumId <= 0) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
+	const forumId = parsePathSegment(request, 1);
+	if (!forumId || forumId <= 0) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
+	}
+
+	let body: CreateBody;
+	try {
+		body = (await request.json()) as CreateBody;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
+	}
+
+	// Reviewer pin (msg fefddfcc, P2): reject unknown fields so a
+	// typo doesn't silently no-op. The allow-list mirrors CreateBody.
+	const allowedCreate = new Set(["name", "displayOrder", "icon", "moderatorOnly", "sourceTypeid"]);
+	for (const k of Object.keys(body as Record<string, unknown>)) {
+		if (!allowedCreate.has(k)) {
+			return errorResponse("INVALID_BODY", 400, { message: `Unknown field: ${k}` }, origin);
 		}
+	}
 
-		let body: CreateBody;
-		try {
-			body = (await request.json()) as CreateBody;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
-		}
+	const nameErr = validateNameField(body.name);
+	if (nameErr) return errorResponse("INVALID_BODY", 400, { message: nameErr }, origin);
 
-		// Reviewer pin (msg fefddfcc, P2): reject unknown fields so a
-		// typo doesn't silently no-op. The allow-list mirrors CreateBody.
-		const allowedCreate = new Set([
-			"name",
-			"displayOrder",
-			"icon",
-			"moderatorOnly",
-			"sourceTypeid",
-		]);
-		for (const k of Object.keys(body as Record<string, unknown>)) {
-			if (!allowedCreate.has(k)) {
-				return errorResponse("INVALID_BODY", 400, { message: `Unknown field: ${k}` }, origin);
-			}
-		}
+	const displayOrder = body.displayOrder === undefined ? 0 : body.displayOrder;
+	if (!isNonNegInt(displayOrder)) {
+		return errorResponse(
+			"INVALID_BODY",
+			400,
+			{ message: "displayOrder must be a non-negative integer" },
+			origin,
+		);
+	}
 
-		const nameErr = validateNameField(body.name);
-		if (nameErr) return errorResponse("INVALID_BODY", 400, { message: nameErr }, origin);
+	const icon = body.icon === undefined ? "" : body.icon;
+	const iconErr = validateIconField(icon);
+	if (iconErr) return errorResponse("INVALID_BODY", 400, { message: iconErr }, origin);
 
-		const displayOrder = body.displayOrder === undefined ? 0 : body.displayOrder;
-		if (!isNonNegInt(displayOrder)) {
+	const moderatorOnly = body.moderatorOnly === undefined ? false : body.moderatorOnly;
+	const moderatorOnlyErr = validateBoolFlag(moderatorOnly, "moderatorOnly");
+	if (moderatorOnlyErr) {
+		return errorResponse("INVALID_BODY", 400, { message: moderatorOnlyErr }, origin);
+	}
+
+	const sourceTypeid = body.sourceTypeid === undefined ? 0 : body.sourceTypeid;
+	if (!isNonNegInt(sourceTypeid)) {
+		return errorResponse(
+			"INVALID_BODY",
+			400,
+			{ message: "sourceTypeid must be a non-negative integer" },
+			origin,
+		);
+	}
+
+	const forum = await loadForumGate(env, forumId);
+	if (!forum) {
+		return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
+	}
+
+	// Reject duplicate (forum_id, source_typeid) when sourceTypeid is
+	// non-zero. The 0039 UNIQUE INDEX `(forum_id, source_typeid)` is
+	// authoritative — admins explicitly setting a non-zero sourceTypeid
+	// (e.g. typing back the Discuz local id during a backfill) must
+	// not collide.
+	if (sourceTypeid !== 0) {
+		const dup = await env.DB.prepare(
+			"SELECT id FROM forum_thread_types WHERE forum_id = ? AND source_typeid = ?",
+		)
+			.bind(forumId, sourceTypeid)
+			.first<{ id: number }>();
+		if (dup) {
 			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "displayOrder must be a non-negative integer" },
+				"THREAD_TYPE_DUPLICATE_SOURCE_TYPEID",
+				409,
+				{ existingId: dup.id },
 				origin,
 			);
 		}
+	}
 
-		const icon = body.icon === undefined ? "" : body.icon;
-		const iconErr = validateIconField(icon);
-		if (iconErr) return errorResponse("INVALID_BODY", 400, { message: iconErr }, origin);
-
-		const moderatorOnly = body.moderatorOnly === undefined ? false : body.moderatorOnly;
-		const moderatorOnlyErr = validateBoolFlag(moderatorOnly, "moderatorOnly");
-		if (moderatorOnlyErr) {
-			return errorResponse("INVALID_BODY", 400, { message: moderatorOnlyErr }, origin);
-		}
-
-		const sourceTypeid = body.sourceTypeid === undefined ? 0 : body.sourceTypeid;
-		if (!isNonNegInt(sourceTypeid)) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "sourceTypeid must be a non-negative integer" },
-				origin,
-			);
-		}
-
-		const forum = await loadForumGate(env, forumId);
-		if (!forum) {
-			return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
-		}
-
-		// Reject duplicate (forum_id, source_typeid) when sourceTypeid is
-		// non-zero. The 0039 UNIQUE INDEX `(forum_id, source_typeid)` is
-		// authoritative — admins explicitly setting a non-zero sourceTypeid
-		// (e.g. typing back the Discuz local id during a backfill) must
-		// not collide.
-		if (sourceTypeid !== 0) {
-			const dup = await env.DB.prepare(
-				"SELECT id FROM forum_thread_types WHERE forum_id = ? AND source_typeid = ?",
-			)
-				.bind(forumId, sourceTypeid)
-				.first<{ id: number }>();
-			if (dup) {
-				return errorResponse(
-					"THREAD_TYPE_DUPLICATE_SOURCE_TYPEID",
-					409,
-					{ existingId: dup.id },
-					origin,
-				);
-			}
-		}
-
-		// Reviewer pin (msg fefddfcc, P0):
-		// `(forum_id, source_typeid)` is UNIQUE (migration 0039). The
-		// previous draft assumed many rows at source_typeid=0 per forum
-		// were OK — they are NOT; the second admin-created row in the
-		// same forum would crash with `UNIQUE constraint failed`.
-		//
-		// Two-step write for admin-created rows (sourceTypeid = 0):
-		//   1. INSERT with placeholder source_typeid=0 to get the
-		//      synthetic id D1 mints (last_row_id).
-		//   2. UPDATE source_typeid = newId immediately so the natural
-		//      key is unique forever after. The synthetic id is itself
-		//      globally unique, so reusing it as source_typeid keeps the
-		//      (forum_id, source_typeid) pair unique without any clever
-		//      sequence allocator.
-		// Migrated rows always carry the real Discuz typeid in
-		// source_typeid, never 0 (forumfield typeid=0 is filtered out
-		// upstream — see 0039 header), so the placeholder-0 transient
-		// row in step 1 cannot collide with a migrated row.
-		const insertRes = await confirmedRun(
-			env.DB.prepare(
-				`INSERT INTO forum_thread_types
+	// Reviewer pin (msg fefddfcc, P0):
+	// `(forum_id, source_typeid)` is UNIQUE (migration 0039). The
+	// previous draft assumed many rows at source_typeid=0 per forum
+	// were OK — they are NOT; the second admin-created row in the
+	// same forum would crash with `UNIQUE constraint failed`.
+	//
+	// Two-step write for admin-created rows (sourceTypeid = 0):
+	//   1. INSERT with placeholder source_typeid=0 to get the
+	//      synthetic id D1 mints (last_row_id).
+	//   2. UPDATE source_typeid = newId immediately so the natural
+	//      key is unique forever after. The synthetic id is itself
+	//      globally unique, so reusing it as source_typeid keeps the
+	//      (forum_id, source_typeid) pair unique without any clever
+	//      sequence allocator.
+	// Migrated rows always carry the real Discuz typeid in
+	// source_typeid, never 0 (forumfield typeid=0 is filtered out
+	// upstream — see 0039 header), so the placeholder-0 transient
+	// row in step 1 cannot collide with a migrated row.
+	const insertRes = await confirmedRun(
+		env.DB.prepare(
+			`INSERT INTO forum_thread_types
 			   (forum_id, source_typeid, name, display_order, icon, enabled, moderator_only)
 			 VALUES (?, ?, ?, ?, ?, 1, ?)`,
-			).bind(forumId, sourceTypeid, body.name, displayOrder, icon, moderatorOnly ? 1 : 0),
+		).bind(forumId, sourceTypeid, body.name, displayOrder, icon, moderatorOnly ? 1 : 0),
+	);
+
+	const newId = insertRes.meta?.last_row_id;
+	if (!newId || typeof newId !== "number") {
+		return errorResponse(
+			"INTERNAL_ERROR",
+			500,
+			{ message: "Failed to create thread type" },
+			origin,
 		);
+	}
 
-		const newId = insertRes.meta?.last_row_id;
-		if (!newId || typeof newId !== "number") {
-			return errorResponse(
-				"INTERNAL_ERROR",
-				500,
-				{ message: "Failed to create thread type" },
-				origin,
-			);
-		}
+	// Step 2 of the placeholder-0 dance: rewrite source_typeid to the
+	// synthetic id so the (forum_id, source_typeid) pair stays unique
+	// across future inserts.
+	if (sourceTypeid === 0) {
+		await confirmedRun(
+			env.DB.prepare("UPDATE forum_thread_types SET source_typeid = ? WHERE id = ?").bind(
+				newId,
+				newId,
+			),
+		);
+	}
 
-		// Step 2 of the placeholder-0 dance: rewrite source_typeid to the
-		// synthetic id so the (forum_id, source_typeid) pair stays unique
-		// across future inserts.
-		if (sourceTypeid === 0) {
-			await confirmedRun(
-				env.DB.prepare("UPDATE forum_thread_types SET source_typeid = ? WHERE id = ?").bind(
-					newId,
-					newId,
-				),
-			);
-		}
+	// Same-commit invalidation: enabled-set changed for this forum.
+	// forum:tree:v2 carries Forum.threadTypes (config flags); the
+	// per-forum thread-list cache is bumped because future payloads
+	// may surface the type set / type filter pill. Also invalidate
+	// the public thread-types KV cache.
+	await Promise.all([
+		bumpForumTreeGen(env),
+		bumpThreadListGen(env, forumId),
+		invalidateThreadTypesCache(env, forumId),
+		...adminCatalogEpochs(env, insertRes),
+	]);
 
-		// Same-commit invalidation: enabled-set changed for this forum.
-		// forum:tree:v2 carries Forum.threadTypes (config flags); the
-		// per-forum thread-list cache is bumped because future payloads
-		// may surface the type set / type filter pill. Also invalidate
-		// the public thread-types KV cache.
-		await Promise.all([
-			bumpForumTreeGen(env),
-			bumpThreadListGen(env, forumId),
-			invalidateThreadTypesCache(env, forumId),
-			...adminCatalogEpochs(env, insertRes),
-		]);
+	const created = await loadTypeRow(env, newId);
+	if (!created) {
+		return errorResponse(
+			"INTERNAL_ERROR",
+			500,
+			{ message: "Failed to read back created row" },
+			origin,
+		);
+	}
 
-		const created = await loadTypeRow(env, newId);
-		if (!created) {
-			return errorResponse(
-				"INTERNAL_ERROR",
-				500,
-				{ message: "Failed to read back created row" },
-				origin,
-			);
-		}
+	// Audit: F-G — audit only after the mutation succeeded (writeAdminLog
+	// is best-effort and never throws). `sourceTypeid` reflects the
+	// post-rewrite value (newId for default-create; the supplied number
+	// otherwise) so audit consumers see the row's true natural key.
+	await writeAdminLog(env, resolveActor(request, env), {
+		action: "thread_type.create",
+		targetType: "forum_thread_type",
+		targetId: newId,
+		details: buildCreateAuditDetails(forumId, created),
+	});
 
-		// Audit: F-G — audit only after the mutation succeeded (writeAdminLog
-		// is best-effort and never throws). `sourceTypeid` reflects the
-		// post-rewrite value (newId for default-create; the supplied number
-		// otherwise) so audit consumers see the row's true natural key.
-		await writeAdminLog(env, resolveActor(request, env), {
-			action: "thread_type.create",
-			targetType: "forum_thread_type",
-			targetId: newId,
-			details: buildCreateAuditDetails(forumId, created),
-		});
-
-		return jsonNoStoreResponse(rowToDto(created), origin, undefined, 201);
-	},
-);
+	return jsonNoStoreResponse(rowToDto(created), origin, undefined, 201);
+};
 
 // ─── Update ───────────────────────────────────────────────────────
 
@@ -584,126 +563,121 @@ function collectUpdateFields(
  * Cannot change `forum_id` or `source_typeid` post-create — those are
  * structural identity. To rename across forums, delete + create.
  */
-export const update = withEntityAuth(
-	threadTypeAuthConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const update = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		const id = parsePathSegment(request, 0);
-		if (!id || id <= 0) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid id" }, origin);
-		}
+	const id = parsePathSegment(request, 0);
+	if (!id || id <= 0) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid id" }, origin);
+	}
 
-		let body: UpdateBody;
-		try {
-			body = (await request.json()) as UpdateBody;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
-		}
+	let body: UpdateBody;
+	try {
+		body = (await request.json()) as UpdateBody;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
+	}
 
-		// Reviewer pin (msg fefddfcc, P2): reject unknown fields. Of
-		// note, `sourceTypeid` is intentionally NOT in this allow-list —
-		// we never want a PATCH to silently drop a stray sourceTypeid;
-		// the structural identity is set at create time and not editable.
-		const allowedUpdate = new Set(["name", "displayOrder", "icon", "moderatorOnly", "enabled"]);
-		for (const k of Object.keys(body as Record<string, unknown>)) {
-			if (!allowedUpdate.has(k)) {
-				return errorResponse("INVALID_BODY", 400, { message: `Unknown field: ${k}` }, origin);
-			}
+	// Reviewer pin (msg fefddfcc, P2): reject unknown fields. Of
+	// note, `sourceTypeid` is intentionally NOT in this allow-list —
+	// we never want a PATCH to silently drop a stray sourceTypeid;
+	// the structural identity is set at create time and not editable.
+	const allowedUpdate = new Set(["name", "displayOrder", "icon", "moderatorOnly", "enabled"]);
+	for (const k of Object.keys(body as Record<string, unknown>)) {
+		if (!allowedUpdate.has(k)) {
+			return errorResponse("INVALID_BODY", 400, { message: `Unknown field: ${k}` }, origin);
 		}
+	}
 
-		const existing = await loadTypeRow(env, id);
-		if (!existing) {
-			return errorResponse("THREAD_TYPE_NOT_FOUND", 404, undefined, origin);
-		}
+	const existing = await loadTypeRow(env, id);
+	if (!existing) {
+		return errorResponse("THREAD_TYPE_NOT_FOUND", 404, undefined, origin);
+	}
 
-		const collected = collectUpdateFields(body, existing);
-		if ("errorMessage" in collected) {
-			return errorResponse("INVALID_BODY", 400, { message: collected.errorMessage }, origin);
-		}
-		const { sets, binds, enabledSetChanged, displayOrderOrNameChanged } = collected;
+	const collected = collectUpdateFields(body, existing);
+	if ("errorMessage" in collected) {
+		return errorResponse("INVALID_BODY", 400, { message: collected.errorMessage }, origin);
+	}
+	const { sets, binds, enabledSetChanged, displayOrderOrNameChanged } = collected;
 
-		if (sets.length === 0) {
-			// No-op update: still return the row (matches PATCH semantics
-			// elsewhere in admin handlers).
-			return jsonNoStoreResponse(rowToDto(existing), origin);
-		}
+	if (sets.length === 0) {
+		// No-op update: still return the row (matches PATCH semantics
+		// elsewhere in admin handlers).
+		return jsonNoStoreResponse(rowToDto(existing), origin);
+	}
 
-		binds.push(id);
-		const written = await confirmedRun(
-			env.DB.prepare(`UPDATE forum_thread_types SET ${sets.join(", ")} WHERE id = ?`).bind(
-				...binds,
-			),
-		);
+	binds.push(id);
+	const written = await confirmedRun(
+		env.DB.prepare(`UPDATE forum_thread_types SET ${sets.join(", ")} WHERE id = ?`).bind(...binds),
+	);
 
-		// Invalidate when anything that affects the public picker changed:
-		// enabled set, display order, or display name. Pure icon /
-		// moderator_only changes don't need the thread-list bump (filter
-		// payload doesn't show them yet) but we still bump tree so the
-		// admin tree picker reflects the new icon promptly. Also invalidate
-		// the public thread-types KV cache.
-		const ops: Promise<unknown>[] = [
-			bumpForumTreeGen(env),
-			invalidateThreadTypesCache(env, existing.forum_id),
-		];
-		ops.push(...adminCatalogEpochs(env, written));
-		if (enabledSetChanged || displayOrderOrNameChanged) {
-			ops.push(bumpThreadListGen(env, existing.forum_id));
-		}
-		await Promise.all(ops);
+	// Invalidate when anything that affects the public picker changed:
+	// enabled set, display order, or display name. Pure icon /
+	// moderator_only changes don't need the thread-list bump (filter
+	// payload doesn't show them yet) but we still bump tree so the
+	// admin tree picker reflects the new icon promptly. Also invalidate
+	// the public thread-types KV cache.
+	const ops: Promise<unknown>[] = [
+		bumpForumTreeGen(env),
+		invalidateThreadTypesCache(env, existing.forum_id),
+	];
+	ops.push(...adminCatalogEpochs(env, written));
+	if (enabledSetChanged || displayOrderOrNameChanged) {
+		ops.push(bumpThreadListGen(env, existing.forum_id));
+	}
+	await Promise.all(ops);
 
-		const after = await loadTypeRow(env, id);
-		// `after` should never be null here (we just updated by id), but
-		// fall back to the pre-update row if D1 throws on the re-read.
-		const finalRow = after ?? existing;
+	const after = await loadTypeRow(env, id);
+	// `after` should never be null here (we just updated by id), but
+	// fall back to the pre-update row if D1 throws on the re-read.
+	const finalRow = after ?? existing;
 
-		// Audit: record the field-level diff so consumers can see what
-		// each PATCH actually changed without re-reading both row versions.
-		const changedFields: string[] = [];
-		const before: Record<string, unknown> = {};
-		const afterDiff: Record<string, unknown> = {};
-		if (existing.name !== finalRow.name) {
-			changedFields.push("name");
-			before.name = existing.name;
-			afterDiff.name = finalRow.name;
-		}
-		if (existing.display_order !== finalRow.display_order) {
-			changedFields.push("displayOrder");
-			before.displayOrder = existing.display_order;
-			afterDiff.displayOrder = finalRow.display_order;
-		}
-		if ((existing.icon ?? "") !== (finalRow.icon ?? "")) {
-			changedFields.push("icon");
-			before.iconLength = (existing.icon ?? "").length;
-			afterDiff.iconLength = (finalRow.icon ?? "").length;
-		}
-		if (existing.moderator_only !== finalRow.moderator_only) {
-			changedFields.push("moderatorOnly");
-			before.moderatorOnly = existing.moderator_only === 1;
-			afterDiff.moderatorOnly = finalRow.moderator_only === 1;
-		}
-		if (existing.enabled !== finalRow.enabled) {
-			changedFields.push("enabled");
-			before.enabled = existing.enabled === 1;
-			afterDiff.enabled = finalRow.enabled === 1;
-		}
-		await writeAdminLog(env, resolveActor(request, env), {
-			action: "thread_type.update",
-			targetType: "forum_thread_type",
-			targetId: id,
-			details: {
-				forumId: existing.forum_id,
-				threadTypeId: id,
-				sourceTypeid: existing.source_typeid,
-				changedFields,
-				before,
-				after: afterDiff,
-			},
-		});
+	// Audit: record the field-level diff so consumers can see what
+	// each PATCH actually changed without re-reading both row versions.
+	const changedFields: string[] = [];
+	const before: Record<string, unknown> = {};
+	const afterDiff: Record<string, unknown> = {};
+	if (existing.name !== finalRow.name) {
+		changedFields.push("name");
+		before.name = existing.name;
+		afterDiff.name = finalRow.name;
+	}
+	if (existing.display_order !== finalRow.display_order) {
+		changedFields.push("displayOrder");
+		before.displayOrder = existing.display_order;
+		afterDiff.displayOrder = finalRow.display_order;
+	}
+	if ((existing.icon ?? "") !== (finalRow.icon ?? "")) {
+		changedFields.push("icon");
+		before.iconLength = (existing.icon ?? "").length;
+		afterDiff.iconLength = (finalRow.icon ?? "").length;
+	}
+	if (existing.moderator_only !== finalRow.moderator_only) {
+		changedFields.push("moderatorOnly");
+		before.moderatorOnly = existing.moderator_only === 1;
+		afterDiff.moderatorOnly = finalRow.moderator_only === 1;
+	}
+	if (existing.enabled !== finalRow.enabled) {
+		changedFields.push("enabled");
+		before.enabled = existing.enabled === 1;
+		afterDiff.enabled = finalRow.enabled === 1;
+	}
+	await writeAdminLog(env, resolveActor(request, env), {
+		action: "thread_type.update",
+		targetType: "forum_thread_type",
+		targetId: id,
+		details: {
+			forumId: existing.forum_id,
+			threadTypeId: id,
+			sourceTypeid: existing.source_typeid,
+			changedFields,
+			before,
+			after: afterDiff,
+		},
+	});
 
-		return jsonNoStoreResponse(rowToDto(finalRow), origin);
-	},
-);
+	return jsonNoStoreResponse(rowToDto(finalRow), origin);
+};
 
 // ─── Delete ───────────────────────────────────────────────────────
 
@@ -717,81 +691,44 @@ export const update = withEntityAuth(
  * Both branches count as an enabled-set change → same invalidation
  * fan-out as create.
  */
-export const remove = withEntityAuth(
-	threadTypeAuthConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const remove = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		const id = parsePathSegment(request, 0);
-		if (!id || id <= 0) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid id" }, origin);
-		}
+	const id = parsePathSegment(request, 0);
+	if (!id || id <= 0) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid id" }, origin);
+	}
 
-		const existing = await loadTypeRow(env, id);
-		if (!existing) {
-			return errorResponse("THREAD_TYPE_NOT_FOUND", 404, undefined, origin);
-		}
+	const existing = await loadTypeRow(env, id);
+	if (!existing) {
+		return errorResponse("THREAD_TYPE_NOT_FOUND", 404, undefined, origin);
+	}
 
-		const refs = await env.DB.prepare(
-			"SELECT COUNT(*) as cnt FROM threads WHERE forum_id = ? AND type_id = ?",
-		)
-			.bind(existing.forum_id, id)
-			.first<{ cnt: number }>();
+	const refs = await env.DB.prepare(
+		"SELECT COUNT(*) as cnt FROM threads WHERE forum_id = ? AND type_id = ?",
+	)
+		.bind(existing.forum_id, id)
+		.first<{ cnt: number }>();
 
-		const referenced = (refs?.cnt ?? 0) > 0;
+	const referenced = (refs?.cnt ?? 0) > 0;
 
-		if (referenced) {
-			// Soft-disable preserves the row for type_name resolution but
-			// removes it from the picker.
-			const wasEnabled = existing.enabled === 1;
-			if (wasEnabled) {
-				const written = await confirmedRun(
-					env.DB.prepare("UPDATE forum_thread_types SET enabled = 0 WHERE id = ?").bind(id),
-				);
-				await Promise.all([
-					bumpForumTreeGen(env),
-					bumpThreadListGen(env, existing.forum_id),
-					invalidateThreadTypesCache(env, existing.forum_id),
-					...adminCatalogEpochs(env, written),
-				]);
-			}
-			// Audit even the no-op case (already-disabled with refs) so the
-			// admin's intent is recorded; `mutated` distinguishes the two.
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "thread_type.delete",
-				targetType: "forum_thread_type",
-				targetId: id,
-				details: {
-					forumId: existing.forum_id,
-					threadTypeId: id,
-					sourceTypeid: existing.source_typeid,
-					name: existing.name,
-					mode: "soft_disable",
-					mutated: wasEnabled,
-					threadCount: refs?.cnt ?? 0,
-				},
-			});
-			return jsonNoStoreResponse(
-				{
-					deleted: false,
-					softDisabled: true,
-					id,
-					threadCount: refs?.cnt ?? 0,
-				},
-				origin,
+	if (referenced) {
+		// Soft-disable preserves the row for type_name resolution but
+		// removes it from the picker.
+		const wasEnabled = existing.enabled === 1;
+		if (wasEnabled) {
+			const written = await confirmedRun(
+				env.DB.prepare("UPDATE forum_thread_types SET enabled = 0 WHERE id = ?").bind(id),
 			);
+			await Promise.all([
+				bumpForumTreeGen(env),
+				bumpThreadListGen(env, existing.forum_id),
+				invalidateThreadTypesCache(env, existing.forum_id),
+				...adminCatalogEpochs(env, written),
+			]);
 		}
-
-		const written = await confirmedRun(
-			env.DB.prepare("DELETE FROM forum_thread_types WHERE id = ?").bind(id),
-		);
-		await Promise.all([
-			bumpForumTreeGen(env),
-			bumpThreadListGen(env, existing.forum_id),
-			invalidateThreadTypesCache(env, existing.forum_id),
-			...adminCatalogEpochs(env, written),
-		]);
-
+		// Audit even the no-op case (already-disabled with refs) so the
+		// admin's intent is recorded; `mutated` distinguishes the two.
 		await writeAdminLog(env, resolveActor(request, env), {
 			action: "thread_type.delete",
 			targetType: "forum_thread_type",
@@ -801,15 +738,49 @@ export const remove = withEntityAuth(
 				threadTypeId: id,
 				sourceTypeid: existing.source_typeid,
 				name: existing.name,
-				mode: "hard_delete",
-				mutated: true,
-				threadCount: 0,
+				mode: "soft_disable",
+				mutated: wasEnabled,
+				threadCount: refs?.cnt ?? 0,
 			},
 		});
+		return jsonNoStoreResponse(
+			{
+				deleted: false,
+				softDisabled: true,
+				id,
+				threadCount: refs?.cnt ?? 0,
+			},
+			origin,
+		);
+	}
 
-		return jsonNoStoreResponse({ deleted: true, softDisabled: false, id }, origin);
-	},
-);
+	const written = await confirmedRun(
+		env.DB.prepare("DELETE FROM forum_thread_types WHERE id = ?").bind(id),
+	);
+	await Promise.all([
+		bumpForumTreeGen(env),
+		bumpThreadListGen(env, existing.forum_id),
+		invalidateThreadTypesCache(env, existing.forum_id),
+		...adminCatalogEpochs(env, written),
+	]);
+
+	await writeAdminLog(env, resolveActor(request, env), {
+		action: "thread_type.delete",
+		targetType: "forum_thread_type",
+		targetId: id,
+		details: {
+			forumId: existing.forum_id,
+			threadTypeId: id,
+			sourceTypeid: existing.source_typeid,
+			name: existing.name,
+			mode: "hard_delete",
+			mutated: true,
+			threadCount: 0,
+		},
+	});
+
+	return jsonNoStoreResponse({ deleted: true, softDisabled: false, id }, origin);
+};
 
 // ─── Reorder ──────────────────────────────────────────────────────
 
@@ -825,118 +796,110 @@ export const remove = withEntityAuth(
  *   no ties) and to prevent a UI that only submitted a partial drag
  *   from leaving the picker in an unpredictable state.
  */
-export const reorder = withEntityAuth(
-	threadTypeAuthConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const reorder = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		const forumId = parsePathSegment(request, 2);
-		if (!forumId || forumId <= 0) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
-		}
+	const forumId = parsePathSegment(request, 2);
+	if (!forumId || forumId <= 0) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
+	}
 
-		let body: { ids?: unknown };
-		try {
-			body = (await request.json()) as { ids?: unknown };
-		} catch {
-			return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
-		}
+	let body: { ids?: unknown };
+	try {
+		body = (await request.json()) as { ids?: unknown };
+	} catch {
+		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
+	}
 
-		const ids = body.ids;
-		if (!Array.isArray(ids) || ids.length === 0) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "ids must be a non-empty array" },
-				origin,
-			);
-		}
-		if (ids.length > MAX_REORDER_ITEMS) {
-			return errorResponse(
-				"BATCH_LIMIT_EXCEEDED",
-				400,
-				{ message: `Maximum ${MAX_REORDER_ITEMS} items per batch` },
-				origin,
-			);
-		}
-		// Validate each entry is a positive integer; reject duplicates.
-		const seen = new Set<number>();
-		for (const v of ids) {
-			if (!isNonNegInt(v) || v <= 0) {
-				return errorResponse(
-					"INVALID_BODY",
-					400,
-					{ message: "Each id must be a positive integer" },
-					origin,
-				);
-			}
-			if (seen.has(v)) {
-				return errorResponse("INVALID_BODY", 400, { message: `Duplicate id: ${v}` }, origin);
-			}
-			seen.add(v);
-		}
-		const orderedIds = ids as number[];
-
-		// Pull the canonical id set for this forum and require the
-		// request to match it EXACTLY (no missing, no extra). Partial
-		// reorder is rejected so display_order stays dense.
-		const owned = await env.DB.prepare(
-			"SELECT id, display_order FROM forum_thread_types WHERE forum_id = ?",
-		)
-			.bind(forumId)
-			.all<{ id: number; display_order: number }>();
-		if (!owned.success) throw new Error("Thread types could not be loaded");
-		const ownedRows = owned.results ?? [];
-		const ownedSet = new Set<number>(ownedRows.map((r) => r.id));
-		const orderById = new Map(ownedRows.map((r) => [r.id, r.display_order]));
-		const orderUnchanged = orderedIds.every((id, idx) => orderById.get(id) === idx);
-
-		if (orderedIds.length !== ownedSet.size) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{
-					message: `ids must include every thread type in this forum (got ${orderedIds.length}, expected ${ownedSet.size})`,
-				},
-				origin,
-			);
-		}
-		for (const id of orderedIds) {
-			if (!ownedSet.has(id)) {
-				// Either id doesn't exist at all OR it lives in another
-				// forum — either way the reorder isn't well-formed for
-				// this forum.
-				return errorResponse("THREAD_TYPE_FORUM_MISMATCH", 400, { id }, origin);
-			}
-		}
-
-		// Dense rewrite: display_order = array index.
-		const stmts = orderedIds.map((id, idx) =>
-			env.DB.prepare("UPDATE forum_thread_types SET display_order = ? WHERE id = ?").bind(idx, id),
+	const ids = body.ids;
+	if (!Array.isArray(ids) || ids.length === 0) {
+		return errorResponse("INVALID_BODY", 400, { message: "ids must be a non-empty array" }, origin);
+	}
+	if (ids.length > MAX_REORDER_ITEMS) {
+		return errorResponse(
+			"BATCH_LIMIT_EXCEEDED",
+			400,
+			{ message: `Maximum ${MAX_REORDER_ITEMS} items per batch` },
+			origin,
 		);
-		const batch = await confirmedBatch(env, stmts);
+	}
+	// Validate each entry is a positive integer; reject duplicates.
+	const seen = new Set<number>();
+	for (const v of ids) {
+		if (!isNonNegInt(v) || v <= 0) {
+			return errorResponse(
+				"INVALID_BODY",
+				400,
+				{ message: "Each id must be a positive integer" },
+				origin,
+			);
+		}
+		if (seen.has(v)) {
+			return errorResponse("INVALID_BODY", 400, { message: `Duplicate id: ${v}` }, origin);
+		}
+		seen.add(v);
+	}
+	const orderedIds = ids as number[];
 
-		await Promise.all([
-			bumpForumTreeGen(env),
-			bumpThreadListGen(env, forumId),
-			invalidateThreadTypesCache(env, forumId),
-			...adminCatalogEpochs(env, batch, [], !orderUnchanged),
-		]);
+	// Pull the canonical id set for this forum and require the
+	// request to match it EXACTLY (no missing, no extra). Partial
+	// reorder is rejected so display_order stays dense.
+	const owned = await env.DB.prepare(
+		"SELECT id, display_order FROM forum_thread_types WHERE forum_id = ?",
+	)
+		.bind(forumId)
+		.all<{ id: number; display_order: number }>();
+	if (!owned.success) throw new Error("Thread types could not be loaded");
+	const ownedRows = owned.results ?? [];
+	const ownedSet = new Set<number>(ownedRows.map((r) => r.id));
+	const orderById = new Map(ownedRows.map((r) => [r.id, r.display_order]));
+	const orderUnchanged = orderedIds.every((id, idx) => orderById.get(id) === idx);
 
-		await writeAdminLog(env, resolveActor(request, env), {
-			action: "thread_type.reorder",
-			targetType: "forum",
-			targetId: forumId,
-			details: {
-				forumId,
-				count: orderedIds.length,
-				orderedIds,
+	if (orderedIds.length !== ownedSet.size) {
+		return errorResponse(
+			"INVALID_BODY",
+			400,
+			{
+				message: `ids must include every thread type in this forum (got ${orderedIds.length}, expected ${ownedSet.size})`,
 			},
-		});
+			origin,
+		);
+	}
+	for (const id of orderedIds) {
+		if (!ownedSet.has(id)) {
+			// Either id doesn't exist at all OR it lives in another
+			// forum — either way the reorder isn't well-formed for
+			// this forum.
+			return errorResponse("THREAD_TYPE_FORUM_MISMATCH", 400, { id }, origin);
+		}
+	}
 
-		return jsonNoStoreResponse({ updated: true, count: orderedIds.length }, origin);
-	},
-);
+	// Dense rewrite: display_order = array index.
+	const stmts = orderedIds.map((id, idx) =>
+		env.DB.prepare("UPDATE forum_thread_types SET display_order = ? WHERE id = ?").bind(idx, id),
+	);
+	const batch = await confirmedBatch(env, stmts);
+
+	await Promise.all([
+		bumpForumTreeGen(env),
+		bumpThreadListGen(env, forumId),
+		invalidateThreadTypesCache(env, forumId),
+		...adminCatalogEpochs(env, batch, [], !orderUnchanged),
+	]);
+
+	await writeAdminLog(env, resolveActor(request, env), {
+		action: "thread_type.reorder",
+		targetType: "forum",
+		targetId: forumId,
+		details: {
+			forumId,
+			count: orderedIds.length,
+			orderedIds,
+		},
+	});
+
+	return jsonNoStoreResponse({ updated: true, count: orderedIds.length }, origin);
+};
 
 // ─── 4-switch config ──────────────────────────────────────────────
 
@@ -995,123 +958,120 @@ function diffForumConfig(
  * Computed against the MERGED (existing + incoming) state so an admin
  * can toggle either side without having to re-send the other.
  */
-export const updateConfig = withEntityAuth(
-	threadTypeAuthConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const updateConfig = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		const forumId = parsePathSegment(request, 1);
-		if (!forumId || forumId <= 0) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
+	const forumId = parsePathSegment(request, 1);
+	if (!forumId || forumId <= 0) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
+	}
+
+	let body: ConfigBody;
+	try {
+		body = (await request.json()) as ConfigBody;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
+	}
+
+	// Reject unknown fields early so a typo doesn't silently no-op.
+	const allowed = new Set(["enabled", "required", "listable", "prefix"]);
+	for (const k of Object.keys(body)) {
+		if (!allowed.has(k)) {
+			return errorResponse("INVALID_BODY", 400, { message: `Unknown field: ${k}` }, origin);
 		}
+	}
 
-		let body: ConfigBody;
-		try {
-			body = (await request.json()) as ConfigBody;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
-		}
+	const flagFields = [
+		["enabled", "thread_types_enabled"],
+		["required", "thread_types_required"],
+		["listable", "thread_types_listable"],
+		["prefix", "thread_types_prefix"],
+	] as const;
 
-		// Reject unknown fields early so a typo doesn't silently no-op.
-		const allowed = new Set(["enabled", "required", "listable", "prefix"]);
-		for (const k of Object.keys(body)) {
-			if (!allowed.has(k)) {
-				return errorResponse("INVALID_BODY", 400, { message: `Unknown field: ${k}` }, origin);
-			}
-		}
-
-		const flagFields = [
-			["enabled", "thread_types_enabled"],
-			["required", "thread_types_required"],
-			["listable", "thread_types_listable"],
-			["prefix", "thread_types_prefix"],
-		] as const;
-
-		for (const [bodyKey] of flagFields) {
-			const raw = (body as Record<string, unknown>)[bodyKey];
-			if (raw !== undefined && typeof raw !== "boolean") {
-				return errorResponse(
-					"INVALID_BODY",
-					400,
-					{ message: `${bodyKey} must be a boolean` },
-					origin,
-				);
-			}
-		}
-
-		const forum = await loadForumGate(env, forumId);
-		if (!forum) {
-			return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
-		}
-
-		// Compute the MERGED desired state so the required-needs-enabled
-		// invariant catches all bad combos, even when the admin only sends
-		// one of the two flags.
-		const mergedEnabled =
-			body.enabled === undefined ? forum.thread_types_enabled === 1 : body.enabled === true;
-		const mergedRequired =
-			body.required === undefined ? forum.thread_types_required === 1 : body.required === true;
-		if (mergedRequired && !mergedEnabled) {
+	for (const [bodyKey] of flagFields) {
+		const raw = (body as Record<string, unknown>)[bodyKey];
+		if (raw !== undefined && typeof raw !== "boolean") {
 			return errorResponse(
-				"THREAD_TYPE_REQUIRED_NEEDS_ENABLED",
+				"INVALID_BODY",
 				400,
-				{ message: "thread_types_required=1 requires thread_types_enabled=1" },
+				{ message: `${bodyKey} must be a boolean` },
 				origin,
 			);
 		}
+	}
 
-		const sets: string[] = [];
-		const binds: unknown[] = [];
-		let changed = false;
-		for (const [bodyKey, column] of flagFields) {
-			const raw = (body as Record<string, unknown>)[bodyKey];
-			if (raw === undefined) continue;
-			const next = raw ? 1 : 0;
-			const current = (forum as unknown as Record<string, number>)[column];
-			if (next !== current) {
-				sets.push(`${column} = ?`);
-				binds.push(next);
-				changed = true;
-			}
-		}
+	const forum = await loadForumGate(env, forumId);
+	if (!forum) {
+		return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
+	}
 
-		if (changed) {
-			binds.push(forumId);
-			const written = await confirmedRun(
-				env.DB.prepare(`UPDATE forums SET ${sets.join(", ")} WHERE id = ?`).bind(...binds),
-			);
-			await Promise.all([
-				bumpForumTreeGen(env),
-				bumpThreadListGen(env, forumId),
-				invalidateThreadTypesCache(env, forumId),
-				...adminCatalogEpochs(env, written, ["forums"]),
-			]);
-		}
-
-		const after = (await loadForumGate(env, forumId)) ?? forum;
-
-		// Audit even no-op calls so we can see who tried to flip what.
-		// `mutated` distinguishes the noop from a real write.
-		const { beforeCfg, afterCfg, changedFlags } = diffForumConfig(forum, after);
-		await writeAdminLog(env, resolveActor(request, env), {
-			action: "thread_type.config",
-			targetType: "forum",
-			targetId: forumId,
-			details: {
-				forumId,
-				mutated: changed,
-				changedFlags,
-				before: beforeCfg,
-				after: afterCfg,
-			},
-		});
-
-		return jsonNoStoreResponse(
-			{
-				forumId,
-				config: afterCfg,
-			},
+	// Compute the MERGED desired state so the required-needs-enabled
+	// invariant catches all bad combos, even when the admin only sends
+	// one of the two flags.
+	const mergedEnabled =
+		body.enabled === undefined ? forum.thread_types_enabled === 1 : body.enabled === true;
+	const mergedRequired =
+		body.required === undefined ? forum.thread_types_required === 1 : body.required === true;
+	if (mergedRequired && !mergedEnabled) {
+		return errorResponse(
+			"THREAD_TYPE_REQUIRED_NEEDS_ENABLED",
+			400,
+			{ message: "thread_types_required=1 requires thread_types_enabled=1" },
 			origin,
 		);
-	},
-);
+	}
+
+	const sets: string[] = [];
+	const binds: unknown[] = [];
+	let changed = false;
+	for (const [bodyKey, column] of flagFields) {
+		const raw = (body as Record<string, unknown>)[bodyKey];
+		if (raw === undefined) continue;
+		const next = raw ? 1 : 0;
+		const current = (forum as unknown as Record<string, number>)[column];
+		if (next !== current) {
+			sets.push(`${column} = ?`);
+			binds.push(next);
+			changed = true;
+		}
+	}
+
+	if (changed) {
+		binds.push(forumId);
+		const written = await confirmedRun(
+			env.DB.prepare(`UPDATE forums SET ${sets.join(", ")} WHERE id = ?`).bind(...binds),
+		);
+		await Promise.all([
+			bumpForumTreeGen(env),
+			bumpThreadListGen(env, forumId),
+			invalidateThreadTypesCache(env, forumId),
+			...adminCatalogEpochs(env, written, ["forums"]),
+		]);
+	}
+
+	const after = (await loadForumGate(env, forumId)) ?? forum;
+
+	// Audit even no-op calls so we can see who tried to flip what.
+	// `mutated` distinguishes the noop from a real write.
+	const { beforeCfg, afterCfg, changedFlags } = diffForumConfig(forum, after);
+	await writeAdminLog(env, resolveActor(request, env), {
+		action: "thread_type.config",
+		targetType: "forum",
+		targetId: forumId,
+		details: {
+			forumId,
+			mutated: changed,
+			changedFlags,
+			before: beforeCfg,
+			after: afterCfg,
+		},
+	});
+
+	return jsonNoStoreResponse(
+		{
+			forumId,
+			config: afterCfg,
+		},
+		origin,
+	);
+};

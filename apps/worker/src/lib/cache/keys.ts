@@ -7,7 +7,6 @@ import type { CacheParams } from "@ellie/types";
 
 export type VisibilityBucket = "anon" | "member" | "staff" | "admin";
 export type ViewerBucket = "public" | "staff";
-export type PmBox = "inbox" | "sent";
 
 const SCHEMA = "v2";
 const hashing = new Map<string, Promise<string>>();
@@ -68,86 +67,8 @@ export function forumTreeKey(bucket: VisibilityBucket, gen: string): string {
 	return `forum:tree:${SCHEMA}:${bucket}:g${gen}`;
 }
 
-// ─── Thread domain ─────────────────────────────────────────────────
-
-/**
- * Legacy v2 first-page key, retained for recognizing old entries.
- * Live thread-list reads use dataCacheKey through threadListCacheKey;
- * all legal pages, cursors and limits are covered (docs/20 §4).
- */
-export function threadListKey(
-	forumId: number,
-	limitBucket: number,
-	forumGen: string,
-	allGen: string,
-): string {
-	return `thread:list:${SCHEMA}:${forumId}:default:${limitBucket}:p1:gf${forumGen}:ga${allGen}`;
-}
-
-export function threadMetaKey(threadId: number, bucket: VisibilityBucket, gen: string): string {
-	return `thread:meta:${SCHEMA}:${threadId}:${bucket}:g${gen}`;
-}
-
-// ─── Post domain ───────────────────────────────────────────────────
-
-export function postListKey(
-	threadId: number,
-	limitBucket: number,
-	bucket: VisibilityBucket,
-	gen: string,
-): string {
-	return `post:list:${SCHEMA}:${threadId}:${limitBucket}:${bucket}:p1:g${gen}`;
-}
-
-// ─── Digest domain ─────────────────────────────────────────────────
-
-/**
- * `forumId`/`level`/`year` may be the literal string `"all"` when the filter
- * is omitted; numeric values are stringified by the caller before passing in
- * so the key shape stays stable.
- */
-export function digestListKey(
-	bucket: VisibilityBucket,
-	forumId: number | "all",
-	level: number | "all",
-	year: number | "all",
-	gen: string,
-): string {
-	return `digest:list:${SCHEMA}:${bucket}:${forumId}:${level}:${year}:p1:g${gen}`;
-}
-
-export function digestStatsKey(bucket: VisibilityBucket, gen: string): string {
-	return `digest:stats:${SCHEMA}:${bucket}:g${gen}`;
-}
-
-export function digestFiltersKey(bucket: VisibilityBucket, gen: string): string {
-	return `digest:filters:${SCHEMA}:${bucket}:g${gen}`;
-}
-
-// ─── User domain ───────────────────────────────────────────────────
-
-export function userMiniKey(id: number): string {
-	return `user:mini:${SCHEMA}:${id}`;
-}
-
 export function userPublicKey(id: number, viewerBucket: ViewerBucket): string {
 	return `user:public:v3:${id}:${viewerBucket}`;
-}
-
-// ─── PM domain ─────────────────────────────────────────────────────
-
-export function pmInboxKey(userId: number, box: PmBox): string {
-	return `pm:inbox:${SCHEMA}:${userId}:${box}:p1`;
-}
-
-export function pmUnreadKey(userId: number): string {
-	return `pm:unread:${SCHEMA}:${userId}`;
-}
-
-// ─── Misc domain ───────────────────────────────────────────────────
-
-export function settingsAllKey(): string {
-	return `settings:all:${SCHEMA}`;
 }
 
 // ─── Generation key inventory ──────────────────────────────────────

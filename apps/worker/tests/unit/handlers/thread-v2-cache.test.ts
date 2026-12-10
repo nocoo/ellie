@@ -1,5 +1,4 @@
 // Reading-cache integration: real SQLite, real cache core, current authority gates.
-import type { CacheDescriptor } from "@ellie/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as attachment from "../../../src/handlers/attachment";
 import * as post from "../../../src/handlers/post";
@@ -9,7 +8,7 @@ import * as thread from "../../../src/handlers/thread";
 import { editThreadSubject } from "../../../src/handlers/thread-edit";
 import { deleteMyPost, deleteMyThread, editMyPost } from "../../../src/handlers/user-content";
 import { bumpPostAttachmentsGen, bumpPostListGen } from "../../../src/lib/cache/invalidate";
-import { readingCacheKey, rebuildThreadCache } from "../../../src/lib/cache/thread-loaders";
+import { readingCacheKey } from "../../../src/lib/cache/thread-loaders";
 import { refreshDailyStatistics } from "../../../src/lib/daily-statistics";
 import { createJwtForRole } from "../../helpers";
 import { readingFixture } from "../lib/cache/thread-cache-fixture";
@@ -118,10 +117,8 @@ describe("reading cache hot paths", () => {
 		expect(f.calls.filter((call) => call.mode === "run")).toEqual([]);
 	});
 
-	it("metadata and rebuild reuse data without any view writes", async () => {
+	it("metadata reads reuse data without any view writes", async () => {
 		await detail(undefined, { "X-Ellie-Read-Purpose": "metadata" });
-		const descriptor = f.snapshots("thread:entity")[0] as CacheDescriptor;
-		await rebuildThreadCache(f.env, undefined, descriptor);
 		expect(f.calls.filter((call) => call.mode === "run")).toEqual([]);
 		f.calls.length = 0;
 		await detail();

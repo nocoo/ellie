@@ -1,6 +1,5 @@
 // Admin forum handlers — CRUD framework + custom merge/reorder endpoints
 import { ForumType } from "@ellie/types";
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
@@ -301,10 +300,10 @@ const forumConfig: EntityConfig = {
 // ─── CRUD handlers (factory-generated) ───────────────────────────
 
 /** #18 GET /api/admin/forums */
-export const list = withEntityAuth(forumConfig, createListHandler(forumConfig));
+export const list = createListHandler(forumConfig);
 
 /** #19 GET /api/admin/forums/:id */
-export const getById = withEntityAuth(forumConfig, createGetByIdHandler(forumConfig));
+export const getById = createGetByIdHandler(forumConfig);
 
 // ─── F3-c helpers ────────────────────────────────────────────────
 // Map of body field name → existing-row column for diff detection. Mirrors
@@ -365,385 +364,372 @@ function buildForumUpdateDiff(
 /** #20 POST /api/admin/forums */
 const createInner = createCreateHandler(forumConfig);
 
-export const create = withEntityAuth(
-	forumConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		// Snapshot body so we can capture submitted name/type/parentId for audit.
-		let body: Record<string, unknown> = {};
-		let bodyText = "";
+export const create = async (request: Request, env: Env): Promise<Response> => {
+	// Snapshot body so we can capture submitted name/type/parentId for audit.
+	let body: Record<string, unknown> = {};
+	let bodyText = "";
+	try {
+		bodyText = await request.text();
+		body = JSON.parse(bodyText) as Record<string, unknown>;
+	} catch {
+		// inner returns its own 400
+	}
+
+	const innerReq = new Request(request.url, {
+		method: request.method,
+		headers: request.headers,
+		body: bodyText,
+	});
+
+	const res = await createInner(innerReq, env);
+
+	if (res.status >= 200 && res.status < 300) {
+		// Inner returns the created row in `data`. Clone to avoid consuming
+		// the response body the framework already produced.
+		let newId: number | null = null;
 		try {
-			bodyText = await request.text();
-			body = JSON.parse(bodyText) as Record<string, unknown>;
+			const clone = res.clone();
+			const json = (await clone.json()) as { data?: { id?: number } };
+			newId = json?.data?.id ?? null;
 		} catch {
-			// inner returns its own 400
+			// best-effort
 		}
-
-		const innerReq = new Request(request.url, {
-			method: request.method,
-			headers: request.headers,
-			body: bodyText,
+		const description = typeof body.description === "string" ? body.description : "";
+		await writeAdminLog(env, resolveActor(request, env), {
+			action: "forum.create",
+			targetType: "forum",
+			targetId: newId,
+			details: {
+				name: typeof body.name === "string" ? body.name : null,
+				type: typeof body.type === "string" ? body.type : "forum",
+				parentId: typeof body.parentId === "number" ? body.parentId : 0,
+				visibility: typeof body.visibility === "string" ? body.visibility : "public",
+				descriptionLength: description.length,
+			},
 		});
+	}
 
-		const res = await createInner(innerReq, env);
-
-		if (res.status >= 200 && res.status < 300) {
-			// Inner returns the created row in `data`. Clone to avoid consuming
-			// the response body the framework already produced.
-			let newId: number | null = null;
-			try {
-				const clone = res.clone();
-				const json = (await clone.json()) as { data?: { id?: number } };
-				newId = json?.data?.id ?? null;
-			} catch {
-				// best-effort
-			}
-			const description = typeof body.description === "string" ? body.description : "";
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "forum.create",
-				targetType: "forum",
-				targetId: newId,
-				details: {
-					name: typeof body.name === "string" ? body.name : null,
-					type: typeof body.type === "string" ? body.type : "forum",
-					parentId: typeof body.parentId === "number" ? body.parentId : 0,
-					visibility: typeof body.visibility === "string" ? body.visibility : "public",
-					descriptionLength: description.length,
-				},
-			});
-		}
-
-		return res;
-	},
-);
+	return res;
+};
 
 /** #21 PATCH /api/admin/forums/:id */
 const updateInner = createUpdateHandler(forumConfig);
 
-export const update = withEntityAuth(
-	forumConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const id = parseIdFromPath(request);
+export const update = async (request: Request, env: Env): Promise<Response> => {
+	const id = parseIdFromPath(request);
 
-		let body: Record<string, unknown> = {};
-		let bodyText = "";
-		let existing: Record<string, unknown> | null = null;
+	let body: Record<string, unknown> = {};
+	let bodyText = "";
+	let existing: Record<string, unknown> | null = null;
+	try {
+		bodyText = await request.text();
+		body = JSON.parse(bodyText) as Record<string, unknown>;
+	} catch {
+		// inner returns 400
+	}
+	if (id !== null) {
 		try {
-			bodyText = await request.text();
-			body = JSON.parse(bodyText) as Record<string, unknown>;
+			existing = (await env.DB.prepare("SELECT * FROM forums WHERE id = ?")
+				.bind(id)
+				.first()) as Record<string, unknown> | null;
 		} catch {
-			// inner returns 400
+			// best-effort snapshot
 		}
-		if (id !== null) {
-			try {
-				existing = (await env.DB.prepare("SELECT * FROM forums WHERE id = ?")
-					.bind(id)
-					.first()) as Record<string, unknown> | null;
-			} catch {
-				// best-effort snapshot
+	}
+
+	const innerReq = new Request(request.url, {
+		method: request.method,
+		headers: request.headers,
+		body: bodyText,
+	});
+
+	const res = await updateInner(innerReq, env);
+
+	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
+		const diff = buildForumUpdateDiff(body, existing);
+		if (diff.changedFields.length > 0) {
+			const details: Record<string, unknown> = {
+				parentId: existing.parent_id ?? null,
+				changedFields: diff.changedFields,
+			};
+			if (diff.descriptionLengthBefore !== undefined) {
+				details.descriptionLengthBefore = diff.descriptionLengthBefore;
+				details.descriptionLengthAfter = diff.descriptionLengthAfter;
 			}
-		}
-
-		const innerReq = new Request(request.url, {
-			method: request.method,
-			headers: request.headers,
-			body: bodyText,
-		});
-
-		const res = await updateInner(innerReq, env);
-
-		if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-			const diff = buildForumUpdateDiff(body, existing);
-			if (diff.changedFields.length > 0) {
-				const details: Record<string, unknown> = {
-					parentId: existing.parent_id ?? null,
-					changedFields: diff.changedFields,
-				};
-				if (diff.descriptionLengthBefore !== undefined) {
-					details.descriptionLengthBefore = diff.descriptionLengthBefore;
-					details.descriptionLengthAfter = diff.descriptionLengthAfter;
-				}
-				if (Object.keys(diff.before).length > 0) {
-					details.before = diff.before;
-					details.after = diff.after;
-				}
-				await writeAdminLog(env, resolveActor(request, env), {
-					action: "forum.update",
-					targetType: "forum",
-					targetId: id,
-					details,
-				});
+			if (Object.keys(diff.before).length > 0) {
+				details.before = diff.before;
+				details.after = diff.after;
 			}
+			await writeAdminLog(env, resolveActor(request, env), {
+				action: "forum.update",
+				targetType: "forum",
+				targetId: id,
+				details,
+			});
 		}
+	}
 
-		return res;
-	},
-);
+	return res;
+};
 
 /** #22 DELETE /api/admin/forums/:id */
 const removeInner = createRemoveHandler(forumConfig);
 
-export const remove = withEntityAuth(
-	forumConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const id = parseIdFromPath(request);
+export const remove = async (request: Request, env: Env): Promise<Response> => {
+	const id = parseIdFromPath(request);
 
-		let existing: Record<string, unknown> | null = null;
-		if (id !== null) {
-			try {
-				existing = (await env.DB.prepare("SELECT * FROM forums WHERE id = ?")
-					.bind(id)
-					.first()) as Record<string, unknown> | null;
-			} catch {
-				// best-effort snapshot
-			}
+	let existing: Record<string, unknown> | null = null;
+	if (id !== null) {
+		try {
+			existing = (await env.DB.prepare("SELECT * FROM forums WHERE id = ?")
+				.bind(id)
+				.first()) as Record<string, unknown> | null;
+		} catch {
+			// best-effort snapshot
 		}
+	}
 
-		const res = await removeInner(request, env);
+	const res = await removeInner(request, env);
 
-		if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "forum.delete",
-				targetType: "forum",
-				targetId: id,
-				details: {
-					name: existing.name ?? null,
-					parentId: existing.parent_id ?? null,
-					type: existing.type ?? null,
-				},
-			});
-		}
+	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
+		await writeAdminLog(env, resolveActor(request, env), {
+			action: "forum.delete",
+			targetType: "forum",
+			targetId: id,
+			details: {
+				name: existing.name ?? null,
+				parentId: existing.parent_id ?? null,
+				type: existing.type ?? null,
+			},
+		});
+	}
 
-		return res;
-	},
-);
+	return res;
+};
 
 // ─── Custom endpoints ────────────────────────────────────────────
 
 /** #23 POST /api/admin/forums/:id/merge — Merge source forum into target */
-export const merge = withEntityAuth(
-	forumConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const merge = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		// Parse source forum ID from path: /api/admin/forums/:id/merge
-		const sourceId = parsePathSegment(request, 1);
-		if (sourceId === null) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
-		}
+	// Parse source forum ID from path: /api/admin/forums/:id/merge
+	const sourceId = parsePathSegment(request, 1);
+	if (sourceId === null) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
+	}
 
-		let body: Record<string, unknown>;
-		try {
-			body = (await request.json()) as Record<string, unknown>;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
-		}
+	let body: Record<string, unknown>;
+	try {
+		body = (await request.json()) as Record<string, unknown>;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
+	}
 
-		const targetForumId = body.targetForumId;
-		if (
-			typeof targetForumId !== "number" ||
-			!Number.isSafeInteger(targetForumId) ||
-			targetForumId <= 0
-		) {
-			return errorResponse("INVALID_BODY", 400, { message: "targetForumId is required" }, origin);
-		}
+	const targetForumId = body.targetForumId;
+	if (
+		typeof targetForumId !== "number" ||
+		!Number.isSafeInteger(targetForumId) ||
+		targetForumId <= 0
+	) {
+		return errorResponse("INVALID_BODY", 400, { message: "targetForumId is required" }, origin);
+	}
 
-		if (sourceId === targetForumId) {
-			return errorResponse(
-				"INVALID_BODY",
-				400,
-				{ message: "Cannot merge a forum into itself" },
-				origin,
-			);
-		}
+	if (sourceId === targetForumId) {
+		return errorResponse(
+			"INVALID_BODY",
+			400,
+			{ message: "Cannot merge a forum into itself" },
+			origin,
+		);
+	}
 
-		// Snapshot moved IDs with the count so all child cache generations can
-		// change after the move without another per-thread lookup.
-		const [source, target, threads, postCount] = await Promise.all([
-			env.DB.prepare("SELECT * FROM forums WHERE id = ?").bind(sourceId).first(),
-			env.DB.prepare("SELECT id FROM forums WHERE id = ?").bind(targetForumId).first(),
-			env.DB.prepare("SELECT id, sticky FROM threads WHERE forum_id = ?")
-				.bind(sourceId)
-				.all<{ id: number; sticky: number }>(),
-			env.DB.prepare(
-				"SELECT COUNT(*) as cnt FROM posts WHERE thread_id IN (SELECT id FROM threads WHERE forum_id = ?)",
-			)
-				.bind(sourceId)
-				.first<{ cnt: number }>(),
-		]);
+	// Snapshot moved IDs with the count so all child cache generations can
+	// change after the move without another per-thread lookup.
+	const [source, target, threads, postCount] = await Promise.all([
+		env.DB.prepare("SELECT * FROM forums WHERE id = ?").bind(sourceId).first(),
+		env.DB.prepare("SELECT id FROM forums WHERE id = ?").bind(targetForumId).first(),
+		env.DB.prepare("SELECT id, sticky FROM threads WHERE forum_id = ?")
+			.bind(sourceId)
+			.all<{ id: number; sticky: number }>(),
+		env.DB.prepare(
+			"SELECT COUNT(*) as cnt FROM posts WHERE thread_id IN (SELECT id FROM threads WHERE forum_id = ?)",
+		)
+			.bind(sourceId)
+			.first<{ cnt: number }>(),
+	]);
 
-		if (!source) {
-			return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
-		}
-		if (!target) {
-			return errorResponse("INVALID_BODY", 400, { message: "Target forum not found" }, origin);
-		}
+	if (!source) {
+		return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
+	}
+	if (!target) {
+		return errorResponse("INVALID_BODY", 400, { message: "Target forum not found" }, origin);
+	}
 
-		if (!threads.success) throw new Error("Forum merge thread query failed");
-		const movedThreadIds = threads.results.map((thread) => thread.id);
-		const threadsMoved = movedThreadIds.length;
-		const postsMoved = postCount?.cnt ?? 0;
+	if (!threads.success) throw new Error("Forum merge thread query failed");
+	const movedThreadIds = threads.results.map((thread) => thread.id);
+	const threadsMoved = movedThreadIds.length;
+	const postsMoved = postCount?.cnt ?? 0;
 
-		// Batch: move threads, move posts, update target counts, delete source
-		const statements: D1PreparedStatement[] = [
-			env.DB.prepare(
-				"DELETE FROM forum_recommended_threads WHERE forum_id = ? OR thread_id IN (SELECT value FROM json_each(?))",
-			).bind(sourceId, JSON.stringify(movedThreadIds)),
-			env.DB.prepare(
-				"UPDATE posts SET forum_id = ? WHERE thread_id IN (SELECT id FROM threads WHERE forum_id = ?)",
-			).bind(targetForumId, sourceId),
-			env.DB.prepare("UPDATE threads SET forum_id = ? WHERE forum_id = ?").bind(
-				targetForumId,
-				sourceId,
-			),
-			env.DB.prepare(
-				"UPDATE forums SET threads = threads + ?, posts = posts + ? WHERE id = ?",
-			).bind(threadsMoved, postsMoved, targetForumId),
-			env.DB.prepare("DELETE FROM forums WHERE id = ?").bind(sourceId),
-		];
+	// Batch: move threads, move posts, update target counts, delete source
+	const statements: D1PreparedStatement[] = [
+		env.DB.prepare(
+			"DELETE FROM forum_recommended_threads WHERE forum_id = ? OR thread_id IN (SELECT value FROM json_each(?))",
+		).bind(sourceId, JSON.stringify(movedThreadIds)),
+		env.DB.prepare(
+			"UPDATE posts SET forum_id = ? WHERE thread_id IN (SELECT id FROM threads WHERE forum_id = ?)",
+		).bind(targetForumId, sourceId),
+		env.DB.prepare("UPDATE threads SET forum_id = ? WHERE forum_id = ?").bind(
+			targetForumId,
+			sourceId,
+		),
+		env.DB.prepare("UPDATE forums SET threads = threads + ?, posts = posts + ? WHERE id = ?").bind(
+			threadsMoved,
+			postsMoved,
+			targetForumId,
+		),
+		env.DB.prepare("DELETE FROM forums WHERE id = ?").bind(sourceId),
+	];
 
-		await confirmedBatch(env, statements);
+	await confirmedBatch(env, statements);
 
-		// A reader of the new generation must see repaired metadata.
-		await recalcForumMetadata(env, targetForumId);
-		const invalidations: Promise<unknown>[] = [
-			...["forums", "threads", "posts", "forum_thread_types"].map((resource) =>
-				invalidateAdminEntityCache(env, resource),
-			),
-			invalidateThreadReading(env, movedThreadIds, { posts: true }),
-			invalidateThreadListForForums(env, [sourceId, targetForumId]),
-			invalidateRecommendedCache(env, sourceId),
-			invalidateRecommendedCache(env, targetForumId),
-			invalidateForumStructureV2(env),
-			writeAdminLog(env, resolveActor(request, env), {
-				action: "forum.merge",
-				targetType: "forum",
-				targetId: sourceId,
-				details: {
-					sourceForumId: sourceId,
-					targetForumId,
-					threadsMoved,
-					postsMoved,
-				},
-			}),
-		];
-		if (threads.results.some((thread) => thread.sticky === STICKY_GLOBAL))
-			invalidations.push(bumpThreadListGenAll(env));
-		await Promise.all(invalidations);
-
-		return jsonNoStoreResponse(
-			{
-				merged: true,
+	// A reader of the new generation must see repaired metadata.
+	await recalcForumMetadata(env, targetForumId);
+	const invalidations: Promise<unknown>[] = [
+		...["forums", "threads", "posts", "forum_thread_types"].map((resource) =>
+			invalidateAdminEntityCache(env, resource),
+		),
+		invalidateThreadReading(env, movedThreadIds, { posts: true }),
+		invalidateThreadListForForums(env, [sourceId, targetForumId]),
+		invalidateRecommendedCache(env, sourceId),
+		invalidateRecommendedCache(env, targetForumId),
+		invalidateForumStructureV2(env),
+		writeAdminLog(env, resolveActor(request, env), {
+			action: "forum.merge",
+			targetType: "forum",
+			targetId: sourceId,
+			details: {
 				sourceForumId: sourceId,
 				targetForumId,
 				threadsMoved,
 				postsMoved,
 			},
-			origin,
-		);
-	},
-);
+		}),
+	];
+	if (threads.results.some((thread) => thread.sticky === STICKY_GLOBAL))
+		invalidations.push(bumpThreadListGenAll(env));
+	await Promise.all(invalidations);
+
+	return jsonNoStoreResponse(
+		{
+			merged: true,
+			sourceForumId: sourceId,
+			targetForumId,
+			threadsMoved,
+			postsMoved,
+		},
+		origin,
+	);
+};
 
 /** #24 POST /api/admin/forums/reorder — Batch reorder forums */
-export const reorder = withEntityAuth(
-	forumConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const reorder = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		let body: Record<string, unknown>;
-		try {
-			body = (await request.json()) as Record<string, unknown>;
-		} catch {
-			return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
-		}
+	let body: Record<string, unknown>;
+	try {
+		body = (await request.json()) as Record<string, unknown>;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
+	}
 
-		const orders = body.orders;
-		if (!Array.isArray(orders) || orders.length === 0) {
+	const orders = body.orders;
+	if (!Array.isArray(orders) || orders.length === 0) {
+		return errorResponse(
+			"INVALID_BODY",
+			400,
+			{ message: "orders must be a non-empty array" },
+			origin,
+		);
+	}
+
+	if (orders.length > MAX_REORDER_ITEMS) {
+		return errorResponse(
+			"BATCH_LIMIT_EXCEEDED",
+			400,
+			{ message: `Maximum ${MAX_REORDER_ITEMS} items per batch` },
+			origin,
+		);
+	}
+
+	// Validate each order entry
+	for (const item of orders) {
+		if (
+			typeof item !== "object" ||
+			item === null ||
+			typeof (item as Record<string, unknown>).id !== "number" ||
+			typeof (item as Record<string, unknown>).displayOrder !== "number"
+		) {
 			return errorResponse(
 				"INVALID_BODY",
 				400,
-				{ message: "orders must be a non-empty array" },
+				{ message: "Each order must have numeric id and displayOrder" },
 				origin,
 			);
 		}
+	}
 
-		if (orders.length > MAX_REORDER_ITEMS) {
-			return errorResponse(
-				"BATCH_LIMIT_EXCEEDED",
-				400,
-				{ message: `Maximum ${MAX_REORDER_ITEMS} items per batch` },
-				origin,
-			);
-		}
+	const orderItems = orders as { id: number; displayOrder: number }[];
 
-		// Validate each order entry
-		for (const item of orders) {
-			if (
-				typeof item !== "object" ||
-				item === null ||
-				typeof (item as Record<string, unknown>).id !== "number" ||
-				typeof (item as Record<string, unknown>).displayOrder !== "number"
-			) {
-				return errorResponse(
-					"INVALID_BODY",
-					400,
-					{ message: "Each order must have numeric id and displayOrder" },
-					origin,
-				);
-			}
-		}
+	// F3-c: snapshot existing display_order for the requested ids so the
+	// audit row only records rows that actually exist AND actually changed.
+	// Missing ids are dropped from the audit (the UPDATE is a no-op for
+	// them anyway); unchanged rows are dropped to avoid recording false
+	// "edits" when a reorder request matches current state.
+	const ids = orderItems.map((o) => o.id);
+	const existingRows = await env.DB.prepare(
+		"SELECT id, display_order FROM forums WHERE id IN (SELECT value FROM json_each(?))",
+	)
+		.bind(JSON.stringify(ids))
+		.all<{ id: number; display_order: number }>();
+	if (!existingRows.success) throw new Error("Forum reorder snapshot failed");
+	const existingById = new Map<number, number>(
+		(existingRows.results ?? []).map((r) => [r.id, r.display_order]),
+	);
+	const changedRows = orderItems
+		.filter((o) => existingById.has(o.id) && existingById.get(o.id) !== o.displayOrder)
+		.map((o) => ({
+			id: o.id,
+			before: existingById.get(o.id) ?? null,
+			after: o.displayOrder,
+		}));
 
-		const orderItems = orders as { id: number; displayOrder: number }[];
+	const statements = orderItems.map((item) =>
+		env.DB.prepare("UPDATE forums SET display_order = ? WHERE id = ?").bind(
+			item.displayOrder,
+			item.id,
+		),
+	);
 
-		// F3-c: snapshot existing display_order for the requested ids so the
-		// audit row only records rows that actually exist AND actually changed.
-		// Missing ids are dropped from the audit (the UPDATE is a no-op for
-		// them anyway); unchanged rows are dropped to avoid recording false
-		// "edits" when a reorder request matches current state.
-		const ids = orderItems.map((o) => o.id);
-		const existingRows = await env.DB.prepare(
-			"SELECT id, display_order FROM forums WHERE id IN (SELECT value FROM json_each(?))",
-		)
-			.bind(JSON.stringify(ids))
-			.all<{ id: number; display_order: number }>();
-		if (!existingRows.success) throw new Error("Forum reorder snapshot failed");
-		const existingById = new Map<number, number>(
-			(existingRows.results ?? []).map((r) => [r.id, r.display_order]),
-		);
-		const changedRows = orderItems
-			.filter((o) => existingById.has(o.id) && existingById.get(o.id) !== o.displayOrder)
-			.map((o) => ({
-				id: o.id,
-				before: existingById.get(o.id) ?? null,
-				after: o.displayOrder,
-			}));
+	const written = await confirmedBatch(env, statements);
 
-		const statements = orderItems.map((item) =>
-			env.DB.prepare("UPDATE forums SET display_order = ? WHERE id = ?").bind(
-				item.displayOrder,
-				item.id,
-			),
-		);
+	// Invalidate forum tree cache + write audit row (when there are
+	// actual changes) in parallel — they're independent.
+	await Promise.all([
+		invalidateForumReorderV2(env),
+		changedRows.length > 0 ? invalidateAdminEntityCache(env, "forums") : Promise.resolve(),
+		changedRows.length > 0
+			? writeAdminLog(env, resolveActor(request, env), {
+					action: "forum.reorder",
+					targetType: "forum",
+					targetId: null,
+					details: { count: changedRows.length, orders: changedRows },
+				})
+			: Promise.resolve(),
+	]);
 
-		const written = await confirmedBatch(env, statements);
-
-		// Invalidate forum tree cache + write audit row (when there are
-		// actual changes) in parallel — they're independent.
-		await Promise.all([
-			invalidateForumReorderV2(env),
-			changedRows.length > 0 ? invalidateAdminEntityCache(env, "forums") : Promise.resolve(),
-			changedRows.length > 0
-				? writeAdminLog(env, resolveActor(request, env), {
-						action: "forum.reorder",
-						targetType: "forum",
-						targetId: null,
-						details: { count: changedRows.length, orders: changedRows },
-					})
-				: Promise.resolve(),
-		]);
-
-		return jsonNoStoreResponse(
-			{ updated: true, count: written.reduce((total, result) => total + result.meta.changes, 0) },
-			origin,
-		);
-	},
-);
+	return jsonNoStoreResponse(
+		{ updated: true, count: written.reduce((total, result) => total + result.meta.changes, 0) },
+		origin,
+	);
+};

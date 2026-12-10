@@ -2,7 +2,6 @@
 // Uses CRUD framework for getById, create, update, remove, batchDelete.
 // Custom handlers for list (expired filter) and check-ip (CIDR/wildcard matching).
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { extractTrustedClientIp } from "../../lib/clientIp";
 import type { EntityConfig } from "../../lib/crud";
@@ -201,332 +200,316 @@ function ruleSpecificity(ruleIp: string): number {
 // Custom list handler: supports ip (LIKE) filter + expired toggle.
 // By default only returns valid (non-expired) bans.
 
-export const list = withEntityAuth(
-	ipBanConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const url = new URL(request.url);
+export const list = async (
+	request: Request,
+	env: Env,
+	_ctx?: ExecutionContext,
+): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const url = new URL(request.url);
 
-		const conditions: string[] = [];
-		const params: unknown[] = [];
+	const conditions: string[] = [];
+	const params: unknown[] = [];
 
-		// Filter: ip (LIKE)
-		const ipFilter = url.searchParams.get("ip");
-		if (ipFilter) {
-			conditions.push("ip LIKE ?");
-			params.push(`%${ipFilter}%`);
-		}
+	// Filter: ip (LIKE)
+	const ipFilter = url.searchParams.get("ip");
+	if (ipFilter) {
+		conditions.push("ip LIKE ?");
+		params.push(`%${ipFilter}%`);
+	}
 
-		// Filter: expired — by default exclude expired bans
-		const includeExpired = url.searchParams.get("expired") === "true";
-		if (!includeExpired) {
-			conditions.push("(expires_at IS NULL OR expires_at > ?)");
-			params.push(Math.floor(Date.now() / 1000));
-		}
+	// Filter: expired — by default exclude expired bans
+	const includeExpired = url.searchParams.get("expired") === "true";
+	if (!includeExpired) {
+		conditions.push("(expires_at IS NULL OR expires_at > ?)");
+		params.push(Math.floor(Date.now() / 1000));
+	}
 
-		const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+	const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-		// Pagination
-		const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
-		const limit = Math.min(
-			Math.max(Number.parseInt(url.searchParams.get("limit") ?? "20", 10), 1),
-			100,
-		);
-		if (page < 1 || Number.isNaN(page)) {
-			return errorResponse("INVALID_REQUEST", 400, { message: "Invalid page number" }, origin);
-		}
+	// Pagination
+	const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
+	const limit = Math.min(
+		Math.max(Number.parseInt(url.searchParams.get("limit") ?? "20", 10), 1),
+		100,
+	);
+	if (page < 1 || Number.isNaN(page)) {
+		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid page number" }, origin);
+	}
 
-		const [countResult, result] = await Promise.all([
-			env.DB.prepare(`SELECT COUNT(*) as total FROM ip_bans ${whereClause}`)
-				.bind(...params)
-				.first<{ total: number }>(),
-			env.DB.prepare(
-				`SELECT ${IP_BAN_COLUMNS} FROM ip_bans ${whereClause} ORDER BY id DESC LIMIT ? OFFSET ?`,
-			)
-				.bind(...params, limit, (page - 1) * limit)
-				.all(),
-		]);
+	const [countResult, result] = await Promise.all([
+		env.DB.prepare(`SELECT COUNT(*) as total FROM ip_bans ${whereClause}`)
+			.bind(...params)
+			.first<{ total: number }>(),
+		env.DB.prepare(
+			`SELECT ${IP_BAN_COLUMNS} FROM ip_bans ${whereClause} ORDER BY id DESC LIMIT ? OFFSET ?`,
+		)
+			.bind(...params, limit, (page - 1) * limit)
+			.all(),
+	]);
 
-		return paginatedNoStoreResponse(
-			result.results.map((r) => toIpBan(r as Record<string, unknown>)),
-			countResult?.total ?? 0,
-			page,
-			limit,
-			origin,
-		);
-	},
-);
+	return paginatedNoStoreResponse(
+		result.results.map((r) => toIpBan(r as Record<string, unknown>)),
+		countResult?.total ?? 0,
+		page,
+		limit,
+		origin,
+	);
+};
 
 // ─── #48 GET /api/admin/ip-bans/:id ──────────────────────────────
 
-export const getById = withEntityAuth(ipBanConfig, createGetByIdHandler(ipBanConfig));
+export const getById = createGetByIdHandler(ipBanConfig);
 
 // ─── #49 POST /api/admin/ip-bans ─────────────────────────────────
 // Self-ban check wraps the CRUD create handler.
 
 const crudCreate = createCreateHandler(ipBanConfig);
 
-export const create = withEntityAuth(
-	ipBanConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
+export const create = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
 
-		// Clone body to peek at the IP for self-ban check + audit metadata.
-		const cloned = request.clone();
-		let body: Record<string, unknown>;
+	// Clone body to peek at the IP for self-ban check + audit metadata.
+	const cloned = request.clone();
+	let body: Record<string, unknown>;
+	try {
+		body = (await cloned.json()) as Record<string, unknown>;
+	} catch {
+		return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
+	}
+
+	// Self-ban check: use the unified trusted-IP extractor so the admin BFF's
+	// `X-Real-IP` header is honored when the request is server-to-Worker.
+	const requestIp = extractTrustedClientIp(request, env);
+	if (requestIp && typeof body.ip === "string" && ipMatchesRule(requestIp, body.ip)) {
+		return errorResponse("IP_BAN_SELF", 400, undefined, origin);
+	}
+
+	const res = await crudCreate(request, env);
+
+	// F3-c: audit only on success. IP plaintext is allowed by spec —
+	// the audit trail's job is to know who banned what.
+	if (res.status >= 200 && res.status < 300) {
+		let newId: number | null = null;
 		try {
-			body = (await cloned.json()) as Record<string, unknown>;
+			const json = (await res.clone().json()) as { data?: { id?: number } };
+			newId = json?.data?.id ?? null;
 		} catch {
-			return errorResponse("INVALID_BODY", 400, { message: "Invalid JSON body" }, origin);
+			// best-effort
 		}
+		await writeAdminLog(env, resolveActor(request, env), {
+			action: "ip_ban.create",
+			targetType: "ip_ban",
+			targetId: newId,
+			details: {
+				ip: typeof body.ip === "string" ? body.ip : null,
+				reason: typeof body.reason === "string" ? body.reason : "",
+				expiresAt: typeof body.expiresAt === "number" ? body.expiresAt : null,
+			},
+		});
+	}
 
-		// Self-ban check: use the unified trusted-IP extractor so the admin BFF's
-		// `X-Real-IP` header is honored when the request is server-to-Worker.
-		const requestIp = extractTrustedClientIp(request, env);
-		if (requestIp && typeof body.ip === "string" && ipMatchesRule(requestIp, body.ip)) {
-			return errorResponse("IP_BAN_SELF", 400, undefined, origin);
-		}
-
-		const res = await crudCreate(request, env);
-
-		// F3-c: audit only on success. IP plaintext is allowed by spec —
-		// the audit trail's job is to know who banned what.
-		if (res.status >= 200 && res.status < 300) {
-			let newId: number | null = null;
-			try {
-				const json = (await res.clone().json()) as { data?: { id?: number } };
-				newId = json?.data?.id ?? null;
-			} catch {
-				// best-effort
-			}
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "ip_ban.create",
-				targetType: "ip_ban",
-				targetId: newId,
-				details: {
-					ip: typeof body.ip === "string" ? body.ip : null,
-					reason: typeof body.reason === "string" ? body.reason : "",
-					expiresAt: typeof body.expiresAt === "number" ? body.expiresAt : null,
-				},
-			});
-		}
-
-		return res;
-	},
-);
+	return res;
+};
 
 // ─── #50 PATCH /api/admin/ip-bans/:id ────────────────────────────
 
 const ipBanUpdateInner = createUpdateHandler(ipBanConfig);
 
-export const update = withEntityAuth(
-	ipBanConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const id = parseIdFromPath(request);
+export const update = async (request: Request, env: Env): Promise<Response> => {
+	const id = parseIdFromPath(request);
 
-		let body: Record<string, unknown> = {};
-		let bodyText = "";
-		let existing: Record<string, unknown> | null = null;
+	let body: Record<string, unknown> = {};
+	let bodyText = "";
+	let existing: Record<string, unknown> | null = null;
+	try {
+		bodyText = await request.text();
+		body = JSON.parse(bodyText) as Record<string, unknown>;
+	} catch {
+		// inner returns 400
+	}
+	if (id !== null) {
 		try {
-			bodyText = await request.text();
-			body = JSON.parse(bodyText) as Record<string, unknown>;
+			existing = (await env.DB.prepare("SELECT * FROM ip_bans WHERE id = ?")
+				.bind(id)
+				.first()) as Record<string, unknown> | null;
 		} catch {
-			// inner returns 400
+			// best-effort
 		}
-		if (id !== null) {
-			try {
-				existing = (await env.DB.prepare("SELECT * FROM ip_bans WHERE id = ?")
-					.bind(id)
-					.first()) as Record<string, unknown> | null;
-			} catch {
-				// best-effort
-			}
+	}
+
+	const innerReq = new Request(request.url, {
+		method: request.method,
+		headers: request.headers,
+		body: bodyText,
+	});
+
+	const res = await ipBanUpdateInner(innerReq, env);
+
+	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
+		// Only `reason` and `expiresAt` are mutable; both are non-sensitive.
+		const changedFields: string[] = [];
+		const before: Record<string, unknown> = {};
+		const after: Record<string, unknown> = {};
+		if ("reason" in body && body.reason !== existing.reason) {
+			changedFields.push("reason");
+			before.reason = existing.reason ?? null;
+			after.reason = body.reason ?? null;
 		}
-
-		const innerReq = new Request(request.url, {
-			method: request.method,
-			headers: request.headers,
-			body: bodyText,
-		});
-
-		const res = await ipBanUpdateInner(innerReq, env);
-
-		if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-			// Only `reason` and `expiresAt` are mutable; both are non-sensitive.
-			const changedFields: string[] = [];
-			const before: Record<string, unknown> = {};
-			const after: Record<string, unknown> = {};
-			if ("reason" in body && body.reason !== existing.reason) {
-				changedFields.push("reason");
-				before.reason = existing.reason ?? null;
-				after.reason = body.reason ?? null;
-			}
-			if ("expiresAt" in body && body.expiresAt !== existing.expires_at) {
-				changedFields.push("expiresAt");
-				before.expiresAt = existing.expires_at ?? null;
-				after.expiresAt = body.expiresAt ?? null;
-			}
-			if (changedFields.length > 0) {
-				await writeAdminLog(env, resolveActor(request, env), {
-					action: "ip_ban.update",
-					targetType: "ip_ban",
-					targetId: id,
-					details: {
-						ip: existing.ip ?? null,
-						changedFields,
-						before,
-						after,
-					},
-				});
-			}
+		if ("expiresAt" in body && body.expiresAt !== existing.expires_at) {
+			changedFields.push("expiresAt");
+			before.expiresAt = existing.expires_at ?? null;
+			after.expiresAt = body.expiresAt ?? null;
 		}
+		if (changedFields.length > 0) {
+			await writeAdminLog(env, resolveActor(request, env), {
+				action: "ip_ban.update",
+				targetType: "ip_ban",
+				targetId: id,
+				details: {
+					ip: existing.ip ?? null,
+					changedFields,
+					before,
+					after,
+				},
+			});
+		}
+	}
 
-		return res;
-	},
-);
+	return res;
+};
 
 // ─── #51 DELETE /api/admin/ip-bans/:id ───────────────────────────
 
 const ipBanRemoveInner = createRemoveHandler(ipBanConfig);
 
-export const remove = withEntityAuth(
-	ipBanConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const id = parseIdFromPath(request);
+export const remove = async (request: Request, env: Env): Promise<Response> => {
+	const id = parseIdFromPath(request);
 
-		let existing: Record<string, unknown> | null = null;
-		if (id !== null) {
-			try {
-				existing = (await env.DB.prepare("SELECT * FROM ip_bans WHERE id = ?")
-					.bind(id)
-					.first()) as Record<string, unknown> | null;
-			} catch {
-				// best-effort
-			}
+	let existing: Record<string, unknown> | null = null;
+	if (id !== null) {
+		try {
+			existing = (await env.DB.prepare("SELECT * FROM ip_bans WHERE id = ?")
+				.bind(id)
+				.first()) as Record<string, unknown> | null;
+		} catch {
+			// best-effort
 		}
+	}
 
-		const res = await ipBanRemoveInner(request, env);
+	const res = await ipBanRemoveInner(request, env);
 
-		if (res.status >= 200 && res.status < 300 && id !== null && existing) {
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "ip_ban.delete",
-				targetType: "ip_ban",
-				targetId: id,
-				details: {
-					ip: existing.ip ?? null,
-					reason: existing.reason ?? "",
-					expiresAt: existing.expires_at ?? null,
-				},
-			});
-		}
+	if (res.status >= 200 && res.status < 300 && id !== null && existing) {
+		await writeAdminLog(env, resolveActor(request, env), {
+			action: "ip_ban.delete",
+			targetType: "ip_ban",
+			targetId: id,
+			details: {
+				ip: existing.ip ?? null,
+				reason: existing.reason ?? "",
+				expiresAt: existing.expires_at ?? null,
+			},
+		});
+	}
 
-		return res;
-	},
-);
+	return res;
+};
 
 // ─── #52 POST /api/admin/ip-bans/batch-delete ────────────────────
 
 const ipBanBatchDeleteInner = createBatchDeleteHandler(ipBanConfig);
 
-export const batchDelete = withEntityAuth(
-	ipBanConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		let ids: unknown[] = [];
-		let bodyText = "";
+export const batchDelete = async (request: Request, env: Env): Promise<Response> => {
+	let ids: unknown[] = [];
+	let bodyText = "";
+	try {
+		bodyText = await request.text();
+		const parsed = JSON.parse(bodyText) as { ids?: unknown[] };
+		if (Array.isArray(parsed?.ids)) ids = parsed.ids;
+	} catch {
+		// inner returns 400
+	}
+
+	const numericIds = ids
+		.map((id) => Number(id))
+		.filter((id): id is number => !Number.isNaN(id))
+		.slice(0, ipBanConfig.batchLimit ?? 100);
+
+	let existingIds: number[] = [];
+	let existingIps: string[] = [];
+	if (numericIds.length > 0) {
 		try {
-			bodyText = await request.text();
-			const parsed = JSON.parse(bodyText) as { ids?: unknown[] };
-			if (Array.isArray(parsed?.ids)) ids = parsed.ids;
+			const placeholders = numericIds.map(() => "?").join(",");
+			const rows = await env.DB.prepare(`SELECT id, ip FROM ip_bans WHERE id IN (${placeholders})`)
+				.bind(...numericIds)
+				.all<{ id: number; ip: string }>();
+			existingIds = (rows.results ?? []).map((r) => r.id);
+			existingIps = (rows.results ?? []).map((r) => r.ip);
 		} catch {
-			// inner returns 400
+			// fall through with []
 		}
+	}
 
-		const numericIds = ids
-			.map((id) => Number(id))
-			.filter((id): id is number => !Number.isNaN(id))
-			.slice(0, ipBanConfig.batchLimit ?? 100);
+	const innerReq = new Request(request.url, {
+		method: request.method,
+		headers: request.headers,
+		body: bodyText,
+	});
 
-		let existingIds: number[] = [];
-		let existingIps: string[] = [];
-		if (numericIds.length > 0) {
-			try {
-				const placeholders = numericIds.map(() => "?").join(",");
-				const rows = await env.DB.prepare(
-					`SELECT id, ip FROM ip_bans WHERE id IN (${placeholders})`,
-				)
-					.bind(...numericIds)
-					.all<{ id: number; ip: string }>();
-				existingIds = (rows.results ?? []).map((r) => r.id);
-				existingIps = (rows.results ?? []).map((r) => r.ip);
-			} catch {
-				// fall through with []
-			}
-		}
+	const res = await ipBanBatchDeleteInner(innerReq, env);
 
-		const innerReq = new Request(request.url, {
-			method: request.method,
-			headers: request.headers,
-			body: bodyText,
+	if (res.status >= 200 && res.status < 300 && existingIds.length > 0) {
+		await writeAdminLog(env, resolveActor(request, env), {
+			action: "ip_ban.batch_delete",
+			targetType: "ip_ban",
+			targetId: null,
+			details: { ids: existingIds, ips: existingIps, count: existingIds.length },
 		});
+	}
 
-		const res = await ipBanBatchDeleteInner(innerReq, env);
-
-		if (res.status >= 200 && res.status < 300 && existingIds.length > 0) {
-			await writeAdminLog(env, resolveActor(request, env), {
-				action: "ip_ban.batch_delete",
-				targetType: "ip_ban",
-				targetId: null,
-				details: { ids: existingIds, ips: existingIps, count: existingIds.length },
-			});
-		}
-
-		return res;
-	},
-);
+	return res;
+};
 
 // ─── #53 GET /api/admin/ip-bans/check-ip ─────────────────────────
 
-export const checkIp = withEntityAuth(
-	ipBanConfig,
-	async (request: Request, env: Env): Promise<Response> => {
-		const origin = request.headers.get("Origin") ?? undefined;
-		const url = new URL(request.url);
+export const checkIp = async (request: Request, env: Env): Promise<Response> => {
+	const origin = request.headers.get("Origin") ?? undefined;
+	const url = new URL(request.url);
 
-		const ip = url.searchParams.get("ip");
-		if (!ip) {
-			return errorResponse(
-				"INVALID_REQUEST",
-				400,
-				{ message: "ip query parameter is required" },
-				origin,
-			);
+	const ip = url.searchParams.get("ip");
+	if (!ip) {
+		return errorResponse(
+			"INVALID_REQUEST",
+			400,
+			{ message: "ip query parameter is required" },
+			origin,
+		);
+	}
+
+	// Fetch all valid (non-expired) bans
+	const now = Math.floor(Date.now() / 1000);
+	const result = await env.DB.prepare(
+		`SELECT ${IP_BAN_COLUMNS} FROM ip_bans WHERE expires_at IS NULL OR expires_at > ?`,
+	)
+		.bind(now)
+		.all();
+
+	// Collect all matching rules
+	const matches: { ban: Record<string, unknown>; specificity: number }[] = [];
+	for (const row of result.results) {
+		const ban = row as Record<string, unknown>;
+		const ruleIp = ban.ip as string;
+		if (ipMatchesRule(ip, ruleIp)) {
+			matches.push({ ban, specificity: ruleSpecificity(ruleIp) });
 		}
+	}
 
-		// Fetch all valid (non-expired) bans
-		const now = Math.floor(Date.now() / 1000);
-		const result = await env.DB.prepare(
-			`SELECT ${IP_BAN_COLUMNS} FROM ip_bans WHERE expires_at IS NULL OR expires_at > ?`,
-		)
-			.bind(now)
-			.all();
+	if (matches.length === 0) {
+		return jsonNoStoreResponse({ banned: false }, origin);
+	}
 
-		// Collect all matching rules
-		const matches: { ban: Record<string, unknown>; specificity: number }[] = [];
-		for (const row of result.results) {
-			const ban = row as Record<string, unknown>;
-			const ruleIp = ban.ip as string;
-			if (ipMatchesRule(ip, ruleIp)) {
-				matches.push({ ban, specificity: ruleSpecificity(ruleIp) });
-			}
-		}
+	// Sort by specificity descending — most specific rule first
+	matches.sort((a, b) => b.specificity - a.specificity);
 
-		if (matches.length === 0) {
-			return jsonNoStoreResponse({ banned: false }, origin);
-		}
-
-		// Sort by specificity descending — most specific rule first
-		matches.sort((a, b) => b.specificity - a.specificity);
-
-		return jsonNoStoreResponse({ banned: true, matchedRule: toIpBan(matches[0].ban) }, origin);
-	},
-);
+	return jsonNoStoreResponse({ banned: true, matchedRule: toIpBan(matches[0].ban) }, origin);
+};

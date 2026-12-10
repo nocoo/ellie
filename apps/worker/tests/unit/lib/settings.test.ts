@@ -4,7 +4,6 @@ import { CACHE_SCHEMA_VERSION, getCacheTTL } from "@ellie/types";
 import { describe, expect, it, vi } from "vitest";
 import {
 	getSetting,
-	getSettingFresh,
 	getSettings,
 	getSettingsDetailed,
 	SETTINGS_FAMILY,
@@ -224,28 +223,6 @@ describe("settings cache helper", () => {
 			const result = await getSetting(env, "missing.number", 42);
 
 			expect(result).toBe(42);
-		});
-	});
-
-	describe("getSettingFresh", () => {
-		it("should read directly from D1 bypassing KV", async () => {
-			const kv = makeKvMock(makeValidEnvelope({ "feature.enabled": false }));
-			const db = makeDbMock([BOOLEAN_ROW]);
-			const env = makeEnv({ KV: kv, DB: db });
-
-			const result = await getSettingFresh(env, "feature.enabled", false);
-
-			expect(result).toBe(true);
-			expect(db.prepare).toHaveBeenCalled();
-			expect(kv.get).not.toHaveBeenCalled();
-		});
-
-		it("should return default when key not found in D1", async () => {
-			const db = makeDbMock([]);
-			const env = makeEnv({ DB: db });
-
-			const result = await getSettingFresh(env, "nonexistent", "fallback");
-			expect(result).toBe("fallback");
 		});
 	});
 

@@ -5,7 +5,6 @@ import {
 	adminEntityCacheKey,
 	isAdminEntityCacheData,
 	readAdminEntity,
-	rebuildAdminEntityCache,
 } from "../../../../src/lib/cache/admin-entity-read";
 import { createCacheEnvelope } from "../../../../src/lib/cache/store";
 import type { AdminEntityList } from "../../../../src/lib/crud";
@@ -33,7 +32,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-async function rebuildPlaceholder(forumId = 0): Promise<ForumList> {
+async function loadPlaceholder(forumId = 0): Promise<ForumList> {
 	// migrateThreads creates these for missing forum IDs referenced by imported threads.
 	f.insert("forums", {
 		id: forumId,
@@ -49,12 +48,12 @@ async function rebuildPlaceholder(forumId = 0): Promise<ForumList> {
 	});
 	f.thread(1, { forum_id: forumId });
 	f.post(1, { forum_id: forumId });
-	return (await rebuildAdminEntityCache(f.env, f.ctx, descriptor)) as ForumList;
+	return readAdminEntity<ForumList>(f.env, f.ctx, descriptor);
 }
 
 describe("Admin forum DTOs preserve historical import records", () => {
 	it.each([0, 404])("lists a deleted-forum placeholder with id=%s", async (forumId) => {
-		const authoritative = await rebuildPlaceholder(forumId);
+		const authoritative = await loadPlaceholder(forumId);
 		const expected = {
 			id: forumId,
 			parentId: 0,
@@ -83,14 +82,8 @@ describe("Admin forum DTOs preserve historical import records", () => {
 		expect(authoritative).toMatchObject({ total: 4, page: 1, limit: 20, paginated: false });
 		expect(f.calls).toHaveLength(2);
 		expect(f.calls.every((call) => /^\s*SELECT\b/i.test(call.sql))).toBe(true);
-		expect(f.env.KV.get).not.toHaveBeenCalled();
-		expect(f.env.KV.put).not.toHaveBeenCalled();
-		expect(f.env.KV.delete).not.toHaveBeenCalled();
-		expect(f.ctx.waitUntil).not.toHaveBeenCalled();
 
-		const queries = f.calls.length;
 		const key = await adminEntityCacheKey(f.env, descriptor);
-		expect(f.calls).toHaveLength(queries);
 		const response = await listForums(
 			createAdminRequest("GET", "/api/admin/forums?limit=20&page=1"),
 			f.env,
@@ -113,19 +106,6 @@ describe("Admin forum DTOs preserve historical import records", () => {
 		expect(hotResponse.status).toBe(200);
 		expect((await hotResponse.json()).data).toEqual(authoritative.items);
 		expect(f.calls).toHaveLength(0);
-
-		// Management rebuild must read current SQL without touching the warm snapshot.
-		f.sqlite.prepare("UPDATE forums SET name = ? WHERE id = ?").run("Renamed", forumId);
-		vi.clearAllMocks();
-		const fresh = (await rebuildAdminEntityCache(f.env, f.ctx, descriptor)) as ForumList;
-		expect(fresh.items.find((row) => row.id === forumId)).toEqual({ ...expected, name: "Renamed" });
-		expect(isAdminEntityCacheData(descriptor, fresh)).toBe(true);
-		expect(f.calls).toHaveLength(2);
-		expect(f.values.get(key)).toBe(cached);
-		expect(f.env.KV.get).not.toHaveBeenCalled();
-		expect(f.env.KV.put).not.toHaveBeenCalled();
-		expect(f.env.KV.delete).not.toHaveBeenCalled();
-		expect(f.ctx.waitUntil).not.toHaveBeenCalled();
 	});
 
 	const corruptions: [string, Record<string, unknown>][] = [
@@ -150,7 +130,7 @@ describe("Admin forum DTOs preserve historical import records", () => {
 		["zero moderator ID", { moderatorList: [{ id: 0, name: "forged" }] }],
 	];
 	it.each(corruptions)("rejects a cached historical forum with %s", async (_label, patch) => {
-		const good = await rebuildPlaceholder();
+		const good = await loadPlaceholder();
 		const corrupt = {
 			...good,
 			items: good.items.map((row) => (row.id === 0 ? { ...row, ...patch } : row)),
@@ -178,7 +158,6 @@ describe("Admin forum DTOs preserve historical import records", () => {
 	];
 	it.each(invalidDescriptors)("retains the existing descriptor gate: %j", async (invalid) => {
 		await expect(adminEntityCacheKey(f.env, invalid)).rejects.toThrow();
-		await expect(rebuildAdminEntityCache(f.env, f.ctx, invalid)).rejects.toThrow();
 		await expect(readAdminEntity(f.env, undefined, invalid)).rejects.toThrow();
 		expect(isAdminEntityCacheData(invalid, null)).toBe(false);
 		expect(f.calls).toHaveLength(0);
@@ -191,7 +170,7 @@ describe("Admin forum DTOs preserve historical import records", () => {
 			...descriptor,
 			params: { entity: "users", query: "limit=20&page=1" },
 		};
-		const good = (await rebuildAdminEntityCache(f.env, undefined, users)) as AdminEntityList;
+		const good = await readAdminEntity<AdminEntityList>(f.env, undefined, users);
 		const items = good.items as Record<string, unknown>[];
 		expect(items).toHaveLength(5);
 		expect(isAdminEntityCacheData(users, good)).toBe(true);

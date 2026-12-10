@@ -10,7 +10,6 @@ import {
 	loadCatalogPage,
 	loadDigestGroups,
 	loadThreadTypes,
-	rebuildCatalogCache,
 	validateCatalogDescriptor,
 } from "../../../../src/lib/cache/catalog-read";
 import { readingFixture } from "./thread-cache-fixture";
@@ -218,12 +217,7 @@ describe("lib/cache/catalog-read", () => {
 				expect(await getDigestGroups(f.env, undefined, family)).toEqual(expected);
 				expect(f.calls).toHaveLength(coldQueries);
 				expect(JSON.parse(f.values.get(key) ?? "null")).toEqual(snapshot);
-
-				const puts = vi.mocked(f.env.KV.put).mock.calls.length;
-				const rebuilt = await rebuildCatalogCache(f.env, undefined, descriptor);
-				expect(rebuilt).toEqual(expected);
-				expect(isCatalogCacheData(descriptor, rebuilt)).toBe(true);
-				expect(vi.mocked(f.env.KV.put).mock.calls).toHaveLength(puts);
+				expect(isCatalogCacheData(descriptor, expected)).toBe(true);
 				expect(f.calls.every((call) => call.mode === "all")).toBe(true);
 			},
 		);
@@ -364,18 +358,6 @@ describe("lib/cache/catalog-read", () => {
 
 			const staffForums = await currentCatalogForums(f.env, { userId: 30, role: 3 });
 			expect(staffForums.has(2)).toBe(true);
-		});
-	});
-
-	describe("rebuildCatalogCache", () => {
-		it("rebuilds catalog cache descriptors accurately", async () => {
-			const desc = { family: "thread-types", scope: "internal", params: { forumId: 1 } };
-			const types = (await rebuildCatalogCache(f.env, f.ctx, desc)) as { enabled: boolean };
-			expect(types).toBeDefined();
-
-			const statsDesc = { family: "digest:stats", scope: "internal", params: {} };
-			const groups = (await rebuildCatalogCache(f.env, f.ctx, statsDesc)) as unknown[];
-			expect(Array.isArray(groups)).toBe(true);
 		});
 	});
 

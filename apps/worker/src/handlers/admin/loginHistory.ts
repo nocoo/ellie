@@ -1,7 +1,6 @@
 // Admin login-history endpoints (P4). KPI and masked list are SHORT display
 // snapshots. Raw IP reveal is intentionally absent here and must stay uncached.
 
-import { withEntityAuth } from "../../lib/adminHelpers";
 import {
 	getAdminReport,
 	LIST_PAGE_SIZE_DEFAULT,
@@ -11,17 +10,8 @@ import {
 	maskIp,
 	shanghaiDateLocal,
 } from "../../lib/cache/admin-report-read";
-import type { EntityConfig } from "../../lib/crud";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
-
-const loginHistoryConfig: EntityConfig = {
-	table: "",
-	entityName: "LOGIN_HISTORY",
-	auth: "admin",
-	columns: "",
-	mapper: (row) => row,
-};
 
 function listFilters(url: URL) {
 	const okFilter = url.searchParams.get("ok");
@@ -82,14 +72,13 @@ async function listHandler(request: Request, env: Env, ctx?: ExecutionContext): 
 	);
 }
 
-export const getTodayLoginsKpi = withEntityAuth(loginHistoryConfig, kpiHandler);
-export const getTodayLoginsList = withEntityAuth(loginHistoryConfig, listHandler);
+export const getTodayLoginsKpi = kpiHandler;
+export const getTodayLoginsList = listHandler;
 
 export const _internal = {
 	localTodayStart,
 	maskIp,
 	loadKpi: loadLoginsKpi,
-	loginHistoryConfig,
 	LIST_PAGE_SIZE_MAX,
 	LIST_PAGE_SIZE_DEFAULT,
 };
