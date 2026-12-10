@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { matchAdminProxyRoute } from "../../../apps/admin/src/lib/admin-proxy-allowlist";
+import { matchForumProxyRoute } from "../../../apps/web/src/lib/forum-proxy-allowlist";
 
 /**
  * Browser-callable endpoints that need Next.js proxy routes.
@@ -351,24 +352,34 @@ const ADMIN_ENDPOINTS = [
 const API_ROUTES_DIR = resolve(process.cwd(), "apps/web/src/app/api");
 const ADMIN_ROUTES_DIR = resolve(process.cwd(), "apps/admin/src/app/api");
 
-describe("L2: Proxy Coverage — Browser Endpoints", () => {
-	// Group tests by unique file to avoid duplicate checks
-	const uniqueFiles = new Map<string, { methods: string[]; path: string }>();
-	for (const ep of BROWSER_ENDPOINTS) {
-		const existing = uniqueFiles.get(ep.file);
-		if (existing) {
-			existing.methods.push(ep.method);
-		} else {
-			uniqueFiles.set(ep.file, { methods: [ep.method], path: ep.path });
-		}
-	}
+function webEndpointToSegments(path: string): string[] {
+	return path
+		.replace(/^\/api\/v1\//, "")
+		.split("/")
+		.map((seg) => (seg.startsWith("[") && seg.endsWith("]") ? "123" : seg));
+}
 
-	for (const [file, { methods, path }] of uniqueFiles) {
-		test(`${methods.join("/")} ${path} → ${file} exists`, () => {
-			const fullPath = resolve(API_ROUTES_DIR, file);
-			expect(existsSync(fullPath)).toBe(true);
+function hasWebProxyRoute(ep: { method: string; path: string; file: string }): boolean {
+	if (existsSync(resolve(API_ROUTES_DIR, ep.file))) return true;
+	return matchForumProxyRoute(ep.method, webEndpointToSegments(ep.path)) !== null;
+}
+
+describe("L2: Proxy Coverage — Browser Endpoints", () => {
+	test("forum catch-all proxy route exists", () => {
+		expect(existsSync(resolve(API_ROUTES_DIR, "v1/[...path]/route.ts"))).toBe(true);
+	});
+
+	for (const ep of BROWSER_ENDPOINTS) {
+		test(`${ep.method} ${ep.path} has static route or matches forum proxy allowlist`, () => {
+			expect(hasWebProxyRoute(ep)).toBe(true);
 		});
 	}
+
+	test("server-only context endpoints are NOT exposed in forum proxy allowlist", () => {
+		expect(matchForumProxyRoute("POST", ["home", "context"])).toBeNull();
+		expect(matchForumProxyRoute("POST", ["forums", "context"])).toBeNull();
+		expect(matchForumProxyRoute("POST", ["threads", "context"])).toBeNull();
+	});
 });
 
 function adminEndpointToSegments(path: string): string[] {
@@ -392,10 +403,10 @@ describe("L2: Proxy Coverage — Admin Endpoints", () => {
 
 describe("L2: Proxy Coverage Summary", () => {
 	test("all browser endpoints have proxy routes", () => {
+		expect(existsSync(resolve(API_ROUTES_DIR, "v1/[...path]/route.ts"))).toBe(true);
 		const missing: string[] = [];
 		for (const ep of BROWSER_ENDPOINTS) {
-			const fullPath = resolve(API_ROUTES_DIR, ep.file);
-			if (!existsSync(fullPath)) {
+			if (!hasWebProxyRoute(ep)) {
 				missing.push(`${ep.method} ${ep.path}`);
 			}
 		}

@@ -123,14 +123,14 @@ Next.js routes act as **proxies** that:
 
 **Critical rule:** Every endpoint that the browser calls MUST have a corresponding Next.js route.
 
-| Browser calls              | Next.js route                           | Proxies to Worker          |
-| -------------------------- | --------------------------------------- | -------------------------- |
-| `/api/v1/settings`         | `app/api/v1/settings/route.ts`          | `/api/v1/settings`         |
-| `/api/v1/users/me`         | `app/api/v1/users/me/route.ts`          | `/api/v1/users/me`         |
-| `/api/v1/upload`           | `app/api/v1/upload/route.ts`            | `/api/v1/upload`           |
-| `/api/v1/posts/:id/locate` | `app/api/v1/posts/[id]/locate/route.ts` | `/api/v1/posts/:id/locate` |
-| `/api/admin/*`             | `app/api/admin/*/route.ts`              | `/api/admin/*`             |
-| `/api/auth/*`              | NextAuth handlers                       | N/A (NextAuth)             |
+| Browser calls              | Next.js route                                                       | Proxies to Worker     |
+| -------------------------- | ------------------------------------------------------------------- | --------------------- |
+| `/api/v1/settings`         | `app/api/v1/settings/route.ts`                                      | `/api/v1/settings`    |
+| `/api/v1/upload`           | `app/api/v1/upload/route.ts`                                        | `/api/v1/upload`      |
+| `/api/v1/cap/:action`      | `app/api/v1/cap/[action]/route.ts`                                  | `/api/v1/cap/:action` |
+| `/api/v1/*` (allowlisted)  | `app/api/v1/[...path]/route.ts` (`lib/forum-proxy-allowlist.ts`)    | `/api/v1/*`           |
+| `/api/admin/*` (allowlist) | `app/api/admin/[...path]/route.ts` (`lib/admin-proxy-allowlist.ts`) | `/api/admin/*`        |
+| `/api/auth/*`              | NextAuth handlers                                                   | N/A (NextAuth)        |
 
 Avatar uploads from the forum accept JPG/PNG originals up to 5 MB. Before forwarding to the Worker, the Next.js upload route decodes the image, applies EXIF orientation, fits it inside 360×360 without upscaling or cropping, flattens transparency onto white, and encodes JPEG at quality 80. The Worker validates the resulting file against its 200 KB limit, stores it in R2 under a unique `.jpg` path with `image/jpeg`, updates only `avatar_path`, and invalidates the user cache. Post images retain their original bytes; existing stored avatars are unchanged.
 
@@ -215,9 +215,9 @@ if (path.startsWith("/api/admin/")) {
 
 **Symptom:** `SyntaxError: Unexpected token '<'` in browser console
 
-**Cause:** Browser calls `/api/v1/something` but no Next.js route exists, returns HTML 404
+**Cause:** Browser calls `/api/v1/something` but the endpoint is neither a static route nor registered in `apps/web/src/lib/forum-proxy-allowlist.ts`
 
-**Fix:** Create `app/api/v1/something/route.ts` that proxies to Worker
+**Fix:** Register the route in `apps/web/src/lib/forum-proxy-allowlist.ts` (handled by `app/api/v1/[...path]/route.ts` via `proxyRoute()`), or add a dedicated static route only if it cannot use the standard JSON proxy envelope.
 
 ### 2. Using Wrong API Client
 
@@ -285,17 +285,12 @@ if (path === "/api/v1/example" && request.method === "GET") {
 }
 ```
 
-### 3. Create Next.js Proxy (if browser needs access)
+### 3. Register Next.js Proxy (if browser needs access)
 
 ```typescript
-// apps/web/src/app/api/v1/example/route.ts
-import { forumApi } from "@/lib/forum-api";
-import { NextResponse } from "next/server";
-
-export async function GET() {
-	const result = await forumApi.get("/api/v1/example");
-	return NextResponse.json(result.data);
-}
+// apps/web/src/lib/forum-proxy-allowlist.ts
+// Add an allowlist entry so app/api/v1/[...path]/route.ts forwards via proxyRoute():
+{ method: "GET", pattern: "example", auth: "optional" },
 ```
 
 ### 4. Use in Components

@@ -43,9 +43,9 @@ describe("GET /api/v1/posts/[id]/locate proxy route", () => {
 		getMock.mockResolvedValueOnce({
 			data: { postId: 8729611, threadId: 671274, position: 322, page: 17 },
 		});
-		const { GET } = await import("@/app/api/v1/posts/[id]/locate/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const res = await GET(new Request("https://web.example.com/api/v1/posts/8729611/locate"), {
-			params: Promise.resolve({ id: "8729611" }),
+			params: Promise.resolve({ path: ["posts", "8729611", "locate"] }),
 		});
 		expect(res.status).toBe(200);
 		expect(getMock).toHaveBeenCalledWith("/api/v1/posts/8729611/locate");
@@ -59,9 +59,9 @@ describe("GET /api/v1/posts/[id]/locate proxy route", () => {
 		getAuthMock.mockResolvedValueOnce({
 			data: { postId: 50, threadId: 671274, position: 25, page: 2 },
 		});
-		const { GET } = await import("@/app/api/v1/posts/[id]/locate/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const res = await GET(new Request("https://web.example.com/api/v1/posts/50/locate"), {
-			params: Promise.resolve({ id: "50" }),
+			params: Promise.resolve({ path: ["posts", "50", "locate"] }),
 		});
 		expect(res.status).toBe(200);
 		expect(getAuthMock).toHaveBeenCalledWith(
@@ -75,10 +75,10 @@ describe("GET /api/v1/posts/[id]/locate proxy route", () => {
 	it.each(["0", "-1", "01", "abc", "../admin", "9999999999999", "123?x=1"])(
 		"rejects invalid id %s at the proxy boundary without calling Worker",
 		async (badId) => {
-			const { GET } = await import("@/app/api/v1/posts/[id]/locate/route");
+			const { GET } = await import("@/app/api/v1/[...path]/route");
 			const res = await GET(
 				new Request(`https://web.example.com/api/v1/posts/${encodeURIComponent(badId)}/locate`),
-				{ params: Promise.resolve({ id: badId }) },
+				{ params: Promise.resolve({ path: ["posts", badId, "locate"] }) },
 			);
 			expect(res.status).toBe(404);
 			expect(getMock).not.toHaveBeenCalled();
@@ -89,16 +89,16 @@ describe("GET /api/v1/posts/[id]/locate proxy route", () => {
 	it("preserves Worker 403 and 404 ForumApiError responses", async () => {
 		getWorkerJwtMock.mockResolvedValueOnce(null);
 		getMock.mockRejectedValueOnce(new ForumApiError(403, "FORBIDDEN", "No access"));
-		const { GET } = await import("@/app/api/v1/posts/[id]/locate/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const res403 = await GET(new Request("https://web.example.com/api/v1/posts/50/locate"), {
-			params: Promise.resolve({ id: "50" }),
+			params: Promise.resolve({ path: ["posts", "50", "locate"] }),
 		});
 		expect(res403.status).toBe(403);
 
 		getWorkerJwtMock.mockResolvedValueOnce(null);
 		getMock.mockRejectedValueOnce(new ForumApiError(404, "POST_NOT_FOUND", "Not found"));
 		const res404 = await GET(new Request("https://web.example.com/api/v1/posts/99999/locate"), {
-			params: Promise.resolve({ id: "99999" }),
+			params: Promise.resolve({ path: ["posts", "99999", "locate"] }),
 		});
 		expect(res404.status).toBe(404);
 	});

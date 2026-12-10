@@ -38,21 +38,23 @@ afterEach(() => {
 
 // ─── Tests ───────────────────────────────────────────────────────
 
+const permissionCtx = { params: Promise.resolve({ path: ["posting-permission"] }) };
+
 describe("GET /api/v1/posting-permission proxy route", () => {
 	it("returns 401 when not authenticated", async () => {
 		getWorkerJwtMock.mockResolvedValue(null);
-		const { GET } = await import("@/app/api/v1/posting-permission/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const req = new Request("https://localhost/api/v1/posting-permission");
-		const res = await GET(req);
+		const res = await GET(req, permissionCtx);
 		expect(res.status).toBe(401);
 	});
 
 	it("forwards response from Worker when authenticated", async () => {
 		getWorkerJwtMock.mockResolvedValue("test-jwt");
 		getAuthMock.mockResolvedValue({ data: { allowed: true } });
-		const { GET } = await import("@/app/api/v1/posting-permission/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const req = new Request("https://localhost/api/v1/posting-permission");
-		const res = await GET(req);
+		const res = await GET(req, permissionCtx);
 		expect(res.status).toBe(200);
 		const body = await res.json();
 		expect(body.data.allowed).toBe(true);
@@ -61,9 +63,9 @@ describe("GET /api/v1/posting-permission proxy route", () => {
 	it("forwards ?action=thread to Worker via searchParams", async () => {
 		getWorkerJwtMock.mockResolvedValue("test-jwt");
 		getAuthMock.mockResolvedValue({ data: { allowed: true } });
-		const { GET } = await import("@/app/api/v1/posting-permission/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const req = new Request("https://localhost/api/v1/posting-permission?action=thread");
-		const res = await GET(req);
+		const res = await GET(req, permissionCtx);
 		expect(res.status).toBe(200);
 		expect(getAuthMock).toHaveBeenCalledWith(
 			"/api/v1/posting-permission",
@@ -78,9 +80,9 @@ describe("GET /api/v1/posting-permission proxy route", () => {
 	it("forwards ?action=reply to Worker via searchParams", async () => {
 		getWorkerJwtMock.mockResolvedValue("test-jwt");
 		getAuthMock.mockResolvedValue({ data: { allowed: true } });
-		const { GET } = await import("@/app/api/v1/posting-permission/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const req = new Request("https://localhost/api/v1/posting-permission?action=reply");
-		const res = await GET(req);
+		const res = await GET(req, permissionCtx);
 		expect(res.status).toBe(200);
 		expect(getAuthMock).toHaveBeenCalledWith(
 			"/api/v1/posting-permission",
@@ -95,9 +97,9 @@ describe("GET /api/v1/posting-permission proxy route", () => {
 	it("omits searchParams when no action is provided", async () => {
 		getWorkerJwtMock.mockResolvedValue("test-jwt");
 		getAuthMock.mockResolvedValue({ data: { allowed: true } });
-		const { GET } = await import("@/app/api/v1/posting-permission/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const req = new Request("https://localhost/api/v1/posting-permission");
-		const res = await GET(req);
+		const res = await GET(req, permissionCtx);
 		expect(res.status).toBe(200);
 		expect(getAuthMock).toHaveBeenCalledWith(
 			"/api/v1/posting-permission",
@@ -111,9 +113,9 @@ describe("GET /api/v1/posting-permission proxy route", () => {
 		const { ForumApiError } = await import("@/lib/forum-api");
 		getWorkerJwtMock.mockResolvedValue("test-jwt");
 		getAuthMock.mockRejectedValue(new ForumApiError(403, "FORBIDDEN", "Forbidden"));
-		const { GET } = await import("@/app/api/v1/posting-permission/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const req = new Request("https://localhost/api/v1/posting-permission?action=thread");
-		const res = await GET(req);
+		const res = await GET(req, permissionCtx);
 		expect(res.status).toBe(403);
 	});
 });

@@ -15,7 +15,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ForumApiError } from "@/lib/forum-api";
 
 const invalidate = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/display-invalidation", () => ({ invalidateDisplayAfterWrite: invalidate }));
+vi.mock("@/lib/display-invalidation", async () => ({
+	...(await vi.importActual<typeof import("@/lib/display-invalidation")>(
+		"@/lib/display-invalidation",
+	)),
+	invalidateDisplayAfterWrite: invalidate,
+}));
 const postAuthMock = vi.fn();
 const getMock = vi.fn();
 const getAuthMock = vi.fn();
@@ -84,11 +89,11 @@ function makeGetRequest(url: string): Request {
 
 describe("POST /api/v1/posts/:id/rate", () => {
 	const url = "https://web.example.com/api/v1/posts/42/rate";
-	const params = Promise.resolve({ id: "42" });
+	const params = Promise.resolve({ path: ["posts", "42", "rate"] });
 	const sampleBody = { dimension: "coins", score: 5, reason: "great", notifyAuthor: true };
 
 	it("rejects requests with bad/missing Origin (CSRF) before touching session", async () => {
-		const { POST } = await import("@/app/api/v1/posts/[id]/rate/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(makeJsonRequest(url, sampleBody, { origin: null }), { params });
 		expect(res.status).toBe(403);
 		expect(invalidate).not.toHaveBeenCalled();
@@ -98,7 +103,7 @@ describe("POST /api/v1/posts/:id/rate", () => {
 
 	it("returns 401 wrapped { error: { code, message } } when no session JWT is available", async () => {
 		getWorkerJwtMock.mockResolvedValue(null);
-		const { POST } = await import("@/app/api/v1/posts/[id]/rate/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(makeJsonRequest(url, sampleBody), { params });
 		expect(res.status).toBe(401);
 		const body = await res.json();
@@ -113,7 +118,7 @@ describe("POST /api/v1/posts/:id/rate", () => {
 		});
 		err.rawBody = EMAIL_NOT_VERIFIED_PAYLOAD;
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/posts/[id]/rate/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(makeJsonRequest(url, sampleBody), { params });
 		expect(res.status).toBe(403);
 		expect(invalidate).not.toHaveBeenCalled();
@@ -126,7 +131,7 @@ describe("POST /api/v1/posts/:id/rate", () => {
 		const err = new ForumApiError(409, { code: "RATING_DUPLICATE", message: "Already rated" });
 		err.rawBody = { error: { code: "RATING_DUPLICATE", message: "Already rated" } };
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/posts/[id]/rate/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(makeJsonRequest(url, sampleBody), { params });
 		expect(res.status).toBe(409);
 		expect(invalidate).not.toHaveBeenCalled();
@@ -139,7 +144,7 @@ describe("POST /api/v1/posts/:id/rate", () => {
 		const err = new ForumApiError(429, { code: "RATING_DAILY_LIMIT", message: "Too many" });
 		err.rawBody = { error: { code: "RATING_DAILY_LIMIT", message: "Too many" } };
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/posts/[id]/rate/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(makeJsonRequest(url, sampleBody), { params });
 		expect(res.status).toBe(429);
 		const body = await res.json();
@@ -153,7 +158,7 @@ describe("POST /api/v1/posts/:id/rate", () => {
 			aggregate: { total: 1, credits: { count: 0, sum: 0 }, coins: { count: 1, sum: 5 } },
 		};
 		postAuthMock.mockResolvedValue(workerResponse);
-		const { POST } = await import("@/app/api/v1/posts/[id]/rate/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(makeJsonRequest(url, sampleBody), { params });
 		expect(res.status).toBe(201);
 		expect(invalidate).toHaveBeenCalledExactlyOnceWith({ threadDetail: { all: true } });
@@ -171,7 +176,7 @@ describe("POST /api/v1/posts/:id/rate", () => {
 
 describe("GET /api/v1/posts/:id/ratings", () => {
 	const url = "https://web.example.com/api/v1/posts/42/ratings";
-	const params = Promise.resolve({ id: "42" });
+	const params = Promise.resolve({ path: ["posts", "42", "ratings"] });
 
 	it("uses anonymous Worker call when no JWT is available", async () => {
 		getWorkerJwtMock.mockResolvedValue(null);
@@ -182,7 +187,7 @@ describe("GET /api/v1/posts/:id/ratings", () => {
 			items: [],
 		};
 		getMock.mockResolvedValue(response);
-		const { GET } = await import("@/app/api/v1/posts/[id]/ratings/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const res = await GET(makeGetRequest(url), { params });
 		expect(res.status).toBe(200);
 		expect(getMock).toHaveBeenCalledWith("/api/v1/posts/42/ratings");
@@ -194,7 +199,7 @@ describe("GET /api/v1/posts/:id/ratings", () => {
 		getWorkerJwtMock.mockResolvedValue("jwt-abc");
 		const response = { postId: 42, threadId: 7, aggregate: { total: 0 }, items: [] };
 		getAuthMock.mockResolvedValue(response);
-		const { GET } = await import("@/app/api/v1/posts/[id]/ratings/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const res = await GET(makeGetRequest(url), { params });
 		expect(res.status).toBe(200);
 		expect(getAuthMock).toHaveBeenCalledWith(
@@ -210,7 +215,7 @@ describe("GET /api/v1/posts/:id/ratings", () => {
 		getWorkerJwtMock.mockRejectedValue(new Error("session blew up"));
 		const response = { postId: 42, threadId: 7, aggregate: { total: 0 }, items: [] };
 		getMock.mockResolvedValue(response);
-		const { GET } = await import("@/app/api/v1/posts/[id]/ratings/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const res = await GET(makeGetRequest(url), { params });
 		expect(res.status).toBe(200);
 		expect(getMock).toHaveBeenCalledWith("/api/v1/posts/42/ratings");
@@ -221,7 +226,7 @@ describe("GET /api/v1/posts/:id/ratings", () => {
 		const err = new ForumApiError(404, { code: "NOT_FOUND", message: "post not found" });
 		err.rawBody = { error: { code: "NOT_FOUND", message: "post not found" } };
 		getAuthMock.mockRejectedValue(err);
-		const { GET } = await import("@/app/api/v1/posts/[id]/ratings/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const res = await GET(makeGetRequest(url), { params });
 		expect(res.status).toBe(404);
 		expect(await res.json()).toEqual({ error: { code: "NOT_FOUND", message: "post not found" } });
@@ -230,7 +235,7 @@ describe("GET /api/v1/posts/:id/ratings", () => {
 	it("returns 500 INTERNAL_ERROR on unknown errors", async () => {
 		getWorkerJwtMock.mockResolvedValue("jwt-abc");
 		getAuthMock.mockRejectedValue(new Error("kaboom"));
-		const { GET } = await import("@/app/api/v1/posts/[id]/ratings/route");
+		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const res = await GET(makeGetRequest(url), { params });
 		expect(res.status).toBe(500);
 		const body = await res.json();
@@ -242,11 +247,11 @@ describe("GET /api/v1/posts/:id/ratings", () => {
 
 describe("POST /api/v1/posts/:id/ratings/:ratingId/revoke (204 channel)", () => {
 	const url = "https://web.example.com/api/v1/posts/42/ratings/7/revoke";
-	const params = Promise.resolve({ id: "42", ratingId: "7" });
+	const params = Promise.resolve({ path: ["posts", "42", "ratings", "7", "revoke"] });
 
 	it("rejects requests with bad/missing Origin (CSRF) before touching session", async () => {
-		const { POST } = await import("@/app/api/v1/posts/[id]/ratings/[ratingId]/revoke/route");
-		const res = await POST(makeJsonRequest(url, {}, { origin: null }) as any, { params });
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeJsonRequest(url, {}, { origin: null }), { params });
 		expect(res.status).toBe(403);
 		expect(invalidate).not.toHaveBeenCalled();
 		expect(getWorkerJwtMock).not.toHaveBeenCalled();
@@ -255,8 +260,8 @@ describe("POST /api/v1/posts/:id/ratings/:ratingId/revoke (204 channel)", () => 
 
 	it("returns 401 wrapped shape when no session JWT is available", async () => {
 		getWorkerJwtMock.mockResolvedValue(null);
-		const { POST } = await import("@/app/api/v1/posts/[id]/ratings/[ratingId]/revoke/route");
-		const res = await POST(makeJsonRequest(url, {}) as any, { params });
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeJsonRequest(url, {}), { params });
 		expect(res.status).toBe(401);
 		const body = await res.json();
 		expect(body).toEqual({ error: { code: "NOT_AUTHENTICATED", message: "Not authenticated" } });
@@ -265,8 +270,8 @@ describe("POST /api/v1/posts/:id/ratings/:ratingId/revoke (204 channel)", () => 
 	it("returns 204 with no body on success (matches Worker contract)", async () => {
 		getWorkerJwtMock.mockResolvedValue("jwt-abc");
 		postAuthMock.mockResolvedValue(undefined);
-		const { POST } = await import("@/app/api/v1/posts/[id]/ratings/[ratingId]/revoke/route");
-		const res = await POST(makeJsonRequest(url, {}) as any, { params });
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeJsonRequest(url, {}), { params });
 		expect(res.status).toBe(204);
 		expect(invalidate).toHaveBeenCalledExactlyOnceWith({ threadDetail: { all: true } });
 		// 204 must have an empty body — no stray "{}" payload.
@@ -285,8 +290,8 @@ describe("POST /api/v1/posts/:id/ratings/:ratingId/revoke (204 channel)", () => 
 		const err = new ForumApiError(404, { code: "NOT_FOUND", message: "gone" });
 		err.rawBody = { error: { code: "NOT_FOUND", message: "gone" } };
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/posts/[id]/ratings/[ratingId]/revoke/route");
-		const res = await POST(makeJsonRequest(url, {}) as any, { params });
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeJsonRequest(url, {}), { params });
 		expect(res.status).toBe(404);
 		expect(await res.json()).toEqual({ error: { code: "NOT_FOUND", message: "gone" } });
 	});
@@ -299,8 +304,8 @@ describe("POST /api/v1/posts/:id/ratings/:ratingId/revoke (204 channel)", () => 
 		});
 		err.rawBody = { error: { code: "FORBIDDEN_MOD_ONLY", message: "Admin/SuperMod only" } };
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/posts/[id]/ratings/[ratingId]/revoke/route");
-		const res = await POST(makeJsonRequest(url, {}) as any, { params });
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeJsonRequest(url, {}), { params });
 		expect(res.status).toBe(403);
 		expect(invalidate).not.toHaveBeenCalled();
 		expect(await res.json()).toEqual({

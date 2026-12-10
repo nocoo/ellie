@@ -57,10 +57,14 @@ function makeRequest(body: unknown, opts: { origin?: string | null } = {}): Requ
 	});
 }
 
+const requestCodeCtx = {
+	params: Promise.resolve({ path: ["users", "me", "email", "request-code"] }),
+};
+
 describe("POST /api/v1/users/me/email/request-code", () => {
 	it("rejects requests with bad/missing Origin (CSRF) before touching session", async () => {
-		const { POST } = await import("@/app/api/v1/users/me/email/request-code/route");
-		const res = await POST(makeRequest({ email: "x@y.io" }, { origin: null }));
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeRequest({ email: "x@y.io" }, { origin: null }), requestCodeCtx);
 		expect(res.status).toBe(403);
 		expect(getWorkerJwtMock).not.toHaveBeenCalled();
 		expect(postAuthMock).not.toHaveBeenCalled();
@@ -68,8 +72,8 @@ describe("POST /api/v1/users/me/email/request-code", () => {
 
 	it("returns 401 when no session JWT is available", async () => {
 		getWorkerJwtMock.mockResolvedValue(null);
-		const { POST } = await import("@/app/api/v1/users/me/email/request-code/route");
-		const res = await POST(makeRequest({ email: "x@y.io" }));
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeRequest({ email: "x@y.io" }), requestCodeCtx);
 		expect(res.status).toBe(401);
 		expect(postAuthMock).not.toHaveBeenCalled();
 	});
@@ -80,8 +84,8 @@ describe("POST /api/v1/users/me/email/request-code", () => {
 			data: { sent_to: "x***@y.io" },
 			meta: { timestamp: 1, requestId: "r1" },
 		});
-		const { POST } = await import("@/app/api/v1/users/me/email/request-code/route");
-		const res = await POST(makeRequest({ email: "x@y.io", capToken: "tok" }));
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeRequest({ email: "x@y.io", capToken: "tok" }), requestCodeCtx);
 		expect(res.status).toBe(200);
 		expect(postAuthMock).toHaveBeenCalledWith(
 			"/api/v1/users/me/email/request-code",
@@ -97,7 +101,7 @@ describe("POST /api/v1/users/me/email/request-code", () => {
 			data: { sent_to: "x***@y.io" },
 			meta: { timestamp: 1, requestId: "r1" },
 		});
-		const { POST } = await import("@/app/api/v1/users/me/email/request-code/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(
 			makeRequest({
 				email: "x@y.io",
@@ -106,6 +110,7 @@ describe("POST /api/v1/users/me/email/request-code", () => {
 				code: "999999",
 				role: "admin",
 			}),
+			requestCodeCtx,
 		);
 		expect(res.status).toBe(200);
 		expect(postAuthMock).toHaveBeenCalledTimes(1);
@@ -122,8 +127,8 @@ describe("POST /api/v1/users/me/email/request-code", () => {
 		});
 		err.rawBody = EMAIL_NOT_VERIFIED_PAYLOAD;
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/users/me/email/request-code/route");
-		const res = await POST(makeRequest({ email: "x@y.io" }));
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeRequest({ email: "x@y.io" }), requestCodeCtx);
 		expect(res.status).toBe(403);
 		const body = await res.json();
 		expect(body).toEqual(EMAIL_NOT_VERIFIED_PAYLOAD);
@@ -137,8 +142,8 @@ describe("POST /api/v1/users/me/email/request-code", () => {
 		});
 		err.rawBody = { error: { code: "CODE_RESEND_THROTTLED", message: "Too soon" } };
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/users/me/email/request-code/route");
-		const res = await POST(makeRequest({ email: "x@y.io" }));
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeRequest({ email: "x@y.io" }), requestCodeCtx);
 		expect(res.status).toBe(429);
 		const body = await res.json();
 		expect(body).toEqual({ error: { code: "CODE_RESEND_THROTTLED", message: "Too soon" } });
@@ -146,6 +151,8 @@ describe("POST /api/v1/users/me/email/request-code", () => {
 });
 
 describe("POST /api/v1/users/me/email/verify", () => {
+	const verifyCtx = { params: Promise.resolve({ path: ["users", "me", "email", "verify"] }) };
+
 	function makeVerifyRequest(body: unknown, opts: { origin?: string | null } = {}): Request {
 		const headers: Record<string, string> = { "Content-Type": "application/json" };
 		if (opts.origin !== null) {
@@ -159,9 +166,10 @@ describe("POST /api/v1/users/me/email/verify", () => {
 	}
 
 	it("rejects requests with bad/missing Origin (CSRF) before touching session", async () => {
-		const { POST } = await import("@/app/api/v1/users/me/email/verify/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(
 			makeVerifyRequest({ email: "x@y.io", code: "123456" }, { origin: null }),
+			verifyCtx,
 		);
 		expect(res.status).toBe(403);
 		expect(getWorkerJwtMock).not.toHaveBeenCalled();
@@ -170,8 +178,8 @@ describe("POST /api/v1/users/me/email/verify", () => {
 
 	it("returns 401 when no session JWT is available", async () => {
 		getWorkerJwtMock.mockResolvedValue(null);
-		const { POST } = await import("@/app/api/v1/users/me/email/verify/route");
-		const res = await POST(makeVerifyRequest({ email: "x@y.io", code: "123456" }));
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeVerifyRequest({ email: "x@y.io", code: "123456" }), verifyCtx);
 		expect(res.status).toBe(401);
 		expect(postAuthMock).not.toHaveBeenCalled();
 	});
@@ -182,8 +190,8 @@ describe("POST /api/v1/users/me/email/verify", () => {
 			data: { verified: true },
 			meta: { timestamp: 1, requestId: "r1" },
 		});
-		const { POST } = await import("@/app/api/v1/users/me/email/verify/route");
-		const res = await POST(makeVerifyRequest({ email: "x@y.io", code: "123456" }));
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeVerifyRequest({ email: "x@y.io", code: "123456" }), verifyCtx);
 		expect(res.status).toBe(200);
 		expect(postAuthMock).toHaveBeenCalledTimes(1);
 		const [, forwardedBody] = postAuthMock.mock.calls[0];
@@ -197,7 +205,7 @@ describe("POST /api/v1/users/me/email/verify", () => {
 			data: { verified: true },
 			meta: { timestamp: 1, requestId: "r1" },
 		});
-		const { POST } = await import("@/app/api/v1/users/me/email/verify/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(
 			makeVerifyRequest({
 				email: "x@y.io",
@@ -206,6 +214,7 @@ describe("POST /api/v1/users/me/email/verify", () => {
 				extra: "also-dropped",
 				role: "admin",
 			}),
+			verifyCtx,
 		);
 		expect(res.status).toBe(200);
 		expect(postAuthMock).toHaveBeenCalledTimes(1);
@@ -222,8 +231,8 @@ describe("POST /api/v1/users/me/email/verify", () => {
 		});
 		err.rawBody = EMAIL_NOT_VERIFIED_PAYLOAD;
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/users/me/email/verify/route");
-		const res = await POST(makeVerifyRequest({ email: "x@y.io", code: "123456" }));
+		const { POST } = await import("@/app/api/v1/[...path]/route");
+		const res = await POST(makeVerifyRequest({ email: "x@y.io", code: "123456" }), verifyCtx);
 		expect(res.status).toBe(403);
 		const body = await res.json();
 		expect(body).toEqual(EMAIL_NOT_VERIFIED_PAYLOAD);

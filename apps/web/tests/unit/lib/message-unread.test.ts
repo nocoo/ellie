@@ -27,10 +27,10 @@ vi.mock("@/lib/forum-api", async (original) => {
 
 async function open() {
 	const cache = await import("@/lib/message-unread");
-	const route = await import("@/app/api/v1/messages/unread-count/route");
+	const route = await import("@/app/api/v1/[...path]/route");
 	const get = () =>
 		route.GET(new NextRequest("https://example.com/api/v1/messages/unread-count"), {
-			params: Promise.resolve({}),
+			params: Promise.resolve({ path: ["messages", "unread-count"] }),
 		});
 	return { ...cache, get };
 }
@@ -115,9 +115,7 @@ describe("private unread estimates", () => {
 
 	it("invalidates only successful mailbox proxy reads and mutations", async () => {
 		const { readUnreadEstimate } = await open();
-		const list = await import("@/app/api/v1/messages/route");
-		const detail = await import("@/app/api/v1/messages/[id]/route");
-		const mark = await import("@/app/api/v1/messages/mark-all-read/route");
+		const route = await import("@/app/api/v1/[...path]/route");
 		const { ForumApiError } = await import("@/lib/forum-api");
 		const req = (method: string, body?: unknown) =>
 			new Request("http://localhost:7031/api/v1/messages", {
@@ -125,25 +123,30 @@ describe("private unread estimates", () => {
 				headers: { Origin: "http://localhost:7031", "Content-Type": "application/json" },
 				...(body === undefined ? {} : { body: JSON.stringify(body) }),
 			});
-		const params = { params: Promise.resolve({ id: "5" }) };
+		const ctx = (path: string[]) => ({ params: Promise.resolve({ path }) });
 		await readUnreadEstimate();
-		expect((await list.GET(req("GET"))).status).toBe(200);
+		expect((await route.GET(req("GET"), ctx(["messages"]))).status).toBe(200);
 		await readUnreadEstimate();
 		expect(mocks.get).toHaveBeenCalledTimes(3);
-		expect((await detail.GET(req("GET"), params)).status).toBe(200);
+		expect((await route.GET(req("GET"), ctx(["messages", "5"]))).status).toBe(200);
 		await readUnreadEstimate();
 		expect(mocks.get).toHaveBeenCalledTimes(5);
 		mocks.remove.mockRejectedValueOnce(new ForumApiError(404, "MESSAGE_NOT_FOUND", "Not found"));
-		expect((await detail.DELETE(req("DELETE"), params)).status).toBe(404);
+		expect((await route.DELETE(req("DELETE"), ctx(["messages", "5"]))).status).toBe(404);
 		await readUnreadEstimate();
 		expect(mocks.get).toHaveBeenCalledTimes(5);
-		expect((await detail.DELETE(req("DELETE"), params)).status).toBe(200);
+		expect((await route.DELETE(req("DELETE"), ctx(["messages", "5"]))).status).toBe(200);
 		await readUnreadEstimate();
 		expect(mocks.get).toHaveBeenCalledTimes(6);
-		expect((await mark.POST(req("POST", {}))).status).toBe(200);
+		expect((await route.POST(req("POST", {}), ctx(["messages", "mark-all-read"]))).status).toBe(
+			200,
+		);
 		await readUnreadEstimate();
 		expect(mocks.get).toHaveBeenCalledTimes(7);
-		expect((await list.POST(req("POST", { receiverId: 2, content: "Message" }))).status).toBe(201);
+		expect(
+			(await route.POST(req("POST", { receiverId: 2, content: "Message" }), ctx(["messages"])))
+				.status,
+		).toBe(201);
 		await readUnreadEstimate();
 		expect(mocks.get).toHaveBeenCalledTimes(8);
 	});

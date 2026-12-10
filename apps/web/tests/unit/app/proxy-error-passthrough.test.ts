@@ -76,11 +76,15 @@ function makeJsonRequest(
 
 // ─── POST /api/v1/threads (a regular write proxy) ─────────────────────────
 
+const threadsCtx = { params: Promise.resolve({ path: ["threads"] }) };
+const usersMeCtx = { params: Promise.resolve({ path: ["users", "me"] }) };
+
 describe("POST /api/v1/threads", () => {
 	it("rejects requests with bad/missing Origin (CSRF) before touching session", async () => {
-		const { POST } = await import("@/app/api/v1/threads/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(
 			makeJsonRequest("https://web.example.com/api/v1/threads", { title: "t" }, { origin: null }),
+			threadsCtx,
 		);
 		expect(res.status).toBe(403);
 		expect(getWorkerJwtMock).not.toHaveBeenCalled();
@@ -90,9 +94,10 @@ describe("POST /api/v1/threads", () => {
 
 	it("returns 401 wrapped { error: { code, message } } when no session JWT is available", async () => {
 		getWorkerJwtMock.mockResolvedValue(null);
-		const { POST } = await import("@/app/api/v1/threads/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(
 			makeJsonRequest("https://web.example.com/api/v1/threads", { title: "t" }),
+			threadsCtx,
 		);
 		expect(res.status).toBe(401);
 		const body = await res.json();
@@ -107,9 +112,10 @@ describe("POST /api/v1/threads", () => {
 		});
 		err.rawBody = EMAIL_NOT_VERIFIED_PAYLOAD;
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/threads/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(
 			makeJsonRequest("https://web.example.com/api/v1/threads", { title: "t" }),
+			threadsCtx,
 		);
 		expect(res.status).toBe(403);
 		const body = await res.json();
@@ -122,9 +128,10 @@ describe("POST /api/v1/threads", () => {
 		const err = new ForumApiError(429, { code: "RATE_LIMITED", message: "Slow down" });
 		err.rawBody = { error: { code: "RATE_LIMITED", message: "Slow down" } };
 		postAuthMock.mockRejectedValue(err);
-		const { POST } = await import("@/app/api/v1/threads/route");
+		const { POST } = await import("@/app/api/v1/[...path]/route");
 		const res = await POST(
 			makeJsonRequest("https://web.example.com/api/v1/threads", { title: "t" }),
+			threadsCtx,
 		);
 		expect(res.status).toBe(429);
 		const body = await res.json();
@@ -136,13 +143,14 @@ describe("POST /api/v1/threads", () => {
 
 describe("PATCH /api/v1/users/me", () => {
 	it("rejects requests with bad/missing Origin (CSRF) before touching session", async () => {
-		const { PATCH } = await import("@/app/api/v1/users/me/route");
+		const { PATCH } = await import("@/app/api/v1/[...path]/route");
 		const res = await PATCH(
 			makeJsonRequest(
 				"https://web.example.com/api/v1/users/me",
 				{ display_name: "new" },
 				{ method: "PATCH", origin: null },
 			),
+			usersMeCtx,
 		);
 		expect(res.status).toBe(403);
 		expect(authPatchMock).not.toHaveBeenCalled();
@@ -150,13 +158,14 @@ describe("PATCH /api/v1/users/me", () => {
 
 	it("returns 401 wrapped shape when authPatch reports NOT_AUTHENTICATED", async () => {
 		authPatchMock.mockResolvedValue({ error: "NOT_AUTHENTICATED" });
-		const { PATCH } = await import("@/app/api/v1/users/me/route");
+		const { PATCH } = await import("@/app/api/v1/[...path]/route");
 		const res = await PATCH(
 			makeJsonRequest(
 				"https://web.example.com/api/v1/users/me",
 				{ display_name: "new" },
 				{ method: "PATCH" },
 			),
+			usersMeCtx,
 		);
 		expect(res.status).toBe(401);
 		const body = await res.json();
@@ -170,13 +179,14 @@ describe("PATCH /api/v1/users/me", () => {
 		});
 		err.rawBody = EMAIL_NOT_VERIFIED_PAYLOAD;
 		authPatchMock.mockRejectedValue(err);
-		const { PATCH } = await import("@/app/api/v1/users/me/route");
+		const { PATCH } = await import("@/app/api/v1/[...path]/route");
 		const res = await PATCH(
 			makeJsonRequest(
 				"https://web.example.com/api/v1/users/me",
 				{ display_name: "new" },
 				{ method: "PATCH" },
 			),
+			usersMeCtx,
 		);
 		expect(res.status).toBe(403);
 		const body = await res.json();
@@ -187,13 +197,14 @@ describe("PATCH /api/v1/users/me", () => {
 		const err = new ForumApiError(409, { code: "DISPLAY_NAME_TAKEN", message: "Already used" });
 		err.rawBody = { error: { code: "DISPLAY_NAME_TAKEN", message: "Already used" } };
 		authPatchMock.mockRejectedValue(err);
-		const { PATCH } = await import("@/app/api/v1/users/me/route");
+		const { PATCH } = await import("@/app/api/v1/[...path]/route");
 		const res = await PATCH(
 			makeJsonRequest(
 				"https://web.example.com/api/v1/users/me",
 				{ display_name: "new" },
 				{ method: "PATCH" },
 			),
+			usersMeCtx,
 		);
 		expect(res.status).toBe(409);
 		const body = await res.json();

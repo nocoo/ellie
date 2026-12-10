@@ -1,13 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DELETE as deletePost } from "@/app/api/v1/me/posts/[id]/route";
-import { DELETE as deleteThread } from "@/app/api/v1/me/threads/[id]/route";
-import { PATCH as digest } from "@/app/api/v1/moderation/threads/[id]/digest/route";
-import { PATCH as sticky } from "@/app/api/v1/moderation/threads/[id]/sticky/route";
-import { POST as nuke } from "@/app/api/v1/moderation/users/[id]/nuke/route";
-import { POST as createReply } from "@/app/api/v1/posts/route";
-import { POST as createThread } from "@/app/api/v1/threads/route";
-import { PATCH as patchMe } from "@/app/api/v1/users/me/route";
+import { DELETE, PATCH, POST } from "@/app/api/v1/[...path]/route";
 import {
 	invalidateDisplayAfterWrite,
 	mutationForumId,
@@ -17,6 +10,21 @@ import {
 import { ForumApiError, forumApi } from "@/lib/forum-api";
 import { authPatch } from "@/lib/forum-auth";
 import { getMemoryRuntime } from "@/lib/memory-runtime";
+
+const pathCtx = (path: string[]) => ({ params: Promise.resolve({ path }) });
+const deletePost = (req: NextRequest | Request, ctx: { params: Promise<{ id: string }> }) =>
+	ctx.params.then(({ id }) => DELETE(req, pathCtx(["me", "posts", id])));
+const deleteThread = (req: NextRequest | Request, ctx: { params: Promise<{ id: string }> }) =>
+	ctx.params.then(({ id }) => DELETE(req, pathCtx(["me", "threads", id])));
+const digest = (req: NextRequest | Request, ctx: { params: Promise<{ id: string }> }) =>
+	ctx.params.then(({ id }) => PATCH(req, pathCtx(["moderation", "threads", id, "digest"])));
+const sticky = (req: NextRequest | Request, ctx: { params: Promise<{ id: string }> }) =>
+	ctx.params.then(({ id }) => PATCH(req, pathCtx(["moderation", "threads", id, "sticky"])));
+const nuke = (req: NextRequest | Request, ctx: { params: Promise<{ id: string }> }) =>
+	ctx.params.then(({ id }) => POST(req, pathCtx(["moderation", "users", id, "nuke"])));
+const createReply = (req: NextRequest | Request) => POST(req, pathCtx(["posts"]));
+const createThread = (req: NextRequest | Request) => POST(req, pathCtx(["threads"]));
+const patchMe = (req: NextRequest | Request) => PATCH(req, pathCtx(["users", "me"]));
 
 const optimistic = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/daily-statistics", () => ({ getDailyStatistics: () => ({ optimistic }) }));

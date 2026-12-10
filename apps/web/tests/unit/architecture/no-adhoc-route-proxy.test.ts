@@ -237,15 +237,46 @@ function checkForbiddenSymbols(rel: string, stripped: string): Violation[] {
 	return out;
 }
 
+const CATCH_ALL_ROUTE = "app/api/v1/[...path]/route.ts";
+const PROXY_DISPATCHER = "lib/forum-proxy-routes.ts";
+
+function checkRequiredDelegation(
+	rel: string,
+	src: string,
+	expectedModule: string,
+	expectedSymbol: string,
+): { file: string; reason: string } | null {
+	const stripped = stripCommentsAndStrings(src);
+	const originalLines = src.split("\n");
+	const hasImport = originalLines.some((line) => importsFrom(line, expectedModule));
+	const hasUsage = new RegExp(`\\b${expectedSymbol}\\b`).test(stripped);
+	if (!hasImport) {
+		return { file: rel, reason: `missing \`import ... from "${expectedModule}"\`` };
+	}
+	if (!hasUsage) {
+		return {
+			file: rel,
+			reason: `imports ${expectedModule} but never references \`${expectedSymbol}\``,
+		};
+	}
+	return null;
+}
+
 describe("architecture: Phase C — v1 route handlers must use proxyRoute()", () => {
-	it("non-allowlisted v1 routes do not import or reference forbidden helpers", async () => {
+	it("non-allowlisted v1 routes and proxy dispatcher do not import or reference forbidden helpers", async () => {
 		const violations: Violation[] = [];
 
+		const targets: { abs: string; rel: string }[] = [
+			{ abs: join(SRC_ROOT, PROXY_DISPATCHER), rel: PROXY_DISPATCHER },
+		];
 		for await (const abs of walk(V1_ROUTES_DIR)) {
 			const rel = toPosix(relative(SRC_ROOT, abs));
 			if (!rel.endsWith("/route.ts") && !rel.endsWith("/route.tsx")) continue;
 			if (rel in ALLOWLIST) continue;
+			targets.push({ abs, rel });
+		}
 
+		for (const { abs, rel } of targets) {
 			const src = await readFile(abs, "utf8");
 			const stripped = stripCommentsAndStrings(src);
 			const originalLines = src.split("\n");
@@ -297,7 +328,7 @@ describe("architecture: Phase C — v1 route handlers must use proxyRoute()", ()
 		}
 	});
 
-	it("non-allowlisted v1 routes import and use `proxyRoute` from `@/lib/forum-route-proxy`", async () => {
+	it("v1 catch-all delegates to forum-proxy-routes, which uses proxyRoute()", async () => {
 		const missing: { file: string; reason: string }[] = [];
 
 		for await (const abs of walk(V1_ROUTES_DIR)) {
@@ -306,32 +337,27 @@ describe("architecture: Phase C — v1 route handlers must use proxyRoute()", ()
 			if (rel in ALLOWLIST) continue;
 
 			const src = await readFile(abs, "utf8");
-			const stripped = stripCommentsAndStrings(src);
-			const originalLines = src.split("\n");
-
-			const hasImport = originalLines.some((line) => importsFrom(line, "@/lib/forum-route-proxy"));
-			const hasUsage = /\bproxyRoute\b/.test(stripped);
-
-			if (!hasImport) {
-				missing.push({ file: rel, reason: 'missing `import ... from "@/lib/forum-route-proxy"`' });
-			} else if (!hasUsage) {
-				missing.push({
-					file: rel,
-					reason: "imports forum-route-proxy but never references `proxyRoute`",
-				});
-			}
+			const err =
+				rel === CATCH_ALL_ROUTE
+					? checkRequiredDelegation(rel, src, "@/lib/forum-proxy-routes", "forwardForumProxy")
+					: checkRequiredDelegation(rel, src, "@/lib/forum-route-proxy", "proxyRoute");
+			if (err) missing.push(err);
 		}
+
+		const dispatcherSrc = await readFile(join(SRC_ROOT, PROXY_DISPATCHER), "utf8");
+		const dispatcherErr = checkRequiredDelegation(
+			PROXY_DISPATCHER,
+			dispatcherSrc,
+			"@/lib/forum-route-proxy",
+			"proxyRoute",
+		);
+		if (dispatcherErr) missing.push(dispatcherErr);
 
 		if (missing.length > 0) {
 			const message = [
 				"Phase C route-proxy guard: v1 route handlers must declare via",
-				"`proxyRoute()` from `@/lib/forum-route-proxy.ts`.",
-				"",
-				"Hand-rolled `NextResponse.json(...)` route handlers, or routes that",
-				"delegate to other helpers, are not allowed for standard v1 proxy",
-				"routes. If the route legitimately cannot adopt `proxyRoute()`,",
-				"add it to the ALLOWLIST with a written reason and reviewer sign-off.",
-				"Inline bypass is not supported.",
+				"`proxyRoute()` from `@/lib/forum-route-proxy.ts` or register in",
+				"`@/lib/forum-proxy-allowlist.ts`.",
 				"",
 				"Violations:",
 				...missing.map((m) => `  - apps/web/src/${m.file}  [${m.reason}]`),
