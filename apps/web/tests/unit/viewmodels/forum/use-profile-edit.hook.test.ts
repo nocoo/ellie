@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook, screen } from "@testing-library/react";
+import { toast } from "@nocoo/basalt/components/toast";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,6 +53,7 @@ describe("useProfileEdit hook", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	afterEach(() => {
+		toast.dismiss();
 		cleanup();
 	});
 
@@ -193,8 +195,13 @@ describe("useProfileEdit hook", () => {
 		await act(async () => {
 			await result.current.actions.handleSave();
 		});
-		const alert = screen.getByRole("alert");
-		expect(alert.textContent).toContain("个人资料已保存");
+		await waitFor(() => {
+			expect(
+				[...document.querySelectorAll("[data-sonner-toast]")].some((el) =>
+					el.textContent?.includes("个人资料已保存"),
+				),
+			).toBe(true);
+		});
 	});
 
 	it("shows error toast on API failure", async () => {
@@ -206,10 +213,12 @@ describe("useProfileEdit hook", () => {
 		await act(async () => {
 			await result.current.actions.handleSave();
 		});
-		const alerts = screen.getAllByRole("alert");
-		const errorToast = alerts.find((el) => el.textContent?.includes("Error: save"));
-		expect(errorToast).toBeTruthy();
-		expect(errorToast?.textContent).toContain("保存失败");
+		await waitFor(() => {
+			const errorToast = [...document.querySelectorAll("[data-sonner-toast]")].find((el) =>
+				el.textContent?.includes("Error: save"),
+			);
+			expect(errorToast?.textContent).toContain("保存失败");
+		});
 	});
 
 	it("does not show toast on local birth date validation failure", async () => {
@@ -221,8 +230,7 @@ describe("useProfileEdit hook", () => {
 			await result.current.actions.handleSave();
 		});
 		expect(result.current.state.error).toContain("1900-2100");
-		const alert = screen.queryByRole("alert");
-		expect(alert).toBeNull();
+		expect(document.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
 	});
 
 	it("closes an avatar-only edit without resubmitting an invalid legacy site", async () => {
@@ -240,7 +248,7 @@ describe("useProfileEdit hook", () => {
 		expect(mockPatch).not.toHaveBeenCalled();
 		expect(onSuccess).toHaveBeenCalledOnce();
 		expect(result.current.state.error).toBeNull();
-		expect(screen.queryByRole("alert")).toBeNull();
+		expect(document.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
 	});
 
 	it("saves edits against the opening snapshot after an avatar refresh", async () => {

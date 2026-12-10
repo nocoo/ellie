@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook, screen } from "@testing-library/react";
+import { toast } from "@nocoo/basalt/components/toast";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,6 +38,7 @@ describe("useReplySubmit hook", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	afterEach(() => {
+		toast.dismiss();
 		cleanup();
 	});
 
@@ -147,8 +149,13 @@ describe("useReplySubmit hook", () => {
 		await act(async () => {
 			await result.current.actions.handleSubmit("<p>Hello World!</p>");
 		});
-		const alert = screen.getByRole("alert");
-		expect(alert.textContent).toContain("回复已发布");
+		await waitFor(() => {
+			expect(
+				[...document.querySelectorAll("[data-sonner-toast]")].some((el) =>
+					el.textContent?.includes("回复已发布"),
+				),
+			).toBe(true);
+		});
 	});
 
 	it("shows error toast on API failure", async () => {
@@ -157,10 +164,12 @@ describe("useReplySubmit hook", () => {
 		await act(async () => {
 			await result.current.actions.handleSubmit("<p>Valid content here</p>");
 		});
-		const alerts = screen.getAllByRole("alert");
-		const errorToast = alerts.find((el) => el.textContent?.includes("回复失败"));
-		expect(errorToast).toBeTruthy();
-		expect(errorToast?.textContent).toContain("Error: reply");
+		await waitFor(() => {
+			const errorToast = [...document.querySelectorAll("[data-sonner-toast]")].find((el) =>
+				el.textContent?.includes("回复失败"),
+			);
+			expect(errorToast?.textContent).toContain("Error: reply");
+		});
 	});
 
 	it("announces local validation failures without sending a request", async () => {
@@ -169,7 +178,13 @@ describe("useReplySubmit hook", () => {
 			await result.current.actions.handleSubmit("<p>A</p>");
 		});
 		expect(result.current.state.error).toBe("内容太短，请输入更多内容");
-		expect(screen.getByRole("alert").textContent).toContain("内容太短，请输入更多内容");
+		await waitFor(() => {
+			expect(
+				[...document.querySelectorAll("[data-sonner-toast]")].some((el) =>
+					el.textContent?.includes("内容太短，请输入更多内容"),
+				),
+			).toBe(true);
+		});
 		expect(mockPost).not.toHaveBeenCalled();
 	});
 });

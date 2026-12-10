@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook, screen } from "@testing-library/react";
+import { toast } from "@nocoo/basalt/components/toast";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,6 +45,7 @@ describe("usePostActions hook", () => {
 	});
 
 	afterEach(() => {
+		toast.dismiss();
 		cleanup();
 	});
 
@@ -184,8 +186,10 @@ describe("usePostActions hook", () => {
 		await act(async () => {
 			await result.current.actions.handleDeleteConfirm();
 		});
-		const alert = screen.getByRole("alert");
-		expect(alert.textContent).toContain("回复已删除");
+		await waitFor(() => {
+			const toasts = [...document.querySelectorAll("[data-sonner-toast]")];
+			expect(toasts.some((el) => el.textContent?.includes("回复已删除"))).toBe(true);
+		});
 	});
 
 	it("shows error toast with ApiError message on delete failure", async () => {
@@ -198,10 +202,11 @@ describe("usePostActions hook", () => {
 		await act(async () => {
 			await result.current.actions.handleDeleteConfirm();
 		});
-		const alerts = screen.getAllByRole("alert");
-		const errorToast = alerts.find((el) => el.textContent?.includes("帖子不存在"));
-		expect(errorToast).toBeTruthy();
-		expect(errorToast?.textContent).toContain("删除失败");
+		await waitFor(() => {
+			const toasts = [...document.querySelectorAll("[data-sonner-toast]")];
+			const errorToast = toasts.find((el) => el.textContent?.includes("帖子不存在"));
+			expect(errorToast?.textContent).toContain("删除失败");
+		});
 	});
 
 	it("ignores a second delete and close while the first delete is in flight", async () => {
@@ -246,9 +251,10 @@ describe("usePostActions hook", () => {
 		await act(async () => {
 			await result.current.actions.handleDeleteConfirm();
 		});
-		const alerts = screen.getAllByRole("alert");
-		const errorToast = alerts.find((el) => el.textContent?.includes("没有删除权限"));
-		expect(errorToast).toBeTruthy();
-		expect(errorToast?.textContent).toContain("删除失败");
+		await waitFor(() => {
+			const toasts = [...document.querySelectorAll("[data-sonner-toast]")];
+			const errorToast = toasts.find((el) => el.textContent?.includes("没有删除权限"));
+			expect(errorToast?.textContent).toContain("删除失败");
+		});
 	});
 });

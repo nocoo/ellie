@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook, screen } from "@testing-library/react";
+import { toast } from "@nocoo/basalt/components/toast";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,6 +38,7 @@ describe("useThreadSubmit hook", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	afterEach(() => {
+		toast.dismiss();
 		cleanup();
 	});
 
@@ -131,7 +133,13 @@ describe("useThreadSubmit hook", () => {
 			await result.current.actions.handleSubmit("<p>short</p>");
 		});
 		expect(result.current.state.error).toContain("内容太短");
-		expect(screen.getByRole("alert").textContent).toContain("内容太短");
+		await waitFor(() => {
+			expect(
+				[...document.querySelectorAll("[data-sonner-toast]")].some((el) =>
+					el.textContent?.includes("内容太短"),
+				),
+			).toBe(true);
+		});
 		expect(mockPost).not.toHaveBeenCalled();
 	});
 
@@ -212,8 +220,13 @@ describe("useThreadSubmit hook", () => {
 		await act(async () => {
 			await result.current.actions.handleSubmit("<p>This is enough content for validation</p>");
 		});
-		const alert = screen.getByRole("alert");
-		expect(alert.textContent).toContain("主题已发布");
+		await waitFor(() => {
+			expect(
+				[...document.querySelectorAll("[data-sonner-toast]")].some((el) =>
+					el.textContent?.includes("主题已发布"),
+				),
+			).toBe(true);
+		});
 	});
 
 	it("shows error toast on API failure", async () => {
@@ -225,10 +238,12 @@ describe("useThreadSubmit hook", () => {
 		await act(async () => {
 			await result.current.actions.handleSubmit("<p>This is enough content for validation</p>");
 		});
-		const alerts = screen.getAllByRole("alert");
-		const errorToast = alerts.find((el) => el.textContent?.includes("发帖失败"));
-		expect(errorToast).toBeTruthy();
-		expect(errorToast?.textContent).toContain("Error: createThread");
+		await waitFor(() => {
+			const errorToast = [...document.querySelectorAll("[data-sonner-toast]")].find((el) =>
+				el.textContent?.includes("发帖失败"),
+			);
+			expect(errorToast?.textContent).toContain("Error: createThread");
+		});
 	});
 
 	it("announces local validation failures without sending a request", async () => {
@@ -240,7 +255,13 @@ describe("useThreadSubmit hook", () => {
 			await result.current.actions.handleSubmit("<p>Enough content for the thread body here</p>");
 		});
 		expect(result.current.state.error).toContain("标题");
-		expect(screen.getByRole("alert").textContent).toContain("请输入标题（至少4个字符）");
+		await waitFor(() => {
+			expect(
+				[...document.querySelectorAll("[data-sonner-toast]")].some((el) =>
+					el.textContent?.includes("请输入标题（至少4个字符）"),
+				),
+			).toBe(true);
+		});
 		expect(mockPost).not.toHaveBeenCalled();
 	});
 

@@ -266,21 +266,6 @@ cap-widget::part(label) {
 	}
 }
 
-.forum-toast {
-	transition:
-		opacity 180ms ease,
-		transform 180ms ease;
-	transform: translate(var(--toast-swipe-movement-x, 0), var(--toast-swipe-movement-y, 0));
-}
-.forum-toast[data-starting-style] {
-	opacity: 0;
-	transform: translateY(-6px) scale(0.98);
-}
-.forum-toast[data-ending-style] {
-	opacity: 0;
-	transform: translateX(1rem);
-}
-
 .forum-emoji-picker > div,
 .forum-emoji-picker em-emoji-picker {
 	width: 100%;

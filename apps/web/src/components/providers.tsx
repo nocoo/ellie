@@ -9,12 +9,14 @@ import { EmailVerificationDialogMount } from "@/components/forum/email-verificat
 import { ForumToastProvider } from "@/components/forum/forum-toast";
 import { WriteGateDialogMount } from "@/components/forum/write-gate-dialog";
 import { AvatarProvider } from "@/contexts/avatar-context";
+import { BrowserThemeSync } from "@/hooks/use-theme";
 
 const ELLIE_PALETTE = { primary: { light: "204 86% 36%", dark: "204 93% 67%" } };
 
 export function Providers({ children }: { children: ReactNode }) {
 	return (
-		<ThemeProvider applyToDocument={false}>
+		<ThemeProvider>
+			<BrowserThemeSync />
 			<AccentProvider defaultAccent="primary" persist={false} paletteOverrides={ELLIE_PALETTE}>
 				<LinkProvider render={Link}>
 					<TooltipProvider>
