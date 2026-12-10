@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-10
+
+### Changed
+
+- Migrate Worker tooling, local dev, D1 migrations, and CI/CD deployment from `wrangler` to Cloudflare `cf@1.0.0` with `cloudflare.config.ts` and Build Output v1.
+- Serve low-QPS Admin entity reads and analytics reports directly from D1 instead of Worker KV cache while keeping public forum, private user, auth, rate-limit, and monitor KV caches intact.
+- Replace custom Web theme and toast implementations with `@nocoo/basalt` `ThemeProvider` and `Toaster` primitives while preserving Safari safe-area theme synchronization.
+- Split destructive Admin user lifecycle handlers (`ban`, `unban`, `nuke`, `purge`) into `apps/worker/src/handlers/admin/user-destructive.ts`.
+- Document security and runtime invariants in code and split critical batch-delete and moderation order regressions into dedicated test cases.
+
+### Removed
+
+- Remove the Admin memory-cache monitoring page (`/admin/statistics/memory`), its proxy route and ViewModel, the Web `GET /api/internal/memory-cache` overview endpoint, and `memory-runtime` history/preview diagnostics while retaining bounded in-process caching, batched statistics flushes, and timing-safe `POST /api/internal/memory-cache` invalidation.
+
 ## [1.14.40] - 2026-12-10
 
 ### Added
