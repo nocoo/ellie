@@ -4,19 +4,9 @@
  */
 
 import { apiClient } from "@/lib/api-client";
+import type { SettingEntry, SettingsDetailMap, SettingsUpdatePayload } from "./settings";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-export interface SettingEntry {
-	value: string;
-	type: "string" | "number" | "boolean" | "json";
-	updatedAt: number;
-}
-
-export type SettingsDetailMap = Record<string, SettingEntry>;
-export type SettingsUpdatePayload = Record<string, string>;
+export type { SettingEntry, SettingsDetailMap, SettingsUpdatePayload };
 
 // ---------------------------------------------------------------------------
 // Field definition types
@@ -192,33 +182,9 @@ export function toFormValues(settings: SettingsDetailMap): Record<string, string
 	return values;
 }
 
-/**
- * Compute diff between current form values and saved values.
- * Returns only changed key-value pairs.
- */
-export function getChangedSettings(
-	current: Record<string, string>,
-	saved: Record<string, string>,
-): SettingsUpdatePayload {
-	const changed: SettingsUpdatePayload = {};
-	for (const [key, value] of Object.entries(current)) {
-		if (value !== saved[key]) {
-			changed[key] = value;
-		}
-	}
-	return changed;
-}
-
-// ---------------------------------------------------------------------------
-// Client-side API
-// ---------------------------------------------------------------------------
-
-/**
- * Fetch feature settings via BFF proxy.
- */
 export async function fetchFeatureSettings(): Promise<SettingsDetailMap> {
 	const res = await apiClient.get<SettingsDetailMap>("/api/admin/settings?prefix=features.");
 	return res.data;
 }
 
-export { updateSettings } from "./settings";
+export { getChangedSettings, updateSettings } from "./settings";

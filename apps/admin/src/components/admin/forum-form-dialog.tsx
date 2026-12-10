@@ -18,28 +18,34 @@ import {
 	SelectValue,
 } from "@nocoo/basalt/components/select";
 import { Textarea } from "@nocoo/basalt/components/textarea";
-import { FolderPlus, Save } from "@nocoo/basalt/icons";
+import { FolderPen, FolderPlus, Save } from "@nocoo/basalt/icons";
 import { useCallback, useEffect, useState } from "react";
 import { AdminDialogContent } from "@/components/admin/admin-dialog-content";
-import type { Forum, ForumCreate, ForumType } from "@/viewmodels/admin/forums";
+import type { Forum, ForumCreate, ForumType, ForumUpdate } from "@/viewmodels/admin/forums";
 import { AdminInlineMessage } from "./admin-inline-message";
+import { ForumThreadTypesPanel } from "./forum-thread-types-panel";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-export interface ForumCreateDialogProps {
+type ForumFormDialogBaseProps = {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	forums: Forum[]; // For parent selection
+	forums: Forum[];
 	loading?: boolean;
 	error?: string | null;
-	onSave: (data: ForumCreate) => void;
-}
+};
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
+export type ForumFormDialogProps = ForumFormDialogBaseProps &
+	(
+		| {
+				mode: "create";
+				forum?: null;
+				onSave: (data: ForumCreate) => void;
+		  }
+		| {
+				mode: "edit";
+				forum: Forum | null;
+				onSave: (id: number, data: ForumUpdate) => void;
+		  }
+	);
 
 const STATUS_OPTIONS = [
 	{ value: 1, label: "正常" },
@@ -52,18 +58,11 @@ const TYPE_OPTIONS: { value: ForumType; label: string }[] = [
 	{ value: "sub", label: "子版块" },
 ];
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
+export function ForumFormDialog(props: ForumFormDialogProps) {
+	const { mode, open, onOpenChange, forums, loading = false, error } = props;
+	const forum = mode === "edit" ? props.forum : null;
+	const idPrefix = mode === "create" ? "create" : "edit";
 
-export function ForumCreateDialog({
-	open,
-	onOpenChange,
-	forums,
-	loading = false,
-	error,
-	onSave,
-}: ForumCreateDialogProps) {
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
 	const [icon, setIcon] = useState("");
@@ -71,10 +70,21 @@ export function ForumCreateDialog({
 	const [status, setStatus] = useState(1);
 	const [type, setType] = useState<ForumType>("forum");
 	const [parentId, setParentId] = useState(0);
+	const [threadTypesResetKey, setThreadTypesResetKey] = useState(0);
 
-	// Reset form when dialog opens
 	useEffect(() => {
-		if (open) {
+		if (!open) return;
+		if (mode === "edit") {
+			if (!forum) return;
+			setName(forum.name);
+			setDescription(forum.description);
+			setIcon(forum.icon);
+			setDisplayOrder(forum.displayOrder);
+			setStatus(forum.status);
+			setType(forum.type);
+			setParentId(forum.parentId);
+			setThreadTypesResetKey((k) => k + 1);
+		} else {
 			setName("");
 			setDescription("");
 			setIcon("");
@@ -83,43 +93,31 @@ export function ForumCreateDialog({
 			setType("forum");
 			setParentId(0);
 		}
-	}, [open]);
+	}, [open, mode, forum]);
 
-	// Get valid parent options based on type
 	const getValidParents = useCallback(() => {
-		// Groups can only have parentId = 0
 		if (type === "group") return [];
+		if (mode === "edit" && !forum) return [];
+		const targetType: ForumType = type === "forum" ? "group" : "forum";
+		return forums.filter((f) => f.type === targetType && (mode !== "edit" || f.id !== forum?.id));
+	}, [forums, type, mode, forum]);
 
-		// Forums can be under groups
-		if (type === "forum") {
-			return forums.filter((f) => f.type === "group");
-		}
-
-		// Subs can be under forums
-		if (type === "sub") {
-			return forums.filter((f) => f.type === "forum");
-		}
-
-		return [];
-	}, [forums, type]);
-
-	// Auto-adjust parentId when type changes
 	useEffect(() => {
 		if (type === "group") {
 			setParentId(0);
-		} else {
-			const validParents = getValidParents();
-			if (validParents.length > 0) {
-				setParentId(validParents[0].id);
-			} else {
-				setParentId(0);
-			}
+			return;
 		}
-	}, [type, getValidParents]);
+		const validParents = getValidParents();
+		if (mode === "create") {
+			setParentId(validParents.length > 0 ? validParents[0].id : 0);
+		} else if (validParents.length > 0 && !validParents.some((p) => p.id === parentId)) {
+			setParentId(validParents[0].id);
+		}
+	}, [type, getValidParents, mode, parentId]);
 
 	const handleSave = useCallback(() => {
 		if (!name.trim() || loading) return;
-		onSave({
+		const payload: ForumCreate = {
 			name: name.trim(),
 			description: description.trim(),
 			icon: icon.trim(),
@@ -127,10 +125,16 @@ export function ForumCreateDialog({
 			status,
 			type,
 			parentId,
-		});
-	}, [name, description, icon, displayOrder, status, type, parentId, loading, onSave]);
+		};
+		if (props.mode === "create") {
+			props.onSave(payload);
+		} else if (props.forum) {
+			props.onSave(props.forum.id, payload);
+		}
+	}, [name, description, icon, displayOrder, status, type, parentId, loading, props]);
 
 	const validParents = getValidParents();
+	const Icon = mode === "create" ? FolderPlus : FolderPen;
 
 	return (
 		<Dialog open={open} onOpenChange={(next) => !loading && onOpenChange(next)}>
@@ -142,8 +146,8 @@ export function ForumCreateDialog({
 			>
 				<DialogHeader className="shrink-0 border-b border-basalt-border/50 px-5 py-4 pr-12">
 					<DialogTitle className="flex items-center gap-2 text-base">
-						<FolderPlus aria-hidden="true" className="h-4 w-4 shrink-0 text-basalt-primary" />
-						创建版块
+						<Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-basalt-primary" />
+						{mode === "create" ? "创建版块" : "编辑版块"}
 					</DialogTitle>
 				</DialogHeader>
 
@@ -151,26 +155,26 @@ export function ForumCreateDialog({
 
 				<div className="min-h-0 overflow-y-auto px-5 py-4">
 					<fieldset disabled={loading} className="grid min-w-0 gap-4 sm:grid-cols-2">
-						{/* Type selector */}
 						<SegmentControl
 							disabled={loading}
 							legend="类型"
 							className="sm:col-span-2"
 							value={type}
-							onValueChange={(value) => setType(value as typeof type)}
+							onValueChange={(value) => setType(value as ForumType)}
 							options={TYPE_OPTIONS}
 						/>
 
-						{/* Parent selector (only for forum/sub) */}
 						{type !== "group" && validParents.length > 0 && (
 							<div className="grid gap-2">
-								<Label htmlFor="create-parent">上级{type === "forum" ? "分区" : "版块"}</Label>
+								<Label htmlFor={`${idPrefix}-parent`}>
+									上级{type === "forum" ? "分区" : "版块"}
+								</Label>
 								<Select
 									disabled={loading}
 									value={String(parentId)}
 									onValueChange={(value) => setParentId(Number(value))}
 								>
-									<SelectTrigger id="create-parent">
+									<SelectTrigger id={`${idPrefix}-parent`}>
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -187,11 +191,10 @@ export function ForumCreateDialog({
 							</div>
 						)}
 
-						{/* Name */}
 						<div className="grid gap-2 sm:col-span-2">
-							<Label htmlFor="create-name">名称</Label>
+							<Label htmlFor={`${idPrefix}-name`}>名称</Label>
 							<Input
-								id="create-name"
+								id={`${idPrefix}-name`}
 								value={name}
 								onChange={(e) => setName(e.target.value)}
 								maxLength={100}
@@ -199,11 +202,10 @@ export function ForumCreateDialog({
 							/>
 						</div>
 
-						{/* Description */}
 						<div className="grid gap-2 sm:col-span-2">
-							<Label htmlFor="create-description">描述</Label>
+							<Label htmlFor={`${idPrefix}-description`}>描述</Label>
 							<Textarea
-								id="create-description"
+								id={`${idPrefix}-description`}
 								value={description}
 								onChange={(e) => setDescription(e.target.value)}
 								className="min-h-20 resize-none"
@@ -212,11 +214,10 @@ export function ForumCreateDialog({
 							/>
 						</div>
 
-						{/* Icon */}
 						<div className="grid gap-2">
-							<Label htmlFor="create-icon">图标</Label>
+							<Label htmlFor={`${idPrefix}-icon`}>图标</Label>
 							<Input
-								id="create-icon"
+								id={`${idPrefix}-icon`}
 								value={icon}
 								onChange={(e) => setIcon(e.target.value)}
 								maxLength={100}
@@ -224,12 +225,11 @@ export function ForumCreateDialog({
 							/>
 						</div>
 
-						{/* Order & Status */}
 						<div className="grid grid-cols-2 gap-4">
 							<div className="grid gap-2">
-								<Label htmlFor="create-order">排序</Label>
+								<Label htmlFor={`${idPrefix}-order`}>排序</Label>
 								<Input
-									id="create-order"
+									id={`${idPrefix}-order`}
 									type="number"
 									value={displayOrder}
 									onChange={(e) => setDisplayOrder(Number(e.target.value))}
@@ -238,13 +238,13 @@ export function ForumCreateDialog({
 							</div>
 
 							<div className="grid gap-2">
-								<Label htmlFor="create-status">状态</Label>
+								<Label htmlFor={`${idPrefix}-status`}>状态</Label>
 								<Select
 									disabled={loading}
 									value={String(status)}
 									onValueChange={(value) => setStatus(Number(value))}
 								>
-									<SelectTrigger id="create-status">
+									<SelectTrigger id={`${idPrefix}-status`}>
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -257,6 +257,12 @@ export function ForumCreateDialog({
 								</Select>
 							</div>
 						</div>
+
+						{mode === "edit" && type !== "group" && (
+							<div className="min-w-0 sm:col-span-2">
+								<ForumThreadTypesPanel forumId={forum?.id ?? null} resetKey={threadTypesResetKey} />
+							</div>
+						)}
 					</fieldset>
 				</div>
 
@@ -266,7 +272,13 @@ export function ForumCreateDialog({
 					</Button>
 					<Button onClick={handleSave} disabled={!name.trim() || loading}>
 						<Save aria-hidden="true" className="mr-2 h-4 w-4" />
-						{loading ? "创建中..." : "创建版块"}
+						{mode === "create"
+							? loading
+								? "创建中..."
+								: "创建版块"
+							: loading
+								? "保存中..."
+								: "保存"}
 					</Button>
 				</DialogFooter>
 			</AdminDialogContent>

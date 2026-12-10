@@ -1,29 +1,5 @@
 "use client";
 
-/**
- * ForumThreadTypesPanel — 主题分类 region inside the forum edit dialog.
- *
- * Slice 2: row-level CRUD/reorder on top of the slice-1 skeleton.
- *   - Inline create form (name + displayOrder + moderatorOnly + icon)
- *     posts to the Worker `POST /forums/:id/thread-types`.
- *   - Per-row inline edit: name / displayOrder / icon / moderatorOnly,
- *     plus enable / disable toggle (separate from delete because the
- *     soft-disable semantics on the server differ).
- *   - Delete dispatches to Worker DELETE which returns either a hard
- *     delete or a soft-disable + threadCount payload — we surface both
- *     outcomes in the inline status banner.
- *   - Reorder is up/down arrow per row; the panel builds the FULL
- *     ordered id list and PATCHes /reorder (Worker requires the whole
- *     set, see #7 reviewer pin).
- *
- * Surface principles (reviewer msg 35e9af7d):
- *   - Hide Discuz `special` / `modelid` / `template` (Worker doesn't return them).
- *   - `sourceTypeid` is debug-only; never editable.
- *   - Default-collapsed; the trigger row always shows the master enable
- *     state so an admin who never opens the panel still sees whether
- *     the feature is active for this forum.
- */
-
 import {
 	Badge,
 	Button,
@@ -76,15 +52,7 @@ import { AdminConfirmDialog } from "./admin-confirm-dialog";
 import { AdminInlineMessage } from "./admin-inline-message";
 
 export interface ForumThreadTypesPanelProps {
-	/** Forum id this panel manages. `null` disables the panel (e.g. while a
-	 *  new forum is being authored — types are only available after create). */
 	forumId: number | null;
-	/**
-	 * Bumped by the parent dialog every time the forum is reopened so the
-	 * panel can reset its expanded state + cached payload. Otherwise the
-	 * previous forum's types would briefly flash when the dialog re-opens
-	 * on a different row.
-	 */
 	resetKey?: number;
 }
 
@@ -96,29 +64,30 @@ type LoadState =
 
 type PanelMessage = { variant: "success" | "error"; text: string };
 
+const CONFIG_FLAGS: (keyof ForumThreadTypesConfig)[] = [
+	"enabled",
+	"required",
+	"listable",
+	"prefix",
+];
+
+function sortThreadTypes(list: ForumThreadType[]): ForumThreadType[] {
+	return list.slice().sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id);
+}
+
 export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadTypesPanelProps) {
+	const flagIdPrefix = useId();
 	const [expanded, setExpanded] = useState(false);
 	const [state, setState] = useState<LoadState>({ kind: "idle" });
-
-	// Local working copy of the 4-switch config — separated from the loaded
-	// payload so flipping a switch doesn't trigger a refetch and Save can
-	// compute a precise diff vs the last-known server value.
 	const [configDraft, setConfigDraft] = useState<ForumThreadTypesConfig | null>(null);
 	const [configSaving, setConfigSaving] = useState(false);
 	const [configError, setConfigError] = useState<string | null>(null);
-
-	// Row-level mutation feedback shared between create / update / delete /
-	// reorder so the user always sees one canonical status line.
 	const [rowMessage, setRowMessage] = useState<PanelMessage | null>(null);
-	// id currently mutating (used to disable buttons during inflight CRUD).
 	const [busyRowId, setBusyRowId] = useState<number | null>(null);
-	// id currently being edited inline.
 	const [editingId, setEditingId] = useState<number | null>(null);
-	// Whether the inline create form is open.
 	const [creating, setCreating] = useState(false);
 	const [deleteTarget, setDeleteTarget] = useState<ForumThreadType | null>(null);
 
-	// Reset everything when the parent dialog navigates to a different forum.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: resetKey IS the trigger; body only invokes stable setters
 	useEffect(() => {
 		setExpanded(false);
@@ -144,30 +113,25 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 		}
 	}, [forumId]);
 
-	// Lazy load on first expansion.
 	useEffect(() => {
-		if (expanded && state.kind === "idle") {
-			void load();
-		}
+		if (expanded && state.kind === "idle") void load();
 	}, [expanded, state.kind, load]);
 
-	const handleConfigFlagChange = useCallback((key: keyof ForumThreadTypesConfig, next: boolean) => {
-		setConfigDraft((prev) => (prev ? { ...prev, [key]: next } : prev));
-		setConfigError(null);
+	const replaceTypes = useCallback((mutator: (prev: ForumThreadType[]) => ForumThreadType[]) => {
+		setState((prev) =>
+			prev.kind === "ready"
+				? { kind: "ready", data: { ...prev.data, types: mutator(prev.data.types) } }
+				: prev,
+		);
 	}, []);
 
 	const handleConfigSave = useCallback(async () => {
 		if (!forumId || state.kind !== "ready" || !configDraft) return;
 		const invariantError = validateConfig(configDraft);
-		if (invariantError) {
-			setConfigError(invariantError);
-			return;
-		}
+		if (invariantError) return setConfigError(invariantError);
 		const patch = diffConfig(state.data.config, configDraft);
-		if (Object.keys(patch).length === 0) {
-			setConfigError("没有需要保存的更改");
-			return;
-		}
+		if (Object.keys(patch).length === 0) return setConfigError("没有需要保存的更改");
+
 		setConfigSaving(true);
 		setConfigError(null);
 		try {
@@ -181,24 +145,13 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 		}
 	}, [forumId, state, configDraft]);
 
-	// ----- Row CRUD handlers -------------------------------------------------
-
-	const replaceTypes = useCallback((mutator: (prev: ForumThreadType[]) => ForumThreadType[]) => {
-		setState((prev) => {
-			if (prev.kind !== "ready") return prev;
-			return { kind: "ready", data: { ...prev.data, types: mutator(prev.data.types) } };
-		});
-	}, []);
-
 	const handleCreate = useCallback(
 		async (body: ForumThreadTypeCreate) => {
 			if (!forumId) return;
 			setRowMessage(null);
 			try {
 				const row = await createForumThreadType(forumId, body);
-				replaceTypes((prev) =>
-					[...prev, row].sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id),
-				);
+				replaceTypes((prev) => sortThreadTypes([...prev, row]));
 				setCreating(false);
 				setRowMessage({ variant: "success", text: `已创建分类「${row.name}」` });
 			} catch (err) {
@@ -214,11 +167,7 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 			setBusyRowId(id);
 			try {
 				const updated = await updateForumThreadType(id, body);
-				replaceTypes((prev) =>
-					prev
-						.map((t) => (t.id === id ? updated : t))
-						.sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id),
-				);
+				replaceTypes((prev) => sortThreadTypes(prev.map((t) => (t.id === id ? updated : t))));
 				setEditingId(null);
 				setRowMessage({ variant: "success", text: `已更新「${updated.name}」` });
 			} catch (err) {
@@ -240,7 +189,6 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 					replaceTypes((prev) => prev.filter((t) => t.id !== row.id));
 					setRowMessage({ variant: "success", text: `已删除「${row.name}」` });
 				} else {
-					// Soft-disable: keep the row but flip enabled=false locally.
 					replaceTypes((prev) => prev.map((t) => (t.id === row.id ? { ...t, enabled: false } : t)));
 					setRowMessage({
 						variant: "success",
@@ -257,13 +205,6 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 		[replaceTypes],
 	);
 
-	const handleToggleEnabled = useCallback(
-		(row: ForumThreadType) => {
-			void handleUpdate(row.id, { enabled: !row.enabled });
-		},
-		[handleUpdate],
-	);
-
 	const handleMove = useCallback(
 		async (index: number, dir: -1 | 1) => {
 			if (!forumId || state.kind !== "ready") return;
@@ -273,15 +214,15 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 			const reordered = list.slice();
 			const [moved] = reordered.splice(index, 1);
 			reordered.splice(target, 0, moved);
-			const ids = reordered.map((t) => t.id);
 
-			// Optimistic local move — keeps the click responsive even when
-			// Worker is slow. We revert on failure by reloading.
 			replaceTypes(() => reordered.map((t, i) => ({ ...t, displayOrder: i })));
 			setRowMessage(null);
 			setBusyRowId(moved.id);
 			try {
-				await reorderForumThreadTypes(forumId, ids);
+				await reorderForumThreadTypes(
+					forumId,
+					reordered.map((t) => t.id),
+				);
 				setRowMessage({ variant: "success", text: "已调整顺序" });
 			} catch (err) {
 				setRowMessage({ variant: "error", text: extractErrorMessage(err, "调整顺序失败") });
@@ -293,8 +234,6 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 		[forumId, state, replaceTypes, load],
 	);
 
-	// ----- Render ------------------------------------------------------------
-
 	if (forumId === null) {
 		return (
 			<LayerCard padding="none" className="p-3 text-xs text-basalt-muted-foreground">
@@ -303,8 +242,7 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 		);
 	}
 
-	const masterEnabled =
-		state.kind === "ready" ? state.data.config.enabled : state.kind === "loading" ? null : null;
+	const readyData = state.kind === "ready" ? state.data : null;
 
 	return (
 		<Collapsible open={expanded} onOpenChange={setExpanded}>
@@ -324,9 +262,9 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 								<ChevronRight className="h-4 w-4 text-basalt-muted-foreground" />
 							)}
 							<span>主题分类</span>
-							{state.kind === "ready" && (
-								<Badge tone={masterEnabled ? "info" : "neutral"}>
-									{masterEnabled ? "已启用" : "未启用"}
+							{readyData && (
+								<Badge tone={readyData.config.enabled ? "info" : "neutral"}>
+									{readyData.config.enabled ? "已启用" : "未启用"}
 								</Badge>
 							)}
 						</span>
@@ -348,38 +286,121 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 							</div>
 						)}
 
-						{state.kind === "ready" && configDraft && (
-							<ThreadTypePanelBody
-								data={state.data}
-								draft={configDraft}
-								saving={configSaving}
-								error={configError}
-								onFlagChange={handleConfigFlagChange}
-								onSave={handleConfigSave}
-								rowMessage={rowMessage}
-								editingId={editingId}
-								busyRowId={busyRowId}
-								creating={creating}
-								onStartEdit={setEditingId}
-								onCancelEdit={() => setEditingId(null)}
-								onStartCreate={() => {
-									setCreating(true);
-									setRowMessage(null);
-								}}
-								onCancelCreate={() => setCreating(false)}
-								onCreate={handleCreate}
-								onUpdate={handleUpdate}
-								onDelete={(row) => {
-									setRowMessage(null);
-									setDeleteTarget(row);
-								}}
-								onToggleEnabled={handleToggleEnabled}
-								onMove={handleMove}
-							/>
+						{readyData && configDraft && (
+							<div className="space-y-4">
+								<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+									{CONFIG_FLAGS.map((key) => {
+										const inputId = `${flagIdPrefix}-${key}`;
+										return (
+											<LayerCard
+												padding="none"
+												key={key}
+												className="flex items-center justify-between px-3 py-2 text-sm"
+											>
+												<Label htmlFor={inputId}>{configFlagLabel(key)}</Label>
+												<Checkbox
+													id={inputId}
+													checked={configDraft[key]}
+													onCheckedChange={(checked) => {
+														setConfigDraft((prev) =>
+															prev ? { ...prev, [key]: checked === true } : prev,
+														);
+														setConfigError(null);
+													}}
+													disabled={configSaving}
+													className="h-4 w-4 cursor-pointer"
+												/>
+											</LayerCard>
+										);
+									})}
+								</div>
+
+								{configError && <AdminInlineMessage variant="error" text={configError} dense />}
+
+								<div className="flex items-center justify-end">
+									<Button size="sm" onClick={handleConfigSave} disabled={configSaving}>
+										{configSaving ? "保存中..." : "保存配置"}
+									</Button>
+								</div>
+
+								{rowMessage && (
+									<AdminInlineMessage variant={rowMessage.variant} text={rowMessage.text} dense />
+								)}
+
+								<div className="space-y-2">
+									<div className="flex items-center justify-between">
+										<h4 className="text-sm font-medium">分类列表</h4>
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() => {
+												setCreating(true);
+												setRowMessage(null);
+											}}
+											disabled={creating}
+										>
+											<Plus className="mr-1 h-3.5 w-3.5" /> 新建分类
+										</Button>
+									</div>
+
+									{creating && (
+										<LayerCard padding="none" className="p-3">
+											<ThreadTypeInlineForm
+												mode="create"
+												onSubmit={handleCreate}
+												onCancel={() => setCreating(false)}
+											/>
+										</LayerCard>
+									)}
+
+									{readyData.types.length === 0 && !creating ? (
+										<LayerCard padding="none" className="p-3 text-xs text-basalt-muted-foreground">
+											暂无主题分类。点击"新建分类"添加第一项。
+										</LayerCard>
+									) : (
+										<Table aria-label="主题分类列表">
+											<TableHeader>
+												<TableRow>
+													<TableHead className="w-8 text-right">#</TableHead>
+													<TableHead>名称</TableHead>
+													<TableHead className="text-right">状态</TableHead>
+													<TableHead className="hidden text-right sm:table-cell">
+														来源 typeid
+													</TableHead>
+													<TableHead className="text-right">操作</TableHead>
+												</TableRow>
+											</TableHeader>
+											<TableBody>
+												{readyData.types.map((t, idx) => (
+													<ThreadTypeRow
+														key={t.id}
+														row={t}
+														index={idx}
+														total={readyData.types.length}
+														editing={editingId === t.id}
+														busy={busyRowId === t.id}
+														onStartEdit={() => setEditingId(t.id)}
+														onCancelEdit={() => setEditingId(null)}
+														onUpdate={handleUpdate}
+														onDelete={() => {
+															setRowMessage(null);
+															setDeleteTarget(t);
+														}}
+														onToggleEnabled={() => void handleUpdate(t.id, { enabled: !t.enabled })}
+														onMoveUp={() => void handleMove(idx, -1)}
+														onMoveDown={() => void handleMove(idx, 1)}
+													/>
+												))}
+											</TableBody>
+										</Table>
+									)}
+								</div>
+							</div>
 						)}
 					</LayerCard.Well>
 				</CollapsibleContent>
 			</LayerCard>
+
 			<AdminConfirmDialog
 				open={deleteTarget !== null}
 				onOpenChange={(next) => {
@@ -398,209 +419,6 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Inner body (extracted to keep the wrapper readable + below complexity caps)
-// ---------------------------------------------------------------------------
-
-interface PanelBodyProps {
-	data: ForumThreadTypeListResponse;
-	draft: ForumThreadTypesConfig;
-	saving: boolean;
-	error: string | null;
-	onFlagChange: (key: keyof ForumThreadTypesConfig, next: boolean) => void;
-	onSave: () => void;
-	rowMessage: PanelMessage | null;
-	editingId: number | null;
-	busyRowId: number | null;
-	creating: boolean;
-	onStartEdit: (id: number) => void;
-	onCancelEdit: () => void;
-	onStartCreate: () => void;
-	onCancelCreate: () => void;
-	onCreate: (body: ForumThreadTypeCreate) => void;
-	onUpdate: (id: number, body: ForumThreadTypeUpdate) => void;
-	onDelete: (row: ForumThreadType) => void;
-	onToggleEnabled: (row: ForumThreadType) => void;
-	onMove: (index: number, dir: -1 | 1) => void;
-}
-
-const CONFIG_FLAGS: (keyof ForumThreadTypesConfig)[] = [
-	"enabled",
-	"required",
-	"listable",
-	"prefix",
-];
-
-function ThreadTypePanelBody({
-	data,
-	draft,
-	saving,
-	error,
-	onFlagChange,
-	onSave,
-	rowMessage,
-	editingId,
-	busyRowId,
-	creating,
-	onStartEdit,
-	onCancelEdit,
-	onStartCreate,
-	onCancelCreate,
-	onCreate,
-	onUpdate,
-	onDelete,
-	onToggleEnabled,
-	onMove,
-}: PanelBodyProps) {
-	const flagIdPrefix = useId();
-	return (
-		<div className="space-y-4">
-			{/* 4-switch grid */}
-			<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-				{CONFIG_FLAGS.map((key) => {
-					const inputId = `${flagIdPrefix}-${key}`;
-					return (
-						<LayerCard
-							padding="none"
-							key={key}
-							className="flex items-center justify-between px-3 py-2 text-sm"
-						>
-							<Label htmlFor={inputId}>{configFlagLabel(key)}</Label>
-							<Checkbox
-								id={inputId}
-								checked={draft[key]}
-								onCheckedChange={(checked) => onFlagChange(key, checked === true)}
-								disabled={saving}
-								className="h-4 w-4 cursor-pointer"
-							/>
-						</LayerCard>
-					);
-				})}
-			</div>
-
-			{error && <AdminInlineMessage variant="error" text={error} dense />}
-
-			<div className="flex items-center justify-end">
-				<Button size="sm" onClick={onSave} disabled={saving}>
-					{saving ? "保存中..." : "保存配置"}
-				</Button>
-			</div>
-
-			{rowMessage && (
-				<AdminInlineMessage variant={rowMessage.variant} text={rowMessage.text} dense />
-			)}
-
-			<ThreadTypeList
-				types={data.types}
-				editingId={editingId}
-				busyRowId={busyRowId}
-				creating={creating}
-				onStartEdit={onStartEdit}
-				onCancelEdit={onCancelEdit}
-				onStartCreate={onStartCreate}
-				onCancelCreate={onCancelCreate}
-				onCreate={onCreate}
-				onUpdate={onUpdate}
-				onDelete={onDelete}
-				onToggleEnabled={onToggleEnabled}
-				onMove={onMove}
-			/>
-		</div>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Row-level list
-// ---------------------------------------------------------------------------
-
-interface ThreadTypeListProps {
-	types: ForumThreadType[];
-	editingId: number | null;
-	busyRowId: number | null;
-	creating: boolean;
-	onStartEdit: (id: number) => void;
-	onCancelEdit: () => void;
-	onStartCreate: () => void;
-	onCancelCreate: () => void;
-	onCreate: (body: ForumThreadTypeCreate) => void;
-	onUpdate: (id: number, body: ForumThreadTypeUpdate) => void;
-	onDelete: (row: ForumThreadType) => void;
-	onToggleEnabled: (row: ForumThreadType) => void;
-	onMove: (index: number, dir: -1 | 1) => void;
-}
-
-function ThreadTypeList(props: ThreadTypeListProps) {
-	const {
-		types,
-		editingId,
-		busyRowId,
-		creating,
-		onStartEdit,
-		onCancelEdit,
-		onStartCreate,
-		onCancelCreate,
-		onCreate,
-		onUpdate,
-		onDelete,
-		onToggleEnabled,
-		onMove,
-	} = props;
-
-	return (
-		<div className="space-y-2">
-			<div className="flex items-center justify-between">
-				<h4 className="text-sm font-medium">分类列表</h4>
-				<Button size="sm" variant="outline" onClick={onStartCreate} disabled={creating}>
-					<Plus className="mr-1 h-3.5 w-3.5" /> 新建分类
-				</Button>
-			</div>
-
-			{creating && <ThreadTypeCreateForm onSubmit={onCreate} onCancel={onCancelCreate} />}
-
-			{types.length === 0 && !creating ? (
-				<LayerCard padding="none" className="p-3 text-xs text-basalt-muted-foreground">
-					暂无主题分类。点击"新建分类"添加第一项。
-				</LayerCard>
-			) : (
-				<Table aria-label="主题分类列表">
-					<TableHeader>
-						<TableRow>
-							<TableHead className="w-8 text-right">#</TableHead>
-							<TableHead>名称</TableHead>
-							<TableHead className="text-right">状态</TableHead>
-							<TableHead className="hidden text-right sm:table-cell">来源 typeid</TableHead>
-							<TableHead className="text-right">操作</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{types.map((t, idx) => (
-							<ThreadTypeRow
-								key={t.id}
-								row={t}
-								index={idx}
-								total={types.length}
-								editing={editingId === t.id}
-								busy={busyRowId === t.id}
-								onStartEdit={() => onStartEdit(t.id)}
-								onCancelEdit={onCancelEdit}
-								onUpdate={onUpdate}
-								onDelete={() => onDelete(t)}
-								onToggleEnabled={() => onToggleEnabled(t)}
-								onMoveUp={() => onMove(idx, -1)}
-								onMoveDown={() => onMove(idx, 1)}
-							/>
-						))}
-					</TableBody>
-				</Table>
-			)}
-		</div>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Row + inline edit
-// ---------------------------------------------------------------------------
-
 interface ThreadTypeRowProps {
 	row: ForumThreadType;
 	index: number;
@@ -616,27 +434,26 @@ interface ThreadTypeRowProps {
 	onMoveDown: () => void;
 }
 
-function ThreadTypeRow(props: ThreadTypeRowProps) {
-	const {
-		row,
-		index,
-		total,
-		editing,
-		busy,
-		onStartEdit,
-		onCancelEdit,
-		onUpdate,
-		onDelete,
-		onToggleEnabled,
-		onMoveUp,
-		onMoveDown,
-	} = props;
-
+function ThreadTypeRow({
+	row,
+	index,
+	total,
+	editing,
+	busy,
+	onStartEdit,
+	onCancelEdit,
+	onUpdate,
+	onDelete,
+	onToggleEnabled,
+	onMoveUp,
+	onMoveDown,
+}: ThreadTypeRowProps) {
 	if (editing) {
 		return (
 			<TableRow>
 				<TableCell colSpan={5}>
-					<ThreadTypeEditForm
+					<ThreadTypeInlineForm
+						mode="edit"
 						row={row}
 						busy={busy}
 						onSubmit={(patch) => onUpdate(row.id, patch)}
@@ -735,166 +552,117 @@ function ThreadTypeRow(props: ThreadTypeRowProps) {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Create / edit forms
-// ---------------------------------------------------------------------------
+type ThreadTypeInlineFormProps =
+	| {
+			mode: "create";
+			row?: undefined;
+			busy?: false;
+			onSubmit: (body: ForumThreadTypeCreate) => void;
+			onCancel: () => void;
+	  }
+	| {
+			mode: "edit";
+			row: ForumThreadType;
+			busy: boolean;
+			onSubmit: (patch: ForumThreadTypeUpdate) => void;
+			onCancel: () => void;
+	  };
 
-/** Pull form values from controlled state; emits empty form when no row. */
-function useFormState(initial: {
-	name: string;
-	displayOrder: number;
-	icon: string;
-	moderatorOnly: boolean;
-}) {
+function ThreadTypeInlineForm(props: ThreadTypeInlineFormProps) {
+	const uid = useId();
+	const initial = props.row ?? { name: "", displayOrder: 0, icon: "", moderatorOnly: false };
 	const [name, setName] = useState(initial.name);
 	const [displayOrder, setDisplayOrder] = useState(initial.displayOrder);
 	const [icon, setIcon] = useState(initial.icon);
 	const [moderatorOnly, setModeratorOnly] = useState(initial.moderatorOnly);
-	return {
-		name,
-		setName,
-		displayOrder,
-		setDisplayOrder,
-		icon,
-		setIcon,
-		moderatorOnly,
-		setModeratorOnly,
-	};
-}
 
-interface CreateFormProps {
-	onSubmit: (body: ForumThreadTypeCreate) => void;
-	onCancel: () => void;
-}
+	const patch = useMemo<ForumThreadTypeUpdate>(() => {
+		if (!props.row) return {};
+		const out: ForumThreadTypeUpdate = {};
+		if (name.trim() !== props.row.name) out.name = name.trim();
+		if (displayOrder !== props.row.displayOrder) out.displayOrder = displayOrder;
+		if (icon.trim() !== props.row.icon) out.icon = icon.trim();
+		if (moderatorOnly !== props.row.moderatorOnly) out.moderatorOnly = moderatorOnly;
+		return out;
+	}, [name, displayOrder, icon, moderatorOnly, props.row]);
 
-function ThreadTypeCreateForm({ onSubmit, onCancel }: CreateFormProps) {
-	const form = useFormState({ name: "", displayOrder: 0, icon: "", moderatorOnly: false });
-	const canSubmit = form.name.trim().length > 0;
+	const busy = props.busy ?? false;
+	const canSubmit =
+		props.mode === "create"
+			? name.trim().length > 0
+			: Object.keys(patch).length > 0 && name.trim().length > 0 && !busy;
 
 	return (
-		<LayerCard padding="none" className="p-3">
-			<FormGrid form={form} />
+		<div>
+			<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+				<div className="grid gap-1 text-xs">
+					<Label htmlFor={`${uid}-name`} className="text-basalt-muted-foreground">
+						名称
+					</Label>
+					<Input
+						id={`${uid}-name`}
+						value={name}
+						onChange={(e) => setName(e.target.value)}
+						maxLength={100}
+						placeholder="分类名"
+					/>
+				</div>
+				<div className="grid gap-1 text-xs">
+					<Label htmlFor={`${uid}-order`} className="text-basalt-muted-foreground">
+						排序
+					</Label>
+					<Input
+						id={`${uid}-order`}
+						type="number"
+						value={displayOrder}
+						onChange={(e) => setDisplayOrder(Number(e.target.value) || 0)}
+						min={0}
+					/>
+				</div>
+				<div className="grid gap-1 text-xs sm:col-span-2">
+					<Label htmlFor={`${uid}-icon`} className="text-basalt-muted-foreground">
+						图标 (URL 或 emoji，可空)
+					</Label>
+					<Input
+						id={`${uid}-icon`}
+						value={icon}
+						onChange={(e) => setIcon(e.target.value)}
+						maxLength={200}
+						placeholder=""
+					/>
+				</div>
+				<div className="flex items-center gap-2 text-xs sm:col-span-2">
+					<Checkbox
+						id={`${uid}-mod`}
+						checked={moderatorOnly}
+						onCheckedChange={(checked) => setModeratorOnly(checked === true)}
+						className="h-4 w-4 cursor-pointer"
+					/>
+					<Label htmlFor={`${uid}-mod`}>仅版主可选 (moderatorOnly)</Label>
+				</div>
+			</div>
 			<div className="mt-3 flex items-center justify-end gap-2">
-				<Button size="sm" variant="ghost" onClick={onCancel}>
+				<Button size="sm" variant="ghost" onClick={props.onCancel} disabled={busy}>
 					取消
 				</Button>
 				<Button
 					size="sm"
-					onClick={() =>
-						onSubmit({
-							name: form.name.trim(),
-							displayOrder: form.displayOrder,
-							icon: form.icon.trim(),
-							moderatorOnly: form.moderatorOnly,
-						})
-					}
 					disabled={!canSubmit}
+					onClick={() => {
+						if (props.mode === "create") {
+							props.onSubmit({
+								name: name.trim(),
+								displayOrder,
+								icon: icon.trim(),
+								moderatorOnly,
+							});
+						} else {
+							props.onSubmit(patch);
+						}
+					}}
 				>
-					创建
+					{props.mode === "create" ? "创建" : busy ? "保存中..." : "保存"}
 				</Button>
-			</div>
-		</LayerCard>
-	);
-}
-
-interface EditFormProps {
-	row: ForumThreadType;
-	busy: boolean;
-	onSubmit: (patch: ForumThreadTypeUpdate) => void;
-	onCancel: () => void;
-}
-
-function ThreadTypeEditForm({ row, busy, onSubmit, onCancel }: EditFormProps) {
-	const form = useFormState({
-		name: row.name,
-		displayOrder: row.displayOrder,
-		icon: row.icon,
-		moderatorOnly: row.moderatorOnly,
-	});
-
-	// Build a patch only for fields the user actually changed — keeps the
-	// Worker audit log focused on real edits.
-	const patch = useMemo<ForumThreadTypeUpdate>(() => {
-		const out: ForumThreadTypeUpdate = {};
-		if (form.name.trim() !== row.name) out.name = form.name.trim();
-		if (form.displayOrder !== row.displayOrder) out.displayOrder = form.displayOrder;
-		if (form.icon.trim() !== row.icon) out.icon = form.icon.trim();
-		if (form.moderatorOnly !== row.moderatorOnly) out.moderatorOnly = form.moderatorOnly;
-		return out;
-	}, [form.name, form.displayOrder, form.icon, form.moderatorOnly, row]);
-
-	const dirty = Object.keys(patch).length > 0;
-	const canSubmit = dirty && form.name.trim().length > 0 && !busy;
-
-	return (
-		<div>
-			<FormGrid form={form} />
-			<div className="mt-3 flex items-center justify-end gap-2">
-				<Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>
-					取消
-				</Button>
-				<Button size="sm" onClick={() => onSubmit(patch)} disabled={!canSubmit}>
-					{busy ? "保存中..." : "保存"}
-				</Button>
-			</div>
-		</div>
-	);
-}
-
-type FormState = ReturnType<typeof useFormState>;
-
-function FormGrid({ form }: { form: FormState }) {
-	const uid = useId();
-	const nameId = `${uid}-name`;
-	const orderId = `${uid}-order`;
-	const iconId = `${uid}-icon`;
-	const modId = `${uid}-mod`;
-	return (
-		<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-			<div className="grid gap-1 text-xs">
-				<Label htmlFor={nameId} className="text-basalt-muted-foreground">
-					名称
-				</Label>
-				<Input
-					id={nameId}
-					value={form.name}
-					onChange={(e) => form.setName(e.target.value)}
-					maxLength={100}
-					placeholder="分类名"
-				/>
-			</div>
-			<div className="grid gap-1 text-xs">
-				<Label htmlFor={orderId} className="text-basalt-muted-foreground">
-					排序
-				</Label>
-				<Input
-					id={orderId}
-					type="number"
-					value={form.displayOrder}
-					onChange={(e) => form.setDisplayOrder(Number(e.target.value) || 0)}
-					min={0}
-				/>
-			</div>
-			<div className="grid gap-1 text-xs sm:col-span-2">
-				<Label htmlFor={iconId} className="text-basalt-muted-foreground">
-					图标 (URL 或 emoji，可空)
-				</Label>
-				<Input
-					id={iconId}
-					value={form.icon}
-					onChange={(e) => form.setIcon(e.target.value)}
-					maxLength={200}
-					placeholder=""
-				/>
-			</div>
-			<div className="flex items-center gap-2 text-xs sm:col-span-2">
-				<Checkbox
-					id={modId}
-					checked={form.moderatorOnly}
-					onCheckedChange={(checked) => form.setModeratorOnly(checked === true)}
-					className="h-4 w-4 cursor-pointer"
-				/>
-				<Label htmlFor={modId}>仅版主可选 (moderatorOnly)</Label>
 			</div>
 		</div>
 	);

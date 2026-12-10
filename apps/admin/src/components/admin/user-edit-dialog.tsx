@@ -19,6 +19,7 @@ import {
 	SelectValue,
 } from "@nocoo/basalt/components/select";
 import { Textarea } from "@nocoo/basalt/components/textarea";
+import type { LucideIcon } from "@nocoo/basalt/icons";
 import {
 	BookUser,
 	ChartNoAxesCombined,
@@ -36,10 +37,6 @@ import { AdminDialogContent } from "@/components/admin/admin-dialog-content";
 import type { User, UserUpdate } from "@/viewmodels/admin/users";
 import { AdminInlineMessage } from "./admin-inline-message";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface UserEditDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -48,10 +45,6 @@ export interface UserEditDialogProps {
 	error?: string | null;
 	onSave: (id: number, data: UserUpdate) => void;
 }
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
 
 const STATUS_OPTIONS = [
 	{ value: 0, label: "正常" },
@@ -66,215 +59,274 @@ const ROLE_OPTIONS = [
 	{ value: 3, label: "版主" },
 ];
 
-/**
- * Tailwind classes applied to the IP `<Input>` cells.
- *
- * IPv6 addresses are up to ~39 characters; before this rewrite the dialog
- * placed both IPs in a fixed `grid-cols-2 gap-4` inside a 520px container,
- * causing the value to overflow the half-column. We now render IPs in a
- * single column and force overflow wrapping with `break-all` + `min-w-0`.
- *
- * Exported for tests (see admin/tests/unit/components/user-edit-dialog.test.ts)
- * so a future refactor cannot silently regress the IPv6 wrap behaviour.
- */
+// Single-column + break-all prevents 39-char IPv6 addresses from overflowing the dialog.
 export const IP_INPUT_CLASSNAME = "font-mono w-full min-w-0 break-all";
 
-// ---------------------------------------------------------------------------
-// Form state — reducer over the full editable surface so we don't accumulate
-// 35+ useState hooks (Reviewer-B point #6: lower the chance of dropping a
-// field on add/rename).
-// ---------------------------------------------------------------------------
+type StringKey =
+	| "username"
+	| "email"
+	| "emailNormalized"
+	| "groupTitle"
+	| "groupColor"
+	| "customTitle"
+	| "signature"
+	| "resideProvince"
+	| "resideCity"
+	| "graduateSchool"
+	| "bio"
+	| "interest"
+	| "qq"
+	| "site"
+	| "campus"
+	| "regIp"
+	| "lastIp";
 
-interface FormState {
-	// Identity
-	username: string;
-	email: string;
-	emailNormalized: string;
-	emailVerifiedAt: number;
-	emailChangedAt: number;
-	// Permissions
-	status: number;
-	role: number;
-	// Counters
-	credits: number;
-	coins: number;
-	threads: number;
-	posts: number;
-	digestPosts: number;
-	lastActivity: number;
-	regDate: number;
-	lastLogin: number;
-	// Group decoration
-	groupTitle: string;
-	groupStars: number;
-	groupColor: string;
-	customTitle: string;
-	signature: string;
-	// Profile
-	gender: number;
-	birthYear: number;
-	birthMonth: number;
-	birthDay: number;
-	resideProvince: string;
-	resideCity: string;
-	graduateSchool: string;
-	bio: string;
-	interest: string;
-	qq: string;
-	site: string;
-	campus: string;
-	// IP
-	regIp: string;
-	lastIp: string;
+type NumberKey =
+	| "emailVerifiedAt"
+	| "emailChangedAt"
+	| "status"
+	| "role"
+	| "credits"
+	| "coins"
+	| "threads"
+	| "posts"
+	| "digestPosts"
+	| "lastActivity"
+	| "regDate"
+	| "lastLogin"
+	| "groupStars"
+	| "gender"
+	| "birthYear"
+	| "birthMonth"
+	| "birthDay";
+
+type FormState = Record<StringKey, string> & Record<NumberKey, number>;
+
+const STRING_KEYS: readonly StringKey[] = [
+	"username",
+	"email",
+	"emailNormalized",
+	"groupTitle",
+	"groupColor",
+	"customTitle",
+	"signature",
+	"resideProvince",
+	"resideCity",
+	"graduateSchool",
+	"bio",
+	"interest",
+	"qq",
+	"site",
+	"campus",
+	"regIp",
+	"lastIp",
+];
+
+const NUMBER_KEYS: readonly NumberKey[] = [
+	"emailVerifiedAt",
+	"emailChangedAt",
+	"status",
+	"role",
+	"credits",
+	"coins",
+	"threads",
+	"posts",
+	"digestPosts",
+	"lastActivity",
+	"regDate",
+	"lastLogin",
+	"groupStars",
+	"gender",
+	"birthYear",
+	"birthMonth",
+	"birthDay",
+];
+
+function blankForm(): FormState {
+	const state = {} as Record<string, string | number>;
+	for (const k of STRING_KEYS) state[k] = "";
+	for (const k of NUMBER_KEYS) state[k] = 0;
+	return state as FormState;
+}
+
+function fromUser(u: User): FormState {
+	const state = blankForm();
+	const rec = u as unknown as Record<string, unknown>;
+	for (const k of STRING_KEYS) state[k] = typeof rec[k] === "string" ? rec[k] : "";
+	for (const k of NUMBER_KEYS) state[k] = typeof rec[k] === "number" ? rec[k] : 0;
+	return state;
 }
 
 type FormAction =
 	| { type: "set"; field: keyof FormState; value: string | number }
 	| { type: "reset"; user: User };
 
-function blankForm(): FormState {
-	return {
-		username: "",
-		email: "",
-		emailNormalized: "",
-		emailVerifiedAt: 0,
-		emailChangedAt: 0,
-		status: 0,
-		role: 0,
-		credits: 0,
-		coins: 0,
-		threads: 0,
-		posts: 0,
-		digestPosts: 0,
-		lastActivity: 0,
-		regDate: 0,
-		lastLogin: 0,
-		groupTitle: "",
-		groupStars: 0,
-		groupColor: "",
-		customTitle: "",
-		signature: "",
-		gender: 0,
-		birthYear: 0,
-		birthMonth: 0,
-		birthDay: 0,
-		resideProvince: "",
-		resideCity: "",
-		graduateSchool: "",
-		bio: "",
-		interest: "",
-		qq: "",
-		site: "",
-		campus: "",
-		regIp: "",
-		lastIp: "",
-	};
-}
-
-// Helpers split out of fromUser() to keep its cyclomatic complexity under
-// the biome limit (default 25). Each helper handles one section so adding
-// a new field there does not push the dispatcher's branch count.
-
-function identityFields(u: User) {
-	return {
-		username: u.username,
-		email: u.email,
-		emailNormalized: u.emailNormalized ?? "",
-		emailVerifiedAt: u.emailVerifiedAt ?? 0,
-		emailChangedAt: u.emailChangedAt ?? 0,
-	};
-}
-
-function counterFields(u: User) {
-	return {
-		credits: u.credits,
-		coins: u.coins,
-		threads: u.threads,
-		posts: u.posts,
-		digestPosts: u.digestPosts ?? 0,
-		lastActivity: u.lastActivity ?? 0,
-		regDate: u.regDate,
-		lastLogin: u.lastLogin,
-	};
-}
-
-function groupFields(u: User) {
-	return {
-		groupTitle: u.groupTitle ?? "",
-		groupStars: u.groupStars ?? 0,
-		groupColor: u.groupColor ?? "",
-		customTitle: u.customTitle ?? "",
-		signature: u.signature ?? "",
-	};
-}
-
-function profileFields(u: User) {
-	return {
-		gender: u.gender ?? 0,
-		birthYear: u.birthYear ?? 0,
-		birthMonth: u.birthMonth ?? 0,
-		birthDay: u.birthDay ?? 0,
-		resideProvince: u.resideProvince ?? "",
-		resideCity: u.resideCity ?? "",
-		graduateSchool: u.graduateSchool ?? "",
-		bio: u.bio ?? "",
-		interest: u.interest ?? "",
-		qq: u.qq ?? "",
-		site: u.site ?? "",
-		campus: u.campus ?? "",
-	};
-}
-
-function fromUser(u: User): FormState {
-	return {
-		...blankForm(),
-		...identityFields(u),
-		status: u.status,
-		role: u.role,
-		...counterFields(u),
-		...groupFields(u),
-		...profileFields(u),
-		regIp: u.regIp ?? "",
-		lastIp: u.lastIp ?? "",
-	};
-}
-
 function reducer(state: FormState, action: FormAction): FormState {
-	switch (action.type) {
-		case "set":
-			return { ...state, [action.field]: action.value };
-		case "reset":
-			return fromUser(action.user);
-	}
+	return action.type === "set" ? { ...state, [action.field]: action.value } : fromUser(action.user);
 }
 
-// ---------------------------------------------------------------------------
-// Small input wrappers
-// ---------------------------------------------------------------------------
+type FieldItem =
+	| { kind: "string"; field: StringKey; label: string; placeholder?: string; className?: string }
+	| { kind: "number"; field: NumberKey; label: string; hint?: string }
+	| { kind: "textarea"; field: StringKey; label: string; rows?: number }
+	| {
+			kind: "pair";
+			fields: readonly { field: NumberKey; label: string }[];
+	  };
 
-function StringField(props: {
+interface FormSectionDef {
 	id: string;
-	label: string;
-	value: string;
-	onChange: (v: string) => void;
-	disabled?: boolean;
-	placeholder?: string;
-}) {
-	return (
-		<div className="grid gap-2 min-w-0">
-			<Label htmlFor={props.id}>{props.label}</Label>
-			<Input
-				id={props.id}
-				value={props.value}
-				onChange={(e) => props.onChange(e.target.value)}
-				placeholder={props.placeholder}
-				disabled={props.disabled}
-			/>
-		</div>
-	);
+	navLabel: string;
+	title: string;
+	icon: LucideIcon;
+	cols?: 1 | 2 | 3;
+	muted?: boolean;
+	testId?: string;
+	fields: readonly FieldItem[];
+	textareas?: readonly { field: StringKey; label: string; rows?: number }[];
 }
 
-function NumberField(props: {
+const NAV_SECTIONS: readonly { id: string; label: string; icon: LucideIcon }[] = [
+	{ id: "identity", label: "基本信息", icon: UserIcon },
+	{ id: "permissions", label: "权限", icon: ShieldCheck },
+	{ id: "counters", label: "积分计数", icon: ChartNoAxesCombined },
+	{ id: "decoration", label: "用户组", icon: Palette },
+	{ id: "profile", label: "个人资料", icon: BookUser },
+	{ id: "timestamps", label: "时间", icon: Clock3 },
+	{ id: "network", label: "IP 信息", icon: Globe },
+];
+
+const IDENTITY_SECTION: FormSectionDef = {
+	id: "identity",
+	navLabel: "基本信息",
+	title: "基本信息",
+	icon: UserIcon,
+	cols: 2,
+	fields: [
+		{ kind: "string", field: "username", label: "用户名", placeholder: "输入用户名" },
+		// type="text" (not "email") so admins can edit malformed legacy addresses.
+		{ kind: "string", field: "email", label: "邮箱地址", placeholder: "user@example.com" },
+		{
+			kind: "string",
+			field: "emailNormalized",
+			label: "标准化邮箱",
+			placeholder: "去除首尾空格并转为小写，非空时须唯一",
+		},
+		{ kind: "number", field: "emailVerifiedAt", label: "邮箱验证时间", hint: "Unix 秒, 0=未验证" },
+		{ kind: "number", field: "emailChangedAt", label: "邮箱最近修改", hint: "Unix 秒" },
+	],
+};
+
+const LOWER_SECTIONS: readonly FormSectionDef[] = [
+	{
+		id: "counters",
+		navLabel: "积分计数",
+		title: "积分与计数",
+		icon: ChartNoAxesCombined,
+		cols: 3,
+		fields: [
+			{ kind: "number", field: "credits", label: "积分" },
+			{ kind: "number", field: "coins", label: "金币" },
+			{ kind: "number", field: "digestPosts", label: "精华数" },
+			{ kind: "number", field: "threads", label: "主题数" },
+			{ kind: "number", field: "posts", label: "帖子数" },
+		],
+	},
+	{
+		id: "decoration",
+		navLabel: "用户组",
+		title: "用户组装饰",
+		icon: Palette,
+		cols: 2,
+		fields: [
+			{ kind: "string", field: "groupTitle", label: "用户组标题" },
+			{ kind: "number", field: "groupStars", label: "用户组星级" },
+			{ kind: "string", field: "groupColor", label: "用户组颜色", placeholder: "#rrggbb" },
+			{ kind: "string", field: "customTitle", label: "自定义头衔" },
+		],
+		textareas: [{ field: "signature", label: "个性签名", rows: 2 }],
+	},
+	{
+		id: "profile",
+		navLabel: "个人资料",
+		title: "个人资料",
+		icon: BookUser,
+		cols: 3,
+		fields: [
+			{ kind: "number", field: "gender", label: "性别", hint: "0=未设, 1=男, 2=女" },
+			{ kind: "number", field: "birthYear", label: "出生年" },
+			{
+				kind: "pair",
+				fields: [
+					{ field: "birthMonth", label: "月" },
+					{ field: "birthDay", label: "日" },
+				],
+			},
+			{ kind: "string", field: "resideProvince", label: "居住省份" },
+			{ kind: "string", field: "resideCity", label: "居住城市" },
+			{ kind: "string", field: "graduateSchool", label: "毕业院校" },
+			{ kind: "string", field: "campus", label: "校区" },
+			{ kind: "string", field: "qq", label: "QQ" },
+			{ kind: "string", field: "site", label: "个人主页" },
+		],
+		textareas: [
+			{ field: "bio", label: "个人简介" },
+			{ field: "interest", label: "兴趣爱好", rows: 2 },
+		],
+	},
+	{
+		id: "timestamps",
+		navLabel: "时间",
+		title: "时间戳",
+		icon: Clock3,
+		cols: 3,
+		fields: [
+			{ kind: "number", field: "regDate", label: "注册时间", hint: "Unix 秒" },
+			{ kind: "number", field: "lastLogin", label: "最后登录", hint: "Unix 秒" },
+			{ kind: "number", field: "lastActivity", label: "最后活动", hint: "Unix 秒" },
+		],
+	},
+	{
+		id: "network",
+		navLabel: "IP 信息",
+		title: "IP 信息",
+		icon: Globe,
+		cols: 1,
+		muted: true,
+		testId: "user-edit-ip-section",
+		fields: [
+			{
+				kind: "string",
+				field: "regIp",
+				label: "注册 IP",
+				placeholder: "IPv4 or IPv6",
+				className: IP_INPUT_CLASSNAME,
+			},
+			{
+				kind: "string",
+				field: "lastIp",
+				label: "最后登录 IP",
+				placeholder: "IPv4 or IPv6",
+				className: IP_INPUT_CLASSNAME,
+			},
+		],
+	},
+];
+
+const GRID_COLS: Record<1 | 2 | 3, string> = {
+	1: "grid gap-4 grid-cols-1",
+	2: "grid gap-4 lg:grid-cols-2",
+	3: "grid gap-4 lg:grid-cols-3",
+};
+
+function NumberInputField({
+	id,
+	label,
+	value,
+	onChange,
+	disabled,
+	hint,
+}: {
 	id: string;
 	label: string;
 	value: number;
@@ -284,49 +336,105 @@ function NumberField(props: {
 }) {
 	return (
 		<div className="grid gap-2 min-w-0">
-			<Label htmlFor={props.id} className="flex items-center justify-between gap-2">
-				<span>{props.label}</span>
-				{props.hint && <span className="text-xs text-basalt-muted-foreground">{props.hint}</span>}
+			<Label htmlFor={id} className="flex items-center justify-between gap-2">
+				<span>{label}</span>
+				{hint && <span className="text-xs text-basalt-muted-foreground">{hint}</span>}
 			</Label>
 			<Input
-				id={props.id}
+				id={id}
 				type="number"
-				value={Number.isFinite(props.value) ? props.value : 0}
+				value={Number.isFinite(value) ? value : 0}
 				onChange={(e) => {
 					const n = Number(e.target.value);
-					props.onChange(Number.isFinite(n) ? n : 0);
+					onChange(Number.isFinite(n) ? n : 0);
 				}}
-				disabled={props.disabled}
+				disabled={disabled}
 			/>
 		</div>
 	);
 }
 
-function TextareaField(props: {
-	id: string;
-	label: string;
-	value: string;
-	onChange: (v: string) => void;
-	disabled?: boolean;
-	rows?: number;
+function SchemaSection({
+	section,
+	form,
+	loading,
+	setField,
+}: {
+	section: FormSectionDef;
+	form: FormState;
+	loading: boolean;
+	setField: (field: keyof FormState) => (value: string | number) => void;
 }) {
 	return (
-		<div className="grid gap-2 min-w-0">
-			<Label htmlFor={props.id}>{props.label}</Label>
-			<Textarea
-				id={props.id}
-				value={props.value}
-				onChange={(e) => props.onChange(e.target.value)}
-				disabled={props.disabled}
-				rows={props.rows ?? 3}
-			/>
-		</div>
+		<SectionRule
+			id={`user-edit-${section.id}`}
+			title={section.title}
+			className={cn("scroll-mt-4", section.muted && "text-basalt-muted-foreground")}
+		>
+			<div className={GRID_COLS[section.cols ?? 2]} data-testid={section.testId}>
+				{section.fields.map((item) => {
+					if (item.kind === "pair") {
+						return (
+							<div key={item.fields[0].field} className="grid gap-4 grid-cols-2">
+								{item.fields.map((sub) => (
+									<NumberInputField
+										key={sub.field}
+										id={`edit-${sub.field}`}
+										label={sub.label}
+										value={form[sub.field]}
+										onChange={setField(sub.field)}
+										disabled={loading}
+									/>
+								))}
+							</div>
+						);
+					}
+					if (item.kind === "number") {
+						return (
+							<NumberInputField
+								key={item.field}
+								id={`edit-${item.field}`}
+								label={item.label}
+								value={form[item.field]}
+								onChange={setField(item.field)}
+								disabled={loading}
+								hint={item.hint}
+							/>
+						);
+					}
+					if (item.kind === "string") {
+						return (
+							<div key={item.field} className="grid gap-2 min-w-0">
+								<Label htmlFor={`edit-${item.field}`}>{item.label}</Label>
+								<Input
+									id={`edit-${item.field}`}
+									value={form[item.field]}
+									onChange={(e) => setField(item.field)(e.target.value)}
+									placeholder={item.placeholder}
+									disabled={loading}
+									className={item.className}
+								/>
+							</div>
+						);
+					}
+					return null;
+				})}
+			</div>
+			{section.textareas?.map((ta) => (
+				<div key={ta.field} className="grid gap-2 min-w-0">
+					<Label htmlFor={`edit-${ta.field}`}>{ta.label}</Label>
+					<Textarea
+						id={`edit-${ta.field}`}
+						value={form[ta.field]}
+						onChange={(e) => setField(ta.field)(e.target.value)}
+						disabled={loading}
+						rows={ta.rows ?? 3}
+					/>
+				</div>
+			))}
+		</SectionRule>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function UserEditDialog({
 	open,
@@ -338,7 +446,6 @@ export function UserEditDialog({
 }: UserEditDialogProps) {
 	const [form, dispatch] = useReducer(reducer, undefined as never, blankForm);
 
-	// Sync form when user changes
 	useEffect(() => {
 		if (open && user) dispatch({ type: "reset", user });
 	}, [open, user]);
@@ -352,46 +459,8 @@ export function UserEditDialog({
 
 	const handleSave = useCallback(() => {
 		if (!user || loading) return;
-		// Send the full form so admins can clear strings ("") deliberately.
-		// `purgedAt` / `purgedBy` are NOT in the form — owned by the purge
-		// endpoint, never edited via PATCH.
-		const payload: UserUpdate = {
-			username: form.username,
-			email: form.email,
-			emailNormalized: form.emailNormalized,
-			emailVerifiedAt: form.emailVerifiedAt,
-			emailChangedAt: form.emailChangedAt,
-			status: form.status,
-			role: form.role,
-			credits: form.credits,
-			coins: form.coins,
-			threads: form.threads,
-			posts: form.posts,
-			digestPosts: form.digestPosts,
-			lastActivity: form.lastActivity,
-			regDate: form.regDate,
-			lastLogin: form.lastLogin,
-			groupTitle: form.groupTitle,
-			groupStars: form.groupStars,
-			groupColor: form.groupColor,
-			customTitle: form.customTitle,
-			signature: form.signature,
-			gender: form.gender,
-			birthYear: form.birthYear,
-			birthMonth: form.birthMonth,
-			birthDay: form.birthDay,
-			resideProvince: form.resideProvince,
-			resideCity: form.resideCity,
-			graduateSchool: form.graduateSchool,
-			bio: form.bio,
-			interest: form.interest,
-			qq: form.qq,
-			site: form.site,
-			campus: form.campus,
-			regIp: form.regIp,
-			lastIp: form.lastIp,
-		};
-		onSave(user.id, payload);
+		// Send full form so admins can deliberately clear strings; purgedAt/purgedBy are owned by purge endpoint.
+		onSave(user.id, { ...form });
 	}, [user, loading, onSave, form]);
 
 	const statusColor = useMemo(
@@ -408,14 +477,11 @@ export function UserEditDialog({
 		<Dialog open={open} onOpenChange={(next) => !loading && onOpenChange(next)}>
 			<AdminDialogContent
 				className={cn(
-					// Wide enough for IPv6 single-column + two-column form grid on lg.
 					"w-[calc(100vw-2rem)] sm:w-[640px] lg:w-[860px] sm:max-w-[860px]",
-					"max-h-[85vh] overflow-hidden flex flex-col gap-0",
-					"rounded-xl p-0",
+					"max-h-[85vh] overflow-hidden flex flex-col gap-0 rounded-xl p-0",
 				)}
 				closeControl={false}
 			>
-				{/* Header */}
 				<DialogHeader className="shrink-0 px-5 pt-5 pb-4 border-b border-basalt-border/50">
 					<div className="flex items-center justify-between">
 						<div className="flex items-center gap-3">
@@ -446,15 +512,7 @@ export function UserEditDialog({
 					aria-label="用户资料分区"
 					className="flex shrink-0 flex-wrap gap-1 border-b border-basalt-border/50 px-4 py-2"
 				>
-					{[
-						{ id: "identity", label: "基本信息", icon: UserIcon },
-						{ id: "permissions", label: "权限", icon: ShieldCheck },
-						{ id: "counters", label: "积分计数", icon: ChartNoAxesCombined },
-						{ id: "decoration", label: "用户组", icon: Palette },
-						{ id: "profile", label: "个人资料", icon: BookUser },
-						{ id: "timestamps", label: "时间", icon: Clock3 },
-						{ id: "network", label: "IP 信息", icon: Globe },
-					].map(({ id, label, icon: Icon }) => (
+					{NAV_SECTIONS.map(({ id, label, icon: Icon }) => (
 						<Button
 							key={id}
 							type="button"
@@ -472,56 +530,10 @@ export function UserEditDialog({
 					))}
 				</nav>
 
-				{/* Error display */}
 				{error && <AdminInlineMessage variant="error" text={error} className="mx-5 mt-4" />}
 
-				{/* Form */}
 				<div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-6">
-					<SectionRule id="user-edit-identity" title="基本信息" className="scroll-mt-4">
-						<div className="grid gap-4 lg:grid-cols-2">
-							<StringField
-								id="edit-username"
-								label="用户名"
-								value={form.username}
-								onChange={set("username")}
-								disabled={loading}
-								placeholder="输入用户名"
-							/>
-							{/* type="text" not "email" — admins must be able to edit malformed legacy values */}
-							<StringField
-								id="edit-email"
-								label="邮箱地址"
-								value={form.email}
-								onChange={set("email")}
-								disabled={loading}
-								placeholder="user@example.com"
-							/>
-							<StringField
-								id="edit-emailNormalized"
-								label="标准化邮箱"
-								value={form.emailNormalized}
-								onChange={set("emailNormalized")}
-								disabled={loading}
-								placeholder="去除首尾空格并转为小写，非空时须唯一"
-							/>
-							<NumberField
-								id="edit-emailVerifiedAt"
-								label="邮箱验证时间"
-								value={form.emailVerifiedAt}
-								onChange={set("emailVerifiedAt")}
-								disabled={loading}
-								hint="Unix 秒, 0=未验证"
-							/>
-							<NumberField
-								id="edit-emailChangedAt"
-								label="邮箱最近修改"
-								value={form.emailChangedAt}
-								onChange={set("emailChangedAt")}
-								disabled={loading}
-								hint="Unix 秒"
-							/>
-						</div>
-					</SectionRule>
+					<SchemaSection section={IDENTITY_SECTION} form={form} loading={loading} setField={set} />
 
 					<SectionRule id="user-edit-permissions" title="权限设置" className="scroll-mt-4">
 						<div className="grid gap-4 lg:grid-cols-2">
@@ -571,243 +583,16 @@ export function UserEditDialog({
 						</div>
 					</SectionRule>
 
-					<SectionRule id="user-edit-counters" title="积分与计数" className="scroll-mt-4">
-						<div className="grid gap-4 lg:grid-cols-3">
-							<NumberField
-								id="edit-credits"
-								label="积分"
-								value={form.credits}
-								onChange={set("credits")}
-								disabled={loading}
-							/>
-							<NumberField
-								id="edit-coins"
-								label="金币"
-								value={form.coins}
-								onChange={set("coins")}
-								disabled={loading}
-							/>
-							<NumberField
-								id="edit-digestPosts"
-								label="精华数"
-								value={form.digestPosts}
-								onChange={set("digestPosts")}
-								disabled={loading}
-							/>
-							<NumberField
-								id="edit-threads"
-								label="主题数"
-								value={form.threads}
-								onChange={set("threads")}
-								disabled={loading}
-							/>
-							<NumberField
-								id="edit-posts"
-								label="帖子数"
-								value={form.posts}
-								onChange={set("posts")}
-								disabled={loading}
-							/>
-						</div>
-					</SectionRule>
-
-					<SectionRule id="user-edit-decoration" title="用户组装饰" className="scroll-mt-4">
-						<div className="grid gap-4 lg:grid-cols-2">
-							<StringField
-								id="edit-groupTitle"
-								label="用户组标题"
-								value={form.groupTitle}
-								onChange={set("groupTitle")}
-								disabled={loading}
-							/>
-							<NumberField
-								id="edit-groupStars"
-								label="用户组星级"
-								value={form.groupStars}
-								onChange={set("groupStars")}
-								disabled={loading}
-							/>
-							<StringField
-								id="edit-groupColor"
-								label="用户组颜色"
-								value={form.groupColor}
-								onChange={set("groupColor")}
-								disabled={loading}
-								placeholder="#rrggbb"
-							/>
-							<StringField
-								id="edit-customTitle"
-								label="自定义头衔"
-								value={form.customTitle}
-								onChange={set("customTitle")}
-								disabled={loading}
-							/>
-						</div>
-						<TextareaField
-							id="edit-signature"
-							label="个性签名"
-							value={form.signature}
-							onChange={set("signature")}
-							disabled={loading}
-							rows={2}
+					{LOWER_SECTIONS.map((section) => (
+						<SchemaSection
+							key={section.id}
+							section={section}
+							form={form}
+							loading={loading}
+							setField={set}
 						/>
-					</SectionRule>
+					))}
 
-					<SectionRule id="user-edit-profile" title="个人资料" className="scroll-mt-4">
-						<div className="grid gap-4 lg:grid-cols-3">
-							<NumberField
-								id="edit-gender"
-								label="性别"
-								value={form.gender}
-								onChange={set("gender")}
-								disabled={loading}
-								hint="0=未设, 1=男, 2=女"
-							/>
-							<NumberField
-								id="edit-birthYear"
-								label="出生年"
-								value={form.birthYear}
-								onChange={set("birthYear")}
-								disabled={loading}
-							/>
-							<div className="grid gap-4 grid-cols-2">
-								<NumberField
-									id="edit-birthMonth"
-									label="月"
-									value={form.birthMonth}
-									onChange={set("birthMonth")}
-									disabled={loading}
-								/>
-								<NumberField
-									id="edit-birthDay"
-									label="日"
-									value={form.birthDay}
-									onChange={set("birthDay")}
-									disabled={loading}
-								/>
-							</div>
-							<StringField
-								id="edit-resideProvince"
-								label="居住省份"
-								value={form.resideProvince}
-								onChange={set("resideProvince")}
-								disabled={loading}
-							/>
-							<StringField
-								id="edit-resideCity"
-								label="居住城市"
-								value={form.resideCity}
-								onChange={set("resideCity")}
-								disabled={loading}
-							/>
-							<StringField
-								id="edit-graduateSchool"
-								label="毕业院校"
-								value={form.graduateSchool}
-								onChange={set("graduateSchool")}
-								disabled={loading}
-							/>
-							<StringField
-								id="edit-campus"
-								label="校区"
-								value={form.campus}
-								onChange={set("campus")}
-								disabled={loading}
-							/>
-							<StringField
-								id="edit-qq"
-								label="QQ"
-								value={form.qq}
-								onChange={set("qq")}
-								disabled={loading}
-							/>
-							<StringField
-								id="edit-site"
-								label="个人主页"
-								value={form.site}
-								onChange={set("site")}
-								disabled={loading}
-							/>
-						</div>
-						<TextareaField
-							id="edit-bio"
-							label="个人简介"
-							value={form.bio}
-							onChange={set("bio")}
-							disabled={loading}
-						/>
-						<TextareaField
-							id="edit-interest"
-							label="兴趣爱好"
-							value={form.interest}
-							onChange={set("interest")}
-							disabled={loading}
-							rows={2}
-						/>
-					</SectionRule>
-
-					<SectionRule id="user-edit-timestamps" title="时间戳" className="scroll-mt-4">
-						<div className="grid gap-4 lg:grid-cols-3">
-							<NumberField
-								id="edit-regDate"
-								label="注册时间"
-								value={form.regDate}
-								onChange={set("regDate")}
-								disabled={loading}
-								hint="Unix 秒"
-							/>
-							<NumberField
-								id="edit-lastLogin"
-								label="最后登录"
-								value={form.lastLogin}
-								onChange={set("lastLogin")}
-								disabled={loading}
-								hint="Unix 秒"
-							/>
-							<NumberField
-								id="edit-lastActivity"
-								label="最后活动"
-								value={form.lastActivity}
-								onChange={set("lastActivity")}
-								disabled={loading}
-								hint="Unix 秒"
-							/>
-						</div>
-					</SectionRule>
-
-					{/* IP — single column, break-all so IPv6 (~39 chars) wraps cleanly. */}
-					<SectionRule
-						id="user-edit-network"
-						title="IP 信息"
-						className="scroll-mt-4 text-basalt-muted-foreground"
-					>
-						<div className="grid gap-4 grid-cols-1" data-testid="user-edit-ip-section">
-							<div className="grid gap-2 min-w-0">
-								<Label htmlFor="edit-regIp">注册 IP</Label>
-								<Input
-									id="edit-regIp"
-									value={form.regIp}
-									onChange={(e) => set("regIp")(e.target.value)}
-									placeholder="IPv4 or IPv6"
-									disabled={loading}
-									className={IP_INPUT_CLASSNAME}
-								/>
-							</div>
-							<div className="grid gap-2 min-w-0">
-								<Label htmlFor="edit-lastIp">最后登录 IP</Label>
-								<Input
-									id="edit-lastIp"
-									value={form.lastIp}
-									onChange={(e) => set("lastIp")(e.target.value)}
-									placeholder="IPv4 or IPv6"
-									disabled={loading}
-									className={IP_INPUT_CLASSNAME}
-								/>
-							</div>
-						</div>
-					</SectionRule>
-
-					{/* Tombstone (read-only — owned by purge endpoint) */}
 					{user && (user.purgedAt ?? 0) > 0 && (
 						<SectionRule title="清除记录" className="text-basalt-muted-foreground">
 							<div className="grid gap-4 lg:grid-cols-2 text-sm">
@@ -828,7 +613,6 @@ export function UserEditDialog({
 					)}
 				</div>
 
-				{/* Footer */}
 				<div className="shrink-0 px-5 py-3 border-t border-basalt-border/50">
 					<div className="flex items-center justify-end gap-2">
 						<Button variant="ghost" onClick={() => onOpenChange(false)} disabled={loading}>

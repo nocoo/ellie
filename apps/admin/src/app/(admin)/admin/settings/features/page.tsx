@@ -1,6 +1,6 @@
 import { PageHeader } from "@nocoo/basalt/components/page-header";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
-import { FeatureSettingsForm } from "@/components/admin/feature-settings-form";
+import { FeatureSettingsForm } from "@/components/admin/settings-form";
 import { fetchSettingsDetailed } from "@/viewmodels/admin/settings.server";
 
 export default async function FeatureSettingsPage() {

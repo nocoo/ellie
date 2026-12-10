@@ -32,8 +32,7 @@ import { AdminDataTable, type ColumnDef } from "@/components/admin/admin-data-ta
 import { AdminFilters, type FilterDef } from "@/components/admin/admin-filters";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import { AdminMetrics } from "@/components/admin/admin-metrics";
-import { ForumCreateDialog } from "@/components/admin/forum-create-dialog";
-import { ForumEditDialog } from "@/components/admin/forum-edit-dialog";
+import { ForumFormDialog } from "@/components/admin/forum-form-dialog";
 import { ForumMergeDialog } from "@/components/admin/forum-merge-dialog";
 import { extractErrorMessage } from "@/lib/admin-error";
 import { forumStatusVariant, forumTypeVariant } from "@/viewmodels/admin/badges";
@@ -518,7 +517,8 @@ export default function ForumsPage() {
 			</div>
 
 			{/* Dialogs */}
-			<ForumCreateDialog
+			<ForumFormDialog
+				mode="create"
 				open={createOpen}
 				onOpenChange={(open) => {
 					setCreateOpen(open);
@@ -530,7 +530,8 @@ export default function ForumsPage() {
 				onSave={handleCreate}
 			/>
 
-			<ForumEditDialog
+			<ForumFormDialog
+				mode="edit"
 				open={editForum !== null}
 				onOpenChange={(open) => {
 					if (!open) {
