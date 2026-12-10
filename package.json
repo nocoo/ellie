@@ -95,7 +95,6 @@
 		"@base-ui/react": "1.9.0",
 		"@cap.js/widget": "0.1.65",
 		"@cloudflare/workers-types": "5.20261201.1",
-		"fast-uri": "4.2.4",
 		"tailwind-merge": "3.7.3"
 	},
 	"overrides": {
