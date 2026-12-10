@@ -2,10 +2,6 @@ import { UserRole } from "@ellie/types";
 import { describe, expect, it, vi } from "vitest";
 import { formatLastActive, getRoleBadge } from "@/viewmodels/shared/user-display";
 
-// ---------------------------------------------------------------------------
-// getRoleBadge
-// ---------------------------------------------------------------------------
-
 describe("getRoleBadge", () => {
 	it("returns null for regular user (role = 0)", () => {
 		expect(getRoleBadge(UserRole.User)).toBeNull();
@@ -37,10 +33,6 @@ describe("getRoleBadge", () => {
 		expect(getRoleBadge(-1 as UserRole)).toBeNull();
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatLastActive
-// ---------------------------------------------------------------------------
 
 describe("formatLastActive", () => {
 	it("returns '从未' for 0", () => {
@@ -74,14 +66,11 @@ describe("formatLastActive", () => {
 	});
 
 	it("returns locale date string for timestamps older than 30 days", () => {
-		// Use a fixed timestamp far in the past
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-05-01T12:00:00Z"));
 
-		// 2025-01-15 (well over 30 days ago)
 		const oldTimestamp = Math.floor(new Date("2025-01-15T10:00:00Z").getTime() / 1000);
 		const result = formatLastActive(oldTimestamp);
-		// formatLocaleDate returns "2025/01/15" format
 		expect(result).toBe("2025/01/15");
 
 		vi.useRealTimers();

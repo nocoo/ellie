@@ -1,6 +1,3 @@
-// Thread mutations refresh reusable entities; membership changes also
-// invalidate scoped lists. Global sticky transitions affect every forum.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../src/lib/cache/invalidate", async () => {
@@ -94,10 +91,7 @@ describe("moderation thread entity and membership invalidation", () => {
 		});
 		const res = await setSticky(req, env);
 		expect(res.status).toBe(200);
-		// Per-forum bump for the target thread's forum.
 		expect(mockThreadList).toHaveBeenCalledWith(expect.anything(), 7);
-		// Global transition MUST also bump the all-forum gen so every
-		// forum's page1 cache drops the stale global pin.
 		expect(mockThreadListAll).toHaveBeenCalled();
 		expect(mockDigest).not.toHaveBeenCalled();
 	});
@@ -114,15 +108,12 @@ describe("moderation thread entity and membership invalidation", () => {
 		const res = await setSticky(req, env);
 		expect(res.status).toBe(200);
 		expect(mockThreadList).toHaveBeenCalledWith(expect.anything(), 7);
-		// Normal per-forum sticky changes MUST NOT touch the all-gen
-		// (otherwise routine pin actions would invalidate every forum's cache).
 		expect(mockThreadListAll).not.toHaveBeenCalled();
 		expect(mockDigest).not.toHaveBeenCalled();
 	});
 
 	it("setSticky from global → none demotes and bumps all-gen (un-globalize)", async () => {
 		const token = await modToken(1);
-		// Mock prev sticky = 2 so the handler sees a "demote from global" transition.
 		const auth = modAuthRow(1);
 		const { db } = createMockDb({
 			firstResults: {
@@ -148,8 +139,6 @@ describe("moderation thread entity and membership invalidation", () => {
 		const { db, calls } = createMockDb({
 			firstResults: auth,
 			allResults: {
-				// Existing global sits in a DIFFERENT forum so we can prove
-				// per-forum fan-out across both forums.
 				"SELECT id, forum_id FROM threads WHERE sticky": [{ id: 999, forum_id: 8 }],
 			},
 		});
@@ -161,7 +150,6 @@ describe("moderation thread entity and membership invalidation", () => {
 		});
 		const res = await setSticky(req, env);
 		expect(res.status).toBe(200);
-		// Demotion SQL must run: UPDATE threads SET sticky = 1 WHERE sticky = 2 AND id != ?
 		const demote = calls.find(
 			(c) =>
 				typeof c.sql === "string" &&
@@ -169,7 +157,6 @@ describe("moderation thread entity and membership invalidation", () => {
 				c.sql.includes("WHERE sticky = 2"),
 		);
 		expect(demote).toBeTruthy();
-		// Per-forum bump for both the new global's forum AND the demoted thread's forum.
 		const forumIdsBumped = mockThreadList.mock.calls.map((c) => c[1]);
 		expect(forumIdsBumped).toContain(7);
 		expect(forumIdsBumped).toContain(8);
@@ -315,7 +302,6 @@ describe("admin thread update digest tracking", () => {
 		expect(res.status).toBe(200);
 		expect(mockThreadList).toHaveBeenCalledWith(expect.anything(), 5);
 		expect(mockDigest).not.toHaveBeenCalled();
-		// Forum-pin only (no global transition) MUST NOT touch all-gen.
 		expect(mockThreadListAll).not.toHaveBeenCalled();
 	});
 
@@ -343,7 +329,6 @@ describe("admin thread update digest tracking", () => {
 		const req = createAdminRequest("PATCH", "/api/admin/threads/11", { sticky: 2 });
 		const res = await adminThreadUpdate(req, env);
 		expect(res.status).toBe(200);
-		// Demote SQL fired.
 		const demote = calls.find(
 			(c) =>
 				typeof c.sql === "string" &&
@@ -351,11 +336,8 @@ describe("admin thread update digest tracking", () => {
 				c.sql.includes("WHERE sticky = 2"),
 		);
 		expect(demote).toBeTruthy();
-		// Per-forum bump for the target's forum (via listAffected branch).
 		expect(mockThreadList).toHaveBeenCalledWith(expect.anything(), 5);
-		// Per-forum bump for the demoted thread's forum.
 		expect(mockThreadList).toHaveBeenCalledWith(expect.anything(), 8);
-		// Cross-forum fan-out.
 		expect(mockThreadListAll).toHaveBeenCalled();
 	});
 
@@ -415,12 +397,10 @@ describe("admin statistics recalc-threads gen invalidation", () => {
 			},
 		});
 		const env = makeEnv({ DB: db });
-		// 1) Initialize.
 		await adminRecalcThreads(
 			createAdminRequest("POST", "/api/admin/statistics/recalc-threads", {}),
 			env,
 		);
-		// The short final batch must confirm a derived write before invalidating.
 		const res = await adminRecalcThreads(
 			createAdminRequest("POST", "/api/admin/statistics/recalc-threads", {}),
 			env,

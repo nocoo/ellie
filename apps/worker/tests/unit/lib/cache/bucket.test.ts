@@ -21,7 +21,6 @@ describe("cache/bucket — visibility bucket", () => {
 	});
 
 	it("unknown logged-in role falls back to member", () => {
-		// e.g. legacy DZ value 7
 		expect(computeVisibilityBucket({ isLoggedIn: true, role: 7 as UserRole })).toBe("member");
 	});
 });

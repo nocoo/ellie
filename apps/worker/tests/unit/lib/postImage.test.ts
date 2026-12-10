@@ -219,14 +219,12 @@ describe("handleGetPostImage", () => {
 	it("ignores R2-stored contentType and uses ext-derived MIME (defense against text/html injection)", async () => {
 		const r2 = createMockR2();
 		const env = makeEnv(r2);
-		// Pretend a previous bug or admin write stored a malicious metadata
 		await env.R2.put(`${POST_IMAGE_PREFIX}${VALID_UUID}.jpg`, new ArrayBuffer(8), {
 			httpMetadata: { contentType: "text/html" },
 		});
 
 		const res = await handleGetPostImage(`${VALID_UUID}.jpg`, env);
 		expect(res.status).toBe(200);
-		// Must be image/jpeg from extension, NOT text/html from metadata
 		expect(res.headers.get("Content-Type")).toBe("image/jpeg");
 		expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
 	});
@@ -234,7 +232,6 @@ describe("handleGetPostImage", () => {
 	it("uses ext-derived MIME when stored contentType is missing", async () => {
 		const r2 = createMockR2();
 		const env = makeEnv(r2);
-		// put without httpMetadata
 		await env.R2.put(`${POST_IMAGE_PREFIX}${VALID_UUID}.png`, new ArrayBuffer(8));
 
 		const res = await handleGetPostImage(`${VALID_UUID}.png`, env);

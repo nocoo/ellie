@@ -1,6 +1,3 @@
-// tests/integration/http/admin.test.ts — L2 Worker Admin API Tests
-// Tests admin endpoints: forums, threads, posts, users, settings, etc.
-
 import { describe, expect, test } from "bun:test";
 import { dataCacheKey } from "../../../apps/worker/src/lib/cache/keys";
 import {
@@ -15,8 +12,6 @@ import {
 } from "../setup";
 
 describe("L2: Worker Admin API", () => {
-	// ─── Admin Forums ──────────────────────────────────────────────
-
 	describe("GET /api/admin/forums", () => {
 		test("returns 200 with forum list", async () => {
 			const res = await adminGet("/api/admin/forums");
@@ -73,8 +68,6 @@ describe("L2: Worker Admin API", () => {
 		});
 	});
 
-	// ─── Admin Threads ─────────────────────────────────────────────
-
 	describe("GET /api/admin/threads", () => {
 		test("returns 200 with thread list", async () => {
 			const res = await adminGet("/api/admin/threads");
@@ -128,8 +121,6 @@ describe("L2: Worker Admin API", () => {
 		});
 	});
 
-	// ─── Admin Posts ───────────────────────────────────────────────
-
 	describe("GET /api/admin/posts", () => {
 		test("returns 200 with post list", async () => {
 			const res = await adminGet("/api/admin/posts");
@@ -170,8 +161,6 @@ describe("L2: Worker Admin API", () => {
 			expect(res.status).toBe(400);
 		});
 	});
-
-	// ─── Admin Users ───────────────────────────────────────────────
 
 	describe("GET /api/admin/users", () => {
 		test("returns 200 with user list", async () => {
@@ -242,7 +231,6 @@ describe("L2: Worker Admin API", () => {
 			const res = await adminPost("/api/admin/users/999999/purge", {});
 			expect(res.status).toBe(400);
 			const data = await res.json();
-			// confirm is missing → "confirm must be a string"
 			expect(data.error.code).toBe("INVALID_BODY");
 		});
 
@@ -267,13 +255,6 @@ describe("L2: Worker Admin API", () => {
 			expect(res.status).toBe(404);
 		});
 	});
-
-	// ─── Check-ins (Admin) — Phase E ─────────────────────────────
-	//
-	// Three user-scoped endpoints. L2 hits the auth-passed handler path
-	// and asserts the canonical not-found / validation responses; deeper
-	// behavior (recompute semantics, audit log) is unit-tested in
-	// apps/worker/tests/unit/handlers/admin/checkin.test.ts.
 
 	describe("GET /api/admin/users/:id/checkins", () => {
 		test("returns 404 for non-existent user", async () => {
@@ -316,15 +297,12 @@ describe("L2: Worker Admin API", () => {
 
 	describe("POST /api/admin/users/batch-recalc-counters", () => {
 		test("accepts empty ids array (recalcs all users)", async () => {
-			// API accepts empty array and recalculates all users
 			const res = await adminPost("/api/admin/users/batch-recalc-counters", {
 				ids: [],
 			});
 			expect(res.status).toBe(200);
 		});
 	});
-
-	// ─── Admin Statistics ──────────────────────────────────────────
 
 	describe("POST /api/admin/statistics/recalc-forums", () => {
 		test("recalculates forum stats", async () => {
@@ -349,9 +327,6 @@ describe("L2: Worker Admin API", () => {
 
 	describe("POST /api/admin/statistics/recalc-post-forums", () => {
 		test("advances the post-forums sync job", async () => {
-			// First POST initializes the job (returns the v=1 snapshot at
-			// cursor 0). We only assert the wire contract here — the
-			// state-machine semantics are covered by worker unit tests.
 			const res = await adminPost("/api/admin/statistics/recalc-post-forums", {});
 			expect(res.status).toBe(200);
 		});
@@ -359,15 +334,10 @@ describe("L2: Worker Admin API", () => {
 
 	describe("GET /api/admin/statistics/job/:kind", () => {
 		test("reads the per-kind job snapshot without advancing", async () => {
-			// `data` is either the StatsJobPayload (when a prior POST has
-			// initialised the slot) or null (no KV state yet). Either is
-			// a valid 2xx response — the route is read-only.
 			const res = await adminGet("/api/admin/statistics/job/forums");
 			expect(res.status).toBe(200);
 		});
 	});
-
-	// ─── Admin Attachments ─────────────────────────────────────────
 
 	describe("GET /api/admin/attachments", () => {
 		test("returns 200 with attachment list", async () => {
@@ -400,8 +370,6 @@ describe("L2: Worker Admin API", () => {
 			expect(res.status).toBe(400);
 		});
 	});
-
-	// ─── Admin IP Bans ─────────────────────────────────────────────
 
 	describe("GET /api/admin/ip-bans", () => {
 		test("returns 200 with IP ban list", async () => {
@@ -458,8 +426,6 @@ describe("L2: Worker Admin API", () => {
 		});
 	});
 
-	// ─── Admin Censor Words ────────────────────────────────────────
-
 	describe("GET /api/admin/censor-words", () => {
 		test("returns 200 with censor word list", async () => {
 			const res = await adminGet("/api/admin/censor-words");
@@ -485,7 +451,6 @@ describe("L2: Worker Admin API", () => {
 
 	describe("POST /api/admin/censor-words/test", () => {
 		test("requires content field", async () => {
-			// API requires 'content' not 'text'
 			const res = await adminPost("/api/admin/censor-words/test", {
 				text: "Hello world",
 			});
@@ -525,8 +490,6 @@ describe("L2: Worker Admin API", () => {
 		});
 	});
 
-	// ─── Admin Stats ───────────────────────────────────────────────
-
 	describe("GET /api/admin/stats", () => {
 		test("returns 200 with admin stats", async () => {
 			const res = await adminGet("/api/admin/stats");
@@ -535,8 +498,6 @@ describe("L2: Worker Admin API", () => {
 			expect(data).toHaveProperty("data");
 		});
 	});
-
-	// ─── Admin Settings ────────────────────────────────────────────
 
 	describe("GET /api/admin/settings", () => {
 		test("returns 200 with settings", async () => {
@@ -552,12 +513,9 @@ describe("L2: Worker Admin API", () => {
 			const res = await adminPut("/api/admin/settings", {
 				settings: {},
 			});
-			// Could be 200 or 400 depending on validation
 			expect([200, 400]).toContain(res.status);
 		});
 	});
-
-	// ─── Admin Reports ─────────────────────────────────────────────
 
 	describe("GET /api/admin/reports", () => {
 		test("returns 200 with report list", async () => {
@@ -593,26 +551,10 @@ describe("L2: Worker Admin API", () => {
 		});
 	});
 
-	// ─── Reports lifecycle (E4: post → list/get → patch → batch-delete) ───
-	//
-	// End-to-end flow exercising the real Worker chain (no mocks):
-	//   1. user 100 (e2etest) submits a thread report against thread 662174
-	//      (author 64495) and a user report against user 64495.
-	//   2. Admin GET list with type=thread / type=user surfaces both rows
-	//      with the per-type JOIN metadata (target_title for thread,
-	//      target_name for user).
-	//   3. Admin GET detail returns the same JOIN-shaped payload.
-	//   4. Admin PATCH transitions pending → resolved with handler info.
-	//   5. Admin batch-delete removes the seeded rows so the test is
-	//      idempotent across runs (the Worker also enforces a 24h dedup
-	//      window keyed on reporter+type+target_id).
-
 	describe("Reports lifecycle (thread + user)", () => {
 		test("submit → list → get → patch → batch-delete", async () => {
-			// Reporter is user 100 (e2etest, role=0); targets belong to user 64495.
 			const reporterJwt = await createTestJwt(100, 0);
 
-			// 1a. Submit thread report.
 			const threadRes = await workerPost(
 				"/api/v1/reports",
 				{
@@ -623,8 +565,6 @@ describe("L2: Worker Admin API", () => {
 				},
 				reporterJwt,
 			);
-			// Accept 201 (fresh) or 400 DUPLICATE_REPORT (dedup window from prior run)
-			// — in the dedup case we recover the existing report id via admin list.
 			let threadReportId: number | null = null;
 			if (threadRes.status === 201) {
 				const body = (await threadRes.json()) as { data: { id: number; type: string } };
@@ -636,7 +576,6 @@ describe("L2: Worker Admin API", () => {
 				expect(body.error?.code).toBe("DUPLICATE_REPORT");
 			}
 
-			// 1b. Submit user report.
 			const userRes = await workerPost(
 				"/api/v1/reports",
 				{
@@ -658,7 +597,6 @@ describe("L2: Worker Admin API", () => {
 				expect(body.error?.code).toBe("DUPLICATE_REPORT");
 			}
 
-			// 2a. Admin list with type=thread surfaces the thread report with title.
 			const listThreadRes = await adminGet(
 				"/api/admin/reports?type=thread&reporterId=100&limit=50",
 			);
@@ -681,7 +619,6 @@ describe("L2: Worker Admin API", () => {
 			if (threadReportId === null) threadReportId = threadHit?.id ?? null;
 			expect(threadReportId).not.toBeNull();
 
-			// 2b. Admin list with type=user surfaces the user report with username.
 			const listUserRes = await adminGet("/api/admin/reports?type=user&reporterId=100&limit=50");
 			expect(listUserRes.status).toBe(200);
 			const listUser = (await listUserRes.json()) as {
@@ -702,7 +639,6 @@ describe("L2: Worker Admin API", () => {
 			if (userReportId === null) userReportId = userHit?.id ?? null;
 			expect(userReportId).not.toBeNull();
 
-			// 3. Admin GET detail returns the same JOIN-shaped payload for the thread report.
 			const detailRes = await adminGet(`/api/admin/reports/${threadReportId}`);
 			expect(detailRes.status).toBe(200);
 			const detail = (await detailRes.json()) as {
@@ -720,7 +656,6 @@ describe("L2: Worker Admin API", () => {
 			expect(detail.data.targetTitle).toBe("L3 navigation thread");
 			expect(detail.data.targetName).toBeNull();
 
-			// 3b. Admin GET detail for the user report exercises the user-branch JOIN.
 			const userDetailRes = await adminGet(`/api/admin/reports/${userReportId}`);
 			expect(userDetailRes.status).toBe(200);
 			const userDetail = (await userDetailRes.json()) as {
@@ -738,7 +673,6 @@ describe("L2: Worker Admin API", () => {
 			expect(userDetail.data.targetTitle).toBeNull();
 			expect(userDetail.data.targetName).toBe("e2eprofile");
 
-			// 4. Admin PATCH the thread report to resolved.
 			const patchRes = await adminPatch(`/api/admin/reports/${threadReportId}`, {
 				status: "resolved",
 				handlerId: 1,
@@ -752,14 +686,11 @@ describe("L2: Worker Admin API", () => {
 			expect(patched.data.handlerId).toBe(1);
 			expect(patched.data.handlerName).toBe("admin");
 
-			// 5. Cleanup: batch-delete both reports so the test is idempotent.
 			const ids = [threadReportId, userReportId].filter((id): id is number => id !== null);
 			expect(ids.length).toBeGreaterThan(0);
 			const cleanupRes = await adminPost("/api/admin/reports/batch-delete", { ids });
 			expect(cleanupRes.status).toBe(200);
 
-			// Admin display snapshots last 60s. Remove this one snapshot before
-			// verifying authoritative deletion; this must never remove D1 rows.
 			const key = await dataCacheKey(
 				"admin:display",
 				{
@@ -774,13 +705,10 @@ describe("L2: Worker Admin API", () => {
 			expect(((await eviction.json()) as { data: { outcome: string } }).data.outcome).toBe(
 				"deleted",
 			);
-			// Verify cleanup — a fresh detail read of the deleted report is 404.
 			const verifyRes = await adminGet(`/api/admin/reports/${threadReportId}`);
 			expect(verifyRes.status).toBe(404);
 		});
 	});
-
-	// ─── Admin Logs ────────────────────────────────────────────────
 
 	describe("GET /api/admin/admin-logs", () => {
 		test("returns 200 with admin log list", async () => {
@@ -798,20 +726,8 @@ describe("L2: Worker Admin API", () => {
 		});
 	});
 
-	// ─── F3-a audit lifecycle ──────────────────────────────────────
-	//
-	// End-to-end check: a high-risk admin mutation must land an admin_logs
-	// row that is immediately surfaced via the admin-logs filter API. We
-	// run two independent chains (user.ban + report.resolve) so a regression
-	// in either the writer or the reader is caught.
-	//
-	// Both tests use idempotent fixtures: ban is paired with an unban; the
-	// report is created via the public API and torn down with batch-delete.
-
 	describe("F3-a audit lifecycle (user.ban + report.resolve)", () => {
 		test("user.ban writes a user.ban admin_logs row that the list API surfaces", async () => {
-			// Snapshot the current top admin_logs id so we can detect the new row
-			// without scanning the entire table (audit trail can grow over time).
 			const beforeRes = await adminGet("/api/admin/admin-logs?action=user.ban&limit=1");
 			expect(beforeRes.status).toBe(200);
 			const before = (await beforeRes.json()) as {
@@ -819,15 +735,12 @@ describe("L2: Worker Admin API", () => {
 			};
 			const beforeTopId = before.data[0]?.id ?? 0;
 
-			// Ban target user 100 (e2etest), no content delete.
 			const banRes = await adminPost("/api/admin/users/100/ban", { deleteContent: false });
 			expect(banRes.status).toBe(200);
 			const banBody = (await banRes.json()) as { data: { banned: boolean } };
 			expect(banBody.data.banned).toBe(true);
 
 			try {
-				// Best-effort poll: writeAdminLog is fire-and-forget; give it a
-				// short window in case the row hasn't landed yet.
 				let hit:
 					| { id: number; action: string; targetId: number | null; targetType: string }
 					| undefined;
@@ -850,22 +763,13 @@ describe("L2: Worker Admin API", () => {
 				expect(hit?.targetType).toBe("user");
 				expect(hit?.targetId).toBe(100);
 			} finally {
-				// Cleanup — restore the user so the test is idempotent.
 				await adminPost("/api/admin/users/100/unban", {});
 			}
 		});
 
 		test("report.resolve writes a report.resolve admin_logs row that the list API surfaces", async () => {
-			// Reporter is user 100 (e2etest, role=0); target is thread 662174.
 			const reporterJwt = await createTestJwt(100, 0);
 
-			// `reason` must be one of the fixed REPORT_REASONS enum
-			// (apps/worker/src/handlers/report.ts) — cannot use a unique
-			// marker. The (reporter, type, targetId) tuple is enough to
-			// identify the row inside the 24h dedup window (only one pending
-			// row can exist per tuple per window).
-
-			// 1. Submit a thread report.
 			const submitRes = await workerPost(
 				"/api/v1/reports",
 				{
@@ -881,14 +785,9 @@ describe("L2: Worker Admin API", () => {
 				const body = (await submitRes.json()) as { data: { id: number } };
 				reportId = body.data.id;
 			} else {
-				// Only DUPLICATE_REPORT is acceptable (24h dedup window from a
-				// prior run within the same calendar day).
 				expect(submitRes.status).toBe(400);
 				const errBody = (await submitRes.json()) as { error?: { code?: string } };
 				expect(errBody.error?.code).toBe("DUPLICATE_REPORT");
-				// Recover the dedup'd id via admin list. Filter to our exact
-				// (type, target, reporter) tuple — there can be at most one
-				// pending row per the dedup constraint.
 				const listRes = await adminGet("/api/admin/reports?type=thread&reporterId=100&limit=50");
 				expect(listRes.status).toBe(200);
 				const list = (await listRes.json()) as {
@@ -899,16 +798,12 @@ describe("L2: Worker Admin API", () => {
 						status: string;
 					}>;
 				};
-				// Prefer pending; fall back to any matching (resolved/dismissed
-				// shouldn't normally appear because dedup checks pending only,
-				// but being defensive doesn't hurt).
 				const candidates = list.data.filter((r) => r.type === "thread" && r.targetId === 662174);
 				reportId = (candidates.find((r) => r.status === "pending") ?? candidates[0])?.id ?? null;
 			}
 			expect(reportId).not.toBeNull();
 			const finalReportId = reportId as number;
 
-			// 2. Snapshot top admin_logs id for action=report.resolve.
 			const beforeRes = await adminGet("/api/admin/admin-logs?action=report.resolve&limit=1");
 			expect(beforeRes.status).toBe(200);
 			const before = (await beforeRes.json()) as {
@@ -917,7 +812,6 @@ describe("L2: Worker Admin API", () => {
 			const beforeTopId = before.data[0]?.id ?? 0;
 
 			try {
-				// 3. Resolve the report.
 				const patchRes = await adminPatch(`/api/admin/reports/${finalReportId}`, {
 					status: "resolved",
 					handlerId: 1,
@@ -925,7 +819,6 @@ describe("L2: Worker Admin API", () => {
 				});
 				expect(patchRes.status).toBe(200);
 
-				// 4. Poll the admin-logs list for the new entry.
 				let hit:
 					| { id: number; action: string; targetId: number | null; targetType: string }
 					| undefined;
@@ -948,24 +841,15 @@ describe("L2: Worker Admin API", () => {
 				expect(hit?.targetType).toBe("report");
 				expect(hit?.targetId).toBe(finalReportId);
 			} finally {
-				// 5. Cleanup — delete the report so the test is idempotent.
 				await adminPost("/api/admin/reports/batch-delete", { ids: [finalReportId] });
 			}
 		});
 
-		// ─── F3-b: thread.update lifecycle ─────────────────────────
-		// Same pattern as F3-a: snapshot → mutate → poll → restore.
-		// Picks `sticky` because it's reversible without affecting content
-		// or other fixtures, and because it's a non-subject field so the
-		// audit row should carry before/after rather than length-only.
-
 		test("thread.update writes a thread.update admin_logs row that the list API surfaces", async () => {
-			// Read current sticky so we can restore it deterministically.
 			const getRes = await adminGet("/api/admin/threads/662174");
 			expect(getRes.status).toBe(200);
 			const thread = (await getRes.json()) as { data: { sticky: number } };
 			const originalSticky = thread.data.sticky;
-			// Toggle to a different valid value (sticky range is 0-3).
 			const newSticky = originalSticky === 0 ? 1 : 0;
 
 			const beforeRes = await adminGet("/api/admin/admin-logs?action=thread.update&limit=1");
@@ -1001,14 +885,10 @@ describe("L2: Worker Admin API", () => {
 				expect(hit?.targetType).toBe("thread");
 				expect(hit?.targetId).toBe(662174);
 			} finally {
-				// Restore original sticky so subsequent runs and other tests
-				// see the fixture in its baseline state.
 				await adminPatch("/api/admin/threads/662174", { sticky: originalSticky });
 			}
 		});
 	});
-
-	// ─── Admin Announcements ───────────────────────────────────────
 
 	describe("GET /api/admin/announcements", () => {
 		test("returns 200 with announcement list", async () => {
@@ -1058,16 +938,8 @@ describe("L2: Worker Admin API", () => {
 		});
 	});
 
-	// ─── F3-c: ip_ban audit lifecycle ──────────────────────────────
-	// Same poll pattern as F3-a/F3-b. We use ip_ban for the create→delete
-	// chain because the handler auto-fills required schema fields
-	// (admin_id/admin_name/created_at), it has no foreign-key dependencies,
-	// and IP plaintext is allowed in audit details per the F3-c spec.
-
 	describe("F3-c audit lifecycle (ip_ban create + delete)", () => {
 		test("ip_ban.create then ip_ban.delete each surface in admin-logs", async () => {
-			// Use a unique non-loopback IP so the self-ban check
-			// (CF-Connecting-IP match) cannot interfere across reruns.
 			const lastOctet = (Date.now() % 250) + 2;
 			const uniqueIp = `198.51.100.${lastOctet}`;
 
@@ -1085,7 +957,6 @@ describe("L2: Worker Admin API", () => {
 			};
 			const beforeDeleteTopId = beforeDelete.data[0]?.id ?? 0;
 
-			// 1. Create
 			const createRes = await adminPost("/api/admin/ip-bans", {
 				ip: uniqueIp,
 				reason: "F3-c L2 audit chain test",
@@ -1095,7 +966,6 @@ describe("L2: Worker Admin API", () => {
 			const newId = created.data.id;
 
 			try {
-				// 2. Poll for create audit row.
 				let createHit:
 					| { id: number; action: string; targetId: number | null; targetType: string }
 					| undefined;
@@ -1118,13 +988,10 @@ describe("L2: Worker Admin API", () => {
 				expect(createHit?.targetType).toBe("ip_ban");
 				expect(createHit?.targetId).toBe(newId);
 			} finally {
-				// 3. Delete (cleanup) — runs regardless of poll outcome
-				// so the fixture state is always restored for subsequent runs.
 				const delRes = await adminDelete(`/api/admin/ip-bans/${newId}`);
 				expect(delRes.status).toBe(200);
 			}
 
-			// 4. Poll for delete audit row.
 			let deleteHit:
 				| { id: number; action: string; targetId: number | null; targetType: string }
 				| undefined;

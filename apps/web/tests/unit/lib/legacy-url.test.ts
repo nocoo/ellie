@@ -11,19 +11,16 @@ function expectRedirect(path: string, destination: string | null) {
 
 describe("resolveLegacyDiscuzRedirect", () => {
 	it.each<[string, string | null]>([
-		// A: /forum-:fid-:page.html
 		["/forum-306-1.html", "/forums/306"],
 		["/forum-306-3.html", "/forums/306/3"],
 		["/forum-306-0.html", "/forums/306"],
 		["/forum-abc-1.html", null],
 		["/forum-306-1.htm", null],
 
-		// B: /thread-:tid-:page-:extra.html (extra never becomes returnTo)
 		["/thread-276060-1-1.html", "/threads/276060"],
 		["/thread-276060-3-999.html", "/threads/276060/3"],
 		["/thread-276060-1.html", null],
 
-		// C: /forum.php?mod=forumdisplay
 		["/forum.php?mod=forumdisplay&fid=134", "/forums/134"],
 		["/forum.php?mod=forumdisplay&fid=134&page=1", "/forums/134"],
 		["/forum.php?mod=forumdisplay&fid=134&page=4", "/forums/134/4"],
@@ -34,7 +31,6 @@ describe("resolveLegacyDiscuzRedirect", () => {
 		["/forum.php?mod=forumdisplay", null],
 		["/forum.php?mod=forumdisplay&fid=0", null],
 
-		// D: /forum.php?mod=viewthread
 		["/forum.php?mod=viewthread&tid=923066", "/threads/923066"],
 		["/forum.php?mod=viewthread&tid=923066&page=2", "/threads/923066/2"],
 		[
@@ -52,7 +48,6 @@ describe("resolveLegacyDiscuzRedirect", () => {
 		["/forum.php?mod=other&fid=1", null],
 		["/forum.php?mod=viewthread", null],
 
-		// E: /forums/:fid?page=N
 		["/forums/306?page=2", "/forums/306/2"],
 		["/forums/306?page=1", "/forums/306"],
 		["/forums/306/?page=2", "/forums/306/2"],
@@ -67,7 +62,6 @@ describe("resolveLegacyDiscuzRedirect", () => {
 		["/forums/306?page=2&typeId=abc", "/forums/306/2"],
 		["/forums/306?page=2&typeId=", "/forums/306/2"],
 
-		// F: /threads/:tid?page=N
 		["/threads/923066?page=2", "/threads/923066/2"],
 		["/threads/923066?page=1", "/threads/923066"],
 		["/threads/923066", null],
@@ -89,7 +83,6 @@ describe("resolveLegacyDiscuzRedirect", () => {
 		["/threads/923066?page=2&returnTo=%2Fforums%2F%2F", "/threads/923066/2"],
 		["/threads/923066?page=2&cursor=deadbeef&direction=next&last=1&evil=1", "/threads/923066/2"],
 
-		// G: /forums/:fid/1 -> bare
 		["/forums/306/1", "/forums/306"],
 		["/forums/306/2", null],
 		["/forums/306/10", null],
@@ -99,14 +92,12 @@ describe("resolveLegacyDiscuzRedirect", () => {
 		["/forums/306/1?evil=x&mobile=2&fromuid=99", "/forums/306"],
 		["/forums/306/1?typeId=0", "/forums/306"],
 
-		// H: /threads/:tid/1 -> bare
 		["/threads/923066/1", "/threads/923066"],
 		["/threads/923066/2", null],
 		["/threads/923066/1?returnTo=%2Fforums%2F306", "/threads/923066?returnTo=%2Fforums%2F306"],
 		["/threads/923066/1?returnTo=%2Fadmin%2Fusers", "/threads/923066"],
 		["/threads/923066/1?cursor=abc&direction=next&last=1&evil=1", "/threads/923066"],
 
-		// Defensive ID validation & non-matching paths
 		["/forums/0?page=2", null],
 		["/forums/012?page=2", null],
 		["/threads/0?page=2", null],

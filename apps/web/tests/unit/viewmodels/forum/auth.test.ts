@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canSubmitLogin, loginErrorMessage } from "@/viewmodels/forum/auth";
 
-// ---------------------------------------------------------------------------
-// canSubmitLogin
-// ---------------------------------------------------------------------------
-
 describe("canSubmitLogin", () => {
 	it("returns false when both empty", () => {
 		expect(canSubmitLogin("", "")).toBe(false);
@@ -34,10 +30,6 @@ describe("canSubmitLogin", () => {
 		expect(canSubmitLogin(" admin ", " pass ")).toBe(true);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// loginErrorMessage
-// ---------------------------------------------------------------------------
 
 describe("loginErrorMessage", () => {
 	it("returns null for null input", () => {

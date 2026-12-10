@@ -213,7 +213,6 @@ describe("useUserDetail", () => {
 		expect(result.current.state.posts).toHaveLength(2);
 		expect(result.current.state.posts[0]?.threadSubject).toBe("Subject 100");
 		expect(result.current.state.posts[1]?.threadSubject).toBeUndefined();
-		// Surface error must NOT be set — partial enrichment is best-effort.
 		expect(result.current.state.postsError).toBeNull();
 	});
 

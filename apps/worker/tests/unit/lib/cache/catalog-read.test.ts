@@ -40,7 +40,6 @@ describe("lib/cache/catalog-read", () => {
 			const key = await catalogCacheKey(f.env, validDesc);
 			expect(key).toContain("cache:v3:search:threads:");
 
-			// Invalid search descriptor: q too short
 			expect(() =>
 				validateCatalogDescriptor({
 					...validDesc,
@@ -48,7 +47,6 @@ describe("lib/cache/catalog-read", () => {
 				}),
 			).toThrow("Invalid search");
 
-			// Invalid scope
 			expect(() =>
 				validateCatalogDescriptor({
 					...validDesc,
@@ -76,7 +74,6 @@ describe("lib/cache/catalog-read", () => {
 			const key = await catalogCacheKey(f.env, desc);
 			expect(key).toContain("cache:v3:digest:list:");
 
-			// Incomplete cursor (cursorDigest without cursorId)
 			expect(() =>
 				validateCatalogDescriptor({
 					...desc,
@@ -106,7 +103,6 @@ describe("lib/cache/catalog-read", () => {
 
 	describe("loadCatalogPage & FTS search", () => {
 		it("performs SQLite FTS search and returns actual results with count", async () => {
-			// In readingFixture, thread() triggers FTS insert automatically via SQLite triggers
 			f.thread(1, { subject: "JavaScript guide" });
 			f.thread(2, { subject: "Rust programming" });
 
@@ -132,7 +128,6 @@ describe("lib/cache/catalog-read", () => {
 			expect(page.items).toEqual([]);
 			expect(page.total).toBe(0);
 
-			// Check KV cache envelope tier: negative/empty results use SHORT tier
 			const key = await catalogCacheKey(f.env, desc);
 			const raw = (await f.env.KV.get(key, "json")) as { tier: string; data: unknown };
 			expect(raw).toBeDefined();
@@ -142,9 +137,7 @@ describe("lib/cache/catalog-read", () => {
 
 	describe("digest membership & aggregates", () => {
 		it("loadCatalogPage loads digest threads filtered by level and year", async () => {
-			// Thread 1: digest=1, created in 2024 (1711540800)
 			f.thread(1, { digest: 1, created_at: 1711540800, last_post_at: 1711540800 });
-			// Thread 2: digest=2, created in 2023 (1680000000)
 			f.thread(2, { digest: 2, created_at: 1680000000, last_post_at: 1680000000 });
 
 			const page2024 = await loadCatalogPage(f.env, {
@@ -290,7 +283,6 @@ describe("lib/cache/catalog-read", () => {
 			});
 
 			expect(page.items).toHaveLength(6);
-			// Ordered by thread_id DESC
 			expect(page.items[0].id).toBe(8);
 			expect(page.items[5].id).toBe(3);
 			expect(page.hasMore).toBe(false);
@@ -315,7 +307,6 @@ describe("lib/cache/catalog-read", () => {
 			expect(res?.listable).toBe(true);
 			expect(res?.prefix).toBe(true);
 			expect(res?.types).toHaveLength(2);
-			// ordered by display_order ASC (1, then 2)
 			expect(res?.types[0].name).toBe("Question");
 			expect(res?.types[1].name).toBe("Bug");
 		});
@@ -344,14 +335,12 @@ describe("lib/cache/catalog-read", () => {
 			expect(threads).toHaveLength(1);
 			expect(threads[0].id).toBe(1);
 
-			// Inactive forum threads are excluded by current gate
 			f.sqlite.prepare("UPDATE forums SET status = 0 WHERE id = 1").run();
 			const threadsHidden = await currentCatalogThreads(f.env, f.ctx, [1], null);
 			expect(threadsHidden).toHaveLength(0);
 		});
 
 		it("currentCatalogForums filters by status and viewer visibility", async () => {
-			// forum 1 is public, forum 2 is staff
 			const anonForums = await currentCatalogForums(f.env, null);
 			expect(anonForums.has(1)).toBe(true);
 			expect(anonForums.has(2)).toBe(false);
@@ -363,7 +352,6 @@ describe("lib/cache/catalog-read", () => {
 
 	describe("negative cases, invalid descriptors, and failed origin recovery", () => {
 		it("rejects invalid descriptors across catalog families", async () => {
-			// Unknown family
 			expect(() =>
 				validateCatalogDescriptor({
 					family: "unknown:family",
@@ -372,7 +360,6 @@ describe("lib/cache/catalog-read", () => {
 				}),
 			).toThrow("Unknown catalog cache");
 
-			// Invalid limit bounds (> 50 or < 1)
 			expect(() =>
 				validateCatalogDescriptor({
 					family: "search:threads",
@@ -389,7 +376,6 @@ describe("lib/cache/catalog-read", () => {
 				}),
 			).toThrow("Invalid page size");
 
-			// Invalid level on digest:list
 			expect(() =>
 				validateCatalogDescriptor({
 					family: "digest:list",
@@ -469,7 +455,6 @@ describe("lib/cache/catalog-read", () => {
 			};
 			const key = await catalogCacheKey(f.env, desc);
 
-			// Inject corrupted/wrong envelope
 			await f.env.KV.put(
 				key,
 				JSON.stringify({
@@ -484,7 +469,6 @@ describe("lib/cache/catalog-read", () => {
 				}),
 			);
 
-			// getCatalogPage detects invalid data via isCatalogCacheData, misses, and reloads from D1
 			const page = await getCatalogPage(f.env, f.ctx, desc);
 			expect(page.items).toHaveLength(1);
 			expect(page.items[0].id).toBe(1);

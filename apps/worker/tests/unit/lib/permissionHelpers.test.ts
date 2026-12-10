@@ -8,8 +8,6 @@ import {
 import { createMockDb, makeEnv } from "../../helpers";
 
 describe("permissionHelpers", () => {
-	// ─── getUserForPermission ──────────────────────────────
-
 	describe("getUserForPermission", () => {
 		it("returns user data when found", async () => {
 			const { db } = createMockDb({
@@ -35,8 +33,6 @@ describe("permissionHelpers", () => {
 		});
 	});
 
-	// ─── getForumForPermission ─────────────────────────────
-
 	describe("getForumForPermission", () => {
 		it("returns forum data when found", async () => {
 			const { db } = createMockDb({
@@ -61,8 +57,6 @@ describe("permissionHelpers", () => {
 		});
 	});
 
-	// ─── getThreadForPermission ────────────────────────────
-
 	describe("getThreadForPermission", () => {
 		it("returns thread data when found", async () => {
 			const { db } = createMockDb({
@@ -86,8 +80,6 @@ describe("permissionHelpers", () => {
 			expect(result).toBeNull();
 		});
 	});
-
-	// ─── getPostForPermission ──────────────────────────────
 
 	describe("getPostForPermission", () => {
 		it("returns post data when found (is_first=1)", async () => {

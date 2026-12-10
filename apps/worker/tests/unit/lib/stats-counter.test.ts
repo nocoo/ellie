@@ -20,7 +20,6 @@ describe("stats-counter", () => {
 
 	describe("incrementStatsOnThreadCreate", () => {
 		it("increments total_threads and total_posts with atomic single D1 UPDATE", async () => {
-			// Initially 0 in settings
 			await incrementStatsOnThreadCreate(f.env);
 
 			const threads = f.sqlite
@@ -33,14 +32,12 @@ describe("stats-counter", () => {
 			expect(threads.value).toBe("1");
 			expect(posts.value).toBe("1");
 
-			// Single UPDATE query issued
 			const updateCalls = f.calls.filter((c) =>
 				c.sql.startsWith("UPDATE settings SET value = CAST(value AS INTEGER) + 1"),
 			);
 			expect(updateCalls).toHaveLength(1);
 			expect(updateCalls[0].params.slice(1)).toEqual(["stats.total_threads", "stats.total_posts"]);
 
-			// No per-create KV writes
 			expect(f.env.KV.put).not.toHaveBeenCalled();
 		});
 	});
@@ -60,7 +57,6 @@ describe("stats-counter", () => {
 			expect(updateCalls).toHaveLength(1);
 			expect(updateCalls[0].params.slice(1)).toEqual(["stats.total_posts"]);
 
-			// No per-create KV writes
 			expect(f.env.KV.put).not.toHaveBeenCalled();
 		});
 
@@ -91,7 +87,6 @@ describe("stats-counter", () => {
 			expect(updateCalls).toHaveLength(1);
 			expect(updateCalls[0].params.slice(1)).toEqual(["stats.total_members"]);
 
-			// No per-create KV writes
 			expect(f.env.KV.put).not.toHaveBeenCalled();
 		});
 	});

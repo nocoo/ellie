@@ -45,10 +45,6 @@ describe("threads API functions", () => {
 		expect(t.id).toBe(42);
 	});
 
-	// H.1 — Phase H lifted the admin Thread interface to mirror the worker
-	// `toThread` mapper output. This test pins every newly-surfaced field so a
-	// future viewmodel slim-down can't silently drop forum/last-poster/type
-	// information the UI now relies on.
 	it("fetchThread preserves all Phase-H fields (forum / last poster / type / flags)", async () => {
 		mockGet.mockResolvedValue({
 			data: {
@@ -101,10 +97,6 @@ describe("threads API functions", () => {
 	});
 
 	it("batchDeleteThreads calls post and returns worker `{deleted,count}` shape", async () => {
-		// Mirrors worker `handlers/admin/thread.ts` batchDelete:
-		//   return jsonResponse({ deleted: true, count: existingIds.length }, ...)
-		// Locked here so a future rename (e.g. back to `affected`) trips this
-		// test before it can render `undefined` in the success banner.
 		mockPost.mockResolvedValue({ data: { deleted: true, count: 3 } });
 		const r = await batchDeleteThreads([1, 2, 3]);
 		expect(mockPost).toHaveBeenCalledWith("/api/admin/threads/batch-delete", { ids: [1, 2, 3] });
@@ -113,8 +105,6 @@ describe("threads API functions", () => {
 	});
 
 	it("batchMoveThreads calls post and returns worker `{moved,count,forumId}` shape", async () => {
-		// Mirrors worker batchMove:
-		//   return jsonResponse({ moved: true, count, forumId: targetForumId }, ...)
 		mockPost.mockResolvedValue({ data: { moved: true, count: 2, forumId: 10 } });
 		const r = await batchMoveThreads([1, 2], 10);
 		expect(mockPost).toHaveBeenCalledWith("/api/admin/threads/batch-move", {

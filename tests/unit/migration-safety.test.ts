@@ -167,7 +167,6 @@ describe("migration safety guardrails", () => {
 				{ key: "stats.offset.total_threads", value: "0" },
 			]);
 
-			// Verify external-content FTS5 triggers keep visible threads in sync and exclude sticky < 0.
 			db.exec(
 				"INSERT INTO forums (id, name) VALUES (1, 'F'); INSERT INTO users (id, username) VALUES (1, 'u1');",
 			);

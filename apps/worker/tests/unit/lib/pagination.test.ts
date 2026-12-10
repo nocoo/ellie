@@ -13,9 +13,6 @@ describe("clampLimit", () => {
 	});
 
 	it("preserves legacy NaN behavior for non-numeric params", () => {
-		// Number.parseInt("abc") -> NaN, NaN <= 0 is false, so falls through to Math.min(NaN, 50) -> NaN.
-		// This matches the original inline behavior, which also did not guard NaN. No caller relies on
-		// this branch; tightening it would change existing endpoint behavior, so we lock the quirk in.
 		expect(Number.isNaN(clampLimit("abc", opts))).toBe(true);
 	});
 

@@ -1,7 +1,3 @@
-// clientIp.test.ts — Phase G.1 unit coverage for the unified IP extractor.
-//
-// Validates the trust ladder and the production guard around X-Forwarded-For.
-
 import { describe, expect, it } from "vitest";
 import { extractTrustedClientIp, isServerToWorkerRequest } from "../../../src/lib/clientIp";
 import { makeEnv, TEST_ADMIN_API_KEY, TEST_API_KEY } from "../../helpers";
@@ -31,8 +27,6 @@ describe("isServerToWorkerRequest", () => {
 
 describe("extractTrustedClientIp", () => {
 	it("for server-to-worker requests, prefers X-Real-IP over CF-Connecting-IP", () => {
-		// When the BFF forwards a request with Key A, X-Real-IP carries the
-		// real client IP while CF-Connecting-IP is just the BFF egress IP.
 		const env = makeEnv({ ENVIRONMENT: "production" });
 		const ip = extractTrustedClientIp(
 			req({
@@ -84,12 +78,6 @@ describe("extractTrustedClientIp", () => {
 	});
 
 	it("trusts X-Real-IP when opts.trustXRealIp=true and there's no Key A/B (P5 ingest opt-in)", () => {
-		// Caller (e.g. analytics ingest handler) has already verified its
-		// own non-Key-A/B secret (X-Ingest-Key) and is opting in to
-		// trusting X-Real-IP. This branch MUST NOT be reachable from a
-		// non-secret-verified code path — `analyticsIngest.test.ts`
-		// covers the boundary that the flag never reaches here when the
-		// secret check fails. Here we only pin the helper's contract.
 		const env = makeEnv({ ENVIRONMENT: "production" });
 		const ip = extractTrustedClientIp(req({ "X-Ellie-Client-IP": "7.7.7.7" }), env, {
 			trustXRealIp: true,
@@ -98,17 +86,12 @@ describe("extractTrustedClientIp", () => {
 	});
 
 	it("default opts.trustXRealIp=false still rejects X-Real-IP without Key A/B", () => {
-		// Pin the default: any caller that does NOT explicitly set
-		// trustXRealIp gets the same anti-spoof behaviour as before P5.
 		const env = makeEnv({ ENVIRONMENT: "production" });
 		const ip = extractTrustedClientIp(req({ "X-Ellie-Client-IP": "7.7.7.7" }), env, {});
 		expect(ip).toBeNull();
 	});
 
 	it("trustXRealIp=true prefers X-Real-IP over CF-Connecting-IP", () => {
-		// When an opt-in caller (e.g. analytics ingest) trusts X-Real-IP,
-		// it carries the real client IP from the BFF; CF-Connecting-IP is
-		// just the BFF egress IP.
 		const env = makeEnv({ ENVIRONMENT: "production" });
 		const ip = extractTrustedClientIp(
 			req({ "CF-Connecting-IP": "1.1.1.1", "X-Ellie-Client-IP": "7.7.7.7" }),

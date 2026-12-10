@@ -17,10 +17,6 @@ import {
 	resolveTab,
 } from "@/viewmodels/forum/user-profile";
 
-// ---------------------------------------------------------------------------
-// Factory
-// ---------------------------------------------------------------------------
-
 function makeUser(overrides: Partial<User> & { id: number }): User {
 	return {
 		username: "testuser",
@@ -64,10 +60,6 @@ function makeUser(overrides: Partial<User> & { id: number }): User {
 	};
 }
 
-// ---------------------------------------------------------------------------
-// formatUserRole
-// ---------------------------------------------------------------------------
-
 describe("formatUserRole", () => {
 	it("returns 管理员 for Admin", () => {
 		expect(formatUserRole(UserRole.Admin)).toBe("管理员");
@@ -85,10 +77,6 @@ describe("formatUserRole", () => {
 		expect(formatUserRole(UserRole.User)).toBe("用户");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatUserStatus
-// ---------------------------------------------------------------------------
 
 describe("formatUserStatus", () => {
 	it("returns 正常 for Active", () => {
@@ -108,10 +96,6 @@ describe("formatUserStatus", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// buildProfileStats
-// ---------------------------------------------------------------------------
-
 describe("buildProfileStats", () => {
 	it("extracts stats from user", () => {
 		const user = makeUser({ id: 1, threads: 5, posts: 30, credits: 200, coins: 100 });
@@ -125,10 +109,6 @@ describe("buildProfileStats", () => {
 		expect(stats).toEqual({ threads: 0, posts: 0, credits: 0, coins: 0 });
 	});
 });
-
-// ---------------------------------------------------------------------------
-// getUserRoleBadgeProps
-// ---------------------------------------------------------------------------
 
 describe("getUserRoleBadgeProps", () => {
 	it("returns danger tone for Admin", () => {
@@ -147,10 +127,6 @@ describe("getUserRoleBadgeProps", () => {
 		expect(getUserRoleBadgeProps(UserRole.User)).toEqual({ tone: "neutral", variant: "outline" });
 	});
 });
-
-// ---------------------------------------------------------------------------
-// resolveTab
-// ---------------------------------------------------------------------------
 
 describe("resolveTab", () => {
 	it("defaults to threads", () => {
@@ -178,10 +154,6 @@ describe("resolveTab", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// PROFILE_TABS
-// ---------------------------------------------------------------------------
-
 describe("PROFILE_TABS", () => {
 	it("has 3 tabs", () => {
 		expect(PROFILE_TABS).toHaveLength(3);
@@ -198,10 +170,6 @@ describe("PROFILE_TABS", () => {
 		}
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatGender
-// ---------------------------------------------------------------------------
 
 describe("formatGender", () => {
 	it("returns 男 for 1", () => {
@@ -220,10 +188,6 @@ describe("formatGender", () => {
 		expect(formatGender(99)).toBeNull();
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatBirthday
-// ---------------------------------------------------------------------------
 
 describe("formatBirthday", () => {
 	it("returns null when all zero", () => {
@@ -254,10 +218,6 @@ describe("formatBirthday", () => {
 		expect(formatBirthday(0, 0, 15)).toBe("15日");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatLocation
-// ---------------------------------------------------------------------------
 
 describe("formatLocation", () => {
 	it("returns null when both empty", () => {
@@ -291,10 +251,6 @@ describe("formatLocation", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// formatOlTime
-// ---------------------------------------------------------------------------
-
 describe("formatOlTime", () => {
 	it("returns null for zero", () => {
 		expect(formatOlTime(0)).toBeNull();
@@ -315,10 +271,6 @@ describe("formatOlTime", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// formatLastActivity
-// ---------------------------------------------------------------------------
-
 describe("formatLastActivity", () => {
 	it("returns null for zero timestamp", () => {
 		expect(formatLastActivity(0)).toBeNull();
@@ -335,10 +287,6 @@ describe("formatLastActivity", () => {
 		expect(typeof result).toBe("string");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatCheckinLevel
-// ---------------------------------------------------------------------------
 
 describe("formatCheckinLevel", () => {
 	it("returns null for null checkin", () => {
@@ -369,10 +317,6 @@ describe("formatCheckinLevel", () => {
 		expect(result).toBe("Lv.9 以坛为家II");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatCheckinDays
-// ---------------------------------------------------------------------------
 
 describe("formatCheckinDays", () => {
 	it("returns null for null/undefined", () => {

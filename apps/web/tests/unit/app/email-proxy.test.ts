@@ -1,14 +1,3 @@
-// Behavioral tests for the two email-verification proxy routes.
-//
-// These prove the wire contract the EmailVerificationCard depends on:
-//   - request-code forwards `{ email, capToken }` to the Worker.
-//   - verify forwards `{ email, code }` (no captcha token).
-//   - both routes propagate the docs/17 §5.4 flat payload unmodified.
-//   - both routes reject CSRF before touching the Worker / session.
-//
-// They mock `forum-api` and `forum-auth` so no real network/DB/cookie state
-// is involved.
-
 import { EMAIL_NOT_VERIFIED_PAYLOAD } from "@ellie/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ForumApiError } from "@/lib/forum-api";
@@ -17,7 +6,6 @@ const postAuthMock = vi.fn();
 const getWorkerJwtMock = vi.fn();
 
 vi.mock("@/lib/forum-api", async () => {
-	// Keep the real ForumApiError so `instanceof` checks in the route still match.
 	const actual = await vi.importActual<typeof import("@/lib/forum-api")>("@/lib/forum-api");
 	return {
 		...actual,

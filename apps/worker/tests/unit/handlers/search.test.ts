@@ -87,10 +87,8 @@ describe("search handlers", () => {
 		});
 
 		it("composes current forum gates and hides private forums from unauthorized users", async () => {
-			// forum 2 is staff-only
 			f.thread(10, { forum_id: 2, subject: "Confidential handbook" });
 
-			// Anonymous search finds 0
 			const anonRes = await searchThreads(
 				new Request("https://api.example.com/api/v1/search/threads?q=Confidential"),
 				f.env,
@@ -100,7 +98,6 @@ describe("search handlers", () => {
 			expect(anonBody.data).toHaveLength(0);
 			expect(anonBody.meta.total).toBe(0);
 
-			// Staff search finds 1
 			const token = await createJwtForRole(3, 30, f.env.JWT_SECRET);
 			const staffRes = await searchThreads(
 				new Request("https://api.example.com/api/v1/search/threads?q=Confidential", {
@@ -123,7 +120,6 @@ describe("search handlers", () => {
 				f.thread(i, { subject: `Common guide part ${i}`, last_post_at: 1000 + i });
 			}
 
-			// Page 1 with limit 2
 			const res1 = await searchThreads(
 				new Request("https://api.example.com/api/v1/search/threads?q=Common&limit=2"),
 				f.env,
@@ -137,7 +133,6 @@ describe("search handlers", () => {
 			expect(body1.meta.total).toBe(3);
 			expect(body1.meta.nextCursor).not.toBeNull();
 
-			// Page 2
 			const res2 = await searchThreads(
 				new Request(
 					`https://api.example.com/api/v1/search/threads?q=Common&limit=2&cursor=${encodeURIComponent(body1.meta.nextCursor)}`,
@@ -161,14 +156,12 @@ describe("search handlers", () => {
 			expect(res1.status).toBe(200);
 
 			const ftsCallsBefore = f.calls.filter((c) => c.sql.includes("threads_fts MATCH")).length;
-			expect(ftsCallsBefore).toBe(2); // SELECT items + SELECT COUNT(*)
+			expect(ftsCallsBefore).toBe(2);
 
-			// Repeated search (hot cache hit for catalog page)
 			const res2 = await searchThreads(req, f.env, f.ctx);
 			expect(res2.status).toBe(200);
 
 			const ftsCallsAfter = f.calls.filter((c) => c.sql.includes("threads_fts MATCH")).length;
-			// Never re-executes FTS match query
 			expect(ftsCallsAfter).toBe(ftsCallsBefore);
 		});
 	});

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseIntParam, parsePageParam } from "../src/viewmodels/params";
 
-// ---------------------------------------------------------------------------
-// parseIntParam
-// ---------------------------------------------------------------------------
-
 describe("parseIntParam", () => {
 	it("parses valid integer string", () => {
 		expect(parseIntParam("42")).toBe(42);
@@ -38,10 +34,6 @@ describe("parseIntParam", () => {
 		expect(parseIntParam("0")).toBe(0);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// parsePageParam
-// ---------------------------------------------------------------------------
 
 describe("parsePageParam", () => {
 	it("parses valid page number", () => {

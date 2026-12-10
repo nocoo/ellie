@@ -1,7 +1,3 @@
-// lowerBoundPages (doc/29): displayed page count is a lower bound — at least
-// the current page, one more while hasNext holds, never clamped by a stale
-// cached total, and an empty final page keeps its number for prev navigation.
-
 import { describe, expect, it } from "vitest";
 import { lowerBoundPages } from "@/viewmodels/forum/thread-list";
 

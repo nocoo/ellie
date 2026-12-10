@@ -1,12 +1,7 @@
-// checkinRecompute.test.ts — Phase E. Locks the source-of-truth contract
-// for `recomputeFromHistory`: history-empty preservation vs. allowEmptyReset,
-// streak walker semantics, month_days slicing, last_checkin_at = max(created_at).
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recomputeFromHistory } from "../../../src/lib/checkinRecompute";
 import { createMockDb, makeEnv } from "../../helpers";
 
-// Pin Date so today=2026-05-12 (Shanghai), yesterday=2026-05-11.
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(new Date("2026-05-12T04:30:00Z"));
@@ -69,7 +64,7 @@ describe("recomputeFromHistory — non-empty history", () => {
 		expect(result.totalDays).toBe(3);
 		expect(result.rewardTotal).toBe(350);
 		expect(result.lastCheckinAt).toBe(3000);
-		expect(result.streakDays).toBe(3); // today, yesterday, two-days-ago all adjacent
+		expect(result.streakDays).toBe(3);
 
 		const writeCall = calls.find((c) => c.sql.includes("INSERT INTO user_checkins"));
 		expect(writeCall?.params).toEqual([42, 3, 3, 3, 350, 3000]);
@@ -79,9 +74,9 @@ describe("recomputeFromHistory — non-empty history", () => {
 		const { db } = createMockDb({
 			allResults: {
 				"FROM checkin_history WHERE user_id": [
-					row(LAST_MONTH, 0, 1000), // April → not counted
-					row(TODAY, 0, 2000), // May
-					row(YESTERDAY, 0, 1500), // May
+					row(LAST_MONTH, 0, 1000),
+					row(TODAY, 0, 2000),
+					row(YESTERDAY, 0, 1500),
 				],
 			},
 		});
@@ -123,13 +118,12 @@ describe("recomputeFromHistory — non-empty history", () => {
 				"FROM checkin_history WHERE user_id": [
 					row(TODAY, 0, 3000),
 					row(YESTERDAY, 0, 2000),
-					// gap on 2026-05-10
 					row("2026-05-09", 0, 1000),
 				],
 			},
 		});
 		const env = makeEnv({ DB: db });
 		const result = await recomputeFromHistory(env, 42);
-		expect(result.streakDays).toBe(2); // today + yesterday only
+		expect(result.streakDays).toBe(2);
 	});
 });

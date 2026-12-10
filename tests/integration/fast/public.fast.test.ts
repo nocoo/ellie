@@ -1,12 +1,3 @@
-/**
- * tests/integration/fast/public.fast.test.ts — read-side public endpoints,
- * 4xx edge cases that don't need fixtures.
- *
- * Mirrors the corresponding paths in tests/integration/http/public.test.ts
- * but runs in-process (no wrangler). Covers the API gate's pass-through
- * for /api/v1/* + the handlers' 404/400 emission shape on missing rows.
- */
-
 import "./_helpers/setup";
 
 import { describe, expect, test } from "bun:test";
@@ -20,7 +11,6 @@ describe("L2-fast: public reads — 4xx edges", () => {
 		const res = await workerFetch(env, "/api/v1/forums", { headers: headers(env) });
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as { forums?: unknown[] } | unknown[];
-		// handler may shape as {forums: []} or [] depending on path
 		const forums = Array.isArray(body) ? body : (body.forums ?? []);
 		expect(Array.isArray(forums)).toBe(true);
 		expect(forums.length).toBe(0);

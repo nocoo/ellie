@@ -10,10 +10,6 @@ import {
 	buildUserBreadcrumbs,
 } from "@/lib/forum-breadcrumbs";
 
-// ---------------------------------------------------------------------------
-// Test fixtures
-// ---------------------------------------------------------------------------
-
 const FORUMS: Forum[] = [
 	{
 		id: 1,
@@ -77,10 +73,6 @@ const FORUMS: Forum[] = [
 	},
 ];
 
-// ---------------------------------------------------------------------------
-// findForumAncestors
-// ---------------------------------------------------------------------------
-
 describe("findForumAncestors", () => {
 	it("returns empty array for non-existent forumId", () => {
 		expect(findForumAncestors(FORUMS, 999)).toEqual([]);
@@ -128,10 +120,6 @@ describe("findForumAncestors", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// buildForumBreadcrumbs
-// ---------------------------------------------------------------------------
-
 describe("buildForumBreadcrumbs", () => {
 	it("returns only home item for empty ancestors", () => {
 		expect(buildForumBreadcrumbs([])).toEqual([{ label: "同济网论坛", href: "/", icon: "home" }]);
@@ -167,7 +155,6 @@ describe("buildForumBreadcrumbs", () => {
 	it("intermediate items have href links", () => {
 		const ancestors = findForumAncestors(FORUMS, 100);
 		const items = buildForumBreadcrumbs(ancestors);
-		// items: [首页, 技术分区→/forums/1, 前端开发→/forums/10, React]
 		expect(items[1]).toEqual({ label: "技术分区", href: "/forums/1" });
 		expect(items[2]).toEqual({ label: "前端开发", href: "/forums/10" });
 	});
@@ -177,10 +164,6 @@ describe("buildForumBreadcrumbs", () => {
 		expect(items).toEqual([{ label: "My Forum", href: "/", icon: "home" }]);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// buildThreadBreadcrumbs
-// ---------------------------------------------------------------------------
 
 describe("buildThreadBreadcrumbs", () => {
 	it("returns [home, subject] when ancestors are empty", () => {
@@ -216,10 +199,6 @@ describe("buildThreadBreadcrumbs", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// buildUserBreadcrumbs
-// ---------------------------------------------------------------------------
-
 describe("buildUserBreadcrumbs", () => {
 	it("returns [home, 用户, username]", () => {
 		const items = buildUserBreadcrumbs("alice");
@@ -245,10 +224,6 @@ describe("buildUserBreadcrumbs", () => {
 		expect(items[0]).toEqual({ label: "My Site", href: "/", icon: "home" });
 	});
 });
-
-// ---------------------------------------------------------------------------
-// buildForumBreadcrumbsFromAncestors (ancestors endpoint)
-// ---------------------------------------------------------------------------
 
 describe("buildForumBreadcrumbsFromAncestors", () => {
 	it("returns [home, forumName] when ancestors are empty", () => {
@@ -290,10 +265,6 @@ describe("buildForumBreadcrumbsFromAncestors", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// buildThreadBreadcrumbsFromAncestors (ancestors endpoint)
-// ---------------------------------------------------------------------------
-
 describe("buildThreadBreadcrumbsFromAncestors", () => {
 	it("returns [home, forum→href, subject] when no ancestors", () => {
 		const items = buildThreadBreadcrumbsFromAncestors([], 5, "技术分区", "React教程");
@@ -329,10 +300,6 @@ describe("buildThreadBreadcrumbsFromAncestors", () => {
 		expect(last).toEqual({ label: "Post Title" });
 	});
 });
-
-// ---------------------------------------------------------------------------
-// buildNewThreadBreadcrumbsFromAncestors (ancestors endpoint)
-// ---------------------------------------------------------------------------
 
 describe("buildNewThreadBreadcrumbsFromAncestors", () => {
 	it("returns [home, forum→href, 发表主题] when no ancestors", () => {

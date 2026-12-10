@@ -101,7 +101,6 @@ describe("narrow date list plans", () => {
 				scope: "admin",
 				params: { entity, query: `${param}Min=${now - 86400}&limit=1&page=1` },
 			};
-			// Canonical query key order is lexical (createdAt/limit/page versus limit/page/regDate).
 			descriptor.params.query = new URLSearchParams(
 				[...new URLSearchParams(descriptor.params.query)].sort(([a], [b]) => a.localeCompare(b)),
 			).toString();

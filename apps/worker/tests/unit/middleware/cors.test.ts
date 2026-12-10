@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { configureAllowedOrigins, corsHeaders } from "../../../src/middleware/cors";
 
-// Reset to defaults after each test to avoid test pollution
 afterEach(() => {
 	configureAllowedOrigins(undefined);
 });
@@ -82,11 +81,9 @@ describe("configureAllowedOrigins", () => {
 	});
 
 	it("should fall back to defaults when env var is undefined", () => {
-		// First configure custom origins
 		configureAllowedOrigins("https://custom.com");
 		expect(corsHeaders("https://ellie.nocoo.cloud")["Access-Control-Allow-Origin"]).toBeUndefined();
 
-		// Then reset
 		configureAllowedOrigins(undefined);
 		expect(corsHeaders("https://ellie.nocoo.cloud")["Access-Control-Allow-Origin"]).toBe(
 			"https://ellie.nocoo.cloud",
@@ -95,7 +92,6 @@ describe("configureAllowedOrigins", () => {
 
 	it("should fall back to defaults when env var is empty string", () => {
 		configureAllowedOrigins("");
-		// Empty string is falsy, so falls back to defaults
 		expect(corsHeaders("https://ellie.nocoo.cloud")["Access-Control-Allow-Origin"]).toBe(
 			"https://ellie.nocoo.cloud",
 		);

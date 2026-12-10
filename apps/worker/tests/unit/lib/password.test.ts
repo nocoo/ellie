@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { hashPassword, verifyDiscuzPassword, verifyPassword } from "../../../src/lib/password";
 
 describe("verifyDiscuzPassword", () => {
-	// Known test vectors: md5(md5("password123") + "abcdef")
-	// md5("password123") = "482c811da5d5b4bc6d497ffa98491e38"
-	// md5("482c811da5d5b4bc6d497ffa98491e38" + "abcdef") = "4647298d7796457723792f5cde82e0c8"
 	const validHash = "4647298d7796457723792f5cde82e0c8";
 	const salt = "abcdef";
 
@@ -24,7 +21,6 @@ describe("verifyDiscuzPassword", () => {
 	});
 
 	it("should handle different salt correctly", async () => {
-		// Different salt should produce different hash
 		const result = await verifyDiscuzPassword("password123", validHash, "xyz123");
 		expect(result).toBe(false);
 	});
@@ -32,15 +28,12 @@ describe("verifyDiscuzPassword", () => {
 	it("should handle special characters in password", async () => {
 		const hash = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92";
 		const testSalt = "test";
-		// md5(md5("!@#$%^&*()") + "test")
 		const result = await verifyDiscuzPassword("!@#$%^&*()", hash, testSalt);
-		// We don't know the exact hash, so just verify it doesn't crash
 		expect(typeof result).toBe("boolean");
 	});
 
 	it("should handle unicode characters", async () => {
 		const result = await verifyDiscuzPassword("密码123", validHash, salt);
-		// Just verify it doesn't crash and returns a boolean
 		expect(typeof result).toBe("boolean");
 	});
 
@@ -55,12 +48,9 @@ describe("verifyDiscuzPassword", () => {
 describe("hashPassword", () => {
 	it("should create hash in correct format", async () => {
 		const hash = await hashPassword("password123");
-		// Format: base64(salt) + "." + base64(hash)
 		expect(hash).toContain(".");
 		const parts = hash.split(".");
 		expect(parts).toHaveLength(2);
-		// Salt should be 16 bytes = 24 chars in base64 (with padding)
-		// Hash should be 32 bytes = 44 chars in base64 (with padding)
 		expect(parts[0]?.length).toBeGreaterThanOrEqual(22);
 		expect(parts[1]?.length).toBeGreaterThanOrEqual(42);
 	});
@@ -147,7 +137,6 @@ describe("verifyPassword", () => {
 	});
 
 	it("should verify hash created earlier", async () => {
-		// Create a hash and verify it can be verified
 		const password = "test-password-12345";
 		const hash = await hashPassword(password);
 		const result = await verifyPassword(password, hash);
@@ -155,7 +144,6 @@ describe("verifyPassword", () => {
 	});
 
 	it("should handle truncated hash", async () => {
-		// Create a valid hash, then truncate the hash part
 		const password = "password123";
 		const hash = await hashPassword(password);
 		const parts = hash.split(".");
@@ -165,7 +153,6 @@ describe("verifyPassword", () => {
 	});
 
 	it("should handle invalid salt length", async () => {
-		// Create a hash with invalid salt length
 		const invalidHash = "short.somelonghashhere";
 		const result = await verifyPassword("password123", invalidHash);
 		expect(result).toBe(false);

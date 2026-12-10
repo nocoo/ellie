@@ -129,7 +129,6 @@ describe("batchByPostIds", () => {
 
 		await batchByPostIds(makeRequest({ threadId: 1, postIds: [10, 10, 10] }), env);
 
-		// The current post gate receives deduplicated IDs and the thread ID.
 		const attQuery = calls.find((c) => c.sql.includes("FROM posts"));
 		expect(attQuery).toBeDefined();
 		expect(attQuery?.params).toEqual([10, 1]);
@@ -208,7 +207,6 @@ describe("batchByPostIds", () => {
 				"SELECT id, thread_id, invisible, anonymous, author_id FROM posts": [
 					10, 20, 30, 40, 50,
 				].map((id) => ({ id, thread_id: 1, invisible: 0, author_id: 10, anonymous: 0 })),
-				// Only post 10 belongs to thread 1; post 99 does not
 				"FROM attachments WHERE post_id": [att1],
 			},
 		});
@@ -255,7 +253,6 @@ describe("batchByPostIds", () => {
 		expect(data.data[0].postId).toBe(10);
 		expect(data.data[0].isImage).toBe(true);
 		expect(data.data[0].hasThumb).toBe(true);
-		// No snake_case leaks
 		expect(data.data[0].post_id).toBeUndefined();
 		expect(data.data[0].is_image).toBeUndefined();
 	});
@@ -285,10 +282,6 @@ describe("batchByPostIds", () => {
 
 		await batchByPostIds(makeRequest({ threadId: 1, postIds }), env);
 
-		// Exactly 3 queries regardless of how many posts:
-		// 1. Current thread/forum gate
-		// 2. Current post membership gate
-		// 3. One batch for missing attachment metadata
 		expect(calls.length).toBe(3);
 	});
 });

@@ -2,13 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { list } from "../../../src/handlers/settings";
 import { makeEnv, TEST_API_KEY } from "../../helpers";
 
-// ─── Helpers ──────────────────────────────────────────────────
-
 const SAMPLE_ROWS = [
 	{ key: "general.site.name", value: "Ellie", type: "string", updated_at: 1700000000 },
 	{ key: "general.pagination.posts_per_page", value: "20", type: "number", updated_at: 1700000000 },
 	{ key: "general.og.title", value: "", type: "string", updated_at: 1700000000 },
-	// Public features (access control and content toggles)
 	{ key: "features.access.require_login", value: "true", type: "boolean", updated_at: 1700000000 },
 	{
 		key: "features.access.maintenance_mode",
@@ -22,7 +19,6 @@ const SAMPLE_ROWS = [
 		type: "boolean",
 		updated_at: 1700000000,
 	},
-	// Sensitive features (should NOT be exposed publicly)
 	{
 		key: "features.registration.allow_new_user",
 		value: "true",
@@ -86,8 +82,6 @@ function createPublicRequest(method: string, path: string): Request {
 	});
 }
 
-// ─── Tests ────────────────────────────────────────────────────
-
 describe("public settings handler", () => {
 	describe("#12b GET /api/v1/settings (list)", () => {
 		it("should return typed settings map", async () => {
@@ -102,11 +96,8 @@ describe("public settings handler", () => {
 			const body = (await response.json()) as Record<string, unknown>;
 			const data = body.data as Record<string, unknown>;
 
-			// String value returned as-is
 			expect(data["general.site.name"]).toBe("Ellie");
-			// Number value parsed to number
 			expect(data["general.pagination.posts_per_page"]).toBe(20);
-			// Empty string
 			expect(data["general.og.title"]).toBe("");
 		});
 
@@ -127,7 +118,6 @@ describe("public settings handler", () => {
 			const data = body.data as Record<string, unknown>;
 
 			expect(data["general.site.name"]).toBe("Cached Ellie");
-			// DB should not be called when cache hits
 			expect(db.prepare).not.toHaveBeenCalled();
 		});
 
@@ -205,7 +195,6 @@ describe("public settings handler", () => {
 			const body = (await response.json()) as Record<string, unknown>;
 			const data = body.data as Record<string, unknown>;
 
-			// Should NOT contain registration settings
 			expect(data["features.registration.allow_new_user"]).toBeUndefined();
 			expect(Object.keys(data)).toHaveLength(0);
 		});
@@ -222,7 +211,6 @@ describe("public settings handler", () => {
 			const body = (await response.json()) as Record<string, unknown>;
 			const data = body.data as Record<string, unknown>;
 
-			// Should NOT contain posting threshold settings
 			expect(data["features.posting.min_registration_days"]).toBeUndefined();
 			expect(Object.keys(data)).toHaveLength(0);
 		});

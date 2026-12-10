@@ -1,23 +1,4 @@
-// proxy-legacy.test.ts — integration test for the legacy URL redirect
-// path mounted at the top of `proxy()`.
-//
-// Reviewer pin (msg 8e2e3d01 / 56498717): the helper MUST run BEFORE
-// `auth()` / `require_login` / analytics ingest so legacy hits never
-// trigger session lookups or page-view ingest. This file proves that.
-//
-// Coverage:
-//   - All 4 legacy shapes 301 to canonical path-segment URLs
-//   - Query-page canonicalize (E/F) 301s in proxy
-//   - /forums/:id/1 and /threads/:id/1 single-hop 301 to bare path
-//   - Canonical URLs (`/forums/306`, `/forums/306/2`) fall through
-//   - When the helper 301s, `auth()` is NOT called and `event.waitUntil`
-//     (analytics ingest) is NOT triggered
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-// ---------------------------------------------------------------------------
-// Mocks — auth, next-auth providers, next/server, and the analytics hook
-// ---------------------------------------------------------------------------
 
 const mocks = vi.hoisted(() => ({
 	auth: vi.fn(async () => null as null | { user?: unknown }),
@@ -41,10 +22,6 @@ vi.mock("@/lib/client-ip", () => ({ resolveTrustedClientIp: () => "" }));
 
 import { proxy } from "@/proxy";
 
-// ---------------------------------------------------------------------------
-// Test harness
-// ---------------------------------------------------------------------------
-
 const ORIGIN = "https://example.com";
 
 function makeRequest(path: string) {
@@ -58,10 +35,6 @@ function makeRequest(path: string) {
 function makeEvent() {
 	return { waitUntil: vi.fn() } as unknown as Parameters<typeof proxy>[1];
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 beforeEach(() => {
 	vi.clearAllMocks();

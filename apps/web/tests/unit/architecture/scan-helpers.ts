@@ -79,8 +79,6 @@ function nextStep(mode: Mode, c: string, next: string): Step {
 	return stepQuoted(c, next, mode, mode === "string-single" ? "'" : '"');
 }
 
-// Preserves line numbers and intentionally leaves template literals unstripped so
-// interpolated calls (e.g. `${fetch(...)}`) are still caught.
 export function stripCommentsAndStrings(src: string): string {
 	const out: string[] = [];
 	let mode: Mode = "code";

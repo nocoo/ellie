@@ -1,21 +1,12 @@
-// Shared test utilities for Cloudflare Worker tests
-
 import { vi } from "vitest";
 import type { Env } from "../src/lib/env";
 
-// ─── Constants ─────────────────────────────────────────────
 export const TEST_API_KEY = "test-api-key";
 export const TEST_ADMIN_API_KEY = "test-admin-api-key";
 export const TEST_JWT_SECRET = "test-secret-key-for-jwt-hs256";
 export const TEST_CAP_SECRET = "test-cap-secret-16";
 export const TEST_CAP_TOKEN = "test-cap-token";
 
-// ─── Env Factory ───────────────────────────────────────────
-
-/**
- * Create a mock KVNamespace for testing.
- * Returns a simple in-memory store with get/put/delete methods.
- */
 export function createMockKV(initialData: Record<string, string> = {}) {
 	const store = new Map<string, string>(Object.entries(initialData));
 	const metadata = new Map<string, unknown>();
@@ -48,9 +39,6 @@ export function createMockKV(initialData: Record<string, string> = {}) {
 			value: read(key, type),
 			metadata: metadata.get(key) ?? null,
 		})),
-		// Minimal `list` — returns all keys whose name starts with `prefix`,
-		// sorted by name (Cloudflare KV is byte-ordered). Pagination is
-		// honored if `limit` is provided. `cursor` is the next start key.
 		list: vi.fn(async (opts: { prefix?: string; cursor?: string; limit?: number } = {}) => {
 			const prefix = opts.prefix ?? "";
 			const limit = opts.limit ?? 1000;
@@ -74,10 +62,6 @@ export function createMockKV(initialData: Record<string, string> = {}) {
 	} as unknown as KVNamespace;
 }
 
-/**
- * Create a mock ExecutionContext for testing.
- * waitUntil() is a no-op that collects promises for inspection.
- */
 export function createMockCtx() {
 	const waitUntilPromises: Promise<unknown>[] = [];
 	return {
@@ -241,8 +225,6 @@ export function wrapDbWithCapStore(
 	return { db, cap: store };
 }
 
-// ─── D1 Row Factories ──────────────────────────────────────
-
 export function makeD1ForumRow(overrides?: Record<string, unknown>) {
 	return {
 		id: 1,
@@ -262,7 +244,6 @@ export function makeD1ForumRow(overrides?: Record<string, unknown>) {
 		last_poster: "alice",
 		last_poster_id: 10,
 		last_thread_subject: "Latest Thread",
-		// JOIN result field (for JOIN approach)
 		last_poster_avatar: "",
 		...overrides,
 	};
@@ -288,9 +269,8 @@ export function makeD1ThreadRow(overrides?: Record<string, unknown>) {
 		highlight: 0,
 		recommends: 0,
 		type_name: "",
-		post_table_id: 1, // internal field — should NOT appear in output
-		is_author_first_thread: 0, // derived column — default not first thread
-		// JOIN result fields (for JOIN approach)
+		post_table_id: 1,
+		is_author_first_thread: 0,
 		author_avatar: "",
 		last_poster_avatar: "",
 		...overrides,
@@ -347,9 +327,6 @@ export function makeD1AttachmentRow(overrides?: Record<string, unknown>) {
 	};
 }
 
-// ─── JWT Helpers ───────────────────────────────────────────
-// Kept for non-admin tests that still use JWT auth (e.g., public API endpoints)
-
 import { createJwt } from "../src/lib/jwt";
 
 export async function createJwtForRole(
@@ -367,12 +344,6 @@ export async function createJwtForRole(
 	);
 }
 
-// ─── Request Factories ─────────────────────────────────────
-
-/**
- * Create an admin request with X-API-Key header.
- * Admin endpoints are authenticated by Key B at the router level — no JWT needed.
- */
 export function createAdminRequest(method: string, path: string, body?: unknown): Request {
 	const headers: Record<string, string> = {
 		"X-API-Key": TEST_ADMIN_API_KEY,
@@ -385,37 +356,14 @@ export function createAdminRequest(method: string, path: string, body?: unknown)
 	});
 }
 
-// ─── Mock DB Builder ───────────────────────────────────────
-
-/**
- * Create a configurable mock D1Database that tracks SQL calls.
- *
- * Usage:
- *   const { db, calls } = createMockDb({
- *     firstResults: { "SELECT * FROM forums WHERE id": makeD1ForumRow() },
- *     allResults: { "SELECT * FROM forums ORDER": [makeD1ForumRow()] },
- *   });
- */
 export function createMockDb(config?: {
-	/** Map of SQL substring -> result for .first() calls */
 	firstResults?: Record<string, unknown>;
-	/** Map of SQL substring -> results array for .all() calls */
 	allResults?: Record<string, unknown[]>;
-	/** Map of SQL substring -> result for .run() calls */
 	runResults?: Record<string, unknown>;
 }) {
 	const calls: { sql: string; params: unknown[] }[] = [];
 	const batchCalls: unknown[][] = [];
 
-	// Two-pass substring match so `"SELECT * FROM <table>"` keys keep working
-	// after handlers migrated to explicit-column selects (live-COUNT subqueries
-	// on admin forums/threads/users). Pass 1: direct `sql.includes(key)` for the
-	// exact key. Pass 2: if the key starts with `SELECT * `, also try
-	// `sql.includes(key.slice("SELECT * ".length))` so tests can keep using the
-	// generic key for both `SELECT *` and explicit-column variants of the same
-	// table read. Direct matches always win; the fallback only fires when no
-	// direct match is found, preserving the more-specific `SELECT id FROM ...`
-	// merge target lookup.
 	function resolveFirst(val: unknown, params: unknown[]): unknown {
 		return typeof val === "function" ? (val as (p: unknown[]) => unknown)(params) : val;
 	}
@@ -469,7 +417,6 @@ export function createMockDb(config?: {
 						}),
 					};
 				}),
-				// Also support parameterless calls
 				first: vi.fn(async () => {
 					calls.push({ sql, params: [] });
 					return matchFirst(sql, []);
@@ -504,16 +451,7 @@ export function createMockDb(config?: {
 	return { db, calls, batchCalls };
 }
 
-/**
- * Create a mock R2Bucket for testing.
- * Provides basic put/get/delete methods with optional behavior overrides.
- */
-export function createMockR2(config?: {
-	/** Throw error on put */
-	putError?: Error;
-	/** Stored objects (key -> ArrayBuffer) */
-	objects?: Map<string, ArrayBuffer>;
-}) {
+export function createMockR2(config?: { putError?: Error; objects?: Map<string, ArrayBuffer> }) {
 	const store = config?.objects ?? new Map<string, ArrayBuffer>();
 	const metaStore = new Map<string, { httpMetadata?: { contentType?: string } }>();
 	const putCalls: {

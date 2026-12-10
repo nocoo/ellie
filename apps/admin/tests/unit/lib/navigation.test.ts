@@ -63,9 +63,6 @@ describe("navigation", () => {
 		});
 
 		it("renders statistics segment as non-navigable group label", () => {
-			// `statistics` is now a grouping segment (the actual page lives at
-			// `/admin/statistics/recalc`). Breadcrumb should show 数据统计 as
-			// plain text with no href, not as a clickable link to a redirect.
 			const items = breadcrumbsFromPathname("/admin/statistics/kv");
 			expect(items).toHaveLength(3);
 			expect(items[1]).toEqual({ label: "数据统计" });
@@ -83,16 +80,10 @@ describe("navigation", () => {
 		});
 
 		it("matches nested child path via separator-aware prefix", () => {
-			// Nested children DO highlight a parent nav item — that's the
-			// intended behavior for entries like `/admin/users` matching
-			// `/admin/users/42`. The double-highlight bug was fixed by
-			// removing the colliding parent nav entry from NAV_GROUPS, not
-			// by tightening this helper. See NAV_GROUPS test below.
 			expect(isNavItemActive("/admin/statistics/kv", "/admin/statistics")).toBe(true);
 		});
 
 		it("does not match unrelated path with shared word prefix", () => {
-			// `/admin/foo-bar` must NOT match `/admin/foo` (no `/` separator).
 			expect(isNavItemActive("/admin/foo-bar", "/admin/foo")).toBe(false);
 		});
 
@@ -121,7 +112,6 @@ describe("navigation", () => {
 			const kvHref = stats?.items.find((i) => i.label === "KV 缓存监控")?.href;
 			expect(recalcHref).toBeDefined();
 			expect(kvHref).toBeDefined();
-			// Neither path is a `${other}/...` prefix of the other.
 			expect(isNavItemActive(kvHref ?? "", recalcHref ?? "")).toBe(false);
 			expect(isNavItemActive(recalcHref ?? "", kvHref ?? "")).toBe(false);
 		});

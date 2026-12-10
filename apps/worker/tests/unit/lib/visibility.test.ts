@@ -18,8 +18,6 @@ import {
 	USER_ACTIVE,
 } from "../../../src/lib/visibility";
 
-// ─── SQL Constants ─────────────────────────────────────────
-
 describe("SQL constants", () => {
 	it("exports correct constant values", () => {
 		expect(THREAD_VISIBLE).toBe("sticky >= 0");
@@ -27,8 +25,6 @@ describe("SQL constants", () => {
 		expect(USER_ACTIVE).toBe("status >= 0");
 	});
 });
-
-// ─── Table-prefixed functions ──────────────────────────────
 
 describe("table-prefixed SQL helpers", () => {
 	it("uses default alias", () => {
@@ -44,8 +40,6 @@ describe("table-prefixed SQL helpers", () => {
 	});
 });
 
-// ─── buildVisibilityContext ────────────────────────────────
-
 describe("buildVisibilityContext", () => {
 	it("returns guest context when user is null", () => {
 		const ctx = buildVisibilityContext(null);
@@ -59,8 +53,6 @@ describe("buildVisibilityContext", () => {
 		expect(ctx.role).toBe(UserRole.Admin);
 	});
 });
-
-// ─── buildForumVisibilityFilter ────────────────────────────
 
 describe("buildForumVisibilityFilter", () => {
 	it("guest sees only public", () => {
@@ -102,8 +94,6 @@ describe("buildForumVisibilityFilter", () => {
 	});
 });
 
-// ─── buildForumFilter ──────────────────────────────────────
-
 describe("buildForumFilter", () => {
 	it("combines status and visibility filter", () => {
 		const ctx = { isLoggedIn: false, role: UserRole.User };
@@ -117,8 +107,6 @@ describe("buildForumFilter", () => {
 		);
 	});
 });
-
-// ─── canViewForumVisibility ────────────────────────────────
 
 describe("canViewForumVisibility", () => {
 	const guest = { isLoggedIn: false, role: UserRole.User };
@@ -152,18 +140,16 @@ describe("canViewForumVisibility", () => {
 	});
 });
 
-// ─── isForumActive ─────────────────────────────────────────
-
 describe("isForumActive", () => {
 	it("returns true only for status === 1", () => {
 		expect(isForumActive({ status: 1 })).toBe(true);
 	});
 
 	it("returns false for documented inactive statuses", () => {
-		expect(isForumActive({ status: 0 })).toBe(false); // hidden by admin
-		expect(isForumActive({ status: -1 })).toBe(false); // deleted
-		expect(isForumActive({ status: 2 })).toBe(false); // paused
-		expect(isForumActive({ status: 3 })).toBe(false); // QQ group
+		expect(isForumActive({ status: 0 })).toBe(false);
+		expect(isForumActive({ status: -1 })).toBe(false);
+		expect(isForumActive({ status: 2 })).toBe(false);
+		expect(isForumActive({ status: 3 })).toBe(false);
 	});
 
 	it("returns false for unknown future positive statuses (safe default)", () => {
@@ -176,12 +162,6 @@ describe("isForumActive", () => {
 	});
 });
 
-// ─── canReadThreadContent ──────────────────────────────────
-//
-// Regression coverage for the site-wide-announcement read-vs-list mismatch
-// (sticky === STICKY_GLOBAL must be readable from any visibility context, but
-// non-global threads still gate on source forum visibility).
-
 describe("canReadThreadContent", () => {
 	const guest = { isLoggedIn: false, role: UserRole.User };
 	const member = { isLoggedIn: true, role: UserRole.User };
@@ -189,7 +169,6 @@ describe("canReadThreadContent", () => {
 	const admin = { isLoggedIn: true, role: UserRole.Admin };
 
 	it("sticky=GLOBAL is readable for any viewer regardless of source forum visibility", () => {
-		// Guest viewing a staff-only forum's announcement — must still be allowed
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_GLOBAL,
@@ -197,7 +176,6 @@ describe("canReadThreadContent", () => {
 				visCtx: guest,
 			}),
 		).toBe(true);
-		// Guest viewing an admin-only forum's announcement — must still be allowed
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_GLOBAL,
@@ -205,7 +183,6 @@ describe("canReadThreadContent", () => {
 				visCtx: guest,
 			}),
 		).toBe(true);
-		// Member viewing a staff-only forum's announcement
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_GLOBAL,
@@ -213,7 +190,6 @@ describe("canReadThreadContent", () => {
 				visCtx: member,
 			}),
 		).toBe(true);
-		// Member viewing a members-only forum's announcement
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_GLOBAL,
@@ -241,7 +217,6 @@ describe("canReadThreadContent", () => {
 	});
 
 	it("non-global threads still gate on source forum visibility (regression guard)", () => {
-		// Normal thread in staff-only forum — guest must be denied
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_NONE,
@@ -249,7 +224,6 @@ describe("canReadThreadContent", () => {
 				visCtx: guest,
 			}),
 		).toBe(false);
-		// Forum-pinned (not global) thread in staff-only forum — guest must be denied
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_FORUM,
@@ -257,7 +231,6 @@ describe("canReadThreadContent", () => {
 				visCtx: guest,
 			}),
 		).toBe(false);
-		// Members-only forum — guest must be denied for normal threads
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_NONE,
@@ -265,7 +238,6 @@ describe("canReadThreadContent", () => {
 				visCtx: guest,
 			}),
 		).toBe(false);
-		// Admin-only forum — even Mod must be denied for non-global threads
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_NONE,
@@ -276,7 +248,6 @@ describe("canReadThreadContent", () => {
 	});
 
 	it("non-global threads pass through to canViewForumVisibility (positive paths)", () => {
-		// Public forum is readable by anyone
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_NONE,
@@ -284,7 +255,6 @@ describe("canReadThreadContent", () => {
 				visCtx: guest,
 			}),
 		).toBe(true);
-		// Members-only forum is readable by logged-in user
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_NONE,
@@ -292,7 +262,6 @@ describe("canReadThreadContent", () => {
 				visCtx: member,
 			}),
 		).toBe(true);
-		// Staff forum readable by Mod
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_FORUM,
@@ -300,7 +269,6 @@ describe("canReadThreadContent", () => {
 				visCtx: mod,
 			}),
 		).toBe(true);
-		// Admin forum readable by Admin
 		expect(
 			canReadThreadContent({
 				sticky: STICKY_FORUM,

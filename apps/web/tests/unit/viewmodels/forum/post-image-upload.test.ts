@@ -1,11 +1,3 @@
-// Behavioral tests for the post-image upload response parser.
-//
-// Mirrors avatar-upload.test.ts. The post-editor uploads via raw
-// multipart `fetch` (not `apiClient`), so the §5.4 flat
-// `EMAIL_NOT_VERIFIED` payload must be detected at the parser layer so
-// the editor can dispatch the global verification dialog instead of
-// silently surfacing "上传失败".
-
 import { EMAIL_NOT_VERIFIED_PAYLOAD } from "@ellie/types";
 import { describe, expect, it } from "vitest";
 import { parsePostImageUploadResponse } from "@/viewmodels/forum/post-image-upload";

@@ -1,6 +1,3 @@
-// Tests for the shared resolveAndValidateTypeId helper used by both
-// GET /api/v1/threads (filter) and POST /api/v1/threads (create).
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { coerceTypeIdInput, resolveAndValidateTypeId } from "../../../src/lib/threadType";
 import { makeEnv } from "../../helpers";
@@ -31,16 +28,13 @@ describe("threadType — coerceTypeIdInput", () => {
 		expect(coerceTypeIdInput(Number.NaN).kind).toBe("invalid");
 	});
 	it("strict string parsing — rejects partial/garbage suffixes (reviewer pin msg b4221d27)", () => {
-		// `Number.parseInt` would silently accept these as 1 / 1 / 0 / 1.
-		// We want a hard 400 instead — otherwise a typo in the URL would
-		// resolve to category 1 in both the list filter AND the create path.
 		expect(coerceTypeIdInput("1abc").kind).toBe("invalid");
 		expect(coerceTypeIdInput("1.5").kind).toBe("invalid");
-		expect(coerceTypeIdInput("01").kind).toBe("invalid"); // leading zero
+		expect(coerceTypeIdInput("01").kind).toBe("invalid");
 		expect(coerceTypeIdInput("0x1").kind).toBe("invalid");
 		expect(coerceTypeIdInput("+1").kind).toBe("invalid");
-		expect(coerceTypeIdInput(" 1").kind).toBe("invalid"); // leading space
-		expect(coerceTypeIdInput("1 ").kind).toBe("invalid"); // trailing space
+		expect(coerceTypeIdInput(" 1").kind).toBe("invalid");
+		expect(coerceTypeIdInput("1 ").kind).toBe("invalid");
 		expect(coerceTypeIdInput("1\n").kind).toBe("invalid");
 	});
 	it("invalid for non-string / non-number values", () => {
@@ -116,16 +110,12 @@ describe("threadType — resolveAndValidateTypeId", () => {
 			kind: "ok",
 			row: { id: 11, forumId: 5, name: "Question" },
 		});
-		// SQL pin: hard-bind both forum_id AND id; require enabled = 1
-		// (tombstones excluded). Order of bind args: typeId, forumId.
 		const sql = (prepare.mock.calls[0]?.[0] ?? "") as string;
 		expect(sql).toMatch(/WHERE\s+id\s*=\s*\?\s+AND\s+forum_id\s*=\s*\?\s+AND\s+enabled\s*=\s*1/i);
 		expect(bind).toHaveBeenCalledWith(11, 5);
 	});
 
 	it("cross-forum typeId is treated as notFound (synthetic id from forum A doesn't satisfy forum B)", async () => {
-		// Simulate: id 11 exists, but lives in forum 99. The query
-		// constrains forum_id, so the lookup returns null.
 		const { env } = envWith(null);
 		const r = await resolveAndValidateTypeId(env, 5, 11, { enabled: true });
 		expect(r.kind).toBe("invalid");

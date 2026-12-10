@@ -96,7 +96,6 @@ describe("deep history and mailbox cursor query budgets", () => {
 		expect(f.env.KV.get).not.toHaveBeenCalled();
 		expect(f.env.KV.put).not.toHaveBeenCalled();
 
-		// Derive both plans from the actual loader SQL, so a query regression fails this budget.
 		const plan = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${call.sql}`).all(...call.params);
 		const legacyPlan = f.sqlite
 			.prepare(`EXPLAIN QUERY PLAN ${legacySql}`)

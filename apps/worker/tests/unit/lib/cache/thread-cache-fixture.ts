@@ -3,7 +3,6 @@ import { vi } from "vitest";
 import { INIT_SQL } from "../../../../src/test-support/init-sql";
 import { createMockCtx, makeEnv } from "../../../helpers";
 
-/** Real SQL, strict D1 binding budget, and controllable KV delivery/failure. */
 export function readingFixture() {
 	const sqlite = new DatabaseSync(":memory:");
 	sqlite.exec(INIT_SQL);

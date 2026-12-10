@@ -89,7 +89,6 @@ describe("lib/cache/store — core cache storage contract", () => {
 		it("validates registered family, tier matching, valid params and string scope", () => {
 			expect(() => validateCacheOptions(userStatsOpts)).not.toThrow();
 
-			// Unknown family
 			expect(() =>
 				validateCacheOptions({
 					family: "nonexistent:family",
@@ -97,7 +96,6 @@ describe("lib/cache/store — core cache storage contract", () => {
 				}),
 			).toThrow("A registered cache family and serializable parameters are required");
 
-			// Tier mismatch (user:stats is SHORT in registry, passing LONG fails)
 			expect(() =>
 				validateCacheOptions({
 					family: "user:stats",
@@ -105,7 +103,6 @@ describe("lib/cache/store — core cache storage contract", () => {
 				}),
 			).toThrow("A registered cache family and serializable parameters are required");
 
-			// Invalid params (non-primitive values)
 			expect(() =>
 				validateCacheOptions({
 					family: "user:stats",
@@ -114,7 +111,6 @@ describe("lib/cache/store — core cache storage contract", () => {
 				}),
 			).toThrow("A registered cache family and serializable parameters are required");
 
-			// Invalid scope (non-string)
 			expect(() =>
 				validateCacheOptions({
 					family: "user:stats",
@@ -123,7 +119,6 @@ describe("lib/cache/store — core cache storage contract", () => {
 				}),
 			).toThrow("A registered cache family and serializable parameters are required");
 
-			// Non-finite expiresAt
 			expect(() =>
 				validateCacheOptions({
 					...userStatsOpts,
@@ -145,7 +140,7 @@ describe("lib/cache/store — core cache storage contract", () => {
 		});
 
 		it("caps expiresAt by options.expiresAt if earlier than tier TTL", () => {
-			const earlyExpiry = BASE_NOW + 15_000; // 15 seconds < 60 seconds
+			const earlyExpiry = BASE_NOW + 15_000;
 			const envelope = createCacheEnvelope({ id: 1 }, { ...userStatsOpts, expiresAt: earlyExpiry });
 			expect(envelope.expiresAt).toBe(earlyExpiry);
 		});
@@ -158,28 +153,22 @@ describe("lib/cache/store — core cache storage contract", () => {
 				params: { forumId: 1 },
 			};
 
-			// Null result
 			const nullEnv = createCacheEnvelope(null, longOpts);
 			expect(nullEnv.tier).toBe("SHORT");
 			expect(nullEnv.expiresAt).toBe(BASE_NOW + CACHE_TTL_SECONDS.SHORT * 1000);
 
-			// Empty array
 			const emptyArrEnv = createCacheEnvelope([], longOpts);
 			expect(emptyArrEnv.tier).toBe("SHORT");
 
-			// Empty object
 			const emptyObjEnv = createCacheEnvelope({}, longOpts);
 			expect(emptyObjEnv.tier).toBe("SHORT");
 
-			// Empty items
 			const emptyItemsEnv = createCacheEnvelope({ items: [] }, longOpts);
 			expect(emptyItemsEnv.tier).toBe("SHORT");
 
-			// Empty types
 			const emptyTypesEnv = createCacheEnvelope({ types: [] }, longOpts);
 			expect(emptyTypesEnv.tier).toBe("SHORT");
 
-			// Empty forums
 			const emptyForumsEnv = createCacheEnvelope({ forums: [] }, longOpts);
 			expect(emptyForumsEnv.tier).toBe("SHORT");
 		});
@@ -209,18 +198,14 @@ describe("lib/cache/store — core cache storage contract", () => {
 			const valid = createCacheEnvelope({ id: 1 }, userStatsOpts);
 			expect(isCacheEnvelope(valid)).toBe(true);
 
-			// Wrong schemaVersion
 			expect(isCacheEnvelope({ ...valid, schemaVersion: 999 })).toBe(false);
 
-			// loadedAt < 0 or non-finite
 			expect(isCacheEnvelope({ ...valid, loadedAt: -1 })).toBe(false);
 			expect(isCacheEnvelope({ ...valid, loadedAt: Number.NaN })).toBe(false);
 
-			// expiresAt <= loadedAt
 			expect(isCacheEnvelope({ ...valid, expiresAt: valid.loadedAt })).toBe(false);
 			expect(isCacheEnvelope({ ...valid, expiresAt: valid.loadedAt - 1000 })).toBe(false);
 
-			// Expiry exceeding maximum TTL for tier
 			expect(
 				isCacheEnvelope({
 					...valid,
@@ -233,19 +218,15 @@ describe("lib/cache/store — core cache storage contract", () => {
 			const envelope = createCacheEnvelope({ id: 1 }, userStatsOpts);
 			expect(acceptsCacheValue(envelope, userStatsOpts)).toBe(true);
 
-			// 1ms before expiry
 			vi.setSystemTime(envelope.expiresAt - 1);
 			expect(acceptsCacheValue(envelope, userStatsOpts)).toBe(true);
 
-			// At expiry boundary
 			vi.setSystemTime(envelope.expiresAt);
 			expect(acceptsCacheValue(envelope, userStatsOpts)).toBe(false);
 
-			// After expiry
 			vi.setSystemTime(envelope.expiresAt + 1000);
 			expect(acceptsCacheValue(envelope, userStatsOpts)).toBe(false);
 
-			// Future loadedAt (clock skew)
 			vi.setSystemTime(BASE_NOW - 1000);
 			expect(acceptsCacheValue(envelope, userStatsOpts)).toBe(false);
 		});
@@ -253,7 +234,6 @@ describe("lib/cache/store — core cache storage contract", () => {
 		it("acceptsCacheValue rejects mismatched family, scope, params, tier, or validator", () => {
 			const envelope = createCacheEnvelope({ id: 1 }, userStatsOpts);
 
-			// Family mismatch
 			expect(
 				acceptsCacheValue(envelope, {
 					...userStatsOpts,
@@ -261,17 +241,14 @@ describe("lib/cache/store — core cache storage contract", () => {
 				}),
 			).toBe(false);
 
-			// Scope mismatch
 			expect(acceptsCacheValue(envelope, { ...userStatsOpts, scope: "admin" })).toBe(false);
 
-			// Param mismatch (different value or different key)
 			expect(acceptsCacheValue(envelope, { ...userStatsOpts, params: { id: 2 } })).toBe(false);
 			expect(acceptsCacheValue(envelope, { ...userStatsOpts, params: { other: 1 } })).toBe(false);
 			expect(acceptsCacheValue(envelope, { ...userStatsOpts, params: { id: 1, extra: 2 } })).toBe(
 				false,
 			);
 
-			// Validator failure
 			expect(acceptsCacheValue(envelope, { ...userStatsOpts, validator: () => false })).toBe(false);
 		});
 	});
@@ -286,11 +263,9 @@ describe("lib/cache/store — core cache storage contract", () => {
 			expect(kv.put).toHaveBeenCalledTimes(1);
 			expect(store.has("k1")).toBe(true);
 
-			// Verification of expirationTtl passed to KV
 			const putOpts = putOptionsStore.get("k1");
 			expect(putOpts?.expirationTtl).toBe(CACHE_TTL_SECONDS.SHORT);
 
-			// Verification of metadata
 			const meta = metadataStore.get("k1") as Record<string, unknown>;
 			expect(meta).toMatchObject({
 				schemaVersion: CACHE_SCHEMA_VERSION,
@@ -307,13 +282,11 @@ describe("lib/cache/store — core cache storage contract", () => {
 			const { env, kv } = makeStoreKV();
 			const envelope = createCacheEnvelope({ id: 1 }, userStatsOpts);
 
-			// Time travels past expiry
 			vi.setSystemTime(envelope.expiresAt + 1);
 
 			await expect(putCacheEnvelope(env, "k1", envelope)).rejects.toThrow(RangeError);
 			expect(kv.put).not.toHaveBeenCalled();
 
-			// Malformed envelope
 			await expect(
 				putCacheEnvelope(env, "k1", { bogus: true } as unknown as typeof envelope),
 			).rejects.toThrow(RangeError);
@@ -321,7 +294,6 @@ describe("lib/cache/store — core cache storage contract", () => {
 
 		it("throws RangeError if serialized value exceeds MAX_VALUE_BYTES (2MB)", async () => {
 			const { env } = makeStoreKV();
-			// Large string ~2.1MB
 			const bigString = "x".repeat(2.1 * 1024 * 1024);
 			const envelope = createCacheEnvelope(
 				{ big: bigString },
@@ -342,19 +314,15 @@ describe("lib/cache/store — core cache storage contract", () => {
 			const { env } = makeStoreKV();
 			const key = "k_read";
 
-			// Miss
 			const miss = await cacheRead(env, key, userStatsOpts);
 			expect(miss).toBeNull();
 
-			// Write
 			const written = await cacheWrite(env, undefined, key, { id: 42 }, userStatsOpts);
 			expect(written).toBe(true);
 
-			// Hit
 			const hit = await cacheRead(env, key, userStatsOpts);
 			expect(hit).toEqual({ id: 42 });
 
-			// Expired hit returns null
 			vi.setSystemTime(BASE_NOW + 61_000);
 			const expired = await cacheRead(env, key, userStatsOpts);
 			expect(expired).toBeNull();
@@ -371,7 +339,6 @@ describe("lib/cache/store — core cache storage contract", () => {
 			);
 			expect(success).toBe(false);
 
-			// KV write throws error
 			const failingKV = {
 				put: vi.fn(async () => {
 					throw new Error("KV 500 internal error");
@@ -389,7 +356,6 @@ describe("lib/cache/store — core cache storage contract", () => {
 		it("chunks bulk reads into batches of 100 keys and aggregates hits", async () => {
 			const { env, store } = makeStoreKV();
 
-			// Populate 120 keys
 			const keys: string[] = [];
 			for (let i = 1; i <= 120; i++) {
 				const k = `key_${i}`;

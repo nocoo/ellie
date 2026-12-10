@@ -1,41 +1,5 @@
-// Auth handler ↔ login_history audit-log instrumentation contract (P4).
-//
-// This suite pins ONE thing: every documented `LoginHistoryErrorCode`
-// branch in `apps/worker/src/handlers/auth.ts` produces exactly one
-// `scheduleLoginHistory` call with the expected row shape, AND every
-// non-documented (body-validation / trust-edge / INTERNAL_ERROR) branch
-// produces zero calls.
-//
-// This is the regression net for the closed enum in
-// `apps/worker/src/lib/analytics/loginHistory.ts` — if someone:
-//
-//   - adds a new return branch but forgets to instrument it, the
-//     "missing audit row" assertion below will catch it
-//   - removes a return branch but leaves the enum value, the dedicated
-//     branch test fails because the precondition no longer reaches the
-//     scheduleLoginHistory call site
-//   - changes the row shape (userId nullability, ok flag, kind, etc.)
-//     without updating the loginHistory helper contract, the params
-//     assertion fails
-//
-// Strategy: `vi.mock` the loginHistory module so we can observe each
-// scheduleLoginHistory call as a spy, then drive the auth handler with
-// the exact precondition for each branch (KV state, D1 mock, request
-// body). We assert on:
-//
-//   - call count (exactly 1 for documented branch; 0 for ignored)
-//   - errorCode string (must equal the enum value)
-//   - userId nullability (null when no users row, the matched id otherwise)
-//   - ok flag (0 for failure, 1 for success)
-//   - kind ("login" or "register")
-//
-// We do NOT assert on createdAt or userAgent here — those are covered
-// by the loginHistory helper's own unit tests.
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// IMPORTANT: vi.mock MUST happen before the import of the SUT so vitest
-// hoists the mock registration above the require graph.
 vi.mock("../../../src/lib/analytics/loginHistory", () => ({
 	scheduleLoginHistory: vi.fn(),
 }));
@@ -80,7 +44,6 @@ function makeCtx(): ExecutionContext {
 	} as unknown as ExecutionContext;
 }
 
-/** Convenience: read the last row scheduleLoginHistory was called with. */
 function lastRow(): {
 	userId: number | null;
 	username: string;
@@ -103,14 +66,9 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-// ───────────────────────────────────────────────────────────────────
-// login() — 4 failure branches + 1 success branch
-// ───────────────────────────────────────────────────────────────────
-
 describe("login() — login_history instrumentation", () => {
 	it("LOCKED_OUT_IP: writes ok=0 userId=null kind=login errorCode=LOCKED_OUT_IP", async () => {
 		const { db } = createMockDb();
-		// IP lockout key present → branch fires before any D1 user lookup.
 		const env = makeEnv({
 			DB: db,
 			KV: createMockKV({ "login-lockout-ip:203.0.113.42": "1" }),
@@ -150,7 +108,6 @@ describe("login() — login_history instrumentation", () => {
 	});
 
 	it("INVALID_CREDENTIALS (user not found): writes ok=0 userId=null", async () => {
-		// firstResult=null means no users row → branch hits user-not-found.
 		const { db } = createMockDb({ firstResults: { "SELECT id": null } });
 		const env = makeEnv({ DB: db });
 		const ctx = makeCtx();
@@ -177,7 +134,7 @@ describe("login() — login_history instrumentation", () => {
 			password_hash: "h",
 			password_salt: "",
 			role: 0,
-			status: -1, // banned
+			status: -1,
 		};
 		const { db } = createMockDb({ firstResults: { "SELECT id": banned } });
 		const env = makeEnv({ DB: db });
@@ -248,8 +205,6 @@ describe("login() — login_history instrumentation", () => {
 		});
 	});
 
-	// ── Branches that MUST NOT audit ──
-
 	it("INVALID_REQUEST (body shape — missing password): does NOT audit", async () => {
 		const env = makeEnv();
 		const ctx = makeCtx();
@@ -261,8 +216,6 @@ describe("login() — login_history instrumentation", () => {
 	it("INVALID_REQUEST (missing trustworthy IP): does NOT audit", async () => {
 		const env = makeEnv();
 		const ctx = makeCtx();
-		// Build a request without CF-Connecting-IP. extractTrustedClientIp
-		// will return null → trust-edge failure, no audit.
 		const req = new Request("https://example.com/api/v1/auth/login", {
 			method: "POST",
 			body: JSON.stringify({ username: "alice", password: "x" }),
@@ -286,28 +239,15 @@ describe("login() — login_history instrumentation", () => {
 		expect(scheduleMock).not.toHaveBeenCalled();
 	});
 
-	// ── ctx-absent contract (handler always calls; helper decides no-op) ──
-
 	it("still calls scheduleLoginHistory even when ctx is undefined (helper handles no-op)", async () => {
-		// The auth handler MUST always invoke scheduleLoginHistory at the
-		// documented branches; the ctx-absent no-op is the helper's
-		// responsibility (kept inside loginHistory.ts so call sites stay
-		// uniform). Asserting handler-side helps the contract not drift.
 		const { db } = createMockDb({ firstResults: { "SELECT id": null } });
 		const env = makeEnv({ DB: db });
-		const res = await login(
-			createLoginRequest({ username: "ghost", password: "x" }),
-			env, // no ctx
-		);
+		const res = await login(createLoginRequest({ username: "ghost", password: "x" }), env);
 		expect(res.status).toBe(401);
 		expect(scheduleMock).toHaveBeenCalledTimes(1);
-		expect(scheduleMock.mock.calls[0][1]).toBeUndefined(); // ctx arg
+		expect(scheduleMock.mock.calls[0][1]).toBeUndefined();
 	});
 });
-
-// ───────────────────────────────────────────────────────────────────
-// register() — 5 failure branches + 1 success branch
-// ───────────────────────────────────────────────────────────────────
 
 describe("register() — login_history instrumentation", () => {
 	const validBody = {
@@ -473,16 +413,10 @@ describe("register() — login_history instrumentation", () => {
 		});
 	});
 
-	// ── Branches that MUST NOT audit ──
-
 	it("INVALID_USERNAME (body shape): does NOT audit", async () => {
 		const env = makeEnv();
 		const ctx = makeCtx();
-		const res = await register(
-			createRegisterRequest({ ...validBody, username: "a" }), // < 2 chars
-			env,
-			ctx,
-		);
+		const res = await register(createRegisterRequest({ ...validBody, username: "a" }), env, ctx);
 		expect(res.status).toBe(400);
 		expect(scheduleMock).not.toHaveBeenCalled();
 	});
@@ -491,7 +425,7 @@ describe("register() — login_history instrumentation", () => {
 		const env = makeEnv();
 		const ctx = makeCtx();
 		const res = await register(
-			createRegisterRequest({ ...validBody, password: "12345" }), // < 6
+			createRegisterRequest({ ...validBody, password: "12345" }),
 			env,
 			ctx,
 		);
@@ -550,19 +484,10 @@ describe("register() — login_history instrumentation", () => {
 	});
 });
 
-// ───────────────────────────────────────────────────────────────────
-// Cross-cutting: closed enum coverage
-// ───────────────────────────────────────────────────────────────────
-
 describe("LoginHistoryErrorCode coverage — every code is produced by a real branch", () => {
 	it("every documented enum value appears in at least one assertion above", () => {
-		// This list MUST match the closed LoginHistoryErrorCode enum in
-		// lib/analytics/loginHistory.ts. Adding a new code without also
-		// adding a real branch + matching assertion above means the regression
-		// guard in loginHistory.test.ts (`LoginHistoryErrorCode enum`) and
-		// THIS test fall out of sync — fix both, or fix neither.
 		const documented = [
-			"", // success (login + register both)
+			"",
 			"INVALID_CREDENTIALS",
 			"USER_BANNED",
 			"RATE_LIMITED_IP",

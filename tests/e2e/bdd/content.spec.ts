@@ -1,14 +1,3 @@
-// tests/e2e/bdd/content.spec.ts — Feature: Forum Content (BDD)
-// Ref: docs/23-l3-bdd-refactor.md §3 (Phase 3.1), §4.3 (stateful protection),
-//      §5.3 (合并表)
-//
-// Merges 7 legacy specs (thread + thread-crud + post + post-crud +
-// post-comments + pagination + digest-filter, 12 tests) into
-// tests/e2e/bdd/content.spec.ts (10 BDD scenarios). Read-only scenarios run
-// without .serial; CRUD scenarios sit inside dedicated .serial blocks so
-// the stateful project's create → view (Thread) and reply → edit → delete
-// (Post) ordering is preserved. Traceability map lives in the commit body.
-
 import { ForumPage } from "../pages/forum.page";
 import { ThreadPage } from "../pages/thread.page";
 import { expect, test } from "./fixtures";
@@ -18,11 +7,6 @@ const FORUM_WITH_NEW_THREAD = 1;
 const THREAD_FOR_POST_CRUD = 1;
 
 test.describe("Feature: Forum Content", () => {
-	// -------------------------------------------------------------------------
-	// Read-only scenarios — safe under stateful's fullyParallel=false, no
-	// describe.serial wrapper needed.
-	// -------------------------------------------------------------------------
-
 	test("Given I am logged in, When I open a populated thread, Then I see the subject heading, author info, post cards, and seeded comments", async ({
 		page,
 		loginAs,
@@ -46,11 +30,6 @@ test.describe("Feature: Forum Content", () => {
 			await page.locator('button:has-text("点评"), span:has-text("点评")').count(),
 		).toBeGreaterThan(0);
 	});
-
-	// -------------------------------------------------------------------------
-	// CRUD scenarios — docs/23 §4.3 mandates these sit in .serial blocks so
-	// reply → edit → delete ordering is preserved under the stateful project.
-	// -------------------------------------------------------------------------
 
 	test("Given I am logged in on a forum page, When I create a new thread and reload it, Then the heading and body persist", async ({
 		page,
@@ -90,12 +69,10 @@ test.describe("Feature: Forum Content", () => {
 				page,
 				loginAs,
 			}) => {
-				// Given: authenticated user on the CRUD-target thread
 				await loginAs("e2etest");
 				const threadPage = new ThreadPage(page);
 				await threadPage.goto(THREAD_FOR_POST_CRUD);
 
-				// When: open reply dialog and wait for TipTap to mount
 				await threadPage.replyButton.click();
 				await expect(threadPage.replyDialog).toBeVisible();
 
@@ -105,14 +82,10 @@ test.describe("Feature: Forum Content", () => {
 				await editor.click();
 				await page.keyboard.type(uniqueReply);
 
-				// When: submit
 				const submitBtn = threadPage.replyDialog.getByRole("button", { name: /发送回复/ });
 				await submitBtn.click();
 				await expect(threadPage.replyDialog).not.toBeVisible({ timeout: 15_000 });
 
-				// Then: navigate to the *last* page via the same ?last=1 contract
-				// the reply viewmodel uses, so an accreted seed (>postsPerPage)
-				// still lands us where our reply was inserted.
 				await page.goto(`/threads/${THREAD_FOR_POST_CRUD}?last=1`);
 				await page.waitForLoadState("networkidle");
 				await expect(page.getByText(uniqueReply).first()).toBeVisible({ timeout: 10_000 });

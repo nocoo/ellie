@@ -223,7 +223,6 @@ describe("reusable reading loaders", () => {
 	it("KV read/write failures preserve D1 results and failures never become empty successes", async () => {
 		f.state.readError = true;
 		f.state.writeError = true;
-		// Keep a genuinely pending origin separate from the zero-latency burst below.
 		f.state.afterRead = () => new Promise((resolve) => setTimeout(resolve, 20));
 		const results = await Promise.all(
 			Array.from({ length: 100 }, () => getPostRows(f.env, undefined, [1], 1)),
@@ -245,8 +244,6 @@ describe("reusable reading loaders", () => {
 	it("budgets a zero-latency KV-failure burst separately from completed later requests", async () => {
 		f.state.readError = true;
 		f.state.writeError = true;
-		// No added D1 latency. Canonical hashing and the active origin task
-		// coalesce this same-isolate burst; neither retains completed results.
 		const results = await Promise.all(
 			Array.from({ length: 100 }, () => getPostRows(f.env, undefined, [1], 1)),
 		);
@@ -349,7 +346,6 @@ describe("reusable reading loaders", () => {
 		expect((await getPostAttachments(f.env, undefined, [1], 1)).get(1)?.[0].filename).toBe(
 			"restored.png",
 		);
-		// A valid but unrelated thread descriptor cannot load this post's data.
 		expect((await getPostRows(f.env, undefined, [1], 2)).size).toBe(0);
 		expect((await getPostAttachments(f.env, undefined, [1], 2)).get(1)).toEqual([]);
 		f.sqlite.exec("UPDATE attachments SET filename = 'edited.png' WHERE id = 1");

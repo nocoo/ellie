@@ -7,7 +7,6 @@ describe("recalcMetadata", () => {
 		it("should update forum with latest visible thread info", async () => {
 			const { db, calls } = createMockDb({
 				firstResults: {
-					// Match query that includes visibility filter
 					"SELECT id, subject, last_post_at, last_poster, last_poster_id": {
 						id: 42,
 						subject: "Latest thread",
@@ -21,7 +20,6 @@ describe("recalcMetadata", () => {
 
 			await recalcForumMetadata(env, 1);
 
-			// Verify the SELECT query includes visibility filter
 			const selectCall = calls.find(
 				(c) => c.sql.includes("SELECT id, subject") && c.sql.includes("FROM threads"),
 			);
@@ -53,7 +51,6 @@ describe("recalcMetadata", () => {
 
 			await recalcForumMetadata(env, 1);
 
-			// The SQL should filter out hidden threads (sticky < 0)
 			const selectCall = calls.find(
 				(c) => c.sql.includes("FROM threads") && c.sql.includes("WHERE"),
 			);
@@ -65,7 +62,6 @@ describe("recalcMetadata", () => {
 		it("should update thread with latest visible post info", async () => {
 			const { db, calls } = createMockDb({
 				firstResults: {
-					// Match the SELECT query - uses a substring that will match
 					"SELECT created_at, author_name, author_id": {
 						created_at: 1700000000,
 						author_name: "bob",
@@ -78,7 +74,6 @@ describe("recalcMetadata", () => {
 
 			await recalcThreadMetadata(env, 10);
 
-			// Verify the SELECT query includes visibility filter
 			const selectCall = calls.find(
 				(c) => c.sql.includes("SELECT created_at") && c.sql.includes("FROM posts"),
 			);
@@ -88,7 +83,6 @@ describe("recalcMetadata", () => {
 				(c) => c.sql.includes("UPDATE threads SET last_post_at") && c.params.includes(10),
 			);
 			expect(updateCall).toBeDefined();
-			// Params: last_post_at, last_poster, last_poster_id, anonymous_last_poster, threadId
 			expect(updateCall?.params).toEqual([1700000000, "bob", 20, 0, 10]);
 		});
 
@@ -114,12 +108,9 @@ describe("recalcMetadata", () => {
 		});
 
 		it("should fall back to thread creation info when no visible posts remain", async () => {
-			// First call: SELECT from posts — returns null (no visible posts)
-			// Second call: SELECT from threads — returns thread info
 			let postCallDone = false;
 			const { db, calls } = createMockDb({});
 
-			// Override prepare to handle the two-call sequence
 			const originalPrepare = db.prepare;
 			(db as unknown as Record<string, unknown>).prepare = vi.fn((sql: string) => {
 				if (sql.includes("FROM posts") && !postCallDone) {
@@ -180,7 +171,6 @@ describe("recalcMetadata", () => {
 
 			await recalcThreadMetadata(env, 10);
 
-			// The SQL should filter out hidden posts (invisible != 0)
 			const selectCall = calls.find((c) => c.sql.includes("FROM posts") && c.sql.includes("WHERE"));
 			expect(selectCall?.sql).toContain("invisible = 0");
 		});

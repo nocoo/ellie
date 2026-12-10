@@ -9,8 +9,6 @@ import {
 import { readingFixture } from "../lib/cache/thread-cache-fixture";
 
 describe("post-comment handlers", () => {
-	// ─── list ───────────────────────────────────────────────────────
-
 	describe("list", () => {
 		it("returns all 101 comments on demand, with separate numeric caches and current permissions", async () => {
 			const f = readingFixture();
@@ -116,7 +114,6 @@ describe("post-comment handlers", () => {
 				},
 			});
 			const env = makeEnv({ DB: db });
-			// No auth header → anonymous user cannot view members-only forum
 			const request = new Request("https://api.example.com/api/v1/post-comments?postId=1");
 			const response = await postComment.list(request, env);
 			expect(response.status).toBe(403);
@@ -167,8 +164,6 @@ describe("post-comment handlers", () => {
 			expect(response.status).toBe(200);
 		});
 	});
-
-	// ─── create ─────────────────────────────────────────────────────
 
 	describe("create", () => {
 		it("should require authentication", async () => {
@@ -432,8 +427,6 @@ describe("post-comment handlers", () => {
 			expect(body.data.content).toBe("Great comment!");
 		});
 
-		// ─── R3-B: post-comment:create routes through checkPostingPermission ───
-
 		it("R3-B: blocks normal user when allow_reply=false (content switch)", async () => {
 			const token = await createJwtForRole(0, 10);
 			const { db } = createMockDb({
@@ -531,7 +524,6 @@ describe("post-comment handlers", () => {
 					"SELECT status, avatar_path, reg_date, role FROM users WHERE id": {
 						status: 0,
 						avatar_path: "/avatar.png",
-						// Registered 1 day ago
 						reg_date: nowSeconds - 86400,
 						role: 0,
 					},

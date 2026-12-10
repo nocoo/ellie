@@ -8,8 +8,6 @@ import {
 } from "../helpers/email-gate";
 
 describe("user-content handlers", () => {
-	// ─── deleteMyPost ───────────────────────────────────────────────
-
 	describe("deleteMyPost", () => {
 		it("should require authentication", async () => {
 			const env = makeEnv();
@@ -113,7 +111,6 @@ describe("user-content handlers", () => {
 						author_id: 10,
 						is_first: 0,
 					},
-					// recalcForumMetadata queries
 					"SELECT id FROM threads WHERE forum_id": { id: 2 },
 				},
 			});
@@ -130,11 +127,6 @@ describe("user-content handlers", () => {
 		});
 
 		it("recalculates thread metadata before forum metadata (R3-A)", async () => {
-			// Regression: deleting a non-first post used to skip
-			// recalcThreadMetadata, leaving threads.last_post_at /
-			// last_poster pointing at the now-deleted post. The forum
-			// recalc then read stale per-thread aggregates and could end
-			// up advertising a deleted poster as the forum's last poster.
 			const token = await createJwtForRole(0, 10);
 			const { db, calls } = createMockDb({
 				firstResults: {
@@ -146,13 +138,11 @@ describe("user-content handlers", () => {
 						author_id: 10,
 						is_first: 0,
 					},
-					// recalcThreadMetadata: most recent visible post in this thread
 					"SELECT created_at, author_name, author_id": {
 						created_at: 1700001234,
 						author_name: "alice",
 						author_id: 10,
 					},
-					// recalcForumMetadata: most recent visible thread in this forum
 					"SELECT id, subject, last_post_at, last_poster, last_poster_id": {
 						id: 42,
 						subject: "t",
@@ -170,8 +160,6 @@ describe("user-content handlers", () => {
 			const response = await deleteMyPost(request, env);
 			expect(response.status).toBe(200);
 
-			// Thread recalc query must have run, parameterized with the
-			// post's thread_id, BEFORE the forum recalc query.
 			const threadRecalcIdx = calls.findIndex(
 				(c) =>
 					c.sql.includes("SELECT created_at, author_name, author_id") &&
@@ -223,8 +211,6 @@ describe("user-content handlers", () => {
 			expect(idxPost).toBeGreaterThan(idxComments);
 		});
 	});
-
-	// ─── deleteMyThread ─────────────────────────────────────────────
 
 	describe("deleteMyThread", () => {
 		it("should require authentication", async () => {
@@ -364,8 +350,6 @@ describe("user-content handlers", () => {
 			expect(idxThread).toBeGreaterThan(idxPosts);
 		});
 	});
-
-	// ─── editMyPost ─────────────────────────────────────────────────
 
 	describe("editMyPost", () => {
 		it("should require authentication", async () => {

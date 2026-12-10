@@ -6,7 +6,7 @@ describe("createJwt", () => {
 		const payload = {
 			userId: 123,
 			role: 1,
-			exp: Math.floor(Date.now() / 1000) + 3600, // 1 hour from now
+			exp: Math.floor(Date.now() / 1000) + 3600,
 		};
 		const secret = "test-secret";
 
@@ -90,7 +90,7 @@ describe("createJwt", () => {
 
 	it("should handle very large userId", async () => {
 		const payload = {
-			userId: 9007199254740991, // Number.MAX_SAFE_INTEGER
+			userId: 9007199254740991,
 			role: 1,
 			exp: Math.floor(Date.now() / 1000) + 3600,
 		};
@@ -153,7 +153,6 @@ describe("verifyJwt", () => {
 		const token = await createJwt(payload, secret);
 		const parts = token.split(".");
 
-		// Tamper with the payload
 		const tamperedPayload = btoa(JSON.stringify({ userId: 999, role: 2 }));
 		const tamperedToken = `${parts[0]}.${tamperedPayload}.${parts[2]}`;
 
@@ -171,7 +170,6 @@ describe("verifyJwt", () => {
 		const token = await createJwt(payload, secret);
 		const parts = token.split(".");
 
-		// Tamper with the signature
 		const tamperedToken = `${parts[0]}.${parts[1]}.${"tampered_signature"
 			.replace("+", "-")
 			.replace("/", "_")}`;
@@ -204,7 +202,7 @@ describe("isTokenExpired", () => {
 		const payload = {
 			userId: 123,
 			role: 1,
-			exp: Math.floor(Date.now() / 1000) + 3600, // 1 hour from now
+			exp: Math.floor(Date.now() / 1000) + 3600,
 		};
 
 		expect(isTokenExpired(payload)).toBe(false);
@@ -214,7 +212,7 @@ describe("isTokenExpired", () => {
 		const payload = {
 			userId: 123,
 			role: 1,
-			exp: Math.floor(Date.now() / 1000) - 3600, // 1 hour ago
+			exp: Math.floor(Date.now() / 1000) - 3600,
 		};
 
 		expect(isTokenExpired(payload)).toBe(true);
@@ -246,7 +244,7 @@ describe("JWT integration", () => {
 		const originalPayload = {
 			userId: 789,
 			role: 3,
-			exp: Math.floor(Date.now() / 1000) + 7200, // 2 hours
+			exp: Math.floor(Date.now() / 1000) + 7200,
 		};
 		const secret = "integration-test-secret";
 

@@ -1,16 +1,3 @@
-// Behavioral tests for the public same-origin post-image proxy.
-//
-// Requirements (review msg=d57926b5 + msg=a4a60df3):
-//   - Only call Worker /api/v1/post-images/{path} with FORUM_API_KEY.
-//   - Path encoding cannot inject extra URL segments / query / fragment.
-//   - Reject anything that doesn't match `{uuid}.{whitelisted-ext}`
-//     before touching the Worker (no traversal, no extra segments, no
-//     non-whitelisted extension).
-//   - Preserve image headers (Content-Type, X-Content-Type-Options,
-//     Cache-Control) from the Worker — never serve text/html.
-//   - 200 on hit, 404 on miss, 502 on network error, 5xx pass-through
-//     wrapped (never bare upstream body).
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fetchMock = vi.fn();
@@ -77,8 +64,6 @@ describe("GET /api/post-image/[...path]", () => {
 		});
 
 		it("404s on path with embedded query/fragment", async () => {
-			// Catch-all only sees the segment; this proves a fishy segment
-			// (with `?` or `#`) is rejected outright by the regex.
 			const res = await callRoute([`${VALID_UUID}.jpg?evil=1`]);
 			expect(res.status).toBe(404);
 			expect(fetchMock).not.toHaveBeenCalled();

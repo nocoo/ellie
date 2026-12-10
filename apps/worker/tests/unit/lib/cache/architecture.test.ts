@@ -20,8 +20,6 @@ const documented = [
 	),
 ];
 
-// Runtime state has separate semantics; these are ownership boundaries, not
-// a claim that a regex can prove every indirect call in TypeScript is safe.
 const rawKvOwners: Record<string, string> = {
 	"handlers/auth.ts": "Login sessions, lockout and rate limiting",
 	"handlers/email.ts": "Verification codes and send locks",
@@ -46,7 +44,6 @@ function sourceFiles(directory: string): string[] {
 
 describe("cache architecture boundaries", () => {
 	it("documents every GET entry and forwards the execution context for cached reads", () => {
-		// A new router shape must update this audit instead of silently evading it.
 		expect(reads.length).toBe([...router.matchAll(/(?:route|regex)\(\s*"GET"/g)].length);
 		const resolveTarget = (match: RegExpMatchArray) => {
 			const alias = match[2] ?? match[4];

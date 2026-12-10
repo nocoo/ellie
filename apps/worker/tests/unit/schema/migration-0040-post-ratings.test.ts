@@ -1,15 +1,3 @@
-// Migration 0040 — post_ratings schema test.
-//
-// Validates that the migration file in apps/worker/migrations/0040_create_post_ratings.sql
-// produces the expected table + index shape, AND that the partial unique
-// index on (rater_id, post_id, dimension) WHERE revoked_at=0 enforces
-// the "one active rating per dimension" rule while still allowing a
-// revoked row to be replaced by a fresh active row.
-//
-// Uses node:sqlite (Node.js 22+) to run real SQLite — not mocked.
-// Mirrors the runtime feature-detect pattern from threads-fts-triggers.test.ts
-// so CI environments without node:sqlite skip the suite cleanly.
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -114,7 +102,6 @@ describe.skipIf(!hasNodeSqlite)("migration 0040 — post_ratings schema", () => 
 		}>;
 		const byName = new Map(cols.map((c) => [c.name, c]));
 
-		// Required columns + types
 		expect(byName.get("id")?.pk).toBe(1);
 		expect(byName.get("post_id")?.notnull).toBe(1);
 		expect(byName.get("thread_id")?.notnull).toBe(1);
@@ -124,7 +111,6 @@ describe.skipIf(!hasNodeSqlite)("migration 0040 — post_ratings schema", () => 
 		expect(byName.get("score")?.notnull).toBe(1);
 		expect(byName.get("reason")?.dflt_value).toBe("''");
 		expect(byName.get("created_at")?.notnull).toBe(1);
-		// revoked_* default to 0 (soft-revoke sentinels)
 		expect(byName.get("revoked_at")?.dflt_value).toBe("0");
 		expect(byName.get("revoked_by")?.dflt_value).toBe("0");
 
@@ -181,15 +167,12 @@ describe.skipIf(!hasNodeSqlite)("migration 0040 — post_ratings schema", () => 
 		const db = new SQLite(":memory:");
 		applyMigration(db);
 
-		// First active rating.
 		const first = insertRating(db, { raterId: 1, postId: 100, dimension: 2, score: 5 });
-		// Revoke it.
 		db.prepare("UPDATE post_ratings SET revoked_at = ?, revoked_by = ? WHERE id = ?").run(
 			1_700_000_100,
 			999,
 			first.lastInsertRowid,
 		);
-		// Same (rater, post, dim) now permitted because the previous row is no longer active.
 		expect(() =>
 			insertRating(db, {
 				raterId: 1,
@@ -200,7 +183,6 @@ describe.skipIf(!hasNodeSqlite)("migration 0040 — post_ratings schema", () => 
 			}),
 		).not.toThrow();
 
-		// Two rows total: one revoked, one active.
 		const rows = db
 			.prepare(
 				"SELECT revoked_at FROM post_ratings WHERE rater_id=1 AND post_id=100 AND dimension=2 ORDER BY id",
@@ -220,7 +202,6 @@ describe.skipIf(!hasNodeSqlite)("migration 0040 — post_ratings schema", () => 
 
 		insertRating(db, { raterId: 1, postId: 100, dimension: 2, score: 5, createdAt: now });
 		insertRating(db, { raterId: 1, postId: 101, dimension: 2, score: -3, createdAt: now + 1 });
-		// Outside the 24h window — should be excluded.
 		insertRating(db, {
 			raterId: 1,
 			postId: 102,
@@ -228,7 +209,6 @@ describe.skipIf(!hasNodeSqlite)("migration 0040 — post_ratings schema", () => 
 			score: 50,
 			createdAt: now - 86400 - 10,
 		});
-		// Revoked — should be excluded.
 		insertRating(db, {
 			raterId: 1,
 			postId: 103,
@@ -246,7 +226,7 @@ describe.skipIf(!hasNodeSqlite)("migration 0040 — post_ratings schema", () => 
 				 WHERE rater_id = ? AND dimension = ? AND revoked_at = 0 AND created_at >= ?`,
 			)
 			.get(1, 2, now - 86400) as { used: number };
-		expect(row.used).toBe(8); // 5 + 3, the revoked 8 and out-of-window 50 are excluded.
+		expect(row.used).toBe(8);
 
 		db.close();
 	});

@@ -73,9 +73,6 @@ describe("live handler", () => {
 			const data = await response.json();
 
 			expect(typeof data.uptime).toBe("number");
-			// Note: uptime is computed from module-load-time `bootedAt` minus Date.now().
-			// In the full test suite other tests may mock Date.now, which can produce a
-			// negative value here. We only assert the type to keep this test stable.
 		});
 
 		it("should return Cache-Control: no-store", async () => {
@@ -163,7 +160,6 @@ describe("live handler", () => {
 			const parsed = JSON.parse(text);
 			expect(parsed.status).toBe("error");
 
-			// Check that no value in the response body contains standalone "ok"
 			const bodyWithoutStatus = { ...parsed };
 			bodyWithoutStatus.status = undefined;
 			const remainingText = JSON.stringify(bodyWithoutStatus);
@@ -183,7 +179,6 @@ describe("live handler", () => {
 			});
 			const data = await response.json();
 
-			// "ok" in error message should be replaced to prevent monitor confusion
 			expect(data.database.error).not.toMatch(/\bok\b/i);
 			expect(data.database.error).toContain("***");
 		});

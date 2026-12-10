@@ -59,7 +59,6 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(new Date("2026-09-17T00:00:00Z"));
 	f = readingFixture();
-	// A failed merge must roll back its earlier statements, as D1 batch does.
 	const batch = f.env.DB.batch.bind(f.env.DB);
 	f.env.DB.batch = async <T>(statements: D1PreparedStatement[]) => {
 		f.sqlite.exec("BEGIN");
@@ -136,7 +135,6 @@ async function expectRefreshed(snapshot: Awaited<ReturnType<typeof warm>>, expec
 	const key = await adminEntityCacheKey(f.env, snapshot.descriptor);
 	expect(f.calls).toHaveLength(queries);
 	expect(key).not.toBe(snapshot.key);
-	// The old snapshot still exists within its TTL; the new version must bypass it.
 	expect(f.values.has(snapshot.key)).toBe(true);
 	if (snapshot.descriptor.family === "admin:thread-types")
 		await expectListed(Number(snapshot.descriptor.params.forumId), expected);
@@ -191,7 +189,6 @@ describe("forum existence changes invalidate Admin thread types", () => {
 		const row = f.sqlite.prepare("SELECT id FROM forums WHERE id = ?").get(action.forumId);
 		expect(row).toEqual(action.name === "create" ? { id: 4 } : undefined);
 		await expectRefreshed(source, action.name === "create" ? emptyTypes(4) : null);
-		// These epochs cover a resource, so other forums reload the same data.
 		await expectRefreshed(target, target.data);
 		await expectRefreshed(otherForum, otherForum.data);
 		await expectStillWarm(other);

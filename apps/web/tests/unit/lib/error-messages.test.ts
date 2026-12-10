@@ -12,10 +12,6 @@ import {
 	THREAD_ERROR_MESSAGES,
 } from "@/lib/error-messages";
 
-// ---------------------------------------------------------------------------
-// getErrorMessage
-// ---------------------------------------------------------------------------
-
 describe("getErrorMessage", () => {
 	describe("reply operation", () => {
 		it("returns specific message for UNAUTHORIZED", () => {
@@ -118,10 +114,6 @@ describe("getErrorMessage", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// isAuthError
-// ---------------------------------------------------------------------------
-
 describe("isAuthError", () => {
 	it("returns true for UNAUTHORIZED", () => {
 		expect(isAuthError("UNAUTHORIZED")).toBe(true);
@@ -146,10 +138,6 @@ describe("isAuthError", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// isRateLimitError
-// ---------------------------------------------------------------------------
-
 describe("isRateLimitError", () => {
 	it("returns true for RATE_LIMITED", () => {
 		expect(isRateLimitError("RATE_LIMITED")).toBe(true);
@@ -165,10 +153,6 @@ describe("isRateLimitError", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// isContentBlockedError
-// ---------------------------------------------------------------------------
-
 describe("isContentBlockedError", () => {
 	it("returns true for CONTENT_BANNED", () => {
 		expect(isContentBlockedError("CONTENT_BANNED")).toBe(true);
@@ -183,10 +167,6 @@ describe("isContentBlockedError", () => {
 		expect(isContentBlockedError(undefined)).toBe(false);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// Message maps completeness
-// ---------------------------------------------------------------------------
 
 describe("message maps completeness", () => {
 	it("POST_ERROR_MESSAGES has required keys", () => {
@@ -230,13 +210,8 @@ describe("message maps completeness", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Message consistency
-// ---------------------------------------------------------------------------
-
 describe("message consistency", () => {
 	it("all auth errors map to login prompt", () => {
-		// Both UNAUTHORIZED and NOT_AUTHENTICATED should prompt login
 		expect(POST_ERROR_MESSAGES.UNAUTHORIZED).toContain("登录");
 		expect(POST_ERROR_MESSAGES.NOT_AUTHENTICATED).toContain("登录");
 	});

@@ -1,11 +1,3 @@
-// Tests for proxy-error helper (apps/web/src/lib/proxy-error.ts).
-//
-// The proxy layer must NOT collapse the docs/17 §5.4 EmailNotVerifiedPayload
-// into the wrapped `{ error: { code, message } }` shape — the web fetch
-// wrapper dispatches the verification dialog by string-equal on top-level
-// `error`. This test pair locks both behaviours: §5.4 forwards verbatim,
-// every other ForumApiError gets the wrapped shape.
-
 import { EMAIL_NOT_VERIFIED_PAYLOAD } from "@ellie/types";
 import { describe, expect, it } from "vitest";
 import { ForumApiError } from "@/lib/forum-api";
@@ -29,7 +21,6 @@ describe("isEmailNotVerifiedPayload — §5.4 discriminator", () => {
 	});
 
 	it("returns false when top-level error matches but fingerprint fields are missing", () => {
-		// Reviewer hardening: top-level discriminator alone is not enough.
 		expect(isEmailNotVerifiedPayload({ error: "EMAIL_NOT_VERIFIED" })).toBe(false);
 		expect(isEmailNotVerifiedPayload({ error: "EMAIL_NOT_VERIFIED", message: "x" })).toBe(false);
 		expect(
@@ -37,7 +28,6 @@ describe("isEmailNotVerifiedPayload — §5.4 discriminator", () => {
 				error: "EMAIL_NOT_VERIFIED",
 				message: "x",
 				redirect_to: "/y",
-				// dialog missing
 			}),
 		).toBe(false);
 		expect(
@@ -45,7 +35,6 @@ describe("isEmailNotVerifiedPayload — §5.4 discriminator", () => {
 				error: "EMAIL_NOT_VERIFIED",
 				message: "x",
 				dialog: { title: "t" },
-				// redirect_to missing
 			}),
 		).toBe(false);
 	});
@@ -72,14 +61,10 @@ describe("forumApiErrorToProxyResponse", () => {
 			code: "EMAIL_NOT_VERIFIED",
 			message: EMAIL_NOT_VERIFIED_PAYLOAD.message,
 		});
-		// Simulate what forum-api.request() captures from a flat-payload Worker
-		// response — the raw JSON body the Worker actually sent.
 		err.rawBody = EMAIL_NOT_VERIFIED_PAYLOAD;
 		const res = forumApiErrorToProxyResponse(err);
 		expect(res.status).toBe(403);
 		const body = await res.json();
-		// Must be the flat shape — top-level `error` is the literal string,
-		// `dialog` and `redirect_to` are intact. NOT wrapped under `error.code`.
 		expect(body).toEqual(EMAIL_NOT_VERIFIED_PAYLOAD);
 	});
 

@@ -399,7 +399,6 @@ describe("thread handlers", () => {
 			expect(increment).toHaveBeenCalledWith(expect.objectContaining({ DB: db }), 1, 0);
 			increment.mockRestore();
 
-			// Verify batch was called: 1 post INSERT + 2 count updates = 3 statements
 			expect(batchCalls.length).toBe(1);
 			expect(batchCalls[0].length).toBe(3);
 		});
@@ -542,7 +541,6 @@ describe("thread handlers", () => {
 			expect(body.error.code).toBe("INVALID_BODY");
 		});
 
-		// docs/17 §5.4 — Phase 5b email-verification gate regression.
 		it("rejects unverified user with 403 EMAIL_NOT_VERIFIED payload (gate fires before business SQL)", async () => {
 			const { env, calls } = makeUnverifiedEnv(1);
 			const token = await unverifiedUserJwt(1);
@@ -555,9 +553,6 @@ describe("thread handlers", () => {
 				env,
 			);
 			await expectEmailNotVerifiedResponse(response);
-			// Auth middleware runs exactly one DB query (SELECT role, status,
-			// email_verified_at FROM users) and the handler short-circuits before
-			// hitting any forum / settings / thread SQL.
 			expect(calls.length).toBe(1);
 			expect(calls[0].sql).toContain("SELECT role, status, email_verified_at FROM users");
 		});

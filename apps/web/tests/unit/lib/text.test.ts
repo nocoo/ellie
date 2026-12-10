@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildQuoteSnippet, stripHtmlTags } from "@/lib/text";
 
-// ---------------------------------------------------------------------------
-// stripHtmlTags
-// ---------------------------------------------------------------------------
-
 describe("stripHtmlTags", () => {
 	it("strips simple tags", () => {
 		expect(stripHtmlTags("<p>hello</p>")).toBe("hello");
@@ -42,10 +38,6 @@ describe("stripHtmlTags", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// buildQuoteSnippet
-// ---------------------------------------------------------------------------
-
 describe("buildQuoteSnippet", () => {
 	it("strips HTML and returns plain text", () => {
 		expect(buildQuoteSnippet("<p>Hello <strong>world</strong></p>")).toBe("Hello world");
@@ -65,7 +57,7 @@ describe("buildQuoteSnippet", () => {
 		const long = "a".repeat(250);
 		const result = buildQuoteSnippet(`<p>${long}</p>`, 200);
 		expect(result).toBe(`${"a".repeat(200)}...`);
-		expect(result.length).toBe(203); // 200 chars + "..."
+		expect(result.length).toBe(203);
 	});
 
 	it("uses default maxLength of 200", () => {

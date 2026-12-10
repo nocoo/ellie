@@ -1,13 +1,8 @@
-// tests/integration/http/public.test.ts — L2 Worker Public API Tests
-// Tests all public endpoints that require only Key A (no JWT)
-
 import { describe, expect, test } from "bun:test";
 import { VERSION } from "@ellie/types";
 import { getWorkerUrl, workerFetch } from "../setup";
 
 describe("L2: Worker Public API", () => {
-	// ─── Forums ────────────────────────────────────────────────────
-
 	describe("GET /api/v1/forums", () => {
 		test("returns 200 with forum list", async () => {
 			const res = await workerFetch("/api/v1/forums");
@@ -30,7 +25,6 @@ describe("L2: Worker Public API", () => {
 
 	describe("GET /api/v1/forums/:id", () => {
 		test("returns specific forum", async () => {
-			// First get list to find a valid ID
 			const listRes = await workerFetch("/api/v1/forums");
 			const listData = await listRes.json();
 			if (listData.data.length > 0) {
@@ -57,7 +51,6 @@ describe("L2: Worker Public API", () => {
 		});
 
 		test("returns forum context + ancestor chain for existing forum", async () => {
-			// Pick any forum from /api/v1/forums to avoid hard-coding IDs.
 			const listRes = await workerFetch("/api/v1/forums");
 			expect(listRes.status).toBe(200);
 			const listData = await listRes.json();
@@ -76,19 +69,14 @@ describe("L2: Worker Public API", () => {
 
 	describe("GET /api/v1/forums/:id/recommended-threads", () => {
 		test("returns 404 for non-existent forum", async () => {
-			// Route is public (Key A only); 404 is the canonical empty-input
-			// signal — guarantees the dispatcher reached the handler.
 			const res = await workerFetch("/api/v1/forums/999999/recommended-threads");
 			expect(res.status).toBe(404);
 		});
 	});
 
-	// ─── Threads ───────────────────────────────────────────────────
-
 	describe("GET /api/v1/threads", () => {
 		test("requires forumId parameter", async () => {
 			const res = await workerFetch("/api/v1/threads");
-			// forumId is required
 			expect(res.status).toBe(400);
 		});
 
@@ -115,7 +103,6 @@ describe("L2: Worker Public API", () => {
 		});
 
 		test("returns specific thread when exists", async () => {
-			// Use thread id=1 which was seeded in test DB
 			const res = await workerFetch("/api/v1/threads/1");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -123,17 +110,13 @@ describe("L2: Worker Public API", () => {
 		});
 	});
 
-	// ─── Posts ─────────────────────────────────────────────────────
-
 	describe("GET /api/v1/posts", () => {
 		test("requires threadId parameter", async () => {
 			const res = await workerFetch("/api/v1/posts");
-			// Should return 400 for missing threadId
 			expect(res.status).toBe(400);
 		});
 
 		test("returns posts for valid threadId", async () => {
-			// Use thread id=1 which was seeded in test DB
 			const res = await workerFetch("/api/v1/posts?threadId=1");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -168,7 +151,6 @@ describe("L2: Worker Public API", () => {
 
 	describe("GET /api/v1/posts/:id/attachments", () => {
 		test("returns empty array for post without attachments", async () => {
-			// Post id=1 exists but has no attachments
 			const res = await workerFetch("/api/v1/posts/1/attachments");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -177,13 +159,9 @@ describe("L2: Worker Public API", () => {
 
 		test("returns 404 for non-existent post", async () => {
 			const res = await workerFetch("/api/v1/posts/999999/attachments");
-			// API returns 200 with empty array even for non-existent post
-			// This is acceptable behavior for attachment listing
 			expect([200, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Users ─────────────────────────────────────────────────────
 
 	describe("GET /api/v1/users/:id", () => {
 		test("returns 404 for non-existent user", async () => {
@@ -192,7 +170,6 @@ describe("L2: Worker Public API", () => {
 		});
 
 		test("returns user profile for existing user", async () => {
-			// User id=3 (testuser) was seeded in test DB
 			const res = await workerFetch("/api/v1/users/3");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -206,7 +183,6 @@ describe("L2: Worker Public API", () => {
 
 	describe("GET /api/v1/users/:id/threads", () => {
 		test("returns empty array for user with no threads", async () => {
-			// API returns 200 with empty data for non-existent or empty user
 			const res = await workerFetch("/api/v1/users/999999/threads");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -214,7 +190,6 @@ describe("L2: Worker Public API", () => {
 		});
 
 		test("returns threads for existing user", async () => {
-			// User id=3 (testuser) created thread id=1
 			const res = await workerFetch("/api/v1/users/3/threads");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -224,7 +199,6 @@ describe("L2: Worker Public API", () => {
 
 	describe("GET /api/v1/users/:id/posts", () => {
 		test("returns empty array for user with no posts", async () => {
-			// API returns 200 with empty data
 			const res = await workerFetch("/api/v1/users/999999/posts");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -234,7 +208,6 @@ describe("L2: Worker Public API", () => {
 
 	describe("GET /api/v1/users/:id/digest", () => {
 		test("returns empty array for user with no digest posts", async () => {
-			// API returns 200 with empty data
 			const res = await workerFetch("/api/v1/users/999999/digest");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -285,14 +258,11 @@ describe("L2: Worker Public API", () => {
 			expect(res.status).toBe(200);
 			const data = await res.json();
 			expect(Array.isArray(data.data)).toBe(true);
-			// Only id=3 should come back; non-existent users are silently dropped.
 			const ids = data.data.map((u: { id: number }) => u.id);
 			expect(ids).toContain(3);
 			expect(ids).not.toContain(999999);
 		});
 	});
-
-	// ─── Digest ────────────────────────────────────────────────────
 
 	describe("GET /api/v1/digest", () => {
 		test("returns 200 with digest list", async () => {
@@ -322,7 +292,6 @@ describe("L2: Worker Public API", () => {
 			expect(data.data).toHaveProperty("forums");
 			expect(Array.isArray(data.data.years)).toBe(true);
 			expect(Array.isArray(data.data.forums)).toBe(true);
-			// Each year is a number; forum entries shape-match.
 			for (const y of data.data.years) expect(typeof y).toBe("number");
 			for (const f of data.data.forums) {
 				expect(f).toHaveProperty("id");
@@ -331,8 +300,6 @@ describe("L2: Worker Public API", () => {
 			}
 		});
 	});
-
-	// ─── Stats & Settings ──────────────────────────────────────────
 
 	describe("GET /api/v1/stats", () => {
 		test("returns 200 with stats", async () => {
@@ -352,8 +319,6 @@ describe("L2: Worker Public API", () => {
 		});
 	});
 
-	// ─── Search ────────────────────────────────────────────────────
-
 	describe("GET /api/v1/search/threads", () => {
 		test("returns 400 for missing query", async () => {
 			const res = await workerFetch("/api/v1/search/threads");
@@ -368,7 +333,6 @@ describe("L2: Worker Public API", () => {
 		});
 
 		test("returns 200 with results for valid query", async () => {
-			// Search for common term likely to exist in test data
 			const res = await workerFetch("/api/v1/search/threads?q=test");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -379,7 +343,6 @@ describe("L2: Worker Public API", () => {
 		});
 
 		test("Chinese keywords work correctly", async () => {
-			// Test Chinese search capability
 			const res = await workerFetch("/api/v1/search/threads?q=测试");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -387,7 +350,6 @@ describe("L2: Worker Public API", () => {
 		});
 
 		test("multi-keyword AND search", async () => {
-			// Space-separated keywords should perform AND search
 			const res = await workerFetch("/api/v1/search/threads?q=test%20post");
 			expect(res.status).toBe(200);
 			const data = await res.json();
@@ -402,12 +364,10 @@ describe("L2: Worker Public API", () => {
 		});
 
 		test("pagination with cursor works", async () => {
-			// Get first page
 			const res1 = await workerFetch("/api/v1/search/threads?q=test&limit=1");
 			expect(res1.status).toBe(200);
 			const data1 = await res1.json();
 
-			// If there's a next cursor, test pagination
 			if (data1.meta.nextCursor) {
 				const cursor = encodeURIComponent(data1.meta.nextCursor);
 				const res2 = await workerFetch(`/api/v1/search/threads?q=test&limit=1&cursor=${cursor}`);
@@ -429,7 +389,6 @@ describe("L2: Worker Public API", () => {
 
 			if (data.data.length > 0) {
 				const thread = data.data[0];
-				// Verify required Thread fields
 				expect(thread).toHaveProperty("id");
 				expect(thread).toHaveProperty("forumId");
 				expect(thread).toHaveProperty("authorId");
@@ -439,7 +398,6 @@ describe("L2: Worker Public API", () => {
 				expect(thread).toHaveProperty("lastPostAt");
 				expect(thread).toHaveProperty("replies");
 				expect(thread).toHaveProperty("views");
-				// Additional fields from Thread type
 				expect(thread).toHaveProperty("closed");
 				expect(thread).toHaveProperty("sticky");
 				expect(thread).toHaveProperty("digest");
@@ -450,11 +408,8 @@ describe("L2: Worker Public API", () => {
 		});
 	});
 
-	// ─── Health Check ──────────────────────────────────────────────
-
 	describe("GET /api/live", () => {
 		test("returns 200", async () => {
-			// Health check doesn't need API key
 			const res = await fetch(`${getWorkerUrl()}/api/live`);
 			expect(res.status).toBe(200);
 			const data = await res.json();

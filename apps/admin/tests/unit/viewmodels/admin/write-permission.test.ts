@@ -7,8 +7,7 @@ import {
 	type WritePermissionSettings,
 } from "@/viewmodels/admin/write-permission";
 
-// A single fixed "now" so registrationDays is deterministic across cases.
-const NOW = 1_800_000_000; // arbitrary unix seconds
+const NOW = 1_800_000_000;
 const DAY = 86_400;
 
 function makeUser(overrides: Partial<User> = {}): User {
@@ -25,7 +24,7 @@ function makeUser(overrides: Partial<User> = {}): User {
 		coins: 0,
 		regDate: NOW - 10 * DAY,
 		lastLogin: 0,
-		emailVerifiedAt: NOW - 5 * DAY, // verified
+		emailVerifiedAt: NOW - 5 * DAY,
 		emailNormalized: "test@example.com",
 		emailChangedAt: 0,
 		...overrides,
@@ -51,7 +50,6 @@ describe("write-permission", () => {
 		});
 
 		it("floors the days delta same as the worker", () => {
-			// 1.9 days should floor to 1, matching floor((now - reg) / 86400).
 			expect(registrationDays(NOW - Math.floor(DAY * 1.9), NOW)).toBe(1);
 			expect(registrationDays(NOW - 3 * DAY, NOW)).toBe(3);
 		});
@@ -81,8 +79,6 @@ describe("write-permission", () => {
 		});
 
 		it("apple58 profile — unverified email + no avatar → both fail, remainder pass", () => {
-			// The exact profile of the 14.112.46.130 batch: normal status, no email
-			// verification, no avatar, past the min-reg-days threshold.
 			const user = makeUser({
 				emailVerifiedAt: 0,
 				avatarPath: "",
@@ -108,8 +104,6 @@ describe("write-permission", () => {
 			const result = evaluateWritePermission(user, STRICT_SETTINGS, NOW);
 			expect(result.items[0].code).toBe("STATUS_BANNED");
 			expect(result.items.slice(1).every((i) => i.status === "skip")).toBe(true);
-			// Only L2 counts against canWrite when status short-circuits; the
-			// skipped items must not artificially inflate blockedBy.
 			expect(result.blockedBy).toEqual(["账号状态"]);
 		});
 
@@ -124,16 +118,15 @@ describe("write-permission", () => {
 			const user = makeUser({ role: 1, emailVerifiedAt: 0 });
 			const result = evaluateWritePermission(user, STRICT_SETTINGS, NOW);
 			const byId = Object.fromEntries(result.items.map((i) => [i.id, i]));
-			expect(byId.L3.status).toBe("fail"); // email gate still applies to staff
+			expect(byId.L3.status).toBe("fail");
 			expect(byId.L4.code).toBe("STAFF_BYPASS");
 			expect(byId.L5.code).toBe("STAFF_BYPASS");
 			expect(byId.L6.code).toBe("STAFF_BYPASS");
-			expect(result.canWrite).toBe(false); // still blocked by L3
+			expect(result.canWrite).toBe(false);
 			expect(result.blockedBy).toEqual(["邮箱验证"]);
 		});
 
 		it("L5 reg_days short — reports the exact numbers", () => {
-			// reg 1h ago, threshold 1 day → floor((3600) / 86400) = 0 days
 			const user = makeUser({ regDate: NOW - 3600 });
 			const result = evaluateWritePermission(user, STRICT_SETTINGS, NOW);
 			const l5 = result.items.find((i) => i.id === "L5");

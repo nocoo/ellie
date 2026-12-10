@@ -1,10 +1,3 @@
-// tests/integration/http/kv-monitor.test.ts — L2 Worker KV cache controls
-// Covers:
-//   POST /api/admin/kv/snapshot
-//   GET  /api/admin/kv/overview
-//   POST /api/admin/kv/refresh
-//   POST /api/admin/kv/delete
-
 import { describe, expect, test } from "bun:test";
 import { adminGet, adminPost, workerFetch } from "../setup";
 

@@ -1,13 +1,3 @@
-/**
- * Tests for the email-verification viewmodel (apps/web/src/viewmodels/forum/
- * email-verification.ts).
- *
- * The viewmodel is the testable substrate of the EmailVerificationCard: it
- * owns the state machine, request-body shape, error mapping, and captcha
- * config validation. The component layer should remain a thin shell — these
- * tests lock the contract end-to-end.
- */
-
 import { describe, expect, it } from "vitest";
 import {
 	type CardMode,
@@ -26,7 +16,6 @@ import {
 	validateCaptchaConfig,
 } from "@/viewmodels/forum/email-verification";
 
-// ─── pickCardMode ─────────────────────────────────────────────────────────────
 describe("pickCardMode", () => {
 	it("returns verified when emailVerifiedAt > 0 AND email is non-empty", () => {
 		const m = pickCardMode({ email: "x@y.io", emailVerifiedAt: 1700000000 });
@@ -70,7 +59,6 @@ describe("pickCardMode", () => {
 	});
 });
 
-// ─── nextState (state machine) ────────────────────────────────────────────────
 describe("nextState", () => {
 	it("starts at idle with no error", () => {
 		expect(initialFormState).toEqual<FormState>({ kind: "idle", error: null });
@@ -254,7 +242,6 @@ describe("nextState", () => {
 	});
 });
 
-// ─── makeRequestCodeBody / makeVerifyBody ────────────────────────────────────
 describe("makeRequestCodeBody", () => {
 	it("projects to { email, capToken } and trims", () => {
 		expect(makeRequestCodeBody("  x@y.io  ", "  tok  ")).toEqual({
@@ -282,7 +269,6 @@ describe("makeVerifyBody", () => {
 	});
 });
 
-// ─── input validation ───────────────────────────────────────────────────────
 describe("isValidEmailFormat", () => {
 	it.each([
 		["x@y.io", true],
@@ -290,10 +276,10 @@ describe("isValidEmailFormat", () => {
 		["", false],
 		["   ", false],
 		["no-at", false],
-		["a@b", false], // no TLD dot
+		["a@b", false],
 		["@y.io", false],
 		["x@", false],
-		[`${"a".repeat(250)}@y.io`, false], // > 254
+		[`${"a".repeat(250)}@y.io`, false],
 	])("isValidEmailFormat(%j) = %s", (input, expected) => {
 		expect(isValidEmailFormat(input)).toBe(expected);
 	});
@@ -312,32 +298,25 @@ describe("isValidCodeFormat", () => {
 	});
 });
 
-// ─── mapErrorCode ────────────────────────────────────────────────────────────
 describe("mapErrorCode", () => {
 	it.each([
-		// Captcha (retained mapping for backwards compatibility)
 		"CAPTCHA_REQUIRED",
 		"CAPTCHA_INVALID",
-		// Email
 		"EMAIL_INVALID",
 		"EMAIL_ALREADY_IN_USE",
 		"EMAIL_ALREADY_VERIFIED",
 		"EMAIL_NOT_CORRECTABLE",
 		"EMAIL_CORRECTION_USED",
 		"EMAIL_UNCHANGED",
-		// Code throttle (request-code)
 		"CODE_RESEND_THROTTLED",
-		// Code (verify)
 		"CODE_FORMAT_INVALID",
 		"CODE_NOT_FOUND",
 		"CODE_INVALID",
 		"CODE_LOCKED",
 		"EMAIL_CODE_EMAIL_MISMATCH",
-		// Provider / system
 		"EMAIL_PROVIDER_FAILED",
 		"USER_NOT_FOUND",
 		"INVALID_BODY",
-		// Proxy fences
 		"NOT_AUTHENTICATED",
 		"CSRF_REJECTED",
 		"INTERNAL_ERROR",
@@ -370,7 +349,6 @@ describe("mapErrorCode", () => {
 	});
 });
 
-// ─── parseWrappedError + describeWrappedError ───────────────────────────────
 describe("parseWrappedError", () => {
 	it("returns code+message for a wrapped { error: { code, message } } body", () => {
 		expect(parseWrappedError({ error: { code: "CODE_INVALID", message: "wrong" } })).toEqual({
@@ -430,7 +408,6 @@ describe("describeWrappedError", () => {
 	});
 });
 
-// ─── validateCaptchaConfig ────────────────────────────────────────────────
 describe("validateCaptchaConfig", () => {
 	it("always uses the same-origin Worker proxy", () => {
 		expect(validateCaptchaConfig("  https://cap.example.com/key/  ")).toEqual({
@@ -448,7 +425,6 @@ describe("validateCaptchaConfig", () => {
 	});
 });
 
-// ─── requestCodePreflight ───────────────────────────────────────────────────
 describe("requestCodePreflight (combined gate)", () => {
 	it("returns null when email + token are valid", () => {
 		expect(

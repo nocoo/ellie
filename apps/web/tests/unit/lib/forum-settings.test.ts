@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// React `cache()` is mocked to identity so we don't dedupe across cases
-// (each `getCached*` call goes through to the underlying loader).
 vi.mock("react", () => ({ cache: (fn: (...args: unknown[]) => unknown) => fn }));
 vi.mock("@/lib/forum-api", () => ({ forumApi: { get: vi.fn(), getAll: vi.fn() } }));
 
@@ -151,7 +149,6 @@ describe("forum-settings (via lib/forum-cache)", () => {
 			} as never)
 			.mockResolvedValue({ data: updated } as never);
 		await getCachedForumStructure(null);
-		// React cache is identity here: each call stands for a separate render.
 		expect((await getCachedForumStructure(null)).forums).toEqual(updated);
 		expect(forumApi.getAll).toHaveBeenCalledTimes(2);
 		mockGet.mockResolvedValue({ data: { forum: { id: 1 }, ancestors: [] } });

@@ -1,8 +1,3 @@
-// userTombstone.test.ts — D4-a unit coverage for the pure tombstone helper.
-//
-// We pin field-by-field so the next D4 step (D4-b/D4-c) can refactor the
-// callsite without silently changing what gets cleared.
-
 import { describe, expect, it, vi } from "vitest";
 import {
 	buildTombstoneFields,
@@ -125,7 +120,6 @@ describe("userTombstone", () => {
 			expect(calls[0].sql).toContain("status = ?");
 			expect(calls[0].sql).toContain("purged_at = ?");
 			expect(calls[0].sql).toContain("purged_by = ?");
-			// Last bound param must be the WHERE id.
 			expect(calls[0].params[calls[0].params.length - 1]).toBe(7);
 			expect(stmt).toBeDefined();
 		});

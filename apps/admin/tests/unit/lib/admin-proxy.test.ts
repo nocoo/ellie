@@ -82,7 +82,6 @@ describe("admin-proxy", () => {
 
 		it("defaults content type to application/json when absent", async () => {
 			const workerRes = new Response(null, { status: 200 });
-			// Remove auto-set content-type to trigger fallback
 			workerRes.headers.delete("Content-Type");
 			const res = await passthrough(workerRes);
 			expect(res.headers.get("Content-Type")).toBe("application/json");

@@ -110,7 +110,6 @@ describe("cache/invalidate — gen bump helpers", () => {
 		const env = makeEnv({ KV: kv });
 		const tok = await bumpThreadListGenAll(env);
 		expect(store.get("thread:list:gen:all")).toBe(tok);
-		// Must NOT touch any per-forum gen.
 		expect(store.has("thread:list:gen:1")).toBe(false);
 		expect(store.has("thread:list:gen:42")).toBe(false);
 	});
@@ -154,7 +153,6 @@ describe("cache/invalidate — composite helpers", () => {
 		expect(store.get("thread:list:gen:3")?.length).toBeGreaterThan(0);
 		expect(store.get("thread:list:gen:7")?.length).toBeGreaterThan(0);
 		expect(store.get("thread:list:gen:11")?.length).toBeGreaterThan(0);
-		// Did not touch the global gen.
 		expect(store.has("thread:list:gen:all")).toBe(false);
 	});
 
@@ -205,8 +203,6 @@ describe("cache/invalidate — composite helpers", () => {
 
 describe("affectsForumDigest — single source of truth for digest-affecting columns", () => {
 	it("FORUM_DIGEST_AFFECTING_COLUMNS lists exactly the snake-case digest-affecting columns", () => {
-		// Lock in the contract — adding/removing a column here is a
-		// deliberate digest-semantics change that must be reviewed.
 		expect([...FORUM_DIGEST_AFFECTING_COLUMNS]).toEqual([
 			"name",
 			"status",
@@ -233,8 +229,6 @@ describe("affectsForumDigest — single source of truth for digest-affecting col
 	});
 
 	it("does NOT trigger on the camelCase API field name (parentId is wrong; column is parent_id)", () => {
-		// Guards against the regression where the handler reads the API
-		// camelCase key instead of the DB snake_case column.
 		expect(affectsForumDigest({ parentId: 5 })).toBe(false);
 		expect(affectsForumDigest({ parent_id: 5 })).toBe(true);
 	});

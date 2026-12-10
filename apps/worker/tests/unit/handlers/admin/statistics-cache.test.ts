@@ -23,7 +23,6 @@ let f: ReturnType<typeof readingFixture>;
 
 beforeEach(() => {
 	f = readingFixture();
-	// Each D1 batch commits atomically; separate batches remain separate commits.
 	const batch = f.env.DB.batch.bind(f.env.DB);
 	f.env.DB.batch = async <T>(statements: D1PreparedStatement[]) => {
 		f.sqlite.exec("BEGIN");
@@ -55,7 +54,6 @@ function seedWork() {
 }
 
 function orphanPost(id: number) {
-	// Simulate a legacy orphan, then restore FK enforcement for the actual job.
 	f.sqlite.exec("PRAGMA foreign_keys = OFF");
 	try {
 		f.post(id, { thread_id: 999, forum_id: 2 });
@@ -325,7 +323,6 @@ describe("derived values and precise invalidation scopes", () => {
 			await readAdminEntity(f.env, undefined, descriptor);
 			expect(f.calls).toHaveLength(warmCalls);
 			if (test.entity === "forums") {
-				// Imported content can arrive while the admin display is still warm.
 				f.thread(4);
 				f.post(4, { thread_id: 4, is_first: 1 });
 				expect(await readAdminEntity(f.env, undefined, descriptor)).toMatchObject(test.before);
@@ -349,7 +346,6 @@ describe("derived values and precise invalidation scopes", () => {
 			seedWork();
 			f.thread(3, { forum_id: 2, replies: 99 });
 			await start(threadsTicker, 2, { forumId });
-			// The persisted job scope, not a later request body, owns the sweep.
 			const first = await tickJob(f.env, threadsTicker, { forumId: 2 });
 			expect(first).toMatchObject({
 				code: "ok",

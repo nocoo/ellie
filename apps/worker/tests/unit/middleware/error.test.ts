@@ -39,7 +39,6 @@ describe("errorResponse", () => {
 	it("should include base CORS headers without origin", () => {
 		const response = errorResponse("NOT_FOUND", 404);
 
-		// Should still have methods/headers but NOT Allow-Origin
 		expect(response.headers.get("Access-Control-Allow-Methods")).toBe(
 			"GET, POST, PATCH, DELETE, OPTIONS",
 		);

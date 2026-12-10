@@ -240,7 +240,6 @@ describe("unified cache time and origin contract", () => {
 			CacheLoadLimitError,
 		);
 		expect(origin).not.toHaveBeenCalled();
-		// Another request may populate the previously missing key while we wait.
 		for (let id = 0; id < 256; id++)
 			store.set(`next-${id}`, JSON.stringify(createCacheEnvelope(id, options)));
 		release();
@@ -503,7 +502,6 @@ describe("unified cache time and origin contract", () => {
 		);
 		expect(load).toHaveBeenCalledTimes(8192);
 		expect(kv.put).not.toHaveBeenCalled();
-		// A valid hit does not consume an origin admission even while the origin is capped.
 		env.CACHE_DISABLED_FAMILIES = "";
 		store.set("hot", JSON.stringify(createCacheEnvelope(7, options)));
 		expect(await cacheGetOrSet(env, undefined, "hot", load, options)).toBe(7);
@@ -532,7 +530,6 @@ describe("unified cache time and origin contract", () => {
 		};
 		const west = regional();
 		const east = regional();
-		// East has observed absence before the West fill; it may retain that absence for 60s.
 		await east.KV.get("k");
 		const load = vi.fn(async () => ({ id: 1 }));
 		await cacheGetOrSet(west, undefined, "k", load, options);
@@ -544,7 +541,6 @@ describe("unified cache time and origin contract", () => {
 			authoritative.get("k") ?? expect.fail("Missing cache snapshot"),
 		).expiresAt;
 		vi.setSystemTime(deadline);
-		// An old, physically present SHORT value is still rejected at its fixed deadline.
 		await cacheGetOrSet(east, undefined, "k", load, options);
 		expect(load).toHaveBeenCalledTimes(3);
 		expect(

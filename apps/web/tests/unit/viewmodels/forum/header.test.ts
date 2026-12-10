@@ -7,10 +7,6 @@ import {
 	HOT_KEYWORDS,
 } from "@/viewmodels/forum/header";
 
-// ---------------------------------------------------------------------------
-// buildHeaderViewModel
-// ---------------------------------------------------------------------------
-
 describe("buildHeaderViewModel", () => {
 	const emptySettings = {};
 
@@ -102,10 +98,6 @@ describe("buildHeaderViewModel", () => {
 		expect(vm.logoAlt).toBe("TestForum");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// DEFAULT_STATS
-// ---------------------------------------------------------------------------
 
 describe("DEFAULT_STATS", () => {
 	it("has all fields unavailable", () => {

@@ -11,10 +11,6 @@ import {
 	groupCommentsByPostId,
 } from "@/viewmodels/forum/thread-detail";
 
-// ---------------------------------------------------------------------------
-// Factory helpers
-// ---------------------------------------------------------------------------
-
 function makeUser(overrides: Partial<User> & { id: number }): User {
 	return {
 		username: "testuser",
@@ -85,10 +81,6 @@ function makeAttachment(overrides: Partial<Attachment> & { id: number }): Attach
 	};
 }
 
-// ---------------------------------------------------------------------------
-// groupAttachmentsByPostId
-// ---------------------------------------------------------------------------
-
 describe("groupAttachmentsByPostId", () => {
 	it("returns empty map for no attachments", () => {
 		const map = groupAttachmentsByPostId([]);
@@ -114,10 +106,6 @@ describe("groupAttachmentsByPostId", () => {
 		expect(map.get(5)).toHaveLength(1);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// groupCommentsByPostId
-// ---------------------------------------------------------------------------
 
 function makeComment(overrides: Partial<PostComment> & { id: number }): PostComment {
 	return {
@@ -159,10 +147,6 @@ describe("groupCommentsByPostId", () => {
 		expect(map.get(5)).toHaveLength(1);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// enrichPosts
-// ---------------------------------------------------------------------------
 
 describe("enrichPosts", () => {
 	it("enriches posts with author, attachments, and comments", () => {
@@ -262,7 +246,6 @@ describe("enrichPosts", () => {
 			moderators: "",
 		});
 		expect(enriched[0]?.author).not.toBeNull();
-		// Signature should pass through filterContent
 		expect(enriched[0]?.author?.signature).toContain("My signature");
 	});
 
@@ -290,10 +273,6 @@ describe("enrichPosts", () => {
 		expect(enriched).toEqual([]);
 	});
 
-	// ─── Fresh thread-context comment semantics ───
-	// Null means the context could not load comments; [] means the read succeeded
-	// and the current posts have no comments. Neither state triggers a per-post HTTP read.
-
 	it("propagates null when comment loading fails", () => {
 		const posts = [makePost({ id: 100, authorId: 1 }), makePost({ id: 101, authorId: 1 })];
 		const enriched = enrichPosts(
@@ -318,15 +297,10 @@ describe("enrichPosts", () => {
 		const enriched = enrichPosts(posts, new Map(), new Map(), new Map(), null, {
 			moderators: "",
 		});
-		// Empty array — the client must not fetch or show a view button.
 		expect(enriched[0]?.comments).toEqual([]);
 		expect(enriched[0]?.comments).not.toBeNull();
 	});
 });
-
-// ---------------------------------------------------------------------------
-// floorLabel
-// ---------------------------------------------------------------------------
 
 describe("floorLabel", () => {
 	it("returns 楼主 for first post", () => {
@@ -338,10 +312,6 @@ describe("floorLabel", () => {
 		expect(floorLabel(10, false)).toBe("10 楼");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatFileSize
-// ---------------------------------------------------------------------------
 
 describe("formatFileSize", () => {
 	it("formats bytes", () => {
@@ -365,31 +335,21 @@ describe("formatFileSize", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// formatDate
-// ---------------------------------------------------------------------------
-
 describe("formatDate", () => {
 	it("returns empty string for zero timestamp", () => {
 		expect(formatDate(0)).toBe("");
 	});
 
 	it("formats timestamp to absolute date without zero-padding", () => {
-		// 2003-07-14 00:00:00 UTC
 		const ts = new Date(2003, 6, 14).getTime() / 1000;
 		expect(formatDate(ts)).toBe("2003-7-14");
 	});
 
 	it("formats single-digit month and day", () => {
-		// 2020-01-05 00:00:00
 		const ts = new Date(2020, 0, 5).getTime() / 1000;
 		expect(formatDate(ts)).toBe("2020-1-5");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatDateTime
-// ---------------------------------------------------------------------------
 
 describe("formatDateTime", () => {
 	it("returns empty string for zero timestamp", () => {
@@ -397,13 +357,11 @@ describe("formatDateTime", () => {
 	});
 
 	it("formats timestamp to absolute date-time with zero-padded minutes", () => {
-		// 2013-05-19 23:40:00
 		const ts = new Date(2013, 4, 19, 23, 40).getTime() / 1000;
 		expect(formatDateTime(ts)).toBe("2013-5-19 23:40");
 	});
 
 	it("zero-pads single-digit minutes", () => {
-		// 2023-12-01 9:05:00
 		const ts = new Date(2023, 11, 1, 9, 5).getTime() / 1000;
 		expect(formatDateTime(ts)).toBe("2023-12-1 09:05");
 	});

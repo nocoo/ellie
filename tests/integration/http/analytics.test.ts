@@ -2,13 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { adminGet } from "../setup";
 
 describe("L2: Worker analytics API", () => {
-	// ─── Admin trend / overview ────────────────────────────────────
-
 	describe("GET /api/admin/analytics/overview", () => {
 		test("returns 200 with overview payload (no range — always today)", async () => {
-			// Overview is a single-shot KPI snapshot of "today" — it does
-			// NOT take a range parameter. The handler reads the URL only
-			// for the cache key.
 			const res = await adminGet("/api/admin/analytics/overview");
 			expect(res.status).toBe(200);
 		});
@@ -39,8 +34,6 @@ describe("L2: Worker analytics API", () => {
 			expect(res.status).toBe(200);
 		});
 	});
-
-	// ─── Admin today/logins ────────────────────────────────────────
 
 	describe("GET /api/admin/analytics/today/logins", () => {
 		test("returns 200 with KPI card payload", async () => {

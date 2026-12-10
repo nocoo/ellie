@@ -46,7 +46,6 @@ describe("features", () => {
 			};
 			const result = toFormValues(settings);
 			expect(result["features.access.require_login"]).toBe("true");
-			// Other defaults still present
 			expect(result["features.content.allow_new_thread"]).toBe("true");
 		});
 	});

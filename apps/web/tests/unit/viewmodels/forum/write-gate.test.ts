@@ -38,8 +38,6 @@ describe("write-gate", () => {
 		invalidateWriteGateCache();
 	});
 
-	// ─── checkWriteGate ─────────────────────────────────────────
-
 	describe("checkWriteGate", () => {
 		it("fast path: emailVerifiedAt=0 returns blocked EMAIL_NOT_VERIFIED without API call", async () => {
 			const result = await checkWriteGate(0);
@@ -154,8 +152,6 @@ describe("write-gate", () => {
 			expect(result).toEqual({ blocked: false });
 		});
 
-		// ─── Cache behavior ──────────────────────────────────────
-
 		it("completed results do not restart the Worker snapshot deadline", async () => {
 			mockClient.get.mockResolvedValue({ data: { allowed: true } });
 
@@ -181,7 +177,6 @@ describe("write-gate", () => {
 		});
 
 		it("cached result for one action does not bleed into another", async () => {
-			// "thread" blocked, "reply" allowed
 			mockClient.get
 				.mockResolvedValueOnce({
 					data: { allowed: false, reason: "发帖暂停", code: "CONTENT_DISABLED" },
@@ -257,7 +252,6 @@ describe("write-gate", () => {
 		});
 
 		it("does not produce SESSION_CHANGED when checkWriteGate starts before session resolution and same user resolves", async () => {
-			// Reset module to guarantee fresh settledScope = false and currentScope = "unresolved"
 			vi.resetModules();
 			const freshModule = await import("@/viewmodels/forum/write-gate");
 			const { apiClient: client } = await import("@/lib/api-client");
@@ -280,23 +274,17 @@ describe("write-gate", () => {
 						}),
 				);
 
-			// checkWriteGate starts early while scope is still initial/unresolved
 			const checkPromise = freshModule.checkWriteGate(null, "thread");
 			expect(freshClient.get).toHaveBeenCalledTimes(1);
 
-			// Session resolves to user 10
 			freshModule.setWriteGateScope("credentials:10:0:ok");
 
-			// Old in-flight allowed response arrives
 			finishFirst({ data: { allowed: true } });
 
-			// Wait for microtask tick so task.promise executes the retry checkWriteGate
 			await Promise.resolve();
 
-			// A fresh retry must be triggered under the newly settled scope
 			expect(freshClient.get).toHaveBeenCalledTimes(2);
 
-			// Second API call returns denied; proves fresh retry overrides old allowed result
 			finishRetry({
 				data: { allowed: false, reason: "封禁中", code: "USER_BANNED" },
 			});
@@ -332,20 +320,15 @@ describe("write-gate", () => {
 						}),
 				);
 
-			// Starts under unresolved initial scope
 			const checkPromise = freshModule.checkWriteGate(null, "thread");
 			expect(freshClient.get).toHaveBeenCalledTimes(1);
 
-			// Session resolves before network error returns
 			freshModule.setWriteGateScope("credentials:10:0:ok");
 
-			// Initial call rejects (late failure)
 			finishFirst(new TypeError("Network error"));
 
-			// Wait for microtask tick
 			await Promise.resolve();
 
-			// Retried under settled scope
 			expect(freshClient.get).toHaveBeenCalledTimes(2);
 
 			finishRetry({ data: { allowed: true } });
@@ -377,11 +360,9 @@ describe("write-gate", () => {
 		);
 
 		it("fast path (emailVerifiedAt=0) bypasses cache entirely", async () => {
-			// Fill cache with allowed result
 			mockClient.get.mockResolvedValue({ data: { allowed: true } });
 			await checkWriteGate(null, "thread");
 
-			// Even with "allowed" in cache, emailVerifiedAt=0 should block
 			const result = await checkWriteGate(0, "thread");
 			expect(result.blocked).toBe(true);
 			expect(result.blocked && result.code).toBe("EMAIL_NOT_VERIFIED");
@@ -391,15 +372,12 @@ describe("write-gate", () => {
 			mockClient.get.mockRejectedValueOnce(new ApiError("Auth failed", 401));
 			await checkWriteGate(null);
 
-			// Second call should hit API again
 			mockClient.get.mockResolvedValue({ data: { allowed: true } });
 			const result = await checkWriteGate(null);
 			expect(mockClient.get).toHaveBeenCalledTimes(2);
 			expect(result).toEqual({ blocked: false });
 		});
 	});
-
-	// ─── writeGatePreflight ──────────────────────────────────────
 
 	describe("writeGatePreflight", () => {
 		it("returns false and does NOT dispatch event when allowed", async () => {
@@ -451,8 +429,6 @@ describe("write-gate", () => {
 		});
 	});
 
-	// ─── dispatchWriteGate ───────────────────────────────────────
-
 	describe("dispatchWriteGate", () => {
 		it("dispatches CustomEvent on window", () => {
 			const spy = vi.spyOn(window, "dispatchEvent");
@@ -465,8 +441,6 @@ describe("write-gate", () => {
 			spy.mockRestore();
 		});
 	});
-
-	// ─── CTA mapping ────────────────────────────────────────────
 
 	describe("codeToRedirect", () => {
 		it("EMAIL_NOT_VERIFIED → /verify-email", () => {
@@ -495,8 +469,6 @@ describe("write-gate", () => {
 			expect(codeToCtaLabel("SOME_UNKNOWN")).toBeUndefined();
 		});
 	});
-
-	// ─── Onboarding progress ────────────────────────────────────
 
 	describe("getWriteGateOnboardingSteps", () => {
 		it("EMAIL_NOT_VERIFIED → step 1 current, others pending", () => {

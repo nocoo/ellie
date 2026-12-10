@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// ─── Mocks ───────────────────────────────────────────────────────
-
 const getAuthMock = vi.fn();
 const getWorkerJwtMock = vi.fn();
 
@@ -25,8 +23,6 @@ vi.mock("@/lib/client-ip", () => ({
 
 const emptyClient = { ip: undefined, userAgent: undefined };
 
-// ─── Setup ───────────────────────────────────────────────────────
-
 beforeEach(() => {
 	getAuthMock.mockReset();
 	getWorkerJwtMock.mockReset();
@@ -35,8 +31,6 @@ beforeEach(() => {
 afterEach(() => {
 	vi.resetModules();
 });
-
-// ─── Tests ───────────────────────────────────────────────────────
 
 const permissionCtx = { params: Promise.resolve({ path: ["posting-permission"] }) };
 

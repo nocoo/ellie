@@ -32,9 +32,6 @@ describe("threads", () => {
 			expect(params.authorName).toBeUndefined();
 		});
 
-		// Phase H.2 — list page now offers an `authorName` search input and
-		// a `forumId` select. Pin the passthrough so a future filter
-		// refactor can't quietly drop these without tripping the test.
 		it("passes authorName through when non-empty (worker `like` filter)", () => {
 			expect(buildThreadSearchParams({ authorName: "alice" }).authorName).toBe("alice");
 		});
@@ -101,11 +98,6 @@ describe("threads", () => {
 		});
 	});
 
-	// Phase H.2 — list-row forum column resolves the flat forum list
-	// client-side. The fallback to "#<id>" is intentional and must hold
-	// across an empty list (page rendered before fetch settled) and an
-	// unknown id (forum since hidden / deleted), so the column never
-	// renders empty.
 	describe("forumNameById", () => {
 		const forums = [
 			{ id: 1, name: "公告" },
@@ -125,10 +117,6 @@ describe("threads", () => {
 		});
 	});
 
-	// Phase H.3.1 — list page persists filter state to URL so breadcrumbs
-	// (and shareable links / back-forward) actually apply the filter on
-	// arrival. Two pure functions live in the viewmodel so the URL contract
-	// is testable without rendering React + Next router.
 	describe("parseThreadsListQuery", () => {
 		const sp = (entries: Record<string, string>) => ({
 			get: (key: string) => (key in entries ? entries[key] : null),

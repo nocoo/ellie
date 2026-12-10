@@ -35,10 +35,6 @@ describe("user self-service handlers", () => {
 		});
 
 		it("should update email", async () => {
-			// Email is no longer editable via PATCH /users/me — the dedicated
-			// email verification endpoint owns that mutation. Profile PATCH
-			// must reject any body that carries `email`, even when the user
-			// is already verified.
 			const token = await createJwtForRole(0, 42);
 			const { db } = createMockDb({
 				firstResults: {
@@ -151,10 +147,6 @@ describe("user self-service handlers", () => {
 		});
 
 		it("should reject invalid email format (still rejected as EMAIL_NOT_EDITABLE_HERE before validator runs)", async () => {
-			// The email-not-editable guard runs before the validator, so even
-			// a clearly invalid email surfaces as EMAIL_NOT_EDITABLE_HERE here.
-			// Email format validation still lives in `validateProfileFields`
-			// and is exercised through the registration path.
 			const token = await createJwtForRole(0, 42);
 			const { db } = createMockDb({
 				firstResults: {
@@ -225,7 +217,7 @@ describe("user self-service handlers", () => {
 			const { db } = createMockDb({
 				firstResults: {
 					"SELECT role, status": { role: 0, status: 0, email_verified_at: 1700000000 },
-					"SELECT id, username, email": null, // user vanished between auth and SELECT
+					"SELECT id, username, email": null,
 				},
 			});
 
@@ -345,7 +337,6 @@ describe("user self-service handlers", () => {
 			const body = await response.json();
 			expect(body.data.updated).toBe(true);
 
-			// Verify UPDATE was called
 			const updateCall = calls.find((c) => c.sql.includes("UPDATE users SET password_hash"));
 			expect(updateCall).toBeDefined();
 		});
@@ -377,7 +368,7 @@ describe("user self-service handlers", () => {
 			const { db } = createMockDb({
 				firstResults: {
 					"SELECT role, status": { role: 0, status: 0, email_verified_at: 1700000000 },
-					"SELECT password_hash": null, // user vanished between auth and SELECT
+					"SELECT password_hash": null,
 				},
 			});
 
@@ -415,8 +406,6 @@ describe("me handlers — §5.4 email-verification gate", () => {
 	});
 
 	it("changePassword: unverified user is allowed through gate (allow-list — §5.1)", async () => {
-		// changePassword stays on withAuthVerified per §5.1 allow-list. An unverified
-		// user MUST NOT receive the §5.4 EmailNotVerifiedPayload here.
 		const { env } = makeUnverifiedEnv(1);
 		const token = await unverifiedUserJwt(1);
 		const response = await changePassword(

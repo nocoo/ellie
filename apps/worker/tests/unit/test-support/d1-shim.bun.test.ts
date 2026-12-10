@@ -109,18 +109,13 @@ describe("wrapAsD1 — batch() dispatch", () => {
 			db.prepare("SELECT COUNT(*) AS cnt FROM posts"),
 		]);
 
-		// SELECT 0 → results populated
 		expect((count.results[0] as { cnt: number }).cnt).toBe(3);
-		// INSERT 1 → results empty, meta.changes=1
 		expect(insert.results).toEqual([]);
 		expect(insert.meta.changes).toBe(1);
-		// SELECT 2 → results populated
 		expect((postCount.results[0] as { cnt: number }).cnt).toBe(1);
 	});
 
 	test("batch covering admin/stats.ts shape (parallel SELECT COUNT)", async () => {
-		// Smoke test: exact shape used by handlers/admin/stats.ts:19
-		// where results[i].results[0].cnt is read for each statement.
 		const sqlite = setupDb();
 		sqlite.run("INSERT INTO users (name) VALUES ('a'), ('b')");
 		sqlite.run("INSERT INTO posts (user_id, body) VALUES (1, 'p1'), (2, 'p2')");

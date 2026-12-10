@@ -30,8 +30,6 @@ afterEach(() => {
 });
 
 describe("moderation-api", () => {
-	// ─── Thread Management ─────────────────────────────────
-
 	describe("setThreadSticky", () => {
 		it("calls patch with correct URL and level", async () => {
 			await setThreadSticky(42, "forum");
@@ -109,8 +107,6 @@ describe("moderation-api", () => {
 		});
 	});
 
-	// ─── Post Management ───────────────────────────────────
-
 	describe("deletePost", () => {
 		it("calls delete with correct URL", async () => {
 			await deletePost(100);
@@ -126,8 +122,6 @@ describe("moderation-api", () => {
 			});
 		});
 	});
-
-	// ─── User Self-Service ─────────────────────────────────
 
 	describe("deleteMyPost", () => {
 		it("calls delete with /me/ URL", async () => {
@@ -151,8 +145,6 @@ describe("moderation-api", () => {
 			});
 		});
 	});
-
-	// ─── Thread Subject Edit (author + moderator) ──────────────────
 
 	describe("editThreadSubject", () => {
 		it("calls PATCH /api/v1/threads/:id with body { subject }", async () => {

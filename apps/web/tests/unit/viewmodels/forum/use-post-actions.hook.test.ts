@@ -4,14 +4,12 @@ import type { ReactNode } from "react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock next/navigation
 const mockRefresh = vi.fn();
 const mockPush = vi.fn();
 vi.mock("next/navigation", () => ({
 	useRouter: () => ({ refresh: mockRefresh, push: mockPush }),
 }));
 
-// Mock moderation API
 const mockDeleteMyPost = vi.fn(async () => {});
 const mockDeletePost = vi.fn(async () => {});
 const mockEditMyPost = vi.fn(async () => {});
@@ -177,10 +175,6 @@ describe("usePostActions hook", () => {
 		expect(result.current.state.deleteError).toBe("Network error");
 		expect(result.current.state.deleting).toBe(false);
 	});
-
-	// -------------------------------------------------------------------------
-	// Toast integration
-	// -------------------------------------------------------------------------
 
 	it("shows success toast on delete", async () => {
 		const { result } = renderHook(

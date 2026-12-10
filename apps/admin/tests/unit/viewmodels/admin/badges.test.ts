@@ -16,11 +16,6 @@ import {
 	userStatusVariant,
 } from "@/viewmodels/admin/badges";
 
-// The whole point of badges.ts is to keep status colours consistent and
-// stop pills rendering as transparent/white. These tests lock the
-// mapping so a future refactor doesn't silently re-introduce `outline`
-// for state.
-
 describe("badges — userStatusVariant", () => {
 	it("normal user → success", () => {
 		expect(userStatusVariant(1)).toBe("success");
@@ -72,7 +67,6 @@ describe("badges — thread flag variants", () => {
 	});
 	it("highlight >0 → info, 0 → neutral (encoded bitmask, any non-zero counts)", () => {
 		expect(threadHighlightVariant(1)).toBe("info");
-		// Real values are 24-bit RGB packs (e.g. 0xff0000 = 16711680).
 		expect(threadHighlightVariant(16711680)).toBe("info");
 		expect(threadHighlightVariant(0)).toBe("neutral");
 	});

@@ -1,5 +1,3 @@
-// Unit tests for `apps/worker/src/handlers/admin/kv.ts`.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../src/lib/adminLog", async () => {

@@ -10,8 +10,6 @@ import {
 } from "../../../../src/handlers/admin/censorWord";
 import { createAdminRequest, createMockDb, makeEnv } from "../../../helpers";
 
-// ─── Helpers ────────────────────────────────────────────────
-
 function makeCensorWordRow(overrides?: Record<string, unknown>) {
 	return {
 		id: 1,
@@ -24,8 +22,6 @@ function makeCensorWordRow(overrides?: Record<string, unknown>) {
 		...overrides,
 	};
 }
-
-// ─── list ───────────────────────────────────────────────────
 
 describe("admin censorWord handlers", () => {
 	describe("list", () => {
@@ -80,8 +76,6 @@ describe("admin censorWord handlers", () => {
 		});
 	});
 
-	// ─── getById ────────────────────────────────────────────
-
 	describe("getById", () => {
 		it("should return a censor word by id", async () => {
 			const row = makeCensorWordRow({ id: 5 });
@@ -111,15 +105,13 @@ describe("admin censorWord handlers", () => {
 		});
 	});
 
-	// ─── create ─────────────────────────────────────────────
-
 	describe("create", () => {
 		it("should create a valid censor word", async () => {
 			const row = makeCensorWordRow();
 			const { db } = createMockDb({
 				firstResults: {
-					"SELECT id FROM censor_words WHERE find": null, // no duplicate
-					"SELECT * FROM censor_words WHERE id": row, // re-fetch after INSERT
+					"SELECT id FROM censor_words WHERE find": null,
+					"SELECT * FROM censor_words WHERE id": row,
 				},
 			});
 			const env = makeEnv({ DB: db });
@@ -137,7 +129,7 @@ describe("admin censorWord handlers", () => {
 		it("should reject duplicate find", async () => {
 			const { db } = createMockDb({
 				firstResults: {
-					"SELECT id FROM censor_words WHERE find": { id: 1 }, // duplicate exists
+					"SELECT id FROM censor_words WHERE find": { id: 1 },
 				},
 			});
 			const env = makeEnv({ DB: db });
@@ -240,14 +232,11 @@ describe("admin censorWord handlers", () => {
 			expect(response.status).toBe(201);
 			const insertCall = calls.find((c) => c.sql.includes("INSERT"));
 			expect(insertCall).toBeDefined();
-			// The replacement param should be "" (cleared by beforeCreate)
 			const replacementIdx = insertCall?.params.indexOf("should-be-cleared");
 			expect(replacementIdx).toBe(-1);
 			expect(insertCall?.params).toContain("");
 		});
 	});
-
-	// ─── update ─────────────────────────────────────────────
 
 	describe("update", () => {
 		it("should update valid fields", async () => {
@@ -294,7 +283,7 @@ describe("admin censorWord handlers", () => {
 			const { db } = createMockDb({
 				firstResults: {
 					"SELECT * FROM censor_words WHERE id": existing,
-					"SELECT id FROM censor_words WHERE find": { id: 5 }, // different id = duplicate
+					"SELECT id FROM censor_words WHERE find": { id: 5 },
 				},
 			});
 			const env = makeEnv({ DB: db });
@@ -327,12 +316,9 @@ describe("admin censorWord handlers", () => {
 			expect(response.status).toBe(200);
 			const updateCall = calls.find((c) => c.sql.includes("UPDATE"));
 			expect(updateCall).toBeDefined();
-			// Should include replacement="" in the UPDATE due to ban action
 			expect(updateCall?.params).toContain("");
 		});
 	});
-
-	// ─── remove ─────────────────────────────────────────────
 
 	describe("remove", () => {
 		it("should delete a censor word", async () => {
@@ -361,8 +347,6 @@ describe("admin censorWord handlers", () => {
 			expect(response.status).toBe(404);
 		});
 	});
-
-	// ─── batchDelete ────────────────────────────────────────
 
 	describe("batchDelete", () => {
 		it("should batch delete censor words", async () => {
@@ -394,8 +378,6 @@ describe("admin censorWord handlers", () => {
 			expect(response.status).toBe(400);
 		});
 	});
-
-	// ─── test endpoint ──────────────────────────────────────
 
 	describe("test", () => {
 		it("should test content against censor rules", async () => {
@@ -468,8 +450,6 @@ describe("admin censorWord handlers", () => {
 			expect(response.status).toBe(400);
 		});
 	});
-
-	// ─── F3-c: audit instrumentation ─────────────────────────────────
 
 	describe("F3-c audit instrumentation", () => {
 		function actorReq(method: string, path: string, body?: unknown): Request {

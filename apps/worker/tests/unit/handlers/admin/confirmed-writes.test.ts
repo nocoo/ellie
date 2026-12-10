@@ -101,7 +101,6 @@ async function expectFailure(mutation: Mutation) {
 	expectNoPublishedMutation();
 }
 
-/** Only selected D1 results fail; every other read/write still executes SQLite. */
 function failStatements(matches: (sql: string) => boolean) {
 	const prepare = f.env.DB.prepare.bind(f.env.DB);
 	const failed = vi.fn();
@@ -506,7 +505,6 @@ const contentMutations = [
 
 describe("user deletion transaction confirmation", () => {
 	beforeEach(() => {
-		// Deleting Alice also repairs a surviving thread and Bob's reply count.
 		f.post(4, { thread_id: 2, forum_id: 2, position: 2 });
 		f.post(5, { author_id: 20, author_name: "bob", position: 3 });
 		f.sqlite.exec("UPDATE threads SET replies = 2 WHERE id = 1");
@@ -534,8 +532,6 @@ describe("user deletion transaction confirmation", () => {
 		const before = snapshot();
 		const failed = failStatements((sql) => {
 			if (!pattern.test(sql)) return false;
-			// These reads observe the transaction before rollback, proving that
-			// successful earlier statements really ran before the late failure.
 			expect(f.sqlite.prepare("SELECT id FROM threads WHERE id = 1").get()).toBeUndefined();
 			expect(f.sqlite.prepare("SELECT id FROM posts WHERE id = 4").get()).toBeUndefined();
 			return true;

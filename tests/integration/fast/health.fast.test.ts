@@ -1,13 +1,3 @@
-/**
- * tests/integration/fast/health.fast.test.ts — sanity that the in-process
- * Worker harness boots and answers /api/live.
- *
- * No fixtures, no auth, no API key needed — /api/live is the pre-auth
- * health endpoint at apps/worker/src/index.ts:71. If this test passes
- * the L2-fast harness is functioning end-to-end (INIT_SQL → mock KV/R2
- * → worker.fetch → response).
- */
-
 import "./_helpers/setup";
 
 import { describe, expect, test } from "bun:test";
@@ -23,8 +13,6 @@ describe("L2-fast: GET /api/live", () => {
 			database?: { connected?: boolean };
 			component?: string;
 		};
-		// The handler's contract: status=ok ⇔ database.connected=true ⇔ the
-		// in-process D1 shim handled SELECT 1 correctly.
 		expect(body.status).toBe("ok");
 		expect(body.database?.connected).toBe(true);
 		expect(body.component).toBe("ellie-worker");

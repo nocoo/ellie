@@ -1,14 +1,3 @@
-// Tests for forum-self loader (apps/web/src/lib/forum-self.ts).
-//
-// The loader is the single seam that turns the Worker's SelfUser response
-// into the narrow projection the /me page (and EmailVerificationCard)
-// needs. We pin three things:
-//   1. `projectSelfForumUser` keeps only the four fields we expose.
-//   2. `toEmailVerificationUserView` strips down further to the card prop.
-//   3. `getSelfForumUser` returns null for every failure mode (no JWT,
-//      ForumApiError, generic throw), so the page can use null as the
-//      "redirect to login" signal.
-
 import type { User } from "@ellie/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForumApiError, forumApi } from "@/lib/forum-api";
@@ -39,8 +28,6 @@ vi.mock("@/lib/forum-api", () => ({
 const mockGetWorkerJwt = getWorkerJwt as ReturnType<typeof vi.fn>;
 const mockGetAuth = forumApi.getAuth as ReturnType<typeof vi.fn>;
 
-// Build a SelfUser-shaped fixture with the fields the loader cares about.
-// We don't fill every field — `projectSelfForumUser` should ignore them.
 function makeUser(overrides: Partial<User> = {}): User {
 	return {
 		id: 42,
@@ -91,7 +78,6 @@ describe("projectSelfForumUser — narrow projection", () => {
 			emailChangedAt: 1699999999,
 			role: 2,
 			status: 0,
-			// Noise fields that must NOT leak through.
 			signature: "leak",
 			credits: 999,
 			regIp: "1.2.3.4",
@@ -109,10 +95,6 @@ describe("projectSelfForumUser — narrow projection", () => {
 	});
 
 	it("forwards role / status for forum-scope permission checks", () => {
-		// canModerate() needs both fields — Admin / SuperMod gate purely on
-		// role, but the Mod path also requires status to be active before
-		// the moderators-CSV check fires. Pin that the projection forwards
-		// them verbatim so canEditAnnouncement on the forum page stays accurate.
 		const admin = projectSelfForumUser(makeUser({ role: 3, status: 0 }));
 		expect(admin.role).toBe(3);
 		expect(admin.status).toBe(0);
@@ -151,7 +133,6 @@ describe("toEmailVerificationUserView", () => {
 			emailVerifiedAt: 1700000000,
 			emailChangedAt: 0,
 		});
-		// Sanity — should not have id/username.
 		expect(view).not.toHaveProperty("id");
 		expect(view).not.toHaveProperty("username");
 	});
@@ -220,10 +201,6 @@ describe("getSelfForumUser", () => {
 	});
 
 	it("returns null when getWorkerJwt itself throws (e.g. missing AUTH_SECRET / corrupt cookie)", async () => {
-		// Reviewer hardening (msg dd5aee78): getWorkerJwt() goes through
-		// headers() / getToken() / AUTH_SECRET — all of which can throw.
-		// The loader contract says "any failure → null"; verify the catch
-		// covers the JWT-decrypt path too, not just the Worker call.
 		mockGetWorkerJwt.mockRejectedValue(new Error("AUTH_SECRET environment variable is not set"));
 		expect(await getSelfForumUser()).toBe(null);
 		expect(mockGetAuth).not.toHaveBeenCalled();

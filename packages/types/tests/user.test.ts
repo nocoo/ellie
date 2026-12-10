@@ -1,10 +1,6 @@
 import { isUserBanned, isUserMuted, UserStatus } from "@ellie/types";
 import { describe, expect, it } from "vitest";
 
-// ---------------------------------------------------------------------------
-// isUserMuted
-// ---------------------------------------------------------------------------
-
 describe("isUserMuted", () => {
 	it("returns true for UserStatus.Archived (-2)", () => {
 		expect(isUserMuted(UserStatus.Archived)).toBe(true);
@@ -23,10 +19,6 @@ describe("isUserMuted", () => {
 		expect(isUserMuted(null)).toBe(false);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// isUserBanned
-// ---------------------------------------------------------------------------
 
 describe("isUserBanned", () => {
 	it("returns true for UserStatus.Banned (-1)", () => {

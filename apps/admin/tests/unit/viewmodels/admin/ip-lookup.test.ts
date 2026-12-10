@@ -1,5 +1,3 @@
-// Tests for the ip-lookup viewmodel — Phase G.6.3.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api-client", () => ({

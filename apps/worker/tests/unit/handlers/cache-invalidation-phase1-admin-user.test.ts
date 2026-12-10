@@ -1,9 +1,3 @@
-// Admin user mutations invalidate every profile variant through the
-// composite helper once per affected user, without a second mini delete.
-// Behavior of the underlying handlers is covered by their existing tests;
-// this file only locks the cache fan-out so a future regression that drops
-// a hook is caught.
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../src/lib/cache/invalidate", async () => {
@@ -52,7 +46,7 @@ describe("Phase 1 commit 2b — admin user batch invalidation", () => {
 	it("batchStatus invalidates per-id user caches once per user", async () => {
 		const { db } = createMockDb({
 			allResults: {
-				"SELECT id FROM users WHERE id IN": [], // tombstone check returns empty
+				"SELECT id FROM users WHERE id IN": [],
 			},
 			runResults: {
 				"UPDATE users SET status": { success: true, meta: { changes: 2 } },
@@ -132,8 +126,6 @@ describe("Phase 1 commit 2b — admin user batch invalidation", () => {
 });
 
 describe("Phase 1 commit 2c — admin user PATCH afterUpdate invalidation", () => {
-	// Both public and private self-profile fields must evict user caches.
-
 	function patch(id: number, body: Record<string, unknown>) {
 		const { db } = createMockDb({
 			firstResults: {
@@ -177,10 +169,6 @@ describe("Phase 1 commit 2c — admin user PATCH afterUpdate invalidation", () =
 		expect(mockInvalidate).toHaveBeenCalledExactlyOnceWith(env, 53);
 	});
 
-	// Extended PATCH coverage — every field exposed by `toPublicUser()`
-	// (or affecting visibility) must invalidate. Profile / group / IP
-	// fields were missing pre-extension; lock them now so a future
-	// shortened cacheFields list is caught.
 	it.each([
 		["signature", { signature: "hi" }],
 		["bio", { bio: "long bio" }],
@@ -201,9 +189,6 @@ describe("Phase 1 commit 2c — admin user PATCH afterUpdate invalidation", () =
 		expect(mockInvalidate).toHaveBeenCalledExactlyOnceWith(env, 60);
 	});
 
-	// Extended PublicUser-field coverage — regDate + remaining columns
-	// surfaced by `toPublicUser()`. Locked separately so the it.each above
-	// stays focused on the original "first slice" set.
 	it.each([
 		["regDate", { regDate: 1700000000 }],
 		["groupStars", { groupStars: 5 }],

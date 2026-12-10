@@ -46,10 +46,6 @@ describe("handleUpload", () => {
 		});
 	}
 
-	// Build a buffer that starts with the canonical magic bytes for a
-	// given image format and is padded out to the requested total size.
-	// The magic-byte sniffer (see imageMagicBytes.ts) inspects only the
-	// header, so the padding doesn't have to be valid image data.
 	function bufferWithSignature(signature: number[], totalSize: number): ArrayBuffer {
 		const size = Math.max(totalSize, signature.length);
 		const buf = new Uint8Array(size);
@@ -151,7 +147,7 @@ describe("handleUpload", () => {
 		it("should reject file exceeding size limit (200KB)", async () => {
 			const env = createEnv();
 			const ctx = createMockCtx();
-			const oversizedFile = createJpegFile(250 * 1024); // 250KB
+			const oversizedFile = createJpegFile(250 * 1024);
 			const request = createMultipartRequest({
 				file: oversizedFile,
 				purpose: "avatar",
@@ -232,10 +228,8 @@ describe("handleUpload", () => {
 			const body = await response.json();
 			expect(body.data.url).toBe(`https://t.no.mt/${body.data.path}`);
 			expect(body.data.size).toBe(5000);
-			// path should be GUID-based
 			expect(body.data.path).toMatch(/^avatars\/[a-f0-9-]+\.jpg$/);
 
-			// Verify R2 put was called with GUID-based key
 			expect(r2._putCalls).toHaveLength(1);
 			expect(r2._putCalls[0].key).toMatch(/^avatars\/[a-f0-9-]+\.jpg$/);
 			expect(r2._putCalls[0].options?.httpMetadata?.contentType).toBe("image/jpeg");
@@ -243,7 +237,6 @@ describe("handleUpload", () => {
 				"public, max-age=31536000, immutable",
 			);
 
-			// Verify DB update includes avatar_path
 			const updateCall = calls.find((c) => c.sql.includes("UPDATE users SET avatar_path"));
 			expect(updateCall).toBeDefined();
 			expect(updateCall?.params).toContain(12345);
@@ -297,7 +290,7 @@ describe("handleUpload", () => {
 			const { db } = createMockDb();
 			const env = createEnv({ R2: r2, DB: db });
 			const ctx = createMockCtx();
-			const file = createJpegFile(200 * 1024); // exactly 200KB
+			const file = createJpegFile(200 * 1024);
 			const request = createMultipartRequest({
 				file,
 				purpose: "avatar",
@@ -323,7 +316,6 @@ describe("handleUpload", () => {
 			const response = await handleUpload(request, env, ctx, 42);
 
 			expect(response.status).toBe(200);
-			// waitUntil should have been called for cache invalidation
 			expect(ctx._waitUntilPromises).toHaveLength(1);
 		});
 
@@ -368,7 +360,6 @@ describe("handleUpload", () => {
 		it("rejects JPEG-claimed file with GIF bytes (sniffed type not allowed)", async () => {
 			const env = createEnv();
 			const ctx = createMockCtx();
-			// Claim JPEG, but body is GIF signature — GIF not allowed for avatar
 			const file = new File([bufferWithSignature(GIF_SIG, 1000)], "lie.jpg", {
 				type: "image/jpeg",
 			});
@@ -443,9 +434,7 @@ describe("handleUpload", () => {
 			expect(r2._putCalls[0].key).toMatch(/^post-images\/[a-f0-9-]+\.jpg$/);
 			expect(r2._putCalls[0].options?.httpMetadata?.contentType).toBe("image/jpeg");
 
-			// Should NOT touch users table
 			expect(calls.find((c) => c.sql.includes("UPDATE users"))).toBeUndefined();
-			// Should NOT schedule cache invalidation (post-image isn't per-user)
 			expect((ctx as any)._waitUntilPromises).toHaveLength(0);
 		});
 

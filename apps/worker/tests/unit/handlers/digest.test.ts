@@ -100,7 +100,6 @@ describe("digest handlers", () => {
 				});
 			}
 
-			// Page 1 with limit 2
 			const res1 = await digest.list(
 				new Request("https://api.example.com/api/v1/digest?limit=2"),
 				f.env,
@@ -110,7 +109,6 @@ describe("digest handlers", () => {
 			expect(body1.data).toHaveLength(2);
 			expect(body1.meta.nextCursor).not.toBeNull();
 
-			// Page 2 using cursor
 			const res2 = await digest.list(
 				new Request(
 					`https://api.example.com/api/v1/digest?limit=2&cursor=${encodeURIComponent(body1.meta.nextCursor)}`,
@@ -142,10 +140,8 @@ describe("digest handlers", () => {
 		});
 
 		it("composes current forum visibility gate on hot cache hits", async () => {
-			// forum 2 is staff-only
 			f.thread(10, { forum_id: 2, digest: 1 });
 
-			// Anonymous caller: cannot view staff forum
 			const anonRes = await digest.list(
 				new Request("https://api.example.com/api/v1/digest"),
 				f.env,
@@ -154,7 +150,6 @@ describe("digest handlers", () => {
 			const anonBody = (await anonRes.json()) as { data: unknown[] };
 			expect(anonBody.data).toHaveLength(0);
 
-			// Staff caller (mod30 role=3): can view staff forum
 			const token = await createJwtForRole(3, 30, f.env.JWT_SECRET);
 			const staffReq = new Request("https://api.example.com/api/v1/digest", {
 				headers: { Authorization: `Bearer ${token}` },
@@ -190,8 +185,8 @@ describe("digest handlers", () => {
 		});
 
 		it("excludes private forums from stats for non-staff viewers", async () => {
-			f.thread(1, { forum_id: 1, digest: 1 }); // public forum
-			f.thread(2, { forum_id: 2, digest: 1 }); // staff forum
+			f.thread(1, { forum_id: 1, digest: 1 });
+			f.thread(2, { forum_id: 2, digest: 1 });
 
 			const anonRes = await digest.stats(
 				new Request("https://api.example.com/api/v1/digest/stats"),
@@ -216,8 +211,8 @@ describe("digest handlers", () => {
 
 	describe("filters", () => {
 		it("returns unique years and per-forum digest counts", async () => {
-			f.thread(1, { forum_id: 1, digest: 1, created_at: 1711540800 }); // 2024
-			f.thread(2, { forum_id: 1, digest: 2, created_at: 1680000000 }); // 2023
+			f.thread(1, { forum_id: 1, digest: 1, created_at: 1711540800 });
+			f.thread(2, { forum_id: 1, digest: 2, created_at: 1680000000 });
 
 			const res = await digest.filters(
 				new Request("https://api.example.com/api/v1/digest/filters"),

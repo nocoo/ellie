@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { applyCensorFilter, checkCensorWords } from "../../../src/lib/censor";
 import { createMockDb, makeEnv } from "../../helpers";
 
-// ─── helpers ───────────────────────────────────────────────
-
 function makeCensorRow(
 	overrides?: Partial<{ id: number; find: string; replacement: string; action: string }>,
 ) {
@@ -24,8 +22,6 @@ function makeEnvWithCensorRows(rows: unknown[]) {
 	});
 	return makeEnv({ DB: db });
 }
-
-// ─── checkCensorWords ──────────────────────────────────────
 
 describe("checkCensorWords", () => {
 	it("should return matched: false when no rules exist in DB", async () => {
@@ -120,15 +116,12 @@ describe("checkCensorWords", () => {
 		const env = makeEnvWithCensorRows([
 			makeCensorRow({ id: 1, find: "price: $100", replacement: "***", action: "replace" }),
 		]);
-		// The $ should be escaped when treated as plain text
 		const result = await checkCensorWords("the price: $100 is too high", env);
 		expect(result.matched).toBe(true);
 		expect(result.matches[0].found).toBe("price: $100");
 		expect(result.filtered).toBe("the *** is too high");
 	});
 });
-
-// ─── applyCensorFilter ─────────────────────────────────────
 
 describe("applyCensorFilter", () => {
 	it("should return original content when no matches", async () => {

@@ -79,7 +79,6 @@ describe("avatar upload compression", () => {
 			expect(metadata.hasAlpha).toBe(false);
 			expect(metadata.orientation).toBeUndefined();
 			expect(metadata.exif).toBeUndefined();
-			// Inspect actual JPEG quantization bytes: IJG luminance table at quality 80.
 			const dqt = bytes.indexOf(Buffer.from([0xff, 0xdb]));
 			expect(dqt).toBeGreaterThan(0);
 			expect([...bytes.subarray(dqt + 4, dqt + 13)]).toEqual([0, 6, 4, 5, 6, 5, 4, 6, 6]);

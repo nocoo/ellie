@@ -72,7 +72,6 @@ describe("successful writes invalidate local display caches", () => {
 				expect(clear).toHaveBeenCalledWith("forum-list");
 				expect(clearPrefix).not.toHaveBeenCalled();
 			}
-			// Reply always forwards a proven threadId from the Worker Post.
 			expect(clear).toHaveBeenCalledWith("thread-detail", "thread:5");
 		},
 	);
@@ -135,7 +134,6 @@ describe("successful writes invalidate local display caches", () => {
 			expect((await route(request(), { params: Promise.resolve({ id: "1" }) })).status).toBe(200);
 			const families = clear.mock.calls.map(([family, key]) => [family, key]);
 			if (method === "DELETE" && route === deletePost) {
-				// Deleting a post does NOT change the local thread-count.
 				expect(families).toEqual([
 					["forum-summary", undefined],
 					["home-display", undefined],
@@ -143,7 +141,6 @@ describe("successful writes invalidate local display caches", () => {
 					["thread-detail", undefined],
 				]);
 			} else if (route === deleteThread || route === sticky) {
-				// Both forward the route's `id` as a proven threadId.
 				expect(families).toEqual([
 					["forum-summary", undefined],
 					["home-display", undefined],
@@ -151,7 +148,6 @@ describe("successful writes invalidate local display caches", () => {
 					["thread-detail", "thread:1"],
 				]);
 			} else {
-				// nuke (POST): no threadId (userId), default full clear.
 				expect(families).toEqual([
 					["forum-summary", undefined],
 					["home-display", undefined],
@@ -176,7 +172,6 @@ describe("successful writes invalidate local display caches", () => {
 				`bucket:${bucket}:forum:7`,
 			]),
 			["home-display"],
-			// domain flag default → thread-detail full clear
 			["thread-detail"],
 		]);
 	});
@@ -331,7 +326,6 @@ describe("reply route thread-detail invalidation", () => {
 			}),
 		);
 		expect(response.status).toBe(201);
-		// Post id (99) is NOT used as a thread selector.
 		expect(clear).toHaveBeenCalledWith("thread-detail", "thread:5");
 		expect(clear).not.toHaveBeenCalledWith("thread-detail", "thread:99");
 	});
@@ -349,7 +343,6 @@ describe("reply route thread-detail invalidation", () => {
 			}),
 		);
 		expect(response.status).toBe(201);
-		// No precise selector => full clear via the forumSummaries default.
 		expect(clear).toHaveBeenCalledWith("thread-detail");
 		expect(clear).not.toHaveBeenCalledWith("thread-detail", "thread:99");
 	});

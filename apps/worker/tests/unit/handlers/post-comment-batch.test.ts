@@ -72,7 +72,6 @@ describe("batchByPostIds (post-comments)", () => {
 
 		await batchByPostIds(makeRequest({ threadId: 1, postIds: [10, 10, 10] }), env);
 
-		// Current post gate is bound with deduplicated postId + threadId
 		const commentsQuery = calls.find((c) => c.sql.includes("FROM posts"));
 		expect(commentsQuery).toBeDefined();
 		expect(commentsQuery?.params).toEqual([10, 1]);
@@ -137,7 +136,6 @@ describe("batchByPostIds (post-comments)", () => {
 			},
 		});
 		const env = makeEnv({ DB: db });
-		// No auth header → anonymous user cannot view members-only forum
 		const response = await batchByPostIds(makeRequest({ threadId: 1, postIds: [10] }), env);
 		expect(response.status).toBe(403);
 	});
@@ -233,7 +231,6 @@ describe("batchByPostIds (post-comments)", () => {
 		expect(data.data[0].authorName).toBe("alice");
 		expect(data.data[0].createdAt).toBe(1711540800);
 		expect(data.data[0].replyPostId).toBe(0);
-		// No snake_case leaks
 		expect(data.data[0].post_id).toBeUndefined();
 		expect(data.data[0].author_id).toBeUndefined();
 		expect(data.data[0].author_name).toBeUndefined();
@@ -254,7 +251,6 @@ describe("batchByPostIds (post-comments)", () => {
 					author_id: 10,
 					anonymous: 0,
 				})),
-				// Only post 10 belongs to thread 1; post 99 does not (JOIN filters it)
 				"FROM post_comments WHERE post_id": [
 					{
 						id: 1,
@@ -298,10 +294,6 @@ describe("batchByPostIds (post-comments)", () => {
 
 		await batchByPostIds(makeRequest({ threadId: 1, postIds }), env);
 
-		// Exactly 3 cold queries (anonymous, no auth DB lookup):
-		// 1. Current thread/forum gate
-		// 2. Current post membership gate
-		// 3. Missing comments batch
 		expect(calls.length).toBe(3);
 	});
 
@@ -318,7 +310,6 @@ describe("batchByPostIds (post-comments)", () => {
 					author_id: 10,
 					anonymous: 0,
 				})),
-				// No comments returned because posts don't belong to thread
 				"FROM post_comments WHERE post_id": [],
 			},
 		});

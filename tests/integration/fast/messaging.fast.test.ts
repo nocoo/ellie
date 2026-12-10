@@ -1,8 +1,3 @@
-/**
- * tests/integration/fast/messaging.fast.test.ts — JWT-gated messaging
- * endpoint 401 edges. Empty-DB 4xx mirror without fixtures.
- */
-
 import "./_helpers/setup";
 
 import { describe, expect, test } from "bun:test";

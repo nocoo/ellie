@@ -6,15 +6,6 @@ import {
 } from "@/components/admin/thread-batch-move-dialog";
 import type { Forum } from "@/viewmodels/admin/forums";
 
-// ---------------------------------------------------------------------------
-// thread-batch-move-dialog — pure helpers (Batch H1 of task #15)
-//
-// Move-target filter and option-builder semantics. Threads cannot live in
-// `type === "group"` rows (those are the 分区 separators) and we never want
-// to move threads INTO a hidden forum (`status === 0`), so both must be
-// excluded before the operator ever sees an option.
-// ---------------------------------------------------------------------------
-
 function makeForum(overrides: Partial<Forum> = {}): Forum {
 	return {
 		id: 1,

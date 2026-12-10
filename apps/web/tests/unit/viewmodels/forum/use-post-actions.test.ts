@@ -18,7 +18,7 @@ describe("use-post-actions pure functions", () => {
 	describe("getDeleteStrategy", () => {
 		it('returns "self" for own post', () => {
 			expect(getDeleteStrategy(true, false)).toBe("self");
-			expect(getDeleteStrategy(true, true)).toBe("self"); // Own post takes priority
+			expect(getDeleteStrategy(true, true)).toBe("self");
 		});
 
 		it('returns "moderate" for moderator deleting other\'s post', () => {
@@ -31,10 +31,6 @@ describe("use-post-actions pure functions", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// executePostDelete
-// ---------------------------------------------------------------------------
-
 describe("executePostDelete", () => {
 	it("calls deleteMyPost for self strategy", async () => {
 		await executePostDelete(42, "self");
@@ -46,10 +42,6 @@ describe("executePostDelete", () => {
 		expect(deletePost).toHaveBeenCalledWith(42);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// executePostEdit
-// ---------------------------------------------------------------------------
 
 describe("executePostEdit", () => {
 	it("calls editMyPost for own post", async () => {

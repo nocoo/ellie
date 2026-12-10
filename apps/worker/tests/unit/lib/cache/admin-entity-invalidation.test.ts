@@ -50,7 +50,6 @@ describe("admin entity cache invalidation", () => {
 			scope: "admin",
 		};
 
-		// 1. Initial warm reads
 		const key1 = await adminEntityCacheKey(f.env, detailDesc);
 		const listKey1 = await adminEntityCacheKey(f.env, listDesc);
 
@@ -60,24 +59,20 @@ describe("admin entity cache invalidation", () => {
 		const l1 = (await readAdminEntity(f.env, f.ctx, listDesc)) as { items: unknown[] };
 		expect(l1.items.length).toBeGreaterThan(0);
 
-		// Verified hot: subsequent reads do zero D1 queries
 		const coldCalls = f.calls.length;
 		await readAdminEntity(f.env, f.ctx, detailDesc);
 		await readAdminEntity(f.env, f.ctx, listDesc);
 		expect(f.calls.length).toBe(coldCalls);
 
-		// 2. Perform CRUD update via user update handler (PATCH credits 0 -> 5)
 		const req = createAdminRequest("PATCH", "/api/admin/users/10", { credits: 5 });
 		const res = await userUpdate(req, f.env);
 		expect(res.status).toBe(200);
 
-		// 3. Verify canonical keys changed due to bumped generation
 		const key2 = await adminEntityCacheKey(f.env, detailDesc);
 		const listKey2 = await adminEntityCacheKey(f.env, listDesc);
 		expect(key2).not.toBe(key1);
 		expect(listKey2).not.toBe(listKey1);
 
-		// 4. Subsequent read sees updated ground truth from D1
 		const u2 = (await readAdminEntity(f.env, f.ctx, detailDesc)) as { credits: number };
 		expect(u2.credits).toBe(5);
 	});
@@ -91,12 +86,10 @@ describe("admin entity cache invalidation", () => {
 		const key1 = await adminEntityCacheKey(f.env, detailDesc);
 		await readAdminEntity(f.env, f.ctx, detailDesc);
 
-		// User 10 currently has credits = 0; PATCH credits: 0 is a semantic no-op
 		const req = createAdminRequest("PATCH", "/api/admin/users/10", { credits: 0 });
 		const res = await userUpdate(req, f.env);
 		expect(res.status).toBe(200);
 
-		// Key MUST be identical because no D1 write and no invalidation occurred
 		const key2 = await adminEntityCacheKey(f.env, detailDesc);
 		expect(key2).toBe(key1);
 	});
@@ -110,7 +103,6 @@ describe("admin entity cache invalidation", () => {
 		const key1 = await adminEntityCacheKey(f.env, detailDesc);
 		await readAdminEntity(f.env, f.ctx, detailDesc);
 
-		// Simulate a false-success D1 run where success=true but changes=0
 		const origPrepare = f.env.DB.prepare.bind(f.env.DB);
 		vi.spyOn(f.env.DB, "prepare").mockImplementation((sql: string) => {
 			const stmt = origPrepare(sql);
@@ -132,7 +124,6 @@ describe("admin entity cache invalidation", () => {
 		const res = await userUpdate(req, f.env);
 		expect(res.status).toBe(200);
 
-		// Key must NOT have changed because meta.changes was 0
 		const key2 = await adminEntityCacheKey(f.env, detailDesc);
 		expect(key2).toBe(key1);
 	});
@@ -155,7 +146,6 @@ describe("admin entity cache invalidation", () => {
 
 		const k1 = await adminEntityCacheKey(f.env, desc);
 
-		// Simulate DELETE where changes=0
 		const origPrepare = f.env.DB.prepare.bind(f.env.DB);
 		vi.spyOn(f.env.DB, "prepare").mockImplementation((sql: string) => {
 			const stmt = origPrepare(sql);
@@ -173,13 +163,11 @@ describe("admin entity cache invalidation", () => {
 			return stmt;
 		});
 
-		// Single delete with changes=0
 		const reqSingle = createAdminRequest("DELETE", "/api/admin/censor-words/1");
 		const resSingle = await censorWordRemove(reqSingle, f.env);
 		expect(resSingle.status).toBe(200);
 		expect(await adminEntityCacheKey(f.env, desc)).toBe(k1);
 
-		// Batch delete with changes=0
 		const reqBatch = createAdminRequest("POST", "/api/admin/censor-words/batch-delete", {
 			ids: [1],
 		});
@@ -197,11 +185,9 @@ describe("admin entity cache invalidation", () => {
 			scope: "admin",
 		};
 
-		// 1. Warm initial read
 		const key1 = await adminEntityCacheKey(f.env, detailDesc);
 		await readAdminEntity(f.env, f.ctx, detailDesc);
 
-		// 2. Start a real cache miss that pauses after reading the old D1 row.
 		f.values.delete(key1);
 		const selectCaptured = deferred<void>();
 		const allowSelectToFinish = deferred<void>();
@@ -218,20 +204,16 @@ describe("admin entity cache invalidation", () => {
 		const staleFill = readAdminEntity<{ credits: number }>(f.env, undefined, detailDesc);
 		await selectCaptured.promise;
 
-		// 3. Now a mutation happens (credits 0 -> 50) and invalidates the entity cache
 		const req = createAdminRequest("PATCH", "/api/admin/users/10", { credits: 50 });
 		const res = await userUpdate(req, f.env);
 		expect(res.status).toBe(200);
 
-		// Key changed to key2
 		const key2 = await adminEntityCacheKey(f.env, detailDesc);
 		expect(key2).not.toBe(key1);
 
-		// 4. Release stale loader
 		allowSelectToFinish.resolve();
 		expect((await staleFill).credits).toBe(0);
 
-		// 5. Active key2 must read the updated value (50) from D1, never the stale (0)
 		f.state.afterRead = undefined;
 		const fresh = (await readAdminEntity(f.env, f.ctx, detailDesc)) as { credits: number };
 		expect(fresh.credits).toBe(50);
@@ -250,22 +232,18 @@ describe("admin entity cache invalidation", () => {
 		vi.mocked(f.env.KV.get).mockClear();
 		f.calls.length = 0;
 
-		// 1. Cold key generation
 		await adminEntityCacheKey(f.env, detailDesc);
 		const epochGets = vi
 			.mocked(f.env.KV.get)
 			.mock.calls.filter((c) => String(c[0]).startsWith("admin:entity:gen:"));
 		expect(epochGets).toHaveLength(1);
-		expect(f.calls).toHaveLength(0); // Zero D1 queries during key generation
+		expect(f.calls).toHaveLength(0);
 
-		// 2. Read and populate cache
 		await readAdminEntity(f.env, f.ctx, detailDesc);
 		const callsAfterCold = f.calls.length;
 		expect(callsAfterCold).toBeGreaterThan(0);
 
-		// 3. Hot read
 		await readAdminEntity(f.env, f.ctx, detailDesc);
-		// Zero additional D1 queries on hot read
 		expect(f.calls.length).toBe(callsAfterCold);
 	});
 
@@ -278,12 +256,10 @@ describe("admin entity cache invalidation", () => {
 		const key1 = await adminEntityCacheKey(f.env, detailDesc);
 		await readAdminEntity(f.env, f.ctx, detailDesc);
 
-		// Trigger failed update (non-existent user)
 		const req = createAdminRequest("PATCH", "/api/admin/users/99999", { credits: 10 });
 		const res = await userUpdate(req, f.env);
 		expect(res.status).toBe(404);
 
-		// Key must NOT have changed
 		const key2 = await adminEntityCacheKey(f.env, detailDesc);
 		expect(key2).toBe(key1);
 	});
@@ -333,14 +309,12 @@ describe("admin entity cache invalidation", () => {
 		const kUser1 = await adminEntityCacheKey(f.env, userDesc);
 		const kForum1 = await adminEntityCacheKey(f.env, forumDesc);
 
-		// Invalidate forums only
 		await invalidateAdminEntityCache(f.env, "forums");
 
 		const kUser2 = await adminEntityCacheKey(f.env, userDesc);
 		const kForum2 = await adminEntityCacheKey(f.env, forumDesc);
 
 		expect(kForum2).not.toBe(kForum1);
-		// User key is untouched
 		expect(kUser2).toBe(kUser1);
 	});
 });

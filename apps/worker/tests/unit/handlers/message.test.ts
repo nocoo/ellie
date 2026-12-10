@@ -53,8 +53,6 @@ function messageRow(overrides: Partial<MessageRow> = {}): MessageRow {
 }
 
 describe("message handlers", () => {
-	// ─── list ───────────────────────────────────────────────────────
-
 	describe("list", () => {
 		it("should require authentication", async () => {
 			const env = makeEnv();
@@ -96,7 +94,6 @@ describe("message handlers", () => {
 
 		it("should support cursor-based pagination", async () => {
 			const token = await createJwtForRole(0, 10);
-			// Encode a cursor manually
 			const cursor = btoa(JSON.stringify({ createdAt: 1711540800, id: 5 }));
 			const { db } = messageReadDb();
 			const env = makeEnv({ DB: db });
@@ -118,8 +115,6 @@ describe("message handlers", () => {
 			expect(response.status).toBe(200);
 		});
 	});
-
-	// ─── unreadCount ────────────────────────────────────────────────
 
 	describe("unreadCount", () => {
 		it("should require authentication", async () => {
@@ -147,8 +142,6 @@ describe("message handlers", () => {
 			expect(body.data.count).toBe(7);
 		});
 	});
-
-	// ─── getById ────────────────────────────────────────────────────
 
 	describe("getById", () => {
 		it("should require authentication", async () => {
@@ -245,8 +238,6 @@ describe("message handlers", () => {
 			expect(calls.some((call) => call.sql.includes("UPDATE messages"))).toBe(false);
 		});
 	});
-
-	// ─── create ─────────────────────────────────────────────────────
 
 	describe("create", () => {
 		it("should require authentication", async () => {
@@ -409,8 +400,6 @@ describe("message handlers", () => {
 			expect(response.status).toBe(400);
 		});
 
-		// ─── R3-C: receiver.status < 0 must surface as USER_NOT_FOUND ───
-
 		it.each([
 			["banned", -1],
 			["muted", -2],
@@ -454,7 +443,6 @@ describe("message handlers", () => {
 				};
 				expect(body.error.code).toBe("USER_NOT_FOUND");
 				expect(body.error.details?.message).toBe("Receiver not found");
-				// Must short-circuit before INSERT INTO messages
 				expect(calls.some((c) => c.sql.includes("INSERT INTO messages"))).toBe(false);
 			},
 		);
@@ -535,8 +523,6 @@ describe("message handlers", () => {
 		});
 	});
 
-	// ─── markAllRead ────────────────────────────────────────────────
-
 	describe("markAllRead", () => {
 		it("should require authentication", async () => {
 			const env = makeEnv();
@@ -565,8 +551,6 @@ describe("message handlers", () => {
 			expect(body.data.success).toBe(true);
 		});
 	});
-
-	// ─── remove ─────────────────────────────────────────────────────
 
 	describe("remove", () => {
 		it("should require authentication", async () => {
@@ -729,8 +713,6 @@ describe("message handlers — §5.4 email-verification gate", () => {
 	});
 
 	it("list: unverified user is allowed through gate (allow-list — read)", async () => {
-		// list stays on withAuthVerified per allow-list. An unverified user MUST
-		// NOT receive the §5.4 EmailNotVerifiedPayload here.
 		const { db } = createMockDb({
 			firstResults: {
 				"SELECT role, status": { role: 0, status: 0, email_verified_at: 0 },

@@ -56,11 +56,8 @@ import { ThreadItem } from "@/components/forum/thread-item";
 import { ThreadListHeader } from "@/components/forum/thread-list-header";
 import { enrichThreads } from "@/viewmodels/forum/thread-list";
 
-// 2023-10-05 14:23:00+08:00
 const OLD_TS = Date.parse("2023-10-05T06:23:00Z") / 1000;
-// 2026-12-06 08:15:00+08:00
 const RECENT_TS = Date.parse("2026-12-06T00:15:00Z") / 1000;
-// Fixed wall clock: 2026-12-07 10:00:00+08:00
 const FIXED_NOW = new Date("2026-12-07T02:00:00Z");
 
 function assertAvatarNameTimeOrder(
@@ -190,7 +187,6 @@ describe("Unified [Avatar → Username → RelativeTime(hover exact)] layout acr
 		expect(html).toContain("bg-basalt-muted/25");
 		expect(html).toContain("text-basalt-primary");
 
-		// 0 replies with identical author/time renders quiet empty placeholder in last-post column
 		const [noReply] = enrichThreads(
 			[
 				makeThread({

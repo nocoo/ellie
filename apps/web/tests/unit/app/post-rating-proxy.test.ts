@@ -1,15 +1,3 @@
-// Behavioral tests for the three post-rating proxy routes (docs/22 §6).
-//
-// Reviewer scope (Phase 6 / msg=caf04262 + msg=965f4862): the route-level
-// suite must cover the 204-revoke channel and ForumApiError → wrapped-error
-// passthrough — not just the happy paths. These three routes are the only
-// browser-facing entry into the Worker rating endpoints, so any breakage
-// here surfaces directly in the dialog / popover / revoke UI.
-//
-// Mocks the same way as `proxy-error-passthrough.test.ts`: `forum-api`,
-// `forum-auth`, and CSRF helpers stay real; everything past the proxy
-// boundary is stubbed.
-
 import { EMAIL_NOT_VERIFIED_PAYLOAD } from "@ellie/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ForumApiError } from "@/lib/forum-api";
@@ -63,8 +51,6 @@ afterEach(() => {
 	vi.resetModules();
 });
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 function makeJsonRequest(
 	url: string,
 	body: unknown,
@@ -84,8 +70,6 @@ function makeJsonRequest(
 function makeGetRequest(url: string): Request {
 	return new Request(url, { method: "GET" });
 }
-
-// ─── POST /api/v1/posts/:id/rate ──────────────────────────────────────────────
 
 describe("POST /api/v1/posts/:id/rate", () => {
 	const url = "https://web.example.com/api/v1/posts/42/rate";
@@ -172,8 +156,6 @@ describe("POST /api/v1/posts/:id/rate", () => {
 	});
 });
 
-// ─── GET /api/v1/posts/:id/ratings (optional-auth) ────────────────────────────
-
 describe("GET /api/v1/posts/:id/ratings", () => {
 	const url = "https://web.example.com/api/v1/posts/42/ratings";
 	const params = Promise.resolve({ path: ["posts", "42", "ratings"] });
@@ -243,8 +225,6 @@ describe("GET /api/v1/posts/:id/ratings", () => {
 	});
 });
 
-// ─── POST /api/v1/posts/:id/ratings/:ratingId/revoke ─────────────────────────
-
 describe("POST /api/v1/posts/:id/ratings/:ratingId/revoke (204 channel)", () => {
 	const url = "https://web.example.com/api/v1/posts/42/ratings/7/revoke";
 	const params = Promise.resolve({ path: ["posts", "42", "ratings", "7", "revoke"] });
@@ -274,7 +254,6 @@ describe("POST /api/v1/posts/:id/ratings/:ratingId/revoke (204 channel)", () => 
 		const res = await POST(makeJsonRequest(url, {}), { params });
 		expect(res.status).toBe(204);
 		expect(invalidate).toHaveBeenCalledExactlyOnceWith({ threadDetail: { all: true } });
-		// 204 must have an empty body — no stray "{}" payload.
 		const text = await res.text();
 		expect(text).toBe("");
 		expect(postAuthMock).toHaveBeenCalledWith(

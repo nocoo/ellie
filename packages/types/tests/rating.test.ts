@@ -15,14 +15,6 @@ import {
 } from "@ellie/types";
 import { describe, expect, it } from "vitest";
 
-// ---------------------------------------------------------------------------
-// RATING_LIMITS — the hardcoded MVP caps per §1 decision #1 of docs/22.
-// These are the entire contract surface between Worker handlers (quota
-// enforcement) and the Web dialog (input bounds + UI hint text), so pin
-// the exact numbers in a test — any future tweak should land here and
-// in the doc together.
-// ---------------------------------------------------------------------------
-
 describe("RATING_LIMITS — hardcoded MVP constants", () => {
 	it("coins: 5200/day unified across roles, 1..100 per vote", () => {
 		expect(RATING_LIMITS.coins.perDay).toBe(5200);
@@ -50,11 +42,6 @@ describe("RATING_LIMITS — hardcoded MVP constants", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Lookup helpers — boundary behaviour. These are called from the Worker
-// hot path on every rate POST.
-// ---------------------------------------------------------------------------
-
 describe("getRatingPerDayCap", () => {
 	it("coins cap is role-independent and matches RATING_LIMITS.coins.perDay", () => {
 		for (const role of [UserRole.User, UserRole.Mod, UserRole.SuperMod, UserRole.Admin]) {
@@ -79,10 +66,6 @@ describe("getRatingPerVoteBounds", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Permission helpers — mirror §3 matrix.
-// ---------------------------------------------------------------------------
-
 describe("canRateDimension", () => {
 	it("User can rate coins but not credits", () => {
 		expect(canRateDimension(UserRole.User, RatingDimension.Coins)).toBe(true);
@@ -105,11 +88,6 @@ describe("canRevokeRating", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Dimension key codec — round-trips both ways. The wire payload uses the
-// string keys; storage/SQL uses the integer enum.
-// ---------------------------------------------------------------------------
-
 describe("dimension codec", () => {
 	it("round-trips key → enum → key", () => {
 		for (const key of RATING_DIMENSION_KEYS) {
@@ -123,10 +101,6 @@ describe("dimension codec", () => {
 		expect(ratingKeyToDimension("coins")).toBe(RatingDimension.Coins);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// Zero-state aggregate is immutable & shape-stable.
-// ---------------------------------------------------------------------------
 
 describe("EMPTY_RATING_AGGREGATE", () => {
 	it("matches the per-dimension zero shape", () => {

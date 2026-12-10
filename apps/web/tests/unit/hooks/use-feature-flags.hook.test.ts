@@ -17,7 +17,6 @@ describe("useFeatureFlags with real React", () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		// Explicit reset — do not rely on test ordering for cache state.
 		featureFlagsCache.clear();
 	});
 
@@ -41,8 +40,6 @@ describe("useFeatureFlags with real React", () => {
 	});
 
 	it("fetches settings and resolves flags", async () => {
-		// `apiClient.getRaw` (used by `fetchFeatureFlags`) reads via
-		// `Response.text()`, so we mock a real Response — not a bare object.
 		globalThis.fetch = vi.fn(async () =>
 			jsonResponse({
 				"features.content.allow_new_thread": "false",
@@ -73,7 +70,6 @@ describe("useFeatureFlags with real React", () => {
 
 		const { result } = renderHook(() => useFeatureFlags());
 
-		// Cold cache → effect rejects → loading clears.
 		await waitFor(() => {
 			expect(result.current.isLoading).toBe(false);
 		});
@@ -87,11 +83,9 @@ describe("useFeatureFlags with real React", () => {
 			}),
 		) as unknown as typeof fetch;
 
-		// Prime the cache with a successful load.
 		const first = renderHook(() => useFeatureFlags());
 		await waitFor(() => expect(first.result.current.isLoading).toBe(false));
 
-		// Second mount must NOT show isLoading=true even for one render.
 		const second = renderHook(() => useFeatureFlags());
 		expect(second.result.current.isLoading).toBe(false);
 		expect(second.result.current.canCreateThread).toBe(true);

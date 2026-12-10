@@ -119,7 +119,6 @@ describe("forum origin budgets and pure rebuild", () => {
 	});
 
 	it("reads stored daily counts and uses the latest-thread index without request-time aggregation", async () => {
-		// Populate realistic distribution: old threads (past cutoff) and new threads
 		const cutoff = shanghaiTodayStartUnix();
 		for (let id = 1000; id <= 1050; id++) {
 			f.thread(id, {
@@ -129,7 +128,6 @@ describe("forum origin budgets and pure rebuild", () => {
 				sticky: 0,
 			});
 		}
-		// 3 recent threads today
 		f.thread(2001, {
 			forum_id: 1,
 			created_at: cutoff + 100,
@@ -142,7 +140,6 @@ describe("forum origin budgets and pure rebuild", () => {
 			last_post_at: cutoff + 2000,
 			sticky: 0,
 		});
-		// Thread with negative sticky (soft deleted / hidden) should be excluded
 		f.thread(2003, {
 			forum_id: 1,
 			created_at: cutoff + 300,
@@ -153,14 +150,12 @@ describe("forum origin budgets and pure rebuild", () => {
 		await refreshDailyStatistics(f.env);
 		f.calls.length = 0;
 
-		// Execute loadForumSnapshot and verify calls captured
 		const snapshot = await loadForumSnapshot(f.env);
 		const forum1 = snapshot.find((row) => row.id === 1);
 		expect(forum1).toBeDefined();
 		expect(forum1?.lastThreadId).toBe(2002);
-		expect(forum1?.todayThreads).toBe(2); // 2001 and 2002, excluding 2003 (sticky: -1)
+		expect(forum1?.todayThreads).toBe(2);
 
-		// Derive EXPLAIN directly from actual queries captured by loadForumSnapshot
 		const capturedLatestSql = f.calls.find((c) => c.sql.includes("last_thread_id"))?.sql;
 		expect(capturedLatestSql).toBeDefined();
 		const latestExplain = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${capturedLatestSql}`).all() as {
@@ -181,7 +176,6 @@ describe("forum origin budgets and pure rebuild", () => {
 	});
 
 	it("reads current visible topics with the creation-time tie-breaker after hiding a topic", async () => {
-		// Populate initial candidate threads
 		f.thread(301, { forum_id: 1, created_at: 1700000000, last_post_at: 1700000010, sticky: 0 });
 		f.thread(302, { forum_id: 1, created_at: 1700000000, last_post_at: 1700000000, sticky: 0 });
 		f.thread(303, { forum_id: 1, created_at: 1700000005, sticky: -1 });
@@ -189,10 +183,8 @@ describe("forum origin budgets and pure rebuild", () => {
 		const forums1 = await getForums(f.env, f.ctx, "anon");
 		expect(forums1.find((m) => m.id === 1)?.lastThreadId).toBe(302);
 
-		// Now remove/hide the cached newest thread (302) by setting sticky = -1 (or moving forum_id)
 		f.sqlite.prepare("UPDATE threads SET sticky = -1 WHERE id = 302").run();
 
-		// Add another candidate with same timestamp as 301 but lower id, to verify tie-breaking on fallback
 		f.thread(300, { forum_id: 1, created_at: 1700000000, last_post_at: 1700000020, sticky: 0 });
 
 		f.calls.length = 0;
@@ -200,10 +192,8 @@ describe("forum origin budgets and pure rebuild", () => {
 		const forums2 = await getForums(f.env, f.ctx, "anon");
 		const f1After = forums2.find((m) => m.id === 1);
 
-		// The fresh query chooses the next visible topic, breaking creation-time ties by ID.
 		expect(f1After?.lastThreadId).toBe(301);
 
-		// Verify the current-topic query uses the covering order index.
 		const topicCall = f.calls.find((c) =>
 			c.sql.includes("FROM forums f LEFT JOIN threads t ON t.id"),
 		);

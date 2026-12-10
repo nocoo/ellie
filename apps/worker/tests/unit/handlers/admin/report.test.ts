@@ -3,8 +3,6 @@ import * as report from "../../../../src/handlers/admin/report";
 import { createAdminRequest, createMockDb, makeEnv } from "../../../helpers";
 
 describe("admin report handlers", () => {
-	// ─── list ───────────────────────────────────────────────────────
-
 	describe("list", () => {
 		it("should return paginated reports", async () => {
 			const { db } = createMockDb({
@@ -132,7 +130,6 @@ describe("admin report handlers", () => {
 			const request = createAdminRequest("GET", "/api/admin/reports?type=forum");
 			const response = await report.list(request, env);
 			expect(response.status).toBe(200);
-			// 'forum' must NOT appear in any bind params
 			const allParams = calls.flatMap((c) => c.params);
 			expect(allParams).not.toContain("forum");
 		});
@@ -151,7 +148,6 @@ describe("admin report handlers", () => {
 			expect(joinSql).toBeDefined();
 			expect(joinSql).toContain("t.subject");
 			expect(joinSql).toContain("tp.subject");
-			// `threads` has no `title` column — this guards against silent regression.
 			expect(joinSql).not.toMatch(/\bt\.title\b/);
 			expect(joinSql).not.toMatch(/\btp\.title\b/);
 		});
@@ -209,8 +205,6 @@ describe("admin report handlers", () => {
 		});
 	});
 
-	// ─── getById ────────────────────────────────────────────────────
-
 	describe("getById", () => {
 		it("should reject invalid report ID", async () => {
 			const { db } = createMockDb();
@@ -256,8 +250,6 @@ describe("admin report handlers", () => {
 			expect(body.data.threadId).toBe(3);
 		});
 	});
-
-	// ─── update ─────────────────────────────────────────────────────
 
 	describe("update", () => {
 		it("should reject invalid report ID", async () => {
@@ -392,8 +384,6 @@ describe("admin report handlers", () => {
 		});
 	});
 
-	// ─── batchDelete ────────────────────────────────────────────────
-
 	describe("batchDelete", () => {
 		it("should reject missing ids", async () => {
 			const { db } = createMockDb();
@@ -413,8 +403,6 @@ describe("admin report handlers", () => {
 			expect(response.status).toBe(200);
 		});
 	});
-
-	// ─── F3-a: audit instrumentation ─────────────────────────────────
 
 	describe("F3-a audit instrumentation", () => {
 		function actorReq(method: string, path: string, body?: unknown): Request {
@@ -532,8 +520,6 @@ describe("admin report handlers", () => {
 			expect(findAuditInsert(calls)).toBeUndefined();
 		});
 
-		// B3: numeric-string ids (e.g. "1","2") must be coerced via Number()
-		// to match CRUD inner-handler behavior, then audit-logged as numbers.
 		it("batch-delete coerces numeric-string ids and audits the actual deleted set", async () => {
 			const rowsById = new Map([
 				[1, { id: 1 }],
@@ -556,8 +542,6 @@ describe("admin report handlers", () => {
 			expect(details.count).toBe(2);
 		});
 
-		// B3: when caller asks to delete ids that don't exist, audit must
-		// reflect only the rows actually removed, not the requested ids.
 		it("batch-delete with mixed existing/missing ids only audits the existing ones", async () => {
 			const rowsById = new Map([[1, { id: 1 }]]);
 			const { db, calls } = createMockDb({

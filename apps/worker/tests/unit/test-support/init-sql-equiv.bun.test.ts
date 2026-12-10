@@ -1,32 +1,3 @@
-/**
- * init-sql-equiv.bun.test.ts — verify INIT_SQL (apps/worker/src/test-support/
- * init-sql.ts) builds the same schema as wrangler's real migration
- * replay against a fresh local D1.
- *
- * Run under `bun test` (uses bun:sqlite). vitest excludes *.bun.test.ts
- * (apps/worker/vitest.config.ts).
- *
- * Mechanics:
- *   1. mkdtempSync a throwaway --persist-to dir.
- *   2. `wrangler d1 migrations apply DB --local --persist-to <tmp> -c …`
- *      applies apps/worker/migrations/*.sql in order. This is the
- *      canonical schema.
- *   3. Glob the persist dir for the D1 SQLite file (path:
- *      `<tmp>/v3/d1/miniflare-D1DatabaseObject/<hash>.sqlite`, skipping
- *      `metadata.sqlite`). Open with bun:sqlite read-only and SELECT
- *      sqlite_schema rows. We read the file directly because piping
- *      wrangler's `d1 execute --json` output through `bun spawnSync`
- *      reliably drops the stdout payload on this machine.
- *   4. bun:sqlite path: `new Database(':memory:'); db.exec(INIT_SQL);`
- *      then SELECT the same sqlite_schema rows.
- *   5. Normalize sql text (strip comments, collapse whitespace, lowercase
- *      keywords) and compare sha256 hashes.
- *
- * If the test fails the diff is printed so the cause is obvious — either
- * a migration was added without re-running prepare:test-sql, or the
- * generator missed a statement type.
- */
-
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -51,12 +22,11 @@ interface SchemaRow {
 	sql: string | null;
 }
 
-/** Normalize sqlite_schema.sql: strip block/line comments, collapse whitespace, lowercase keywords. */
 function normalizeSql(sql: string | null): string {
 	if (!sql) return "";
 	return sql
-		.replace(/\/\*[\s\S]*?\*\//g, " ") // block comments
-		.replace(/--[^\n]*/g, " ") // line comments
+		.replace(/\/\*[\s\S]*?\*\//g, " ")
+		.replace(/--[^\n]*/g, " ")
 		.replace(/\s+/g, " ")
 		.trim()
 		.toLowerCase();
@@ -70,7 +40,6 @@ function hashSchema(rows: SchemaRow[]): string {
 	return createHash("sha256").update(canonical).digest("hex");
 }
 
-/** Walk persistDir and return all .sqlite files, skipping metadata.sqlite. */
 function findD1SqliteFile(dir: string): string {
 	const candidates: string[] = [];
 	const walk = (d: string) => {
@@ -111,7 +80,6 @@ beforeAll(() => {
 
 	persistDir = mkdtempSync(join(tmpdir(), "ellie-init-sql-equiv-"));
 
-	// 1. Apply migrations via wrangler (canonical schema).
 	const migrate = spawnSync(
 		WRANGLER_BIN,
 		[
@@ -139,8 +107,6 @@ beforeAll(() => {
 		);
 	}
 
-	// 2. Open the D1 SQLite file directly (wrangler d1 execute output is
-	//    swallowed under bun's spawnSync; reading the file is robust).
 	const sqlitePath = findD1SqliteFile(persistDir);
 	const wranglerDb = new Database(sqlitePath, { readonly: true });
 	try {
@@ -149,7 +115,6 @@ beforeAll(() => {
 		wranglerDb.close();
 	}
 
-	// 3. INIT_SQL → bun:sqlite :memory:
 	const initDb = new Database(":memory:");
 	try {
 		initDb.exec(INIT_SQL);
@@ -157,7 +122,7 @@ beforeAll(() => {
 	} finally {
 		initDb.close();
 	}
-}, 60_000); // wrangler migrations apply can take 10-30s on first run
+}, 60_000);
 
 afterAll(() => {
 	if (persistDir) rmSync(persistDir, { recursive: true, force: true });
@@ -188,7 +153,6 @@ test("INIT_SQL produces an equivalent (normalized) schema hash to wrangler migra
 	const wranglerHash = hashSchema(wranglerSchema);
 	const initHash = hashSchema(initSqlSchema);
 	if (wranglerHash !== initHash) {
-		// Per-object diff to make debugging painless.
 		const byKey = new Map<string, { wrangler?: string; init?: string }>();
 		for (const r of wranglerSchema) {
 			byKey.set(`${r.type}:${r.name}`, {

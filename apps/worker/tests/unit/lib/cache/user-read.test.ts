@@ -48,7 +48,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 		validateUserCacheDescriptor(validStaff);
 		expect(await userCacheKey(f.env, validStaff)).toBe("user:public:v3:10:staff");
 
-		// Scope mismatch with viewerBucket
 		expect(() =>
 			validateUserCacheDescriptor({
 				family: "user:public:v3",
@@ -57,7 +56,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 			}),
 		).toThrow("Invalid profile audience");
 
-		// Non-positive ID
 		expect(() =>
 			validateUserCacheDescriptor({
 				family: "user:public:v3",
@@ -66,7 +64,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 			}),
 		).toThrow("Invalid user ID");
 
-		// Unknown dimension
 		expect(() =>
 			validateUserCacheDescriptor({
 				family: "user:public:v3",
@@ -85,7 +82,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 		validateUserCacheDescriptor(statsDesc);
 		expect(await userCacheKey(f.env, statsDesc)).toBe("user:stats:10");
 
-		// Reject non-public scope
 		expect(() =>
 			validateUserCacheDescriptor({
 				family: "user:stats",
@@ -105,7 +101,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 		const key = await userCacheKey(f.env, validSearch);
 		expect(key).toContain("cache:v3:user:search:");
 
-		// Query too short (< 2)
 		expect(() =>
 			validateUserCacheDescriptor({
 				family: "user:search",
@@ -114,7 +109,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 			}),
 		).toThrow("Invalid user search");
 
-		// Untrimmed query
 		expect(() =>
 			validateUserCacheDescriptor({
 				family: "user:search",
@@ -123,7 +117,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 			}),
 		).toThrow("Invalid user search");
 
-		// Limit > 20
 		expect(() =>
 			validateUserCacheDescriptor({
 				family: "user:search",
@@ -132,7 +125,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 			}),
 		).toThrow("Invalid user search");
 
-		// Very long query marks key as !unavailable
 		const longQDesc: CacheDescriptor = {
 			family: "user:search",
 			scope: "public",
@@ -153,7 +145,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 		};
 		validateUserCacheDescriptor(validHist);
 
-		// Incomplete cursor
 		expect(() =>
 			validateUserCacheDescriptor({
 				...validHist,
@@ -168,7 +159,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 			}),
 		).toThrow("Incomplete history cursor");
 
-		// Negative cursor timestamp
 		expect(() =>
 			validateUserCacheDescriptor({
 				...validHist,
@@ -176,7 +166,6 @@ describe("lib/cache/user-read — descriptor validation & key generation", () =>
 			}),
 		).toThrow("Invalid history cursor");
 
-		// Invalid audience scope syntax
 		expect(() =>
 			validateUserCacheDescriptor({
 				...validHist,
@@ -236,7 +225,6 @@ describe("lib/cache/user-read — isUserCacheData validator branch table", () =>
 				{ id: 2, username: "bob" },
 			]),
 		).toBe(true);
-		// Over limit
 		expect(
 			isUserCacheData(searchDesc, [
 				{ id: 1, username: "a" },
@@ -244,11 +232,8 @@ describe("lib/cache/user-read — isUserCacheData validator branch table", () =>
 				{ id: 3, username: "c" },
 			]),
 		).toBe(false);
-		// Unknown dimensions in items
 		expect(isUserCacheData(searchDesc, [{ id: 1, username: "a", extra: 1 }])).toBe(false);
-		// Non-positive id
 		expect(isUserCacheData(searchDesc, [{ id: 0, username: "a" }])).toBe(false);
-		// Non-array
 		expect(isUserCacheData(searchDesc, { items: [] })).toBe(false);
 	});
 
@@ -293,15 +278,12 @@ describe("lib/cache/user-read — isUserCacheData validator branch table", () =>
 		expect(isUserCacheData(publicDesc, { ...samplePublic, avatarPath: undefined })).toBe(false);
 		expect(isUserCacheData(publicDesc, { ...samplePublic, avatar: "obsolete.jpg" })).toBe(false);
 
-		// ID poisoning / mismatch
 		expect(isUserCacheData(publicDesc, { ...samplePublic, id: 20 })).toBe(false);
 
-		// Public cache with leaked staff IP columns fails validation
 		expect(
 			isUserCacheData(publicDesc, { ...samplePublic, regIp: "1.2.3.4", lastIp: "1.2.3.4" }),
 		).toBe(false);
 
-		// Staff cache allows regIp and lastIp
 		expect(
 			isUserCacheData(staffDesc, { ...samplePublic, regIp: "1.2.3.4", lastIp: "1.2.3.4" }),
 		).toBe(true);
@@ -325,11 +307,9 @@ describe("lib/cache/user-read — isUserCacheData validator branch table", () =>
 		};
 		expect(isUserCacheData(statsDesc, validStats)).toBe(true);
 
-		// Missing required field
 		const { posts: _, ...missingField } = validStats;
 		expect(isUserCacheData(statsDesc, missingField)).toBe(false);
 
-		// Checkin populated with matching level
 		const totalDays = 10;
 		const withCheckin = {
 			...validStats,
@@ -343,7 +323,6 @@ describe("lib/cache/user-read — isUserCacheData validator branch table", () =>
 		};
 		expect(isUserCacheData(statsDesc, withCheckin)).toBe(true);
 
-		// Checkin with corrupted level
 		const corruptCheckin = {
 			...validStats,
 			checkin: {
@@ -369,7 +348,6 @@ describe("lib/cache/user-read — isUserCacheData validator branch table", () =>
 		expect(
 			isUserCacheData(threadHistDesc, { items: [{ id: 1, createdAt: 100 }], nextCursor: null }),
 		).toBe(true);
-		// user:posts items must have threadId
 		expect(
 			isUserCacheData(postHistDesc, { items: [{ id: 1, createdAt: 100 }], nextCursor: null }),
 		).toBe(false);
@@ -451,7 +429,6 @@ describe("lib/cache/user-read — pure DB loaders & safety", () => {
 
 describe("lib/cache/user-read — getPublicUsers 500 IDs, chunking, and hot hits", () => {
 	it("handles 500 IDs in chunks of 80/100 without exceeding SQL bindings", async () => {
-		// Populate 500 users (id 1001 to 1500)
 		for (let id = 1001; id <= 1500; id++) {
 			f.insert("users", {
 				id,
@@ -472,35 +449,29 @@ describe("lib/cache/user-read — getPublicUsers 500 IDs, chunking, and hot hits
 		expect(users.get(1001)?.username).toBe("user_1001");
 		expect(users.get(1500)?.username).toBe("user_1500");
 
-		// D1 SQL bindings check: max params in any query <= 100
 		const maxParams = Math.max(...f.calls.map((c) => c.params.length));
 		expect(maxParams).toBeLessThanOrEqual(100);
 
-		// userRows chunks by 80; for 500 IDs that's ceil(500/80) = 7 chunks for stable and 7 for stats
 		const selectUsersCalls = f.calls.filter((c) => c.sql.includes("FROM users u"));
 		expect(selectUsersCalls.length).toBe(14);
 	});
 
 	it("serves hot hits without D1 queries and queries only missing IDs on partial misses", async () => {
-		// Preload user 10
 		const initial = await getPublicUsers(f.env, f.ctx, [10], "public");
 		expect(initial.get(10)?.username).toBe("alice");
 
 		f.calls.length = 0;
 
-		// Hot hit: zero D1 queries
 		const hot = await getPublicUsers(f.env, f.ctx, [10], "public");
 		expect(hot.get(10)?.username).toBe("alice");
 		expect(f.calls).toHaveLength(0);
 
-		// Partial miss: request [10, 20] -> only 20 is queried from D1
 		const partial = await getPublicUsers(f.env, f.ctx, [10, 20], "public");
 		expect(partial.size).toBe(2);
 		expect(partial.get(10)?.username).toBe("alice");
 		expect(partial.get(20)?.username).toBe("bob");
 
 		const d1Calls = f.calls.filter((c) => c.sql.includes("FROM users u"));
-		// Exactly 2 calls (1 for stable, 1 for stats) querying ID 20 only
 		expect(d1Calls.length).toBe(2);
 		expect(d1Calls[0].params).toEqual([20]);
 		expect(d1Calls[1].params).toEqual([20]);
@@ -512,7 +483,6 @@ describe("lib/cache/user-read — history and search caching", () => {
 		f.thread(101, { author_id: 10, anonymous_author: 1, subject: "Anon Thread" });
 		f.thread(102, { author_id: 10, anonymous_author: 0, subject: "Public Thread" });
 
-		// Other regular viewer (cannot unmask)
 		const otherDesc: CacheDescriptor = {
 			family: "user:threads",
 			scope: "role_0_uid_other",
@@ -522,7 +492,6 @@ describe("lib/cache/user-read — history and search caching", () => {
 		expect(otherList.items).toHaveLength(1);
 		expect(otherList.items[0].id).toBe(102);
 
-		// Self viewer (author sees own anonymous threads)
 		const selfDesc: CacheDescriptor = {
 			family: "user:threads",
 			scope: "role_0_uid_self",
@@ -540,10 +509,8 @@ describe("lib/cache/user-read — history and search caching", () => {
 		expect(res1[0].username).toBe("Charlie");
 
 		const callsBefore = f.calls.length;
-		// Uppercase query normalizes to lowercase cache key
 		const res2 = await getUserSearchCached(f.env, f.ctx, "CHA", 5);
 		expect(res2).toEqual(res1);
-		// Served from cache
 		expect(f.calls.length).toBe(callsBefore);
 	});
 });

@@ -68,7 +68,6 @@ describe("useUserModActions", () => {
 		);
 		await waitFor(() => expect(result.current.userStatus).toBe(0));
 
-		// No-op when no action selected.
 		await act(async () => {
 			await result.current.executeModAction();
 		});
@@ -84,7 +83,6 @@ describe("useUserModActions", () => {
 		expect(onAfterSuccess).toHaveBeenCalledWith("mute");
 		await waitFor(() => expect(result.current.userStatus).toBe(-2));
 
-		// Returning false from onAfterSuccess skips status refetch (e.g. nuke redirect).
 		const getCallsBefore = mockGet.mock.calls.length;
 		act(() => {
 			result.current.selectAction("nuke");

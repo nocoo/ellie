@@ -12,7 +12,6 @@ vi.mock("../../../src/lib/cache/invalidate", async () => {
 		bumpThreadListGen,
 		bumpThreadListGenAll,
 		bumpDigestGen,
-		// Re-derive the composites so they call the spies.
 
 		invalidateForumVolatileV2: vi.fn(async (_env: unknown, fid: number) => {
 			await bumpThreadListGen(_env, fid);
@@ -111,7 +110,6 @@ describe("thread:list:gen invalidation — moderation handlers", () => {
 		});
 		const res = await modMoveThread(req, env);
 		expect(res.status).toBe(200);
-		// Both source (1) and target (2) thread-list gens must be bumped.
 		const bumpedForumIds = mockThreadList.mock.calls.map((c) => c[1]);
 		expect(bumpedForumIds.sort()).toEqual([1, 2]);
 	});

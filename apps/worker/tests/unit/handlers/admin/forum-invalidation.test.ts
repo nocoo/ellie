@@ -1,13 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock recalcMetadata (used by merge handler)
 vi.mock("../../../../src/lib/recalcMetadata", () => ({
 	recalcForumMetadata: vi.fn(async () => {}),
 }));
 
-// Spy on the v2 invalidation helpers so we can assert per-mutation fan-out.
-// Use importOriginal so non-mocked exports (e.g. `affectsForumDigest`)
-// remain real implementations.
 vi.mock("../../../../src/lib/cache/invalidate", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../../../../src/lib/cache/invalidate")>();
 	return {

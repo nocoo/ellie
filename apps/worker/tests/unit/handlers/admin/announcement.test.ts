@@ -3,8 +3,6 @@ import * as announcement from "../../../../src/handlers/admin/announcement";
 import { createAdminRequest, createMockDb, makeEnv } from "../../../helpers";
 
 describe("admin announcement handlers", () => {
-	// ─── list ───────────────────────────────────────────────────────
-
 	describe("list", () => {
 		it("should return paginated announcements", async () => {
 			const { db } = createMockDb({
@@ -83,8 +81,6 @@ describe("admin announcement handlers", () => {
 		});
 	});
 
-	// ─── getById ────────────────────────────────────────────────────
-
 	describe("getById", () => {
 		it("should return 404 for non-existent announcement", async () => {
 			const { db } = createMockDb();
@@ -122,8 +118,6 @@ describe("admin announcement handlers", () => {
 			expect(body.data.title).toBe("Test");
 		});
 	});
-
-	// ─── create ─────────────────────────────────────────────────────
 
 	describe("create", () => {
 		it("should reject missing title", async () => {
@@ -271,8 +265,6 @@ describe("admin announcement handlers", () => {
 		});
 	});
 
-	// ─── update ─────────────────────────────────────────────────────
-
 	describe("update", () => {
 		it("should return 404 for non-existent announcement", async () => {
 			const { db } = createMockDb();
@@ -415,8 +407,6 @@ describe("admin announcement handlers", () => {
 		});
 	});
 
-	// ─── remove ─────────────────────────────────────────────────────
-
 	describe("remove", () => {
 		it("should return 404 for non-existent announcement", async () => {
 			const { db } = createMockDb();
@@ -439,8 +429,6 @@ describe("admin announcement handlers", () => {
 		});
 	});
 
-	// ─── batchDelete ────────────────────────────────────────────────
-
 	describe("batchDelete", () => {
 		it("should reject missing ids", async () => {
 			const { db } = createMockDb();
@@ -460,8 +448,6 @@ describe("admin announcement handlers", () => {
 			expect(response.status).toBe(200);
 		});
 	});
-
-	// ─── F3-c: audit instrumentation ─────────────────────────────────
 
 	describe("F3-c audit instrumentation", () => {
 		function actorReq(method: string, path: string, body?: unknown): Request {
@@ -527,7 +513,6 @@ describe("admin announcement handlers", () => {
 			const details = JSON.parse(insert?.params[5] as string);
 			expect(details.titleLength).toBe(titleText.length);
 			expect(details.bodyLength).toBe(bodyText.length);
-			// Raw title/content MUST NOT leak.
 			const serialized = JSON.stringify(details);
 			expect(serialized).not.toContain(titleText);
 			expect(serialized).not.toContain(bodyText);
@@ -565,7 +550,6 @@ describe("admin announcement handlers", () => {
 			expect(details.bodyLengthAfter).toBe(newBody.length);
 			expect(details.before.sticky).toBe(0);
 			expect(details.after.sticky).toBe(1);
-			// Title/content text never leaks.
 			const serialized = JSON.stringify(details);
 			expect(serialized).not.toContain(newTitle);
 			expect(serialized).not.toContain(newBody);

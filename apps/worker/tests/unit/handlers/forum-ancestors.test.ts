@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAncestors } from "../../../src/handlers/forum";
 import { createMockCtx, makeEnv } from "../../helpers";
 
-// Mock the auth middleware and v2 forum tree reader
 vi.mock("../../../src/middleware/auth", () => ({
 	optionalAuthVerified: vi.fn(async () => null),
 }));
@@ -46,7 +45,7 @@ function makeNode(overrides?: Partial<ForumTreeNodeV2>): ForumTreeNodeV2 {
 describe("getAncestors", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		mockOptionalAuth.mockResolvedValue(null); // anonymous user
+		mockOptionalAuth.mockResolvedValue(null);
 	});
 
 	it("returns 400 for invalid forum ID", async () => {
@@ -106,12 +105,7 @@ describe("getAncestors", () => {
 	});
 
 	it("terminates chain when parent is missing from the pre-filtered tree", async () => {
-		// v2 pre-filters hidden / non-permitted nodes out of the tree.
-		// Walking through a missing parent is impossible — chain ends there.
-		mockGetTree.mockResolvedValue([
-			// id=1 (Root) is omitted as if it were hidden — only the child present
-			makeNode({ id: 3, parentId: 2, name: "Visible Child" }),
-		]);
+		mockGetTree.mockResolvedValue([makeNode({ id: 3, parentId: 2, name: "Visible Child" })]);
 		const env = makeEnv();
 		const ctx = createMockCtx();
 		const req = new Request("https://api.example.com/api/v1/forums/3/ancestors");

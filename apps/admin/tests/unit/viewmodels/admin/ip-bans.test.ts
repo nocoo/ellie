@@ -40,7 +40,6 @@ describe("ip-bans", () => {
 		});
 
 		it("returns formatted date for timestamp", () => {
-			// 1704067200 = 2024-01-01 00:00:00 UTC
 			const result = formatExpiry(1704067200);
 			expect(result).toBeTruthy();
 			expect(result).not.toBe("永不过期");

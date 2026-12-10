@@ -1,12 +1,3 @@
-// adminLog.test.ts — F1 unit coverage for the admin_logs write helper.
-//
-// Targets:
-//   - resolveActor header precedence (name → email → "system"; CF-IP → XFF → "")
-//   - sanitizeAdminLogDetails: top-level guard, nested redaction, allow-list
-//     fields like actorEmail, depth cap, byte-length truncation (UTF-8 aware).
-//   - writeAdminLog: success path INSERT shape, validation rejections, DB
-//     failure swallowed with console.error.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	resolveActor,
@@ -16,8 +7,6 @@ import {
 	writeAdminLog,
 } from "../../../src/lib/adminLog";
 import { makeEnv, TEST_ADMIN_API_KEY, TEST_API_KEY } from "../../helpers";
-
-// ─── resolveActor ─────────────────────────────────────────────────
 
 describe("resolveActor", () => {
 	const env = makeEnv();
@@ -67,7 +56,6 @@ describe("resolveActor", () => {
 	});
 
 	it("uses X-Forwarded-For first segment when CF-Connecting-IP missing (non-prod)", () => {
-		// XFF fallback only honored outside production; helpers default ENV='test'.
 		const actor = resolveActor(req({ "X-Forwarded-For": "10.0.0.1, 10.0.0.2" }), env);
 		expect(actor.ip).toBe("10.0.0.1");
 	});
@@ -80,20 +68,16 @@ describe("resolveActor", () => {
 
 	it("trusts X-Real-IP only when request carries Key A or Key B", () => {
 		const prodEnv = makeEnv({ ENVIRONMENT: "production" });
-		// Without API key → not trusted, ip empty
 		expect(resolveActor(req({ "X-Ellie-Client-IP": "5.5.5.5" }), prodEnv).ip).toBe("");
-		// With Key A (forum) → trusted
 		expect(
 			resolveActor(req({ "X-Ellie-Client-IP": "5.5.5.5", "X-API-Key": TEST_API_KEY }), prodEnv).ip,
 		).toBe("5.5.5.5");
-		// With Key B (admin) → trusted
 		expect(
 			resolveActor(
 				req({ "X-Ellie-Client-IP": "5.5.5.5", "X-API-Key": TEST_ADMIN_API_KEY }),
 				prodEnv,
 			).ip,
 		).toBe("5.5.5.5");
-		// With wrong key → not trusted
 		expect(
 			resolveActor(req({ "X-Ellie-Client-IP": "5.5.5.5", "X-API-Key": "bogus" }), prodEnv).ip,
 		).toBe("");
@@ -113,8 +97,6 @@ describe("resolveActor", () => {
 		expect(actor.ip).toBe("9.9.9.9");
 	});
 });
-
-// ─── sanitizeAdminLogDetails ──────────────────────────────────────
 
 describe("sanitizeAdminLogDetails", () => {
 	it("returns {} for non-object input", () => {
@@ -166,7 +148,6 @@ describe("sanitizeAdminLogDetails", () => {
 		const deep = { a: { b: { c: { d: { e: "too-deep" } } } } };
 		const out = sanitizeAdminLogDetails(deep);
 		const parsed = JSON.parse(out);
-		// Depth 1=root, 2=a, 3=b, 4=c (allowed); 5=d collapsed.
 		expect(parsed.a.b.c.d).toBe("[DEPTH_LIMIT]");
 	});
 
@@ -181,7 +162,6 @@ describe("sanitizeAdminLogDetails", () => {
 	});
 
 	it("UTF-8 byte length is the cap, not character length", () => {
-		// Each Chinese char is 3 UTF-8 bytes — 2000 chars ≈ 6000 bytes, must truncate.
 		const cn = { note: "你".repeat(2000) };
 		const out = sanitizeAdminLogDetails(cn);
 		expect(new TextEncoder().encode(out).byteLength).toBeLessThanOrEqual(4096);
@@ -189,8 +169,6 @@ describe("sanitizeAdminLogDetails", () => {
 		expect(parsed.truncated).toBe(true);
 	});
 });
-
-// ─── writeAdminLog ────────────────────────────────────────────────
 
 describe("writeAdminLog", () => {
 	beforeEach(() => {

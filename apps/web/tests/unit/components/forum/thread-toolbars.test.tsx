@@ -110,14 +110,12 @@ describe("PagePagination (Plan B unified h-8 pagination + Popover jump)", () => 
 		expect(html).toContain('aria-current="page"');
 		expect(html).toContain("bg-basalt-primary");
 		expect(html).not.toContain('disabled=""');
-		// Compact window around page 4 of 23: 1 … 3 4 5 … 23 (no page 2 or 22)
 		expect(html).toContain('href="/threads/671274"');
 		expect(html).toContain('href="/threads/671274/3"');
 		expect(html).toContain('href="/threads/671274/5"');
 		expect(html).toContain('href="/threads/671274/23"');
 		expect(html).not.toContain('href="/threads/671274/2"');
 		expect(html).not.toContain('href="/threads/671274/22"');
-		// Popover jump pill shows page/pages; no duplicate "共 454" or raw "去第"
 		expect(html).toContain('data-testid="jump-to-page-trigger"');
 		expect(html).toContain("4 / 23 页");
 		expect(html).not.toContain("共 454");

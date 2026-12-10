@@ -142,10 +142,6 @@ describe("useReplySubmit hook", () => {
 		expect(result.current.state.error).toBeNull();
 	});
 
-	// -------------------------------------------------------------------------
-	// Toast integration
-	// -------------------------------------------------------------------------
-
 	it("shows success toast on successful submit", async () => {
 		const { result } = renderHook(() => useReplySubmit({ threadId: 1 }), { wrapper });
 		await act(async () => {

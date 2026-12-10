@@ -1,16 +1,3 @@
-// Behavioral tests for the Next.js proxy routes covered by R1-A.
-//
-// These prove the unified error contract every mutating proxy depends on:
-//   - Origin/CSRF rejection happens before any session/Worker call.
-//   - 401 NOT_AUTHENTICATED uses the wrapped `{ error: { code, message } }` shape.
-//   - The docs/17 §5.4 flat EMAIL_NOT_VERIFIED payload is forwarded verbatim with
-//     the Worker's original status (403).
-//   - Other ForumApiError instances are collapsed to the wrapped shape with the
-//     Worker's original status code preserved.
-//
-// `forum-api`, `forum-auth`, and `getToken` are mocked so no real network or
-// session state is touched.
-
 import { EMAIL_NOT_VERIFIED_PAYLOAD } from "@ellie/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ForumApiError } from "@/lib/forum-api";
@@ -74,8 +61,6 @@ function makeJsonRequest(
 	});
 }
 
-// ─── POST /api/v1/threads (a regular write proxy) ─────────────────────────
-
 const threadsCtx = { params: Promise.resolve({ path: ["threads"] }) };
 const usersMeCtx = { params: Promise.resolve({ path: ["users", "me"] }) };
 
@@ -138,8 +123,6 @@ describe("POST /api/v1/threads", () => {
 		expect(body).toEqual({ error: { code: "RATE_LIMITED", message: "Slow down" } });
 	});
 });
-
-// ─── PATCH /api/v1/users/me ──────────────────────────────────────────────
 
 describe("PATCH /api/v1/users/me", () => {
 	it("rejects requests with bad/missing Origin (CSRF) before touching session", async () => {
@@ -211,8 +194,6 @@ describe("PATCH /api/v1/users/me", () => {
 		expect(body).toEqual({ error: { code: "DISPLAY_NAME_TAKEN", message: "Already used" } });
 	});
 });
-
-// ─── POST /api/v1/upload (raw fetch path) ────────────────────────────────
 
 function makeMultipartRequest(opts: { origin?: string | null } = {}): Request {
 	const headers: Record<string, string> = {};

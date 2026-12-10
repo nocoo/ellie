@@ -105,7 +105,6 @@ describe("loadNewThreadPageData", () => {
 		const result = await loadNewThreadPageData(2);
 		expect(result.breadcrumbs).toBeDefined();
 		expect(Array.isArray(result.breadcrumbs)).toBe(true);
-		// [首页, Root Forum (link), Sub Forum (link), 发表主题]
 		expect(result.breadcrumbs[0].label).toBe("同济网论坛");
 		expect(result.breadcrumbs[0].href).toBe("/");
 		expect(result.breadcrumbs[1].label).toBe("Root Forum");
@@ -134,7 +133,6 @@ describe("loadNewThreadPageData", () => {
 
 		const result = await loadNewThreadPageData(1);
 		expect(result.isGroup).toBe(true);
-		// [首页, Root Forum (link), 发表主题]
 		expect(result.breadcrumbs).toHaveLength(3);
 		expect(result.breadcrumbs[0].label).toBe("同济网论坛");
 		expect(result.breadcrumbs[1].label).toBe("Root Forum");

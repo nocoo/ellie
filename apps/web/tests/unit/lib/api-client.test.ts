@@ -3,10 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiClient } from "@/lib/api-client";
 import { EMAIL_NOT_VERIFIED_EVENT } from "@/viewmodels/forum/email-not-verified-dispatch";
 
-// ---------------------------------------------------------------------------
-// Setup: mock fetch
-// ---------------------------------------------------------------------------
-
 const originalFetch = globalThis.fetch;
 
 let mockFetchFn: ReturnType<typeof vi.fn>;
@@ -30,10 +26,6 @@ beforeEach(() => {
 afterEach(() => {
 	globalThis.fetch = originalFetch;
 });
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe("apiClient", () => {
 	describe("put", () => {
@@ -156,8 +148,6 @@ describe("apiClient", () => {
 		});
 
 		it("should preserve rawBody on ApiError for non-OK responses", async () => {
-			// Phase 7-1: callers (e.g. the verification dialog) need the raw
-			// body so they can render the Worker's copy without a second fetch.
 			const body = { error: { code: "X", message: "y" }, hint: "extra" };
 			mockFetchFn = vi.fn(() =>
 				Promise.resolve(
@@ -179,19 +169,11 @@ describe("apiClient", () => {
 	});
 
 	describe("EMAIL_NOT_VERIFIED dispatch (docs/17 §5.4)", () => {
-		// The api-client must detect the flat §5.4 payload on any non-OK
-		// response and dispatch the global dialog event. Reviewer's
-		// directive (msg 0e069f5b): "全局/共享 fetch 能识别 Worker 的 flat
-		// EMAIL_NOT_VERIFIED payload".
 		const originalDispatchEvent = globalThis.dispatchEvent;
 		let dispatchSpy: ReturnType<typeof vi.fn>;
 
 		beforeEach(() => {
 			dispatchSpy = vi.fn();
-			// The viewmodel's `dispatchEmailNotVerified` reads `window`. In the
-			// node test env we stub a minimal window with dispatchEvent. We
-			// also need `location.origin` because the api-client's getBaseUrl
-			// reads it when window is defined.
 			(globalThis as { window?: unknown }).window = {
 				dispatchEvent: dispatchSpy,
 				location: { origin: "http://localhost" },
@@ -231,9 +213,6 @@ describe("apiClient", () => {
 		});
 
 		it("does NOT dispatch for the wrapped { error: { code } } shape", async () => {
-			// Even if the wrapped envelope happens to carry code
-			// "EMAIL_NOT_VERIFIED", the §5.4 dialog must not fire — the dialog
-			// requires the flat shape so it can render the dialog body.
 			mockFetchFn = vi.fn(() =>
 				Promise.resolve(
 					new Response(JSON.stringify({ error: { code: "EMAIL_NOT_VERIFIED", message: "x" } }), {
@@ -263,10 +242,6 @@ describe("apiClient", () => {
 			expect(dispatchSpy).not.toHaveBeenCalled();
 		});
 	});
-
-	// ---------------------------------------------------------------------------
-	// Phase A: signal, upload, getRaw extensions
-	// ---------------------------------------------------------------------------
 
 	describe("RequestOptions.signal", () => {
 		it("forwards AbortSignal on JSON GET", async () => {
@@ -355,9 +330,7 @@ describe("apiClient", () => {
 
 			const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
 			expect(opts.method).toBe("POST");
-			// Body must be the FormData itself (browser fills boundary).
 			expect(opts.body).toBe(fd);
-			// We must NOT set Content-Type — leave it to the browser.
 			const headers = (opts.headers ?? {}) as Record<string, string>;
 			expect(headers["Content-Type"]).toBeUndefined();
 			expect(res.data.url).toBe("/u/1.png");

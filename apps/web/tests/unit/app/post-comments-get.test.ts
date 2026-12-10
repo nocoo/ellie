@@ -1,16 +1,3 @@
-// Behavioral tests for GET /api/v1/post-comments after R1-C.
-//
-// R1-C goal: stop string-concatenating user-supplied query params into the
-// Worker URL. We must call `forumApi.get(path, searchParams)` so the typed
-// helper handles encoding and undefined/null/empty filtering for us.
-//
-// Tests assert:
-//   - `forumApi.get` is invoked with the searchParams object form (never the
-//     string-concatenated form)
-//   - additional query params like `limit` are forwarded
-//   - missing `postId` returns 400 INVALID_REQUEST
-//   - ForumApiError is collapsed via the unified proxy-error helper
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ForumApiError } from "@/lib/forum-api";
 
@@ -90,10 +77,8 @@ describe("GET /api/v1/post-comments", () => {
 		expect(res.status).toBe(200);
 		expect(getMock).toHaveBeenCalledTimes(1);
 		const [path, params] = getMock.mock.calls[0];
-		// Path must be the bare endpoint — no query string concatenated.
 		expect(path).toBe("/api/v1/post-comments");
 		expect(path).not.toContain("?");
-		// SearchParams must be an object form passed as the second argument.
 		expect(params).toBeTypeOf("object");
 		expect(params).toMatchObject({ postId: "abc" });
 	});
@@ -111,9 +96,6 @@ describe("GET /api/v1/post-comments", () => {
 	});
 
 	it("does not concatenate hostile postId values into the URL string", async () => {
-		// If GET ever string-concatenated, an attacker could try to break out of
-		// the query string with `&` or `#`. With searchParams object form, the
-		// helper URL-encodes the value safely.
 		getMock.mockResolvedValue({ data: [], meta: { timestamp: 0, requestId: "r1" } });
 		const { GET } = await import("@/app/api/v1/[...path]/route");
 		await GET(

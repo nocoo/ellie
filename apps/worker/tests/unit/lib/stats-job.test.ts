@@ -1,28 +1,3 @@
-// Stats recalc-job state machine tests.
-//
-// Reviewer guard rails (msg=d646977b, msg=92086575) under test:
-//   - per-kind singleton:        readJob / writeJob target `stats:recalc-job:<kind>`
-//                                and never read across kinds.
-//   - schema version pinned:     v1 payload only; future versions read back as
-//                                null so a corrupt write can't block all jobs.
-//   - lease ≠ running marker:    `leaseUntil` is non-null ONLY while a single
-//                                `advance` call is mid-flight. An idle running
-//                                job persists with leaseUntil:null so the very
-//                                next POST can advance immediately (no 60s wait).
-//                                A concurrent in-flight tick (lease > now) is
-//                                what returns `code:"locked"`; a stale lease
-//                                past `now` is reclaimed (503-survival path).
-//   - reset gate:                `reset:true` reopens `done`/`failed` only.
-//                                Running jobs return `code:"running"` (→ 409)
-//                                so a live tick is never silently torn down.
-//   - writeJob never silent:     a dropped checkpoint would replay the same
-//                                cursor on the next tick; KV write failures
-//                                propagate up through `tickJob`.
-//   - finalize on done:          framing invokes ticker.finalize exactly once
-//                                on the `running → done` transition, and a
-//                                throw from finalize does NOT roll the job
-//                                back to `failed`.
-
 import { describe, expect, it, vi } from "vitest";
 import {
 	DEFAULT_BATCH_SIZE,
@@ -37,10 +12,6 @@ import {
 	writeJob,
 } from "../../../src/lib/stats-job";
 import { makeEnv } from "../../helpers";
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function snapshot(overrides: Partial<StatsJobPayload> = {}): StatsJobPayload {
 	return {
@@ -63,9 +34,6 @@ function snapshot(overrides: Partial<StatsJobPayload> = {}): StatsJobPayload {
 	};
 }
 
-// Minimal ticker — initialize/advance just shuffle counters so we can
-// assert which one was invoked. The framework now strips leaseUntil
-// after advance, so ticker doesn't need to think about it.
 function makeTicker(
 	overrides: Partial<StatsJobTicker> = {},
 ): StatsJobTicker & { initSpy: ReturnType<typeof vi.fn>; advanceSpy: ReturnType<typeof vi.fn> } {
@@ -94,10 +62,6 @@ function makeTicker(
 		...overrides,
 	};
 }
-
-// ---------------------------------------------------------------------------
-// KV CRUD + schema
-// ---------------------------------------------------------------------------
 
 describe("stats-job KV CRUD", () => {
 	it("statsJobKey is per-kind and matches the documented prefix", () => {
@@ -139,17 +103,12 @@ describe("stats-job KV CRUD", () => {
 
 	it("readJob rejects malformed payloads (missing required field)", async () => {
 		const env = makeEnv();
-		// Drop `cursor` via destructure to break the type guard. Using
-		// rest-spread instead of `delete` keeps biome's noDelete happy.
 		const { cursor: _cursor, ...bad } = snapshot();
 		await env.KV.put(statsJobKey("threads"), JSON.stringify(bad));
 		expect(await readJob(env, "threads")).toBeNull();
 	});
 
 	it("writeJob propagates KV errors (no silent swallow)", async () => {
-		// A dropped checkpoint would cause the next tick to replay the
-		// same cursor and double-update — `writeJob` must throw so the
-		// caller can surface it (reviewer pin msg=92086575).
 		const env = makeEnv();
 		const boom = new Error("KV PUT 503");
 		(env.KV.put as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
@@ -158,10 +117,6 @@ describe("stats-job KV CRUD", () => {
 		await expect(writeJob(env, snapshot())).rejects.toThrow("KV PUT 503");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// tickJob — start
-// ---------------------------------------------------------------------------
 
 describe("tickJob — start", () => {
 	it("initializes when KV is empty and DOES NOT advance on the first POST", async () => {
@@ -176,8 +131,6 @@ describe("tickJob — start", () => {
 		expect(result.advanced).toBe(false);
 		expect(result.payload.cursor).toBe(0);
 		expect(result.payload.status).toBe("running");
-		// Reviewer pin (msg=92086575): no preset lease on initialize —
-		// the very next POST must be able to advance immediately.
 		expect(result.payload.leaseUntil).toBeNull();
 		expect(ticker.initSpy).toHaveBeenCalledTimes(1);
 		expect(ticker.advanceSpy).not.toHaveBeenCalled();
@@ -205,10 +158,6 @@ describe("tickJob — start", () => {
 	});
 
 	it("second POST immediately after initialize advances (no 60s lease wait)", async () => {
-		// This is the core regression test for the A.1 fix: previously
-		// `makeInitialPayload` pre-stamped a 60s lease which made the
-		// next POST hit `locked`. The driver only advances "1 batch per
-		// POST", so the UI must be able to issue back-to-back POSTs.
 		const env = makeEnv();
 		const ticker = makeTicker();
 		const now = 1_700_000_000_000;
@@ -217,11 +166,10 @@ describe("tickJob — start", () => {
 		if (first.code !== "ok") throw new Error("expected ok");
 		expect(first.advanced).toBe(false);
 
-		const second = await tickJob(env, ticker, {}, now + 100); // 100ms later
+		const second = await tickJob(env, ticker, {}, now + 100);
 		if (second.code !== "ok") throw new Error("expected ok on second POST");
 		expect(second.advanced).toBe(true);
 		expect(second.payload.cursor).toBe(DEFAULT_BATCH_SIZE);
-		// Idle running job has no lease after advance returns.
 		expect(second.payload.leaseUntil).toBeNull();
 	});
 
@@ -230,7 +178,7 @@ describe("tickJob — start", () => {
 		const ticker = makeTicker();
 		const now = 1_700_000_000_000;
 
-		await tickJob(env, ticker, {}, now); // initialize
+		await tickJob(env, ticker, {}, now);
 		const second = await tickJob(env, ticker, {}, now + 100);
 		if (second.code !== "ok") throw new Error("expected ok");
 
@@ -242,16 +190,8 @@ describe("tickJob — start", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// tickJob — concurrency guard
-// ---------------------------------------------------------------------------
-
 describe("tickJob — concurrent in-flight advance", () => {
 	it("returns code:'locked' when another tick has staked the lease and is still mid-call", async () => {
-		// Simulate the in-flight state directly: a payload whose
-		// leaseUntil is set in the future represents a tick currently
-		// inside `ticker.advance(...)`. The lease is staked + persisted
-		// BEFORE advance runs, so any concurrent POST observes it.
 		const env = makeEnv();
 		const ticker = makeTicker();
 		const now = 1_700_000_000_000;
@@ -270,8 +210,6 @@ describe("tickJob — concurrent in-flight advance", () => {
 		const ticker = makeTicker();
 		const now = 1_700_000_000_000;
 
-		// leaseUntil is in the past → previous tick crashed without
-		// clearing the lease. We must take over.
 		await writeJob(env, snapshot({ leaseUntil: now - 1, lastTickAt: now - 60_000 }));
 
 		const result = await tickJob(env, ticker, {}, now);
@@ -281,8 +219,6 @@ describe("tickJob — concurrent in-flight advance", () => {
 		expect(result.advanced).toBe(true);
 		expect(ticker.advanceSpy).toHaveBeenCalledTimes(1);
 
-		// The payload passed to advance carries a fresh stake; the
-		// persisted post-advance snapshot has it cleared.
 		const passed = ticker.advanceSpy.mock.calls[0][1] as StatsJobPayload;
 		expect(passed.leaseUntil).toBe(now + JOB_LEASE_SECONDS * 1000);
 		expect(passed.lastTickAt).toBe(now);
@@ -294,8 +230,6 @@ describe("tickJob — concurrent in-flight advance", () => {
 		const now = 1_700_000_000_000;
 		let observedLeaseDuringAdvance: number | null | undefined;
 
-		// Inside `advance`, peek at what KV currently holds — that's
-		// what a hypothetical second POST would see at this moment.
 		const ticker: StatsJobTicker = {
 			kind: "threads",
 			initialize: vi.fn(),
@@ -312,10 +246,6 @@ describe("tickJob — concurrent in-flight advance", () => {
 		expect(observedLeaseDuringAdvance).toBe(now + JOB_LEASE_SECONDS * 1000);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// tickJob — terminal states + reset
-// ---------------------------------------------------------------------------
 
 describe("tickJob — terminal states", () => {
 	it("returns the snapshot without advancing when status is 'done' and reset is absent", async () => {
@@ -387,10 +317,6 @@ describe("tickJob — terminal states", () => {
 
 describe("tickJob — running + reset:true refusal", () => {
 	it("refuses to tear down a live running job: returns code:'running' (→ 409)", async () => {
-		// Reviewer pin (msg=92086575): the previous `!current || reset`
-		// branch silently overwrote a running job. That's a footgun if a
-		// dialog auto-sends reset:true on retry. We now require running
-		// to land or fail before reset is accepted.
 		const env = makeEnv();
 		const ticker = makeTicker();
 		const now = 1_700_000_000_000;
@@ -403,7 +329,6 @@ describe("tickJob — running + reset:true refusal", () => {
 		expect(ticker.initSpy).not.toHaveBeenCalled();
 		expect(ticker.advanceSpy).not.toHaveBeenCalled();
 
-		// State is unchanged on disk.
 		const persisted = await readJob(env, "threads");
 		expect(persisted?.status).toBe("running");
 		expect(persisted?.cursor).toBe(0);
@@ -423,10 +348,6 @@ describe("tickJob — running + reset:true refusal", () => {
 		expect(ticker.advanceSpy).not.toHaveBeenCalled();
 	});
 });
-
-// ---------------------------------------------------------------------------
-// tickJob — error path (advance throws / writeJob throws)
-// ---------------------------------------------------------------------------
 
 describe("tickJob — advance throw → failed", () => {
 	it("captures the error message and persists status=failed with leaseUntil cleared", async () => {
@@ -459,8 +380,6 @@ describe("tickJob — advance throw → failed", () => {
 		const now = 1_700_000_000_000;
 		const ticker = makeTicker({
 			advance: vi.fn(async () => {
-				// Deliberately throw a string (not an Error) to exercise
-				// errMessage's non-Error branch.
 				throw "plain string";
 			}),
 		});
@@ -479,30 +398,18 @@ describe("tickJob — writeJob throws", () => {
 		const now = 1_700_000_000_000;
 		const ticker = makeTicker();
 
-		// Pre-seed an idle running job so we go through the advance path.
 		await writeJob(env, snapshot({ leaseUntil: null }));
 
-		// First put = lease stake (no-op is fine; tickJob carries the
-		// staked snapshot in memory). Second put = post-advance
-		// checkpoint (must propagate). We don't recreate the in-memory
-		// store impl because no other code in this test path reads it.
 		const putMock = env.KV.put as ReturnType<typeof vi.fn>;
-		putMock.mockImplementationOnce(async () => {
-			// lease stake — allow
-		});
+		putMock.mockImplementationOnce(async () => {});
 		putMock.mockImplementationOnce(async () => {
 			throw new Error("KV PUT 503");
 		});
 
 		await expect(tickJob(env, ticker, {}, now)).rejects.toThrow("KV PUT 503");
-		// advance did run before the failing checkpoint.
 		expect(ticker.advanceSpy).toHaveBeenCalledTimes(1);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// tickJob — finalize on done transition
-// ---------------------------------------------------------------------------
 
 describe("tickJob — finalize", () => {
 	it("invokes finalize exactly once when status transitions to 'done'", async () => {
@@ -529,7 +436,6 @@ describe("tickJob — finalize", () => {
 		expect(result.code).toBe("ok");
 		if (result.code !== "ok") throw new Error("unreachable");
 		expect(result.payload.status).toBe("done");
-		// Framework strips leaseUntil even for `done` transitions.
 		expect(result.payload.leaseUntil).toBeNull();
 		expect(finalize).toHaveBeenCalledTimes(1);
 	});
@@ -587,10 +493,6 @@ describe("tickJob — finalize", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// makeInitialPayload — shape sanity
-// ---------------------------------------------------------------------------
-
 describe("makeInitialPayload", () => {
 	it("produces a v1 running payload with cursor=0 and leaseUntil=null", () => {
 		const now = 1_700_000_000_000;
@@ -607,8 +509,6 @@ describe("makeInitialPayload", () => {
 		expect(p.lastTickAt).toBe(now);
 		expect(p.finishedAt).toBeNull();
 		expect(p.error).toBeNull();
-		// Reviewer pin (msg=92086575): no preset lease — only an
-		// in-flight `advance` window holds a non-null lease.
 		expect(p.leaseUntil).toBeNull();
 		expect(p.batchSize).toBe(DEFAULT_BATCH_SIZE);
 		expect(p.params).toEqual({});

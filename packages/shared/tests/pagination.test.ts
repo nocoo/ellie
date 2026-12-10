@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyPage, generatePageNumbers } from "../src/viewmodels/pagination";
 
-// ---------------------------------------------------------------------------
-// emptyPage
-// ---------------------------------------------------------------------------
-
 describe("emptyPage", () => {
 	it("returns an empty paginated result", () => {
 		const page = emptyPage<string>();
@@ -22,10 +18,6 @@ describe("emptyPage", () => {
 		expect(page1).not.toBe(page2);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// generatePageNumbers
-// ---------------------------------------------------------------------------
 
 describe("generatePageNumbers", () => {
 	it("returns empty array for total <= 0", () => {

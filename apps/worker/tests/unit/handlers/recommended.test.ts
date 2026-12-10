@@ -86,8 +86,6 @@ beforeEach(() => {
 	vi.clearAllMocks();
 });
 
-// ─── POST /api/v1/moderation/threads/:id/recommend ───────────────
-
 describe("POST recommend — auth + RBAC", () => {
 	it("401 without auth", async () => {
 		const env = makeEnv();
@@ -150,14 +148,13 @@ describe("POST recommend — auth + RBAC", () => {
 			data: { forumId: number; threadId: number; recommended: boolean };
 		};
 		expect(data.data).toEqual({ forumId: 1, threadId: 100, recommended: true });
-		// INSERT OR IGNORE issued with the canonical column order
 		const insertCall = calls.find((c) =>
 			c.sql.includes("INSERT OR IGNORE INTO forum_recommended_threads"),
 		);
 		expect(insertCall).toBeDefined();
-		expect(insertCall?.params[0]).toBe(1); // forum_id
-		expect(insertCall?.params[1]).toBe(100); // thread_id
-		expect(insertCall?.params[3]).toBe(1); // recommended_by = user id
+		expect(insertCall?.params[0]).toBe(1);
+		expect(insertCall?.params[1]).toBe(100);
+		expect(insertCall?.params[3]).toBe(1);
 	});
 
 	it("200 for SuperMod on any forum", async () => {
@@ -203,7 +200,6 @@ describe("POST recommend — auth + RBAC", () => {
 		const env = makeEnv({ DB: db });
 		const res = await addRecommend(modRequest("POST", 100, token), env);
 		expect(res.status).toBe(403);
-		// No write side-effects: no INSERT statement should have been built.
 		const insertCall = calls.find((c) =>
 			c.sql.includes("INSERT OR IGNORE INTO forum_recommended_threads"),
 		);
@@ -227,8 +223,6 @@ describe("POST recommend — auth + RBAC", () => {
 		expect(r2.status).toBe(200);
 	});
 });
-
-// ─── DELETE /api/v1/moderation/threads/:id/recommend ─────────────
 
 describe("DELETE recommend — auth + RBAC + idempotence", () => {
 	it("401 without auth", async () => {
@@ -295,8 +289,8 @@ describe("DELETE recommend — auth + RBAC + idempotence", () => {
 		expect(data.data).toEqual({ forumId: 1, threadId: 100, recommended: false });
 		const deleteCall = calls.find((c) => c.sql.includes("DELETE FROM forum_recommended_threads"));
 		expect(deleteCall).toBeDefined();
-		expect(deleteCall?.params[0]).toBe(1); // forum_id
-		expect(deleteCall?.params[1]).toBe(100); // thread_id
+		expect(deleteCall?.params[0]).toBe(1);
+		expect(deleteCall?.params[1]).toBe(100);
 	});
 
 	it("idempotent 200 when row is already gone (changes=0)", async () => {
@@ -320,8 +314,6 @@ describe("DELETE recommend — auth + RBAC + idempotence", () => {
 		expect(res.status).toBe(200);
 	});
 });
-
-// ─── Cache-invalidation freeze (reviewer msg d9c01f23) ──────────
 
 describe("recommend toggle invalidation — ONLY thread:meta:gen", () => {
 	it("POST bumps thread:meta:gen exactly once, never forum volatile", async () => {
@@ -378,8 +370,6 @@ describe("recommend toggle invalidation — ONLY thread:meta:gen", () => {
 	});
 });
 
-// ─── GET /api/v1/forums/:id/recommended-threads ──────────────────
-
 describe("GET recommended list — visibility gate + cap + ordering", () => {
 	let rf: ReturnType<typeof import("../lib/cache/thread-cache-fixture").readingFixture>;
 
@@ -408,13 +398,11 @@ describe("GET recommended list — visibility gate + cap + ordering", () => {
 	});
 
 	it("404 when forum is inactive (status != 1)", async () => {
-		// forum 3 in fixture has status = 0
 		const res = await listRecommendedThreads(listRequest(3), rf.env);
 		expect(res.status).toBe(404);
 	});
 
 	it("404 when forum visibility = staff and caller is anonymous or regular member", async () => {
-		// forum 2 in fixture is staff
 		const anonRes = await listRecommendedThreads(listRequest(2), rf.env);
 		expect(anonRes.status).toBe(404);
 
@@ -445,7 +433,6 @@ describe("GET recommended list — visibility gate + cap + ordering", () => {
 			data: { forumId: number; threads: { id: number; subject: string }[] };
 		};
 		expect(data.data.forumId).toBe(1);
-		// Capped to 6, ordered by thread_id DESC
 		expect(data.data.threads).toHaveLength(6);
 		expect(data.data.threads.map((t) => t.id)).toEqual([8, 7, 6, 5, 4, 3]);
 	});
@@ -458,7 +445,6 @@ describe("GET recommended list — visibility gate + cap + ordering", () => {
 			)
 			.run();
 
-		// Even when requested by staff (admin role=1), anonymous author is masked on recommendation card
 		const adminToken = await makeToken(1, 1);
 		const res = await listRecommendedThreads(listRequest(1, adminToken), rf.env, rf.ctx);
 		expect(res.status).toBe(200);
@@ -479,7 +465,6 @@ describe("GET recommended list — visibility gate + cap + ordering", () => {
 
 	it("serves cached recommendations from KV without querying forum_recommended_threads catalog membership", async () => {
 		rf.thread(50, { forum_id: 1 });
-		// Reset calls recorded during thread setup
 		rf.calls.length = 0;
 
 		rf.sqlite
@@ -488,7 +473,6 @@ describe("GET recommended list — visibility gate + cap + ordering", () => {
 			)
 			.run();
 
-		// Cold load
 		const res1 = await listRecommendedThreads(listRequest(1), rf.env, rf.ctx);
 		expect(res1.status).toBe(200);
 
@@ -496,7 +480,6 @@ describe("GET recommended list — visibility gate + cap + ordering", () => {
 		const callsBefore = rf.calls.filter((c) => c.sql.includes(membershipQuery)).length;
 		expect(callsBefore).toBe(1);
 
-		// Hot load: cache hit for catalog membership
 		const res2 = await listRecommendedThreads(listRequest(1), rf.env, rf.ctx);
 		expect(res2.status).toBe(200);
 

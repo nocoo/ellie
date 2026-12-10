@@ -1,15 +1,3 @@
-// Behavioral tests for GET /api/v1/forums (R2-A).
-//
-// The Worker forum list endpoint accepts an optional bearer token. The
-// proxy must:
-//   - call `forumApi.getAuth("/api/v1/forums", jwt)` when a session JWT is
-//     available
-//   - call `forumApi.getAll("/api/v1/forums")` when no JWT (anonymous)
-//   - degrade to public listing if `getWorkerJwt` throws (broken session
-//     should not 500 the public forum list)
-//   - collapse `ForumApiError` via the shared
-//     `forumApiErrorToProxyResponse` helper, preserving status
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ForumApiError } from "@/lib/forum-api";
 
@@ -86,7 +74,6 @@ describe("GET /api/v1/forums", () => {
 		getAllMock.mockResolvedValue(ok);
 		const { GET } = await import("@/app/api/v1/[...path]/route");
 		const res = await GET(mockRequest, forumsCtx);
-		// Must NOT 500 — public forum list should still load.
 		expect(res.status).toBe(200);
 		expect(getAllMock).toHaveBeenCalledTimes(1);
 		expect(getAuthMock).not.toHaveBeenCalled();

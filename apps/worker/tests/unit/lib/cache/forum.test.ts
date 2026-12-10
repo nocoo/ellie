@@ -1,8 +1,3 @@
-// Tests for forum v2 cache helpers (pure module — no IO).
-//
-// Covers bucket → context mapping, active+visibility filtering, payload
-// builders (tree / summary / meta), and post-cache-read shape validators.
-
 import type { Forum } from "@ellie/types";
 import { ForumType, UserRole } from "@ellie/types";
 import { describe, expect, it } from "vitest";
@@ -13,8 +8,6 @@ import {
 	filterForumsForBucket,
 	isForumTreePayload,
 } from "../../../../src/lib/cache/forum";
-
-// ─── Fixtures ─────────────────────────────────────────────────────
 
 type ForumRow = Forum & { moderatorIds: string };
 
@@ -46,8 +39,6 @@ function makeForum(overrides: Partial<ForumRow> = {}): ForumRow {
 	};
 }
 
-// ─── bucketToVisibilityContext ────────────────────────────────────
-
 describe("cache/forum — bucketToVisibilityContext", () => {
 	it("anon → not logged in, role=User", () => {
 		expect(bucketToVisibilityContext("anon")).toEqual({ isLoggedIn: false, role: UserRole.User });
@@ -66,14 +57,12 @@ describe("cache/forum — bucketToVisibilityContext", () => {
 	});
 });
 
-// ─── filterForumsForBucket ────────────────────────────────────────
-
 describe("cache/forum — filterForumsForBucket", () => {
 	const forums: Forum[] = [
 		makeForum({ id: 1, status: 1, visibility: "public" }),
-		makeForum({ id: 2, status: 0, visibility: "public" }), // inactive (hidden)
-		makeForum({ id: 3, status: -1, visibility: "public" }), // deleted
-		makeForum({ id: 4, status: 2, visibility: "public" }), // paused (not active)
+		makeForum({ id: 2, status: 0, visibility: "public" }),
+		makeForum({ id: 3, status: -1, visibility: "public" }),
+		makeForum({ id: 4, status: 2, visibility: "public" }),
 		makeForum({ id: 5, status: 1, visibility: "members" }),
 		makeForum({ id: 6, status: 1, visibility: "staff" }),
 		makeForum({ id: 7, status: 1, visibility: "admin" }),
@@ -92,7 +81,6 @@ describe("cache/forum — filterForumsForBucket", () => {
 		expect(filterForumsForBucket(forums, "admin").map((f) => f.id)).toEqual([1, 5, 6, 7]);
 	});
 	it("inactive forums are dropped from EVERY bucket including admin", () => {
-		// Sanity: status 0 / -1 / 2 never appear in any bucket result.
 		for (const bucket of ["anon", "member", "staff", "admin"] as const) {
 			const ids = filterForumsForBucket(forums, bucket).map((f) => f.id);
 			expect(ids).not.toContain(2);
@@ -108,8 +96,6 @@ describe("cache/forum — filterForumsForBucket", () => {
 		expect(filterForumsForBucket(reordered, "member").map((f) => f.id)).toEqual([5, 1]);
 	});
 });
-
-// ─── buildForumTreePayload ────────────────────────────────────────
 
 describe("cache/forum — buildForumTreePayload", () => {
 	it("emits only structural fields (no aggregates)", () => {
@@ -146,7 +132,6 @@ describe("cache/forum — buildForumTreePayload", () => {
 			moderatorIds: "1",
 			moderatorList: [{ id: 1, name: "alice" }],
 		});
-		// No aggregate fields leaked through.
 		expect(node).not.toHaveProperty("threads");
 		expect(node).not.toHaveProperty("lastPostAt");
 		expect(node).not.toHaveProperty("lastPosterAvatar");
@@ -175,8 +160,6 @@ describe("cache/forum — buildForumTreePayload", () => {
 		expect(buildForumTreePayload(all, "admin").forums.map((f) => f.id)).toEqual([1]);
 	});
 });
-
-// ─── buildForumSummaryPayload ─────────────────────────────────────
 
 describe("cache/forum — buildForumSummaryPayload", () => {
 	it("aggregates keyed by visible-only ids; includes lastPosterAvatar fields", () => {
@@ -214,7 +197,6 @@ describe("cache/forum — buildForumSummaryPayload", () => {
 
 	it("uses todayThreads from override (Forum & {todayThreads?})", () => {
 		const f = makeForum({ id: 1 });
-		// Override the todayThreads field on the merged input shape.
 		const enriched = { ...f, todayThreads: 7 };
 		const payload = buildForumSummaryPayload([enriched], "anon");
 		expect(payload.aggregates[1].todayThreads).toBe(7);
@@ -222,7 +204,6 @@ describe("cache/forum — buildForumSummaryPayload", () => {
 
 	it("defaults todayThreads to 0 when missing from input", () => {
 		const f = makeForum({ id: 1 });
-		// Force the property off the row to simulate a row that didn't compute it.
 		const partial = { ...f } as Forum & { todayThreads?: number };
 		partial.todayThreads = undefined as unknown as number;
 		const payload = buildForumSummaryPayload([partial], "anon");
@@ -235,8 +216,6 @@ describe("cache/forum — buildForumSummaryPayload", () => {
 		expect(Object.keys(buildForumSummaryPayload(all, "admin").aggregates)).toEqual(["9"]);
 	});
 });
-
-// ─── Validators ───────────────────────────────────────────────────
 
 describe("cache/forum — validators", () => {
 	const tt = { enabled: false, required: false, listable: false, prefix: false };
@@ -264,20 +243,15 @@ describe("cache/forum — validators", () => {
 		expect(isForumTreePayload({ bucket: "anon", forums: "nope" })).toBe(false);
 	});
 	it("isForumTreePayload: rejects pre-threadTypes node payload (KV schema drift)", () => {
-		// A `forum:tree:v2` payload written before commit ba100da6 lacks
-		// `threadTypes` on each node — must be rejected so the read path
-		// falls back to D1 and re-writes under the new shape.
 		expect(
 			isForumTreePayload({ bucket: "anon", forums: [{ id: 1, parentId: 0, name: "n" }] }),
 		).toBe(false);
-		// Partial threadTypes (e.g. missing `prefix`) is still drift.
 		expect(
 			isForumTreePayload({
 				bucket: "anon",
 				forums: [node({ threadTypes: { enabled: false, required: false, listable: false } })],
 			}),
 		).toBe(false);
-		// Non-boolean members (truthy but wrong type) are drift.
 		expect(
 			isForumTreePayload({
 				bucket: "anon",

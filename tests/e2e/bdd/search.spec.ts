@@ -1,6 +1,3 @@
-// tests/e2e/bdd/search.spec.ts — Feature: Forum Search (BDD)
-// Ref: docs/23-l3-bdd-refactor.md
-
 import { SearchPage } from "../pages/search.page";
 import { expect, test } from "./fixtures";
 

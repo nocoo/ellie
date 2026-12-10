@@ -18,10 +18,6 @@ import {
 	validateReplyContent,
 } from "@/viewmodels/forum/use-reply-submit";
 
-// ---------------------------------------------------------------------------
-// validateReplyContent
-// ---------------------------------------------------------------------------
-
 describe("validateReplyContent", () => {
 	describe("with default minLength (2)", () => {
 		it("returns valid for content >= 2 chars", () => {
@@ -46,7 +42,6 @@ describe("validateReplyContent", () => {
 		});
 
 		it("strips HTML tags before validating length", () => {
-			// Only "A" after stripping tags, which is < 2
 			const result = validateReplyContent("<p><strong>A</strong></p>");
 			expect(result.valid).toBe(false);
 		});
@@ -81,10 +76,6 @@ describe("validateReplyContent", () => {
 		});
 	});
 });
-
-// ---------------------------------------------------------------------------
-// buildQuotedContent
-// ---------------------------------------------------------------------------
 
 describe("buildQuotedContent", () => {
 	it("builds quote block with author and content", () => {
@@ -138,10 +129,6 @@ describe("buildQuotedContent", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Error message integration
-// ---------------------------------------------------------------------------
-
 describe("error message integration", () => {
 	it("rejects visually empty non-breaking spaces", () => {
 		expect(validateReplyContent("<p>&nbsp;&nbsp;&nbsp;</p>").valid).toBe(false);
@@ -156,10 +143,6 @@ describe("error message integration", () => {
 		expect(result.error).toContain("内容");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// submitReply
-// ---------------------------------------------------------------------------
 
 describe("submitReply", () => {
 	it("calls apiClient.post with threadId and content", async () => {

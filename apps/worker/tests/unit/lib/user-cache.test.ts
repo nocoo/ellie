@@ -1,5 +1,3 @@
-// apps/worker/tests/unit/lib/user-cache.test.ts
-
 import { CACHE_SCHEMA_VERSION, getCacheTTL } from "@ellie/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -29,7 +27,6 @@ function makeValidMiniEnvelope(profile: UserMiniProfile) {
 	};
 }
 
-// Enhanced mock KV that supports both single get(key, "json") and bulk get(keys, "json")
 function createJsonKV(initialData: Record<string, unknown> = {}) {
 	const store = new Map<string, unknown>(Object.entries(initialData));
 	return {
@@ -73,7 +70,6 @@ function createMockD1(results: Record<string, unknown>[] = []) {
 			bind: vi.fn((...params: unknown[]) => ({
 				all: vi.fn(async () => {
 					if (isMetrics) return { success: true, results: [] };
-					// Filter matching results by bound IDs if parameters provided
 					if (params.length > 0) {
 						const idSet = new Set(params);
 						const filtered = results.filter((r) => idSet.has(r.id));
@@ -225,7 +221,6 @@ describe("user-cache", () => {
 			const result = await getUserProfiles(env, ctx, requestedIds);
 
 			expect(result.size).toBe(150);
-			// 150 items with batch size 80 must result in exactly 2 D1 user queries
 			expect((db as unknown as { _userQueries: string[] })._userQueries.length).toBe(2);
 		});
 
@@ -279,7 +274,7 @@ describe("user-cache", () => {
 				family: USER_CACHE_FAMILY,
 				tier: USER_CACHE_TIER,
 				loadedAt: Date.now() - 100_000,
-				expiresAt: Date.now() - 100, // expired!
+				expiresAt: Date.now() - 100,
 				params: { id: 10 },
 				scope: "public",
 				data: {

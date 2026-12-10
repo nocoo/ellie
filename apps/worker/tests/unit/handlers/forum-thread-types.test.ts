@@ -29,19 +29,16 @@ describe("getThreadTypes handler", () => {
 		const resMissing = await getThreadTypes(reqMissing, f.env, f.ctx);
 		expect(resMissing.status).toBe(404);
 
-		// forum 3 in fixture has status = 0 (paused/inactive)
 		const reqInactive = new Request("https://api.example.com/api/v1/forums/3/thread-types");
 		const resInactive = await getThreadTypes(reqInactive, f.env, f.ctx);
 		expect(resInactive.status).toBe(404);
 	});
 
 	it("returns 403 when viewer lacks forum visibility", async () => {
-		// forum 2 is staff-only
 		const anonReq = new Request("https://api.example.com/api/v1/forums/2/thread-types");
 		const anonRes = await getThreadTypes(anonReq, f.env, f.ctx);
 		expect(anonRes.status).toBe(403);
 
-		// Regular user (role=0) also 403
 		const token = await createJwtForRole(0, 10, f.env.JWT_SECRET);
 		const userReq = new Request("https://api.example.com/api/v1/forums/2/thread-types", {
 			headers: { Authorization: `Bearer ${token}` },
@@ -86,7 +83,6 @@ describe("getThreadTypes handler", () => {
 		expect(body.data.required).toBe(true);
 		expect(body.data.listable).toBe(true);
 		expect(body.data.prefix).toBe(true);
-		// Only enabled rows (Archived enabled=0 excluded)
 		expect(body.data.types).toHaveLength(2);
 		expect(body.data.types[0].name).toBe("Discussion");
 		expect(body.data.types[1].name).toBe("Notice");
@@ -107,7 +103,6 @@ describe("getThreadTypes handler", () => {
 		const callsBefore = f.calls.filter((c) => c.sql.includes("FROM forum_thread_types")).length;
 		expect(callsBefore).toBe(1);
 
-		// Cache hit
 		const res2 = await getThreadTypes(req, f.env, f.ctx);
 		expect(res2.status).toBe(200);
 

@@ -1,12 +1,7 @@
-// tests/integration/http/messaging.test.ts — L2 Worker Messaging API Tests
-// Tests private messaging: list, create, get, delete, unread-count, mark-all-read
-
 import { describe, expect, test } from "bun:test";
 import { createTestJwt, workerDelete, workerFetch, workerPost } from "../setup";
 
 describe("L2: Worker Messaging API", () => {
-	// ─── List Messages ─────────────────────────────────────────────
-
 	describe("GET /api/v1/messages", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerFetch("/api/v1/messages");
@@ -18,7 +13,6 @@ describe("L2: Worker Messaging API", () => {
 			const res = await workerFetch("/api/v1/messages", {
 				headers: { Authorization: `Bearer ${jwt}` },
 			});
-			// 200 or 404 if user doesn't exist
 			expect([200, 404]).toContain(res.status);
 			if (res.status === 200) {
 				const data = await res.json();
@@ -35,8 +29,6 @@ describe("L2: Worker Messaging API", () => {
 			expect([200, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Unread Count ──────────────────────────────────────────────
 
 	describe("GET /api/v1/messages/unread-count", () => {
 		test("returns 401 without JWT", async () => {
@@ -59,8 +51,6 @@ describe("L2: Worker Messaging API", () => {
 		});
 	});
 
-	// ─── Mark All Read ─────────────────────────────────────────────
-
 	describe("POST /api/v1/messages/mark-all-read", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerPost("/api/v1/messages/mark-all-read", {});
@@ -73,8 +63,6 @@ describe("L2: Worker Messaging API", () => {
 			expect([200, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Get Single Message ────────────────────────────────────────
 
 	describe("GET /api/v1/messages/:id", () => {
 		test("returns 401 without JWT", async () => {
@@ -90,8 +78,6 @@ describe("L2: Worker Messaging API", () => {
 			expect([403, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Create Message ────────────────────────────────────────────
 
 	describe("POST /api/v1/messages", () => {
 		test("returns 401 without JWT", async () => {
@@ -123,8 +109,6 @@ describe("L2: Worker Messaging API", () => {
 			expect([400, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Delete Message ────────────────────────────────────────────
 
 	describe("DELETE /api/v1/messages/:id", () => {
 		test("returns 401 without JWT", async () => {

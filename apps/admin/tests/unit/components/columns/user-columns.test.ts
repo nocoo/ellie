@@ -31,8 +31,6 @@ describe("buildUserColumns", () => {
 	});
 
 	it("full variant drops writeGate when settings are missing", () => {
-		// Defensive: /admin/users always passes settings, but if a future
-		// caller forgets, we'd rather skip the column than blow up rendering.
 		const cols = buildUserColumns({ variant: "full" });
 		expect(cols.map((c) => c.key)).not.toContain("writeGate");
 	});
@@ -45,8 +43,6 @@ describe("buildUserColumns", () => {
 	it("compact variant emits the 5 recent-view columns and NEVER writeGate", () => {
 		const cols = buildUserColumns({
 			variant: "compact",
-			// Even if a caller mistakenly passes settings, compact must not
-			// render writeGate — the column set is fixed.
 			writeGateSettings: SETTINGS,
 			nowSeconds: 1_800_000_000,
 		});
@@ -54,8 +50,6 @@ describe("buildUserColumns", () => {
 	});
 
 	it("does not emit the actions column in either variant", () => {
-		// Each caller splices its own actions column onto the tail so the
-		// preset never assumes a specific action set.
 		for (const variant of ["full", "compact"] as const) {
 			const cols = buildUserColumns({ variant });
 			expect(cols.map((c) => c.key)).not.toContain("actions");

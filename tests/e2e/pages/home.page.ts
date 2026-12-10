@@ -1,6 +1,3 @@
-// tests/e2e/pages/home.page.ts — HomePage Page Object
-// Ref: docs/e2e-test-design.md §Page Object Corrections
-
 import type { Page } from "@playwright/test";
 import { NAV } from "../fixtures/selectors";
 
@@ -12,29 +9,23 @@ export class HomePage {
 		await this.page.waitForLoadState("load");
 	}
 
-	/** Site logo */
 	get logo() {
 		return this.page.locator(NAV.logo);
 	}
 
-	/** Forum group containers */
 	get forumGroups() {
 		return this.page.locator('section[id^="forum-group-"]');
 	}
 
-	/** Digest showcase section */
 	get digestShowcase() {
 		return this.page.locator('a[href="/digest"]').first();
 	}
 
-	/** Home footer with stats */
 	get homeFooter() {
 		return this.page.locator("footer, .text-muted-foreground").last();
 	}
 
-	/** Check if page loaded successfully */
 	async isLoaded() {
-		// Wait for at least one forum group or the "no forums" message
 		const hasGroups = await this.forumGroups
 			.first()
 			.isVisible()

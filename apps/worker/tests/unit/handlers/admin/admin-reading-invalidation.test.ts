@@ -103,7 +103,6 @@ async function warm<T = unknown>(descriptor: CacheDescriptor) {
 
 async function warmMany<T = unknown>(descriptors: readonly CacheDescriptor[]) {
 	const snapshots: Awaited<ReturnType<typeof warm<T>>>[] = [];
-	// Each hot-read budget must exclude other descriptors' cold SQL.
 	for (const descriptor of descriptors) snapshots.push(await warm<T>(descriptor));
 	return snapshots;
 }
@@ -115,7 +114,6 @@ async function expectStillWarm(snapshot: Awaited<ReturnType<typeof warm>>) {
 	expect(f.calls).toHaveLength(queries);
 }
 
-/** Intercept only the mutation boundary; all gates and cached loaders use SQLite. */
 function userWrites(run: (statement: D1PreparedStatement) => Promise<D1Result>) {
 	const write = vi.fn(run);
 	const prepare = f.env.DB.prepare.bind(f.env.DB);

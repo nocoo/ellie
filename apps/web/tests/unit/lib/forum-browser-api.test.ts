@@ -1,9 +1,3 @@
-// Unit tests for the browser-side forum API facade.
-//
-// These mock `apiClient` directly so we can verify the facade only:
-// argument shape, error funneling, parser composition. The underlying
-// `fetch`/envelope behavior is covered separately in api-client tests.
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-client";
 import * as browserApi from "@/lib/forum-browser-api";

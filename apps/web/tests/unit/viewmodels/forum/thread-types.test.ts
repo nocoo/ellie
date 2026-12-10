@@ -226,7 +226,6 @@ describe("thread-types viewmodel — pure helpers", () => {
 		});
 
 		it("prefers details.message over top-level message", () => {
-			// nested details wins when both are present (Worker shape)
 			expect(
 				mapCreateThreadTypeError({
 					message: "INVALID_BODY",

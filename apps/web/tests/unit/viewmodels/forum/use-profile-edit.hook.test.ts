@@ -185,10 +185,6 @@ describe("useProfileEdit hook", () => {
 		expect(result.current.state.submitting).toBe(false);
 	});
 
-	// -------------------------------------------------------------------------
-	// Toast integration
-	// -------------------------------------------------------------------------
-
 	it("shows success toast on save", async () => {
 		const { result } = renderHook(() => useProfileEdit({ initialData: defaultData, open: false }), {
 			wrapper,
@@ -254,7 +250,6 @@ describe("useProfileEdit hook", () => {
 			{ wrapper, initialProps: { initialData: initial } },
 		);
 		act(() => result.current.actions.setField("bio", "My new introduction"));
-		// A refresh can deliver other profile changes while this draft stays open.
 		rerender({ initialData: { ...initial, signature: "Updated elsewhere" } });
 		await act(async () => result.current.actions.handleSave());
 		expect(mockPatch).toHaveBeenCalledExactlyOnceWith("/api/v1/users/me", {

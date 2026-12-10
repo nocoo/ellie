@@ -1,17 +1,3 @@
-// shanghaiTime.test.ts — Boundary-locking tests for the shared
-// Asia/Shanghai date primitives. The public POST /api/v1/checkin handler
-// AND the admin checkin endpoints (Phase E) both consume these helpers,
-// so a regression here breaks the per-day uniqueness contract on
-// `checkin_history`.
-//
-// In particular we lock:
-//   - getShanghaiParts shifts UTC into Shanghai (+8) on day boundaries
-//   - shanghaiDateLocal returns canonical YYYY-MM-DD for the
-//     `checkin_history.date_local` column
-//   - shanghaiTodayStartUnix returns 00:00:00 Shanghai as unix seconds
-//   - isWithinCheckinWindow gates [04:00, 23:00) Shanghai
-//   - isValidShanghaiDateLocal rejects junk before it reaches D1
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	getShanghaiParts,
@@ -23,7 +9,6 @@ import {
 	shanghaiTodayStartUnix,
 } from "../../../src/lib/shanghaiTime";
 
-/** Pin Date to a fixed UTC instant so Shanghai math is deterministic. */
 function setUtc(iso: string): void {
 	vi.setSystemTime(new Date(iso));
 }
@@ -33,13 +18,13 @@ describe("shanghaiTime — getShanghaiParts", () => {
 	afterEach(() => vi.useRealTimers());
 
 	it("shifts UTC midday into Shanghai +8", () => {
-		setUtc("2026-05-12T04:30:00Z"); // 12:30 Shanghai
+		setUtc("2026-05-12T04:30:00Z");
 		const p = getShanghaiParts();
 		expect(p).toEqual({ year: 2026, month: 5, day: 12, hour: 12 });
 	});
 
 	it("crosses to next Shanghai day when UTC is late evening", () => {
-		setUtc("2026-05-11T16:30:00Z"); // 00:30 Shanghai on the 12th
+		setUtc("2026-05-11T16:30:00Z");
 		const p = getShanghaiParts();
 		expect(p.year).toBe(2026);
 		expect(p.month).toBe(5);
@@ -48,14 +33,14 @@ describe("shanghaiTime — getShanghaiParts", () => {
 	});
 
 	it("normalizes Intl hour=24 (midnight) back to 0", () => {
-		setUtc("2026-05-11T16:00:00Z"); // exactly 00:00 Shanghai on the 12th
+		setUtc("2026-05-11T16:00:00Z");
 		const p = getShanghaiParts();
 		expect(p.hour).toBe(0);
 		expect(p.day).toBe(12);
 	});
 
 	it("accepts an explicit Date argument", () => {
-		const explicit = new Date("2026-05-12T15:59:59Z"); // 23:59:59 Shanghai
+		const explicit = new Date("2026-05-12T15:59:59Z");
 		const p = getShanghaiParts(explicit);
 		expect(p).toEqual({ year: 2026, month: 5, day: 12, hour: 23 });
 	});
@@ -66,22 +51,22 @@ describe("shanghaiTime — shanghaiDateLocal", () => {
 	afterEach(() => vi.useRealTimers());
 
 	it("formats Shanghai date as zero-padded YYYY-MM-DD", () => {
-		setUtc("2026-01-05T04:00:00Z"); // 12:00 Shanghai 2026-01-05
+		setUtc("2026-01-05T04:00:00Z");
 		expect(shanghaiDateLocal()).toBe("2026-01-05");
 	});
 
 	it("rolls over to next Shanghai day at +8h boundary", () => {
-		setUtc("2026-05-11T16:00:00Z"); // exactly 00:00 Shanghai on the 12th
+		setUtc("2026-05-11T16:00:00Z");
 		expect(shanghaiDateLocal()).toBe("2026-05-12");
 	});
 
 	it("stays on prior Shanghai day for late UTC same day", () => {
-		setUtc("2026-05-11T15:59:59Z"); // 23:59:59 Shanghai on the 11th
+		setUtc("2026-05-11T15:59:59Z");
 		expect(shanghaiDateLocal()).toBe("2026-05-11");
 	});
 
 	it("formats from explicit Date", () => {
-		const d = new Date("2026-12-31T16:30:00Z"); // 00:30 Shanghai 2027-01-01
+		const d = new Date("2026-12-31T16:30:00Z");
 		expect(shanghaiDateLocal(d)).toBe("2027-01-01");
 	});
 });
@@ -91,8 +76,7 @@ describe("shanghaiTime — shanghaiTodayStartUnix", () => {
 	afterEach(() => vi.useRealTimers());
 
 	it("returns 00:00 Shanghai as unix seconds (= UTC 16:00 prior day)", () => {
-		setUtc("2026-05-12T04:30:00Z"); // 12:30 Shanghai
-		// 00:00 Shanghai 2026-05-12 = 16:00 UTC 2026-05-11
+		setUtc("2026-05-12T04:30:00Z");
 		const expected = Math.floor(Date.UTC(2026, 4, 11, 16, 0, 0) / 1000);
 		expect(shanghaiTodayStartUnix()).toBe(expected);
 	});
@@ -103,22 +87,22 @@ describe("shanghaiTime — isWithinCheckinWindow", () => {
 	afterEach(() => vi.useRealTimers());
 
 	it("rejects 03:59 Shanghai (before window)", () => {
-		setUtc("2026-05-11T19:59:00Z"); // 03:59 Shanghai 2026-05-12
+		setUtc("2026-05-11T19:59:00Z");
 		expect(isWithinCheckinWindow()).toBe(false);
 	});
 
 	it("accepts 04:00 Shanghai (start inclusive)", () => {
-		setUtc("2026-05-11T20:00:00Z"); // 04:00 Shanghai 2026-05-12
+		setUtc("2026-05-11T20:00:00Z");
 		expect(isWithinCheckinWindow()).toBe(true);
 	});
 
 	it("accepts 22:59 Shanghai (just before end)", () => {
-		setUtc("2026-05-12T14:59:00Z"); // 22:59 Shanghai 2026-05-12
+		setUtc("2026-05-12T14:59:00Z");
 		expect(isWithinCheckinWindow()).toBe(true);
 	});
 
 	it("rejects 23:00 Shanghai (end exclusive)", () => {
-		setUtc("2026-05-12T15:00:00Z"); // 23:00 Shanghai 2026-05-12
+		setUtc("2026-05-12T15:00:00Z");
 		expect(isWithinCheckinWindow()).toBe(false);
 	});
 });
@@ -138,7 +122,7 @@ describe("shanghaiTime — isValidShanghaiDateLocal", () => {
 	});
 
 	it("rejects malformed strings", () => {
-		expect(isValidShanghaiDateLocal("2026-5-12")).toBe(false); // not zero-padded
+		expect(isValidShanghaiDateLocal("2026-5-12")).toBe(false);
 		expect(isValidShanghaiDateLocal("2026/05/12")).toBe(false);
 		expect(isValidShanghaiDateLocal("2026-05-12T00:00:00")).toBe(false);
 		expect(isValidShanghaiDateLocal("")).toBe(false);
@@ -154,12 +138,9 @@ describe("shanghaiTime — isValidShanghaiDateLocal", () => {
 	});
 
 	it("rejects impossible calendar days (real-calendar guard)", () => {
-		// Reviewer ask: 2026-02-31 must 400, not silently accepted.
-		// Without the round-trip guard the recompute can't reproduce it
-		// from any real calendar walk, leaving aggregates desynced.
 		expect(isValidShanghaiDateLocal("2026-02-31")).toBe(false);
 		expect(isValidShanghaiDateLocal("2026-02-30")).toBe(false);
-		expect(isValidShanghaiDateLocal("2026-02-29")).toBe(false); // not a leap year
+		expect(isValidShanghaiDateLocal("2026-02-29")).toBe(false);
 		expect(isValidShanghaiDateLocal("2026-04-31")).toBe(false);
 		expect(isValidShanghaiDateLocal("2026-06-31")).toBe(false);
 		expect(isValidShanghaiDateLocal("2026-09-31")).toBe(false);
@@ -174,7 +155,6 @@ describe("shanghaiTime — isValidShanghaiDateLocal", () => {
 
 describe("shanghaiTime — shanghaiNoonUnix", () => {
 	it("returns Shanghai 12:00 as unix seconds (= UTC 04:00 same day)", () => {
-		// 2026-05-12 12:00 Shanghai = 2026-05-12 04:00 UTC
 		const expected = Math.floor(Date.UTC(2026, 4, 12, 4, 0, 0) / 1000);
 		expect(shanghaiNoonUnix("2026-05-12")).toBe(expected);
 	});
@@ -192,8 +172,8 @@ describe("shanghaiTime — shanghaiPrevDay", () => {
 
 	it("crosses month boundary", () => {
 		expect(shanghaiPrevDay("2026-05-01")).toBe("2026-04-30");
-		expect(shanghaiPrevDay("2026-03-01")).toBe("2026-02-28"); // not leap
-		expect(shanghaiPrevDay("2024-03-01")).toBe("2024-02-29"); // leap
+		expect(shanghaiPrevDay("2026-03-01")).toBe("2026-02-28");
+		expect(shanghaiPrevDay("2024-03-01")).toBe("2024-02-29");
 	});
 
 	it("crosses year boundary", () => {

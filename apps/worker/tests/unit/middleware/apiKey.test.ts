@@ -13,8 +13,6 @@ describe("validateApiKey", () => {
 		KV: createMockKV(),
 	};
 
-	// ── Key A for /api/v1/* ──────────────────────────────
-
 	it("should return null (pass) when Key A matches for /api/v1/* route", () => {
 		const request = new Request("https://example.com/api/v1/forums", {
 			headers: { "X-API-Key": "test-api-key-abc123" },
@@ -34,8 +32,6 @@ describe("validateApiKey", () => {
 		expect(result?.status).toBe(401);
 	});
 
-	// ── Key B for /api/admin/* ───────────────────────────
-
 	it("should return null (pass) when Key B matches for /api/admin/* route", () => {
 		const request = new Request("https://example.com/api/admin/users", {
 			headers: { "X-API-Key": "test-admin-key-xyz789" },
@@ -54,8 +50,6 @@ describe("validateApiKey", () => {
 		expect(result).toBeInstanceOf(Response);
 		expect(result?.status).toBe(401);
 	});
-
-	// ── Missing / wrong key ──────────────────────────────
 
 	it("should return 401 when X-API-Key is missing", async () => {
 		const request = new Request("https://example.com/api/v1/forums");
@@ -99,8 +93,6 @@ describe("validateApiKey", () => {
 		expect(result?.status).toBe(401);
 	});
 
-	// ── CORS headers ─────────────────────────────────────
-
 	it("should include CORS headers when origin is provided", () => {
 		const request = new Request("https://example.com/api/v1/forums");
 
@@ -123,14 +115,6 @@ describe("validateApiKey", () => {
 		const result = validateApiKey(request, mockEnv);
 		expect(result?.headers.get("Content-Type")).toBe("application/json");
 	});
-
-	// ── Explicit allowlist / fail-closed default ─────────
-	//
-	// Paths outside `/api/v1/` and `/api/admin/` must NOT fall through to
-	// the Key-A branch. Any non-prefixed path is rejected with 401 even
-	// when the caller presents a valid Key A or Key B. This guards against
-	// a future router/proxy change exposing a non-prefixed path from
-	// silently inheriting Key-A semantics (CVE-2026-29045 style desync).
 
 	it("should return 401 for paths outside /api/v1/ and /api/admin/ even with valid Key A", async () => {
 		const request = new Request("https://example.com/foo/bar", {
@@ -163,9 +147,6 @@ describe("validateApiKey", () => {
 	});
 
 	it("should return 401 for /api/admin (no trailing slash, not a prefix match)", () => {
-		// "/api/admin" must NOT be treated as the admin prefix — the prefix
-		// is "/api/admin/" (with the slash). Without it, this path is just
-		// another non-allowlisted route and must be rejected fail-closed.
 		const request = new Request("https://example.com/api/admin", {
 			headers: { "X-API-Key": "test-admin-key-xyz789" },
 		});

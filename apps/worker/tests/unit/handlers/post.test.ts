@@ -101,7 +101,6 @@ describe("post handlers", () => {
 			else expect(JSON.parse(atob(body.meta.nextCursor))).toEqual({ position: ids.at(-1) });
 			f.calls.length = 0;
 			expect((await (await readList(query)).json()).data).toEqual(body.data);
-			// Hot path: thread/forum gate, plus <=2 post membership gates.
 			expect(f.calls.length).toBe(ids.length === 0 ? 1 : ids.length > 99 ? 3 : 2);
 			expect(f.calls.some((call) => call.sql.includes("content"))).toBe(false);
 		}
@@ -370,7 +369,6 @@ describe("post handlers", () => {
 				expect(increment).toHaveBeenCalledWith(expect.objectContaining({ DB: db }), 10);
 				increment.mockRestore();
 
-				// Verify batch was called: UPDATE threads + UPDATE forums + UPDATE users = 3
 				expect(batchCalls.length).toBe(1);
 				expect(batchCalls[0].length).toBe(3);
 			},
@@ -477,7 +475,6 @@ describe("post handlers", () => {
 	});
 });
 
-// docs/17 §5.4 — Phase 5b email-verification gate regression for post.create.
 describe("post handlers — §5.4 email-verification gate", () => {
 	it("create: unverified user → 403 EMAIL_NOT_VERIFIED payload, no business SQL", async () => {
 		const { env, calls } = makeUnverifiedEnv(1);

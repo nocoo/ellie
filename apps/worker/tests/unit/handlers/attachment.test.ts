@@ -206,7 +206,6 @@ describe("attachment handlers", () => {
 			expect(att.postId).toBe(10);
 			expect(att.authorId).toBe(100);
 			expect(att.hasThumb).toBe(true);
-			// No snake_case leaks
 			expect(att.thread_id).toBeUndefined();
 			expect(att.post_id).toBeUndefined();
 			expect(att.has_thumb).toBeUndefined();
@@ -277,8 +276,6 @@ describe("attachment handlers", () => {
 			expect(typeof data.meta.requestId).toBe("string");
 			expect(data.meta.requestId.length).toBeGreaterThan(0);
 		});
-
-		// ─── Error branches ──────────────────────────────────────────
 
 		it("should return 400 for invalid post ID", async () => {
 			const { db } = createMockDb();
@@ -497,7 +494,6 @@ describe("attachment handlers", () => {
 			});
 			const env = { ...mockEnv, DB: db };
 
-			// No auth header → anonymous user cannot access members-only forum
 			const response = await listByPost(
 				new Request("https://example.com/api/v1/posts/5/attachments"),
 				env,

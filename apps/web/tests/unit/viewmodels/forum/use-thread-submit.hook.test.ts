@@ -193,7 +193,7 @@ describe("useThreadSubmit hook", () => {
 	});
 
 	it("navigates to router.refresh when threadId is undefined", async () => {
-		mockPost.mockResolvedValueOnce({ data: {} }); // no id
+		mockPost.mockResolvedValueOnce({ data: {} });
 		const { result } = renderHook(() => useThreadSubmit({ forumId: 1 }), { wrapper });
 		act(() => {
 			result.current.actions.setSubject("Valid Title Here");
@@ -203,10 +203,6 @@ describe("useThreadSubmit hook", () => {
 		});
 		expect(mockRefresh).toHaveBeenCalled();
 	});
-
-	// -------------------------------------------------------------------------
-	// Toast integration
-	// -------------------------------------------------------------------------
 
 	it("shows success toast on successful submit", async () => {
 		const { result } = renderHook(() => useThreadSubmit({ forumId: 1 }), { wrapper });
@@ -247,10 +243,6 @@ describe("useThreadSubmit hook", () => {
 		expect(screen.getByRole("alert").textContent).toContain("请输入标题（至少4个字符）");
 		expect(mockPost).not.toHaveBeenCalled();
 	});
-
-	// -------------------------------------------------------------------------
-	// 主题分类 — typeId picker integration
-	// -------------------------------------------------------------------------
 
 	describe("typeId picker", () => {
 		it("initial typeId is null", () => {
@@ -319,9 +311,6 @@ describe("useThreadSubmit hook", () => {
 			await act(async () => {
 				await result.current.actions.handleSubmit("<p>Long enough content here</p>");
 			});
-			// Inline hint surfaces via validation.typeIdError immediately
-			// (even before this submit attempt). state.error stays clean —
-			// no top red banner for the required-but-untouched path.
 			expect(result.current.validation.typeIdError).toBe("请选择主题分类");
 			expect(result.current.state.error).toBeNull();
 			expect(mockPost).not.toHaveBeenCalled();
@@ -365,8 +354,6 @@ describe("useThreadSubmit hook", () => {
 			const { result } = renderHook(() => useThreadSubmit({ forumId: 1, typeIdRequired: true }), {
 				wrapper,
 			});
-			// Even without setSubject / handleSubmit, the inline hint
-			// surfaces so users can see why the button is disabled.
 			expect(result.current.validation.typeIdError).toBe("请选择主题分类");
 		});
 
@@ -386,10 +373,6 @@ describe("useThreadSubmit hook", () => {
 			expect(result.current.validation.typeIdError).toBeNull();
 		});
 	});
-
-	// -------------------------------------------------------------------------
-	// Server-side typeId error → mapCreateThreadTypeError
-	// -------------------------------------------------------------------------
 
 	describe("server typeId error mapping", () => {
 		it("maps invalid/disabled typeId server message to friendly Chinese", async () => {

@@ -1,22 +1,5 @@
-// Regression test: FTS5 triggers on a regular (standalone) FTS5 table.
-//
-// The original 0023 migration used the "delete command" syntax intended for
-// external-content FTS5 tables. On a regular FTS5 table this causes
-// "SQL logic error: SQLITE_ERROR" on any DELETE FROM threads (including
-// the nuke-user batch). This test verifies the corrected triggers work.
-//
-// Uses node:sqlite (Node.js 22+) to run real SQLite — not mocked.
-//
-// `node:sqlite` is a Node 22+ built-in. Some CI environments (and older Node
-// runtimes) do not ship the module — importing it at top-level would crash the
-// whole test file with `No such built-in module: node:sqlite`. Guard the
-// import with a runtime feature check and skip the suite cleanly when the
-// module is unavailable; locally on Mac with Node 22+ the suite still runs.
-
 import { describe, expect, it } from "vitest";
 
-// Runtime feature-detect node:sqlite. Use createRequire so a missing module
-// becomes a catchable throw instead of an unhandled top-level import error.
 type DatabaseSyncCtor = new (
 	path: string,
 ) => {
@@ -38,7 +21,6 @@ const hasNodeSqlite = DatabaseSync !== null;
 
 type Db = InstanceType<DatabaseSyncCtor>;
 
-/** Minimal schema mirroring production threads + threads_fts. */
 function createSchema(db: Db) {
 	db.exec(`
 		CREATE TABLE forums (id INTEGER PRIMARY KEY);
@@ -62,7 +44,6 @@ function createSchema(db: Db) {
 	`);
 }
 
-/** Install the BROKEN triggers (content-table "delete command" style). */
 function installBrokenTriggers(db: Db) {
 	db.exec(`
 		CREATE TRIGGER threads_fts_ai AFTER INSERT ON threads BEGIN
@@ -82,7 +63,6 @@ function installBrokenTriggers(db: Db) {
 	`);
 }
 
-/** Install the FIXED triggers (standard DELETE for regular FTS5). */
 function installFixedTriggers(db: Db) {
 	db.exec(`
 		CREATE TRIGGER threads_fts_ai AFTER INSERT ON threads BEGIN
@@ -106,8 +86,6 @@ function ftsMatch(db: Db, query: string): string[] {
 }
 
 describe.skipIf(!hasNodeSqlite)("threads_fts triggers — regular FTS5 table", () => {
-	// Inside the suite hasNodeSqlite is true, so DatabaseSync is non-null.
-	// Re-bind locally so TS narrows the type for `new DatabaseSync(...)`.
 	const SQLite = DatabaseSync as DatabaseSyncCtor;
 	it("broken trigger: DELETE FROM threads throws SQL logic error", () => {
 		const db = new SQLite(":memory:");
@@ -208,7 +186,6 @@ describe.skipIf(!hasNodeSqlite)("threads_fts triggers — regular FTS5 table", (
 		createSchema(db);
 		installBrokenTriggers(db);
 
-		// Apply the migration fix (same SQL as 0034)
 		db.exec("DROP TRIGGER IF EXISTS threads_fts_ad");
 		db.exec("DROP TRIGGER IF EXISTS threads_fts_au");
 		db.exec(`
@@ -223,7 +200,6 @@ describe.skipIf(!hasNodeSqlite)("threads_fts triggers — regular FTS5 table", (
 			END;
 		`);
 
-		// Now insert, update, delete should all work
 		db.exec(
 			"INSERT INTO threads (id, forum_id, author_id, subject) VALUES (1, 1, 1, 'test thread')",
 		);

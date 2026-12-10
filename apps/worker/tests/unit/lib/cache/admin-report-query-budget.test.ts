@@ -8,7 +8,6 @@ beforeEach(() => {
 	f = readingFixture();
 	f.thread(1);
 	f.insert("forums", { id: 4, name: "Deleted", status: -1 });
-	// Include legacy orphan forum references handled by the existing LEFT JOIN.
 	f.sqlite.exec("PRAGMA foreign_keys = OFF");
 	const start = shanghaiStart("2026-09-17");
 	f.sqlite
@@ -49,7 +48,6 @@ describe("admin forum distribution query budget", () => {
 					posts: row.posts,
 				})),
 			});
-			// Existing report semantics include paused forums, but omit deleted/missing forums.
 			expect(value.rows.map((row) => row.forumId).sort()).toEqual([1, 2, 3]);
 			const plan = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${call.sql}`).all(...call.params);
 			const legacyPlan = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${legacySql}`).all(...call.params);

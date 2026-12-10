@@ -1,8 +1,3 @@
-/**
- * tests/integration/fast/user-content.fast.test.ts — JWT-gated write endpoints,
- * 401 / 400 edges without fixtures.
- */
-
 import "./_helpers/setup";
 
 import { describe, expect, test } from "bun:test";

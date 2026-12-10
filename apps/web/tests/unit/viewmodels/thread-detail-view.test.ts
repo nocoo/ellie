@@ -1,8 +1,3 @@
-// Doc/29 view counting at the successful thread-detail boundary: exactly one
-// buffered view per request, optimistic base+1 only for counted renders,
-// prefetch (router header or purpose hints) excluded, pending-review
-// (sticky < 0) excluded.
-
 import type { ForumContext, Thread } from "@ellie/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCachedThreadContext, recordThreadView } from "@/lib/forum-cache";
@@ -136,8 +131,4 @@ describe("loadThreadDetail — doc/29 view counting", () => {
 		expect(recordThreadView).not.toHaveBeenCalled();
 		expect(data.thread.views).toBe(100);
 	});
-
-	// Within-request dedupe is React cache() semantics inside the real
-	// forum-cache wrapper (needs a request store, not observable here);
-	// the single-call count above pins the loader-side contract.
 });

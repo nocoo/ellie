@@ -3,8 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { perform, status } from "../../../src/handlers/checkin";
 import { createJwtForRole, createMockDb, makeEnv } from "../../helpers";
 
-// ─── Factories ──────────────────────────────────────────────
-
 function makeD1CheckinRow(overrides: Partial<Record<string, unknown>> = {}) {
 	return {
 		user_id: 1,
@@ -58,25 +56,18 @@ async function createAuthRequest(
 	});
 }
 
-// ─── Time helpers ───────────────────────────────────────────
-
-/** Mock Date.now to a specific Shanghai time (hour in 0-23). */
 function mockShanghaiTime(hour: number, minute = 0) {
-	// Asia/Shanghai = UTC+8. To get hour H in Shanghai, set UTC to H-8.
 	const d = new Date();
-	d.setUTCFullYear(2026, 4, 8); // May 8 2026
+	d.setUTCFullYear(2026, 4, 8);
 	d.setUTCHours(hour - 8, minute, 0, 0);
 	vi.setSystemTime(d);
 	return d;
 }
 
-// Shanghai 2026-05-08 00:00:00 as unix seconds
 function todayStartUnix(): number {
 	const d = new Date("2026-05-08T00:00:00+08:00");
 	return Math.floor(d.getTime() / 1000);
 }
-
-// ─── GET /api/v1/checkin/status ─────────────────────────────
 
 describe("GET /api/v1/checkin/status", () => {
 	it("returns null checkin for user without checkin history", async () => {
@@ -99,7 +90,7 @@ describe("GET /api/v1/checkin/status", () => {
 		mockShanghaiTime(12);
 		const row = makeD1CheckinRow({
 			total_days: 50,
-			last_checkin_at: todayStartUnix() - 86400, // yesterday
+			last_checkin_at: todayStartUnix() - 86400,
 		});
 		const { db } = checkinStatusDb(row);
 		const env = makeEnv({ DB: db });
@@ -113,13 +104,13 @@ describe("GET /api/v1/checkin/status", () => {
 		expect(data.checkin.totalDays).toBe(50);
 		expect(data.checkedInToday).toBe(false);
 		expect(data.level).not.toBeNull();
-		expect(data.level.level).toBe(5); // 30 <= 50 < 60 → LV.5
+		expect(data.level.level).toBe(5);
 	});
 
 	it("detects already checked in today", async () => {
 		mockShanghaiTime(14);
 		const row = makeD1CheckinRow({
-			last_checkin_at: todayStartUnix() + 3600, // 01:00 today
+			last_checkin_at: todayStartUnix() + 3600,
 		});
 		const { db } = checkinStatusDb(row);
 		const env = makeEnv({ DB: db });
@@ -131,7 +122,7 @@ describe("GET /api/v1/checkin/status", () => {
 	});
 
 	it("reports withinWindow=false outside hours", async () => {
-		mockShanghaiTime(3); // 03:00, before 04:00
+		mockShanghaiTime(3);
 		const { db } = checkinStatusDb();
 		const env = makeEnv({ DB: db });
 		const req = await createAuthRequest("GET", "/api/v1/checkin/status");
@@ -164,13 +155,10 @@ describe("GET /api/v1/checkin/status", () => {
 	});
 });
 
-// ─── POST /api/v1/checkin ───────────────────────────────────
-
 describe("POST /api/v1/checkin", () => {
 	it("rejects invalid mood", async () => {
 		mockShanghaiTime(12);
 		const { db } = createMockDb({
-			// withAuthVerified does a DB lookup for status/role
 			firstResults: { "SELECT role, status FROM users": { role: 0, status: 0 } },
 		});
 		const env = makeEnv({ DB: db });
@@ -202,7 +190,7 @@ describe("POST /api/v1/checkin", () => {
 	});
 
 	it("rejects checkin outside time window", async () => {
-		mockShanghaiTime(3); // 03:00, before window
+		mockShanghaiTime(3);
 		const { db } = createMockDb({
 			firstResults: { "SELECT role, status FROM users": { role: 0, status: 0 } },
 		});
@@ -221,7 +209,7 @@ describe("POST /api/v1/checkin", () => {
 	it("rejects duplicate checkin", async () => {
 		mockShanghaiTime(12);
 		const row = makeD1CheckinRow({
-			last_checkin_at: todayStartUnix() + 3600, // already checked in today
+			last_checkin_at: todayStartUnix() + 3600,
 		});
 		const { db } = createMockDb({
 			firstResults: {
@@ -246,7 +234,6 @@ describe("POST /api/v1/checkin", () => {
 		const { db, batchCalls } = createMockDb({
 			firstResults: {
 				"SELECT role, status FROM users": { role: 0, status: 0 },
-				// No existing checkin row → .first() returns null
 			},
 		});
 		const env = makeEnv({ DB: db });
@@ -273,11 +260,10 @@ describe("POST /api/v1/checkin", () => {
 		expect(data.reward).toBeGreaterThanOrEqual(20);
 		expect(data.reward).toBeLessThanOrEqual(500);
 		expect(data.level).not.toBeNull();
-		expect(data.level?.level).toBe(1); // 1 day → LV.1
+		expect(data.level?.level).toBe(1);
 
-		// Verify batch was called (transaction)
 		expect(batchCalls).toHaveLength(1);
-		expect(batchCalls[0]).toHaveLength(3); // checkin INSERT + coins UPDATE + history INSERT
+		expect(batchCalls[0]).toHaveLength(3);
 	});
 
 	it("performs returning-user checkin with streak increment", async () => {
@@ -288,7 +274,7 @@ describe("POST /api/v1/checkin", () => {
 			month_days: 7,
 			streak_days: 5,
 			reward_total: 8000,
-			last_checkin_at: todayStartUnix() - 3600, // yesterday, 23:00
+			last_checkin_at: todayStartUnix() - 3600,
 		});
 		const { db, batchCalls } = createMockDb({
 			firstResults: {
@@ -312,12 +298,11 @@ describe("POST /api/v1/checkin", () => {
 			};
 		};
 		expect(data.checkin.totalDays).toBe(31);
-		expect(data.checkin.monthDays).toBe(8); // same month
-		expect(data.checkin.streakDays).toBe(6); // yesterday → streak continues
+		expect(data.checkin.monthDays).toBe(8);
+		expect(data.checkin.streakDays).toBe(6);
 		expect(data.reward).toBeGreaterThanOrEqual(20);
 		expect(data.reward).toBeLessThanOrEqual(500);
 
-		// Verify batch (UPDATE checkin + UPDATE coins + INSERT history)
 		expect(batchCalls).toHaveLength(1);
 		expect(batchCalls[0]).toHaveLength(3);
 	});
@@ -327,7 +312,7 @@ describe("POST /api/v1/checkin", () => {
 		const oldCheckin = makeD1CheckinRow({
 			total_days: 100,
 			streak_days: 50,
-			last_checkin_at: todayStartUnix() - 86400 * 3, // 3 days ago
+			last_checkin_at: todayStartUnix() - 86400 * 3,
 		});
 		const { db } = createMockDb({
 			firstResults: {
@@ -346,7 +331,7 @@ describe("POST /api/v1/checkin", () => {
 
 		const { data } = (await res.json()) as { data: { checkin: UserCheckin } };
 		expect(data.checkin.totalDays).toBe(101);
-		expect(data.checkin.streakDays).toBe(1); // streak reset
+		expect(data.checkin.streakDays).toBe(1);
 	});
 
 	it("trims message to 100 characters", async () => {
@@ -449,7 +434,7 @@ describe("POST /api/v1/checkin", () => {
 	it("returns 409 when concurrent request already wrote checkin (changes=0)", async () => {
 		mockShanghaiTime(12);
 		const row = makeD1CheckinRow({
-			last_checkin_at: todayStartUnix() - 3600, // yesterday — passes early check
+			last_checkin_at: todayStartUnix() - 3600,
 		});
 		const { db, batchCalls } = createMockDb({
 			firstResults: {
@@ -457,7 +442,6 @@ describe("POST /api/v1/checkin", () => {
 				"SELECT * FROM user_checkins": row,
 			},
 		});
-		// Override batch to simulate concurrent write: conditional UPDATE was no-op
 		db.batch = vi.fn(async (stmts: unknown[]) => {
 			batchCalls.push(stmts);
 			return [
@@ -481,7 +465,7 @@ describe("POST /api/v1/checkin", () => {
 	it("duplicate checkin (early check) does not call batch", async () => {
 		mockShanghaiTime(12);
 		const row = makeD1CheckinRow({
-			last_checkin_at: todayStartUnix() + 3600, // already today
+			last_checkin_at: todayStartUnix() + 3600,
 		});
 		const { db, batchCalls } = createMockDb({
 			firstResults: {
@@ -496,7 +480,7 @@ describe("POST /api/v1/checkin", () => {
 		});
 
 		await perform(req, env);
-		expect(batchCalls).toHaveLength(0); // no coins awarded
+		expect(batchCalls).toHaveLength(0);
 	});
 
 	it("uses conditional UPDATE with last_checkin_at guard for returning users", async () => {
@@ -546,17 +530,7 @@ describe("POST /api/v1/checkin", () => {
 		expect(coinsCall?.sql).toContain("changes() > 0");
 	});
 
-	// ─── Phase D: per-day audit row in checkin_history ────────────────
-	//
-	// Every successful POST appends one row to `checkin_history` (composite
-	// PK on (user_id, date_local)) inside the same atomic batch as the
-	// aggregate UPDATE/INSERT. The day key is the Asia/Shanghai local day
-	// in YYYY-MM-DD form, derived from the same `getShanghaiParts()`
-	// primitive that drives `shanghaiTodayStartUnix()` — so a 23:59:55 POST
-	// (Shanghai) and the aggregate it touches both reference the same day.
 	it("appends a checkin_history row with Shanghai-local YYYY-MM-DD date and ON CONFLICT DO NOTHING", async () => {
-		// `mockShanghaiTime` pins Shanghai to 2026-05-08 12:00 (UTC=04:00),
-		// so date_local must be the corresponding `YYYY-MM-DD` string.
 		mockShanghaiTime(12);
 		const { db, calls } = createMockDb({
 			firstResults: {
@@ -575,7 +549,6 @@ describe("POST /api/v1/checkin", () => {
 		const historyCall = calls.find((c) => c.sql.includes("INSERT INTO checkin_history"));
 		expect(historyCall).toBeDefined();
 		expect(historyCall?.sql).toContain("ON CONFLICT(user_id, date_local) DO NOTHING");
-		// Bound params: (user_id, date_local, mood, message, reward, created_at)
 		expect(typeof historyCall?.params[0]).toBe("number");
 		expect(historyCall?.params[1]).toBe("2026-05-08");
 		expect(historyCall?.params[2]).toBe("kx");

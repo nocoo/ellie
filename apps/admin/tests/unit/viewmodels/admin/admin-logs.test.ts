@@ -172,7 +172,6 @@ describe("admin-logs viewmodel", () => {
 			const start = dateInputToUnix("2026-05-05", "start") as number;
 			const end = dateInputToUnix("2026-05-05", "end") as number;
 			expect(end).toBeGreaterThan(start);
-			// roughly 24h - 1s
 			expect(end - start).toBeGreaterThan(86_000);
 			expect(end - start).toBeLessThan(86_400);
 		});

@@ -21,10 +21,6 @@ import {
 	validateBirthDate,
 } from "@/viewmodels/forum/use-profile-edit";
 
-// ---------------------------------------------------------------------------
-// createDefaultFormData
-// ---------------------------------------------------------------------------
-
 describe("createDefaultFormData", () => {
 	it("returns default form with all fields zeroed/empty", () => {
 		const form = createDefaultFormData();
@@ -44,10 +40,6 @@ describe("createDefaultFormData", () => {
 		expect(form.signature).toBe("");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// createFormDataFromUser
-// ---------------------------------------------------------------------------
 
 describe("createFormDataFromUser", () => {
 	it("copies all fields from user object", () => {
@@ -105,15 +97,10 @@ describe("createFormDataFromUser", () => {
 		form.bio = "Changed";
 		form.signature = "新签名";
 
-		// Original should not be affected
 		expect(user.bio).toBe("Hello");
 		expect(user.signature).toBe("原签名");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// buildProfilePayload
-// ---------------------------------------------------------------------------
 
 describe("buildProfilePayload", () => {
 	it("converts form data to API payload", () => {
@@ -182,10 +169,6 @@ describe("buildProfilePayload", () => {
 		expect("email" in payload).toBe(false);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// validateBirthDate
-// ---------------------------------------------------------------------------
 
 describe("validateBirthDate", () => {
 	describe("all zeros (not set)", () => {
@@ -270,17 +253,12 @@ describe("validateBirthDate", () => {
 		});
 
 		it("returns first validation error encountered", () => {
-			// Year invalid
 			const result = validateBirthDate(1800, 13, 32);
 			expect(result.valid).toBe(false);
 			expect(result.error).toContain("1900-2100");
 		});
 	});
 });
-
-// ---------------------------------------------------------------------------
-// GENDER_OPTIONS
-// ---------------------------------------------------------------------------
 
 describe("GENDER_OPTIONS", () => {
 	it("has three options", () => {
@@ -293,10 +271,6 @@ describe("GENDER_OPTIONS", () => {
 		expect(GENDER_OPTIONS[2]).toEqual({ value: 2, label: "女" });
 	});
 });
-
-// ---------------------------------------------------------------------------
-// submitProfileUpdate
-// ---------------------------------------------------------------------------
 
 describe("submitProfileUpdate", () => {
 	it("calls apiClient.patch with correct payload", async () => {

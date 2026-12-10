@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { bulkUpdate, list } from "../../../../src/handlers/admin/settings";
 import { createAdminRequest, makeEnv } from "../../../helpers";
 
-// ─── Helpers ──────────────────────────────────────────────────
-
 const SAMPLE_ROWS = [
 	{ key: "general.site.name", value: "Ellie", type: "string", updated_at: 1700000000 },
 	{ key: "general.site.subtitle", value: "Admin console", type: "string", updated_at: 1700000000 },
@@ -31,8 +29,6 @@ function makeKv() {
 		delete: vi.fn(async () => {}),
 	} as unknown as KVNamespace;
 }
-
-// ─── Tests ────────────────────────────────────────────────────
 
 describe("admin settings handler", () => {
 	describe("#62 GET /api/admin/settings (list)", () => {
@@ -74,7 +70,6 @@ describe("admin settings handler", () => {
 
 			expect(data["general.site.name"]).toBeDefined();
 			expect(data["general.site.subtitle"]).toBeDefined();
-			// pagination key should be filtered out
 			expect(data["general.pagination.posts_per_page"]).toBeUndefined();
 		});
 
@@ -110,9 +105,7 @@ describe("admin settings handler", () => {
 			const data = body.data as Record<string, unknown>;
 			expect(data.updated).toBe(1);
 
-			// Should have used batch for atomic update
 			expect(db.batch).toHaveBeenCalledTimes(1);
-			// Should have invalidated KV
 			expect(kv.delete).toHaveBeenCalledWith("settings:all");
 		});
 
@@ -390,12 +383,7 @@ describe("admin settings handler", () => {
 		});
 	});
 
-	// ─── F3-c: audit instrumentation ─────────────────────────────────
-
 	describe("F3-c audit instrumentation", () => {
-		// settings tests use a custom slim mock; for audit we need a richer mock
-		// that exposes per-prepare SQL/params (so we can find the admin_logs INSERT).
-
 		function makeAuditingDb(priorRows: typeof SAMPLE_ROWS) {
 			const calls: { sql: string; params: unknown[] }[] = [];
 			const db = {
@@ -463,12 +451,5 @@ describe("admin settings handler", () => {
 			expect(res.status).toBe(200);
 			expect(findAuditInsert(calls)).toBeUndefined();
 		});
-
-		// Note: sensitive-key redaction (password/secret/token/auth/etc. substrings)
-		// is defense-in-depth for future ALLOWED_KEYS additions. None of the
-		// currently whitelisted keys contain any sensitive substring, so it
-		// cannot be exercised end-to-end through bulkUpdate without expanding
-		// the whitelist. The classifier's unit-level coverage lives alongside
-		// the handler if/when a sensitive key is added to ALLOWED_KEYS.
 	});
 });

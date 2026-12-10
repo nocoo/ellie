@@ -3,8 +3,6 @@ import * as adminLog from "../../../../src/handlers/admin/adminLog";
 import { createAdminRequest, createMockDb, makeEnv } from "../../../helpers";
 
 describe("admin adminLog handlers", () => {
-	// ─── list ───────────────────────────────────────────────────────
-
 	describe("list", () => {
 		it("should return paginated admin logs", async () => {
 			const { db } = createMockDb({
@@ -132,8 +130,6 @@ describe("admin adminLog handlers", () => {
 			expect(body.meta.limit).toBe(10);
 		});
 	});
-
-	// ─── getById ────────────────────────────────────────────────────
 
 	describe("getById", () => {
 		it("should return 404 for non-existent log", async () => {

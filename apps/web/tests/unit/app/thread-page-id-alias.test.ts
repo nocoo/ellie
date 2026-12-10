@@ -1,12 +1,3 @@
-// Unit tests for the path-segment pagination alias route
-// `/threads/:id/:page/page.tsx`.
-//
-// Mirrors `forum-page-id-alias.test.ts` but with the thread-specific
-// rule: `:page` segment is authoritative, so the alias DROPS
-// `cursor` / `direction` / `last` on delegate (they cannot beat the
-// segment-supplied page in the bare-id route's priority resolver).
-// Only `returnTo` survives.
-
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -99,7 +90,6 @@ describe("threads/[id]/[page]/page.tsx alias", () => {
 			searchParams: Promise<Record<string, string>>;
 		};
 		await expect(arg.params).resolves.toEqual({ id: "923066" });
-		// cursor / direction / last are dropped: `:page` is authoritative.
 		await expect(arg.searchParams).resolves.toEqual({
 			returnTo: "/forums/306",
 			page: "3",

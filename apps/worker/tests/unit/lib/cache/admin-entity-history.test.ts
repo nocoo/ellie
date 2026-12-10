@@ -33,7 +33,6 @@ afterEach(() => {
 });
 
 async function loadPlaceholder(forumId = 0): Promise<ForumList> {
-	// migrateThreads creates these for missing forum IDs referenced by imported threads.
 	f.insert("forums", {
 		id: forumId,
 		name: `[已删除版块${forumId}]`,

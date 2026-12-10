@@ -1,6 +1,3 @@
-// admin/statsCalibrate.test.ts — Tests for stats calibration admin endpoint
-// GET/POST /api/admin/stats/calibrate
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	handleCalibrateGet,
@@ -9,8 +6,6 @@ import {
 import { refreshDailyStatistics } from "../../../../src/lib/daily-statistics";
 import { shanghaiDateLocal, shanghaiTodayStartUnix } from "../../../../src/lib/shanghaiTime";
 import { readingFixture } from "../../lib/cache/thread-cache-fixture";
-
-// ─── Helpers ──────────────────────────────────────────────────
 
 function createAdminRequest(method: string, path: string, body?: Record<string, unknown>): Request {
 	return new Request(`http://localhost${path}`, {
@@ -44,8 +39,6 @@ interface CalibratePostResponse {
 		counters?: CounterRow[];
 	};
 }
-
-// ─── Tests ────────────────────────────────────────────────────
 
 describe("admin/statsCalibrate", () => {
 	let f: ReturnType<typeof readingFixture>;
@@ -133,9 +126,6 @@ describe("admin/statsCalibrate", () => {
 				.prepare("UPDATE settings SET value = '20' WHERE key = 'stats.yesterday_posts'")
 				.run();
 
-			// In readingFixture, users table has 5 rows (alice, bob, mod, admin, super)
-			// threads table has 1 row (thread 1)
-			// let's add 2 more posts
 			f.post(10, { created_at: 100 });
 			f.post(11, { created_at: 200 });
 
@@ -166,7 +156,6 @@ describe("admin/statsCalibrate", () => {
 				offset: 0,
 				real: 5,
 			});
-			// yesterday_posts has no real COUNT
 			expect(body.data.counters?.[3]?.real).toBeNull();
 		});
 	});
@@ -185,7 +174,6 @@ describe("admin/statsCalibrate", () => {
 			expect(response.status).toBe(200);
 			expect(body.data.success).toBe(true);
 
-			// Check DB settings updated
 			const threads = f.sqlite
 				.prepare("SELECT value FROM settings WHERE key = 'stats.total_threads'")
 				.get() as { value: string };

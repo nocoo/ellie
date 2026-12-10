@@ -1,17 +1,3 @@
-// Unit tests for `apps/worker/src/handlers/admin/ip-lookup.ts` (Phase G.6).
-//
-// Coverage targets:
-//   - Validation: missing / malformed / private / reserved → INVALID_IP
-//     with discriminator `details.reason`.
-//   - 503 IP_LOOKUP_NOT_CONFIGURED when secret missing.
-//   - Cache hit: KV pre-populated → returns `cached: true`, no fetch.
-//   - Cache miss success: fetches upstream with X-Api-Key, persists to
-//     KV via waitUntil, returns `cached: false` + normalized + raw.
-//   - Raw > 8KB: response carries `rawTruncated: true`, raw === {}.
-//   - Non-plain-object body → IP_LOOKUP_PARSE_FAILED 502.
-//   - Upstream 5xx → IP_LOOKUP_UPSTREAM_<status> 502.
-//   - Upstream timeout → IP_LOOKUP_TIMEOUT 504.
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ipLookup from "../../../../src/handlers/admin/ip-lookup";
 import { createAdminRequest, createMockCtx, createMockKV, makeEnv } from "../../../helpers";
@@ -86,7 +72,7 @@ describe("admin/ip-lookup — validation", () => {
 
 describe("admin/ip-lookup — secret gating", () => {
 	it("missing IP_LOOKUP_API_KEY → 503 IP_LOOKUP_NOT_CONFIGURED", async () => {
-		const env = makeEnv(); // no secret
+		const env = makeEnv();
 		const res = await ipLookup.lookup(req("?ip=8.8.8.8"), env, createMockCtx());
 		expect(res.status).toBe(503);
 		const body = (await res.json()) as { error: { code: string } };
@@ -138,7 +124,6 @@ describe("admin/ip-lookup — cache hit", () => {
 describe("admin/ip-lookup — cache miss success", () => {
 	it("fetches with X-Api-Key, persists via waitUntil, returns cached:false", async () => {
 		const env = makeEnv({ IP_LOOKUP_API_KEY: "secret-k" });
-		// Real upstream shape: nested under raw.location with iso2 + isp.
 		const fetchSpy = vi.fn(async () =>
 			jsonOk({
 				ip: "1.1.1.1",
@@ -181,13 +166,11 @@ describe("admin/ip-lookup — cache miss success", () => {
 		expect(body.data.normalized.isp).toBe("Cloudflare");
 		expect(body.data.raw.source).toBe("echo");
 
-		// Fetched the right URL with the right header
 		const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
 		expect(url).toBe("https://echo.nocoo.cloud/api/ip?ip=1.1.1.1");
 		const headers = init.headers as Record<string, string>;
 		expect(headers["X-Api-Key"]).toBe("secret-k");
 
-		// waitUntil scheduled a put
 		expect(ctx._waitUntilPromises.length).toBe(1);
 		await Promise.all(ctx._waitUntilPromises);
 		const stored = await env.KV.get("ip-lookup:1.1.1.1");
@@ -218,7 +201,6 @@ describe("admin/ip-lookup — cache miss success", () => {
 		expect(body.data.normalized.city).toBeNull();
 		expect(body.data.normalized.isp).toBeNull();
 		expect(body.data.normalized.country).toBe("United States");
-		// raw stays verbatim
 		expect(body.data.raw.location.city).toBe("0");
 		expect(body.data.raw.location.isp).toBe("0");
 	});
@@ -268,14 +250,11 @@ describe("admin/ip-lookup — raw 8KB guard", () => {
 		};
 		expect(body.data.rawTruncated).toBe(true);
 		expect(body.data.raw).toEqual({});
-		// Normalized is still extracted from upstream before truncation
 		expect(body.data.normalized.country).toBe("US");
 	});
 
 	it("multi-byte CJK body counted by bytes, not chars (3000 chars × 3B > 8KB)", async () => {
 		const env = makeEnv({ IP_LOOKUP_API_KEY: "k" });
-		// 3000 CJK chars ≈ 9000 bytes UTF-8, but JS string length is 3000.
-		// The byte-length cap should still trigger truncation.
 		const cjk = "中".repeat(3_000);
 		globalThis.fetch = (async () =>
 			jsonOk({ country: "CN", filler: cjk })) as unknown as typeof fetch;

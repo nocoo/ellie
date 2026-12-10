@@ -134,7 +134,7 @@ describe("private reading snapshots with real SQL", () => {
 		const first = await cold.json();
 		expect(first.data.map((row: { id: number }) => row.id)).toEqual([2, 1]);
 		expect(first.meta.unreadCount).toBe(2);
-		expect(f.calls).toHaveLength(5); // account, membership, unread, access, batched bodies
+		expect(f.calls).toHaveLength(5);
 		f.calls.length = 0;
 		const hot = await (await message.list(request(10, "messages"), f.env)).json();
 		expect(hot.data).toEqual(first.data);

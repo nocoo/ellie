@@ -7,7 +7,6 @@ vi.mock("@/lib/memory-runtime", () => ({ getMemoryRuntime: vi.fn(() => ({ clear:
 import { POST as upload } from "@/app/api/v1/upload/route";
 import { getMemoryRuntime } from "@/lib/memory-runtime";
 
-// Real 1x1 JPEG generated through the same sharp the route uses.
 const sharp = require("sharp") as typeof import("sharp");
 const JPEG_1PX: Buffer = await sharp({
 	create: { width: 1, height: 1, channels: 3, background: "#ffffff" },

@@ -40,11 +40,6 @@ const mockUser = {
 	digestPosts: 2,
 };
 
-/**
- * Helper: build a full PostThreadSummary-shaped fixture that satisfies
- * `isUserPostHistoryItem`. Keep the per-test overrides surgical so each
- * scenario reads as data-driven rather than copy-pasted.
- */
 function makeHistoryItem(
 	postOverrides: Record<string, unknown> = {},
 	threadOverrides: Record<string, unknown> = {},
@@ -157,15 +152,11 @@ describe("loadUserProfile", () => {
 
 	it("builds forumsById from the cached forum list", async () => {
 		const result = await loadUserProfile({ userId: 42 });
-		// Map is forumId → name; covers every forum from the cached list so
-		// each row can resolve its board chip without an extra request.
 		expect(result.forumsById).toEqual({ 1: "灌水区", 2: "技术区" });
 	});
 
 	describe("posts tab — backend shape compatibility", () => {
 		it("flags legacy Post[] payload as postsShape='legacy' and suppresses items/total", async () => {
-			// Old Worker returns flat Post objects without the joined `thread`.
-			// The loader must NOT cast — render would crash on `post.createdAt`.
 			mockForumApi.getCursor.mockResolvedValue({
 				data: [
 					{ id: 10, threadId: 1, createdAt: 111, content: "hi" },
@@ -178,8 +169,6 @@ describe("loadUserProfile", () => {
 			expect(result.posts.items).toEqual([]);
 			expect(result.posts.nextCursor).toBeNull();
 			expect(result.posts.prevCursor).toBeNull();
-			// Total must NOT show user.posts (20) — pagination shouldn't claim
-			// pages the user can't actually navigate to.
 			expect(result.posts.total).toBe(0);
 		});
 
@@ -197,18 +186,15 @@ describe("loadUserProfile", () => {
 			expect(result.postsShape).toBe("history");
 			expect(result.posts.items.length).toBe(1);
 			expect(result.posts.nextCursor).toBe("next");
-			expect(result.posts.total).toBe(20); // user.posts
+			expect(result.posts.total).toBe(20);
 		});
 
 		it("partial thread (missing fields the row reads) is rejected as legacy", async () => {
-			// `post`+`thread` envelopes look right but `thread.replies` is gone.
-			// `formatCompactNumber(thread.replies)` in UserProfileListRow would
-			// crash on this — the guard must catch it BEFORE we render.
 			mockForumApi.getCursor.mockResolvedValue({
 				data: [
 					{
 						post: { id: 50, authorAvatarPath: "avatars/history-author.jpg", createdAt: 200 },
-						thread: { id: 1, forumId: 1, subject: "Hello" /* replies/views/... missing */ },
+						thread: { id: 1, forumId: 1, subject: "Hello" },
 					},
 				],
 				meta: { nextCursor: null },

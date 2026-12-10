@@ -177,7 +177,6 @@ describe("useTheme", () => {
 		vi.stubGlobal("window", undefined);
 		expect(renderToString(createElement(SsrProbe))).toBe("<span>system:light</span>");
 
-		// Calling cycleTheme with window undefined exercises getSnapshot's SSR guard.
 		cycleTheme();
 		expect(localStorage.getItem("theme")).toBe("light");
 	});

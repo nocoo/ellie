@@ -1,25 +1,3 @@
-// Architecture-guard test for the KV registry.
-//
-// Goals (intentionally narrow):
-//   1. Every prefix declared in `KV_PUT_PREFIX_ALLOWLIST` corresponds
-//      to at least one family in `KV_REGISTRY` (so the allowlist and
-//      registry can't drift apart silently).
-//   2. Every family that lists a `listPrefix` resolves back to itself
-//      via `resolveFamilyForKey` (longest-prefix match correctness).
-//   3. Sensitivity invariants hold:
-//        - `nameSensitivity: "hide"` ⇒ family must not show sample
-//          keys in any UI flow (we just assert the spec is `hide` and
-//          rely on the handler test for behavior).
-//        - `valueSensitivity: "no-read"` ⇒ refresh action MUST be
-//          `none` for session/rate-limit/throttle categories. The
-//          admin UI must never expose typed mutations on those.
-//   4. Static prefix-allowlist guard: scrape every literal/template
-//      prefix from `apps/worker/src/**/*.ts` `env.KV.put(...)` /
-//      `env.KV.delete(...)` calls and verify each starts with one of
-//      the prefixes in `KV_PUT_PREFIX_ALLOWLIST`. This is a REMINDER,
-//      not a perfect static analysis — when a new write lands, either
-//      register the family or extend the allowlist.
-
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -41,18 +19,6 @@ function walk(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-/**
- * Pull KV-key prefixes out of `env.KV.put("...", ...)` /
- * `env.KV.put(\`...\${x}\`, ...)` / `.delete(...)` call sites.
- *
- * The matcher only handles the two cases used in the codebase today:
- *   - bare string literal as the key arg
- *   - template literal whose head is the prefix (e.g. `refresh:${tok}`)
- *
- * Variables-as-key (e.g. `await env.KV.put(key, ...)` with `key` built
- * elsewhere) are skipped — they're caught by registry membership of
- * the corresponding builder.
- */
 const KV_OP_RE =
 	/env\.KV\.(?:put|delete|get|getWithMetadata)\s*\(\s*(?:"([^"]+)"|`([^`${}]+)(?:\$\{|`))/g;
 
@@ -68,25 +34,17 @@ function extractPrefixes(source: string): string[] {
 describe("kv-registry — declarative invariants", () => {
 	it("every allowlist prefix has a registry family with that listPrefix", () => {
 		const registryPrefixes = new Set(KV_REGISTRY.map((s) => s.listPrefix));
-		// allowlist may use the bare prefix; registry listPrefix must START
-		// with the allowlist prefix or vice versa — every allowlist entry
-		// must have at least one registry family that owns it.
 		for (const prefix of KV_PUT_PREFIX_ALLOWLIST) {
 			const owner = KV_REGISTRY.find(
 				(s) => s.listPrefix === prefix || prefix.startsWith(s.listPrefix),
 			);
 			expect(owner, `allowlist prefix "${prefix}" has no registry family`).toBeTruthy();
-			// For documentation strength, also assert the prefix is referenced
-			// directly by SOME family OR a more-specific registry prefix exists.
-			void registryPrefixes; // silence unused-var lint when the loop above is enough
+			void registryPrefixes;
 		}
 	});
 
 	it("each family.listPrefix resolves back to that family", () => {
 		for (const spec of KV_REGISTRY) {
-			// Exact (singleton) families resolve only on the literal name;
-			// prefix families resolve on a synthetic suffix that won't
-			// collide with siblings.
 			const probe = spec.keyKind === "exact" ? spec.listPrefix : `${spec.listPrefix}__probe__`;
 			const resolved = resolveFamilyForKey(probe);
 			expect(resolved?.family).toBe(spec.family);
@@ -99,14 +57,10 @@ describe("kv-registry — declarative invariants", () => {
 	});
 
 	it("thread:list:gen:all is explicitly listed in the put-prefix allowlist", () => {
-		// Documentation strength: the exact gen key has its own family,
-		// so the allowlist should reference it explicitly even though
-		// the broader `thread:list:gen:` prefix already covers it.
 		expect(KV_PUT_PREFIX_ALLOWLIST).toContain("thread:list:gen:all");
 	});
 
 	it("singleton (exact) prefixes do not swallow siblings", () => {
-		// `settings:all` (exact) must not own `settings:all:v2:foo`.
 		const sibling = resolveFamilyForKey("settings:all:v2:something");
 		expect(sibling?.family).not.toBe("settings:all");
 	});
@@ -166,14 +120,12 @@ describe("kv-registry — declarative invariants", () => {
 	});
 
 	it("declared TTLs match the runtime constants", () => {
-		// Explicit pin so a constant change forces a registry update —
-		// the admin "when does it expire" answer would otherwise lie.
 		const expected: Record<string, number | "sticky" | "variable"> = {
-			"forum:tree:v2": 3_600, // FORUM_TREE_TTL
-			"user:mini:v3": 86_400, // USER_CACHE_TTL
-			"digest:stats": 86400, // DIGEST_CACHE_TTL
-			"digest:filters": 86400, // DIGEST_CACHE_TTL
-			"settings:all": 86_400, // settings.ts LONG tier
+			"forum:tree:v2": 3_600,
+			"user:mini:v3": 86_400,
+			"digest:stats": 86400,
+			"digest:filters": 86400,
+			"settings:all": 86_400,
 			"login-ip": 3_600,
 			"login-lockout-ip": 86_400,
 			"reg-ip": 60,
@@ -195,8 +147,6 @@ describe("kv-registry — architecture guard", () => {
 		expect(spec?.ttl).toBe(86_400);
 		expect(KV_PUT_PREFIX_ALLOWLIST).toContain("ip-lookup:");
 
-		// docs/20 must mention the family. Simple existence check; we
-		// deliberately do not parse the markdown structure.
 		const docsPath = resolve(SRC_ROOT, "../../../docs/20-worker-kv-reference.md");
 		const docs = readFileSync(docsPath, "utf8");
 		expect(docs.includes("`ip-lookup:<ip>`")).toBe(true);

@@ -3,10 +3,6 @@ import { TEST_WORKER_VARS } from "../../scripts/lib/test-worker-vars";
 
 describe("TEST_WORKER_VARS", () => {
 	test("includes the keys required for D1 isolation + CORS", () => {
-		// These two MUST be present — without them the worker falls back to
-		// prod [vars] (ENVIRONMENT=production / ALLOWED_ORIGINS pointing at
-		// the prod domain) and L2/L3 D1 isolation guards fail. See
-		// docs/23-local-test-stack.md §2.5 review v4 #1.
 		expect(TEST_WORKER_VARS.ENVIRONMENT).toBe("test");
 		expect(TEST_WORKER_VARS.ALLOWED_ORIGINS).toBe("*");
 	});

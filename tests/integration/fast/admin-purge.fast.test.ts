@@ -39,8 +39,6 @@ function seedContent(counts = { threads: 151, replies: 120, collateral: 1 }) {
 	if (counts.collateral) post.run(800, 1, 99, 0);
 	for (let i = 0; i < counts.replies; i++) post.run(1000 + i, 900, 42, 0);
 
-	// Child rows cover both collateral content and the target's own
-	// contributions attached to a surviving author's post.
 	for (const [id, tid, pid, author] of [
 		[1, 1, 1, 99],
 		[2, 900, 900, 42],
@@ -116,8 +114,6 @@ describe("L2-fast: user purge with large content sets", () => {
 	});
 });
 
-// Real SQLite constraints and triggers exercise the same batch SQL as the
-// deployed Worker. Nothing in this suite can reach production bindings.
 describe("L2-fast: confirmed purge receipts", () => {
 	test("recovers a response lost after commit and retains the atomic audit", async () => {
 		const env = seedContent();
@@ -315,9 +311,6 @@ describe("L2-fast: safe administrative batches", () => {
 			const prepare = env.DB.prepare.bind(env.DB);
 			let inserted = false;
 			try {
-				// Commit a new topic while the ownership queries are being prepared.
-				// Independent SELECTs split this topic from its first post; a read
-				// batch sees both in the same snapshot and removes them together.
 				env.DB.prepare = (sql) => {
 					if (
 						!inserted &&
@@ -401,7 +394,6 @@ describe("L2-fast: safe administrative batches", () => {
 			const env = seedContent();
 			const db = env._sqlite;
 			try {
-				// Drifted counters and hidden content must not distort deletion totals.
 				db.exec(
 					"UPDATE threads SET replies = 999; UPDATE users SET credits = 20, coins = 30, digest_posts = 5 WHERE id = 42",
 				);
@@ -467,7 +459,6 @@ describe("L2-fast: safe administrative batches", () => {
 							.query(`SELECT * FROM ${table} ORDER BY rowid`)
 							.all()
 							.map((row) => {
-								// The moderator's independent heartbeat is not a content mutation.
 								const value = row as Record<string, unknown>;
 								return table === "users" && value.id === 99
 									? { ...value, last_activity: 0 }

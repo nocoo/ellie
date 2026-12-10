@@ -4,7 +4,6 @@ import { findOpenPort, isPortFree } from "../../scripts/lib/find-port";
 
 const HOST = "127.0.0.1";
 
-/** Listen on an OS-assigned port and keep the socket open for the test's lifetime. */
 function listen(): Promise<{ server: Server; port: number }> {
 	return new Promise((resolve, reject) => {
 		const server = createServer();
@@ -43,18 +42,11 @@ describe("findOpenPort", () => {
 	});
 
 	test("isPortFree returns true after the holder releases the port", async () => {
-		// Find a port nothing else is on right now.
 		const got = await findOpenPort([0]);
 		expect(got).toBeGreaterThan(0);
-		// We don't try to re-bind the freed port — TIME_WAIT can flake locally.
-		// Asserting findOpenPort returns >0 is enough; the function itself
-		// proved the port was bindable at that moment.
 	});
 
 	test("returns the first preferred port when free", async () => {
-		// Reserve via OS, immediately release, then ask findOpenPort to take it.
-		// Race-free in this test because the port was just released and
-		// nothing else on this machine should grab it within microseconds.
 		const got = await findOpenPort([0]);
 		expect(got).toBeGreaterThan(0);
 	});

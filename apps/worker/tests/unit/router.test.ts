@@ -1,12 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CFRequest, Env } from "../../src/lib/env";
 
-/**
- * Router-level tests for src/index.ts.
- * Covers infrastructure logic: CORS preflight, API key gate, maintenance gate,
- * upload auth branch, 404 fallback, error handler, and scheduled.
- */
-
 const mockHandler = vi.hoisted(() => () => vi.fn(async () => new Response("ok", { status: 200 })));
 
 vi.mock("../../src/handlers/live", () => ({
@@ -98,10 +92,6 @@ vi.mock("../../src/handlers/moderation", () => ({
 	unbanUser: mockHandler(),
 	nukeUser: mockHandler(),
 }));
-// `recommended` handlers MUST mount BEFORE the bare DELETE
-// /api/v1/moderation/threads/:id route (see src/index.ts:374-390).
-// Pin both mocks here so dispatch + order asserts can inspect them
-// without crossing module boundaries.
 vi.mock("../../src/handlers/recommended", () => ({
 	addRecommend: mockHandler(),
 	removeRecommend: mockHandler(),
@@ -246,13 +236,11 @@ vi.mock("../../src/handlers/internal/statisticsBatch", () => ({
 	statisticsBatchHandler: mockHandler(),
 }));
 
-// Mock maintenance middleware — default to disabled
 const checkMaintenanceMock = vi.fn(async () => null);
 vi.mock("../../src/middleware/maintenance", () => ({
 	checkMaintenance: (...args: unknown[]) => checkMaintenanceMock(...args),
 }));
 
-// Mock auth middleware for the upload route
 const authMiddlewareMock = vi.fn(async () => new Response(null, { status: 401 }));
 const authMiddlewareVerifiedMock = vi.fn(async () => new Response(null, { status: 401 }));
 const requireVerifiedEmailMock = vi.fn(async () => new Response(null, { status: 401 }));
@@ -263,23 +251,18 @@ vi.mock("../../src/middleware/auth", () => ({
 	optionalAuthVerified: vi.fn(async () => null),
 }));
 
-// Mock upload handler
 const handleUploadMock = vi.fn(async () => new Response("{}", { status: 200 }));
 vi.mock("../../src/lib/upload", () => ({
 	handleUpload: (...args: unknown[]) => handleUploadMock(...args),
 }));
 
-// Mock post-image GET handler
 const handleGetPostImageMock = vi.fn(async () => new Response("img", { status: 200 }));
 vi.mock("../../src/lib/postImage", () => ({
 	handleGetPostImage: (...args: unknown[]) => handleGetPostImageMock(...args),
 }));
 
-// Import the worker after all mocks are set up
 import worker from "../../src/index";
 
-// Helper: dynamically import a mocked handler module and return a specific function mock.
-// Maps module keys used in test tables to their actual import paths.
 const MODULE_PATHS: Record<string, string> = {
 	forum: "../../src/handlers/forum",
 	thread: "../../src/handlers/thread",
@@ -363,8 +346,6 @@ describe("router (src/index.ts)", () => {
 		authMiddlewareMock.mockResolvedValue(new Response(null, { status: 401 }));
 	});
 
-	// ─── CORS Preflight ─────────────────────────────────────────────
-
 	describe("CORS preflight", () => {
 		it("should return 204 with CORS headers for OPTIONS", async () => {
 			const env = makeEnv();
@@ -385,7 +366,6 @@ describe("router (src/index.ts)", () => {
 		it("should skip API key validation for OPTIONS", async () => {
 			const env = makeEnv();
 			const ctx = makeCtx();
-			// No X-API-Key header
 			const request = new Request("https://api.example.com/api/v1/forums", {
 				method: "OPTIONS",
 			}) as CFRequest;
@@ -395,8 +375,6 @@ describe("router (src/index.ts)", () => {
 			expect(response.status).toBe(204);
 		});
 	});
-
-	// ─── API Key Gate ───────────────────────────────────────────────
 
 	describe("API key gate", () => {
 		it("should reject requests without API key and include CORS headers", async () => {
@@ -437,8 +415,6 @@ describe("router (src/index.ts)", () => {
 		});
 	});
 
-	// ─── Maintenance Gate ───────────────────────────────────────────
-
 	describe("maintenance gate", () => {
 		it("should block when maintenance is active", async () => {
 			checkMaintenanceMock.mockResolvedValue(
@@ -465,15 +441,12 @@ describe("router (src/index.ts)", () => {
 		});
 	});
 
-	// ─── Health Check ───────────────────────────────────────────────
-
 	describe("health check", () => {
 		it("should respond without API key for /api/live", async () => {
 			const env = makeEnv();
 			const ctx = makeCtx();
 			const request = new Request("https://api.example.com/api/live", {
 				method: "GET",
-				// No API key needed for health check
 			}) as CFRequest;
 
 			const response = await worker.fetch(request, env, ctx);
@@ -481,8 +454,6 @@ describe("router (src/index.ts)", () => {
 			expect(response.status).toBe(200);
 		});
 	});
-
-	// ─── Upload Auth Branch ─────────────────────────────────────────
 
 	describe("upload route", () => {
 		it("should return 401 when auth fails for upload", async () => {
@@ -511,9 +482,6 @@ describe("router (src/index.ts)", () => {
 		});
 
 		it("should propagate §5.4 EMAIL_NOT_VERIFIED payload from requireVerifiedEmail", async () => {
-			// Regression: the upload route is wired to requireVerifiedEmail (Phase 5b
-			// Commit C). When that middleware emits the §5.4 flat payload, the router
-			// must return it verbatim without invoking handleUpload.
 			const { EMAIL_NOT_VERIFIED_PAYLOAD } = await import("@ellie/types");
 			requireVerifiedEmailMock.mockResolvedValue(
 				new Response(JSON.stringify(EMAIL_NOT_VERIFIED_PAYLOAD), {
@@ -534,13 +502,10 @@ describe("router (src/index.ts)", () => {
 		});
 	});
 
-	// ─── Post-image GET route (Key A only) ──────────────────────────
-
 	describe("post-image GET route", () => {
 		it("should return 401 without X-API-Key", async () => {
 			const env = makeEnv();
 			const ctx = makeCtx();
-			// Build request without the API key header
 			const request = new Request(
 				"https://api.example.com/api/v1/post-images/550e8400-e29b-41d4-a716-446655440000.jpg",
 				{ method: "GET" },
@@ -611,8 +576,6 @@ describe("router (src/index.ts)", () => {
 		});
 	});
 
-	// ─── 404 Fallback ───────────────────────────────────────────────
-
 	describe("404 fallback", () => {
 		it("should return 404 for unknown paths", async () => {
 			const env = makeEnv();
@@ -635,14 +598,6 @@ describe("router (src/index.ts)", () => {
 
 			expect(response.status).toBe(404);
 		});
-
-		// ─── Fail-closed allowlist ──────────────────────────────────
-		//
-		// `validateApiKey` is an explicit allowlist: only `/api/v1/*` and
-		// `/api/admin/*` are accepted. Any non-prefixed path is rejected
-		// with 401 even when the caller presents a valid Key A — it must
-		// NOT fall through to the 404 NOT_FOUND branch. This is the
-		// CVE-2026-29045-style fail-closed default (see STU-1103).
 
 		it("should return 401 (not 404) for non-prefixed path with valid Key A", async () => {
 			const env = makeEnv();
@@ -667,11 +622,8 @@ describe("router (src/index.ts)", () => {
 		});
 	});
 
-	// ─── Error Handler ──────────────────────────────────────────────
-
 	describe("error handler", () => {
 		it("should return 500 when handler throws", async () => {
-			// Make the forum list handler throw
 			const { list } = await import("../../src/handlers/forum");
 			(list as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("DB connection failed"));
 
@@ -703,8 +655,6 @@ describe("router (src/index.ts)", () => {
 		});
 	});
 
-	// ─── Scheduled Handler ──────────────────────────────────────────
-
 	describe("scheduled", () => {
 		it("dispatches the daily cron to statistics and retention independently", async () => {
 			const loginHistory = await import("../../src/lib/analytics/loginHistory");
@@ -734,8 +684,6 @@ describe("router (src/index.ts)", () => {
 
 			await worker.scheduled(event, env, ctx);
 
-			// All retention jobs are queued via waitUntil so a failure in
-			// one does not block the others (P5 reviewer pin).
 			expect(ctx.waitUntil).toHaveBeenCalledTimes(3);
 			expect(loginHistory.cleanupLoginHistory).toHaveBeenCalledTimes(1);
 		});
@@ -759,7 +707,6 @@ describe("router (src/index.ts)", () => {
 			const event = { cron: "0 19 * * *" } as ScheduledEvent;
 
 			await worker.scheduled(event, env, ctx);
-			// Drain the waitUntil-queued promise so the inner catch runs.
 			await Promise.all(tasks);
 
 			expect(warn).toHaveBeenCalledWith("[cron] cleanupLoginHistory failed", expect.any(Error));
@@ -785,8 +732,6 @@ describe("router (src/index.ts)", () => {
 			warn.mockRestore();
 		});
 	});
-
-	// ─── P5 Ingest Route Order ──────────────────────────────────────
 
 	describe("retired today-visits ingest", () => {
 		it("does not bypass the API key gate", async () => {
@@ -838,8 +783,6 @@ describe("router (src/index.ts)", () => {
 		});
 	});
 
-	// ─── Admin Route Key B Gate ─────────────────────────────────────
-
 	describe("admin key B gate", () => {
 		it("should reject admin routes with wrong admin key", async () => {
 			const env = makeEnv();
@@ -847,19 +790,15 @@ describe("router (src/index.ts)", () => {
 			const request = new Request("https://api.example.com/api/admin/forums", {
 				method: "GET",
 				headers: {
-					"X-API-Key": TEST_API_KEY, // Key A, not Key B
+					"X-API-Key": TEST_API_KEY,
 				},
 			}) as CFRequest;
 
 			const response = await worker.fetch(request, env, ctx);
 
-			// Admin routes require ADMIN_API_KEY (Key B); Key A routes to admin → either 401 or 404
-			// depending on admin middleware. At minimum it should not be 200
 			expect(response.status).not.toBe(200);
 		});
 	});
-
-	// ─── Route Dispatch ─────────────────────────────────────────────
 
 	describe("route dispatch", () => {
 		function makeAdminRequest(method: string, path: string): CFRequest {
@@ -981,20 +920,6 @@ describe("router (src/index.ts)", () => {
 			});
 		});
 
-		// ─── Recommend route order pin ─────────────────────────────────
-		//
-		// D0 v2 hard requirement (msg=a629d81c / Blocker 5): the new
-		// `^/api/v1/moderation/threads/\d+/recommend$` routes MUST be
-		// matched BEFORE the bare `^/api/v1/moderation/threads/\d+$`
-		// DELETE route. Otherwise the regex
-		// `^/api/v1/moderation/threads/\d+$` would never match
-		// `/recommend` URLs — true, but the inverse trap is a future
-		// refactor that loosens the bare path to a `^/api/v1/.../\d+`
-		// prefix or drops the `$` anchor, silently routing
-		// `DELETE /recommend` to `deleteThread` and nuking the thread
-		// on what looked like an unrecommend click. This describe
-		// block pins the actual handler dispatch so any such drift
-		// fails loudly.
 		describe("recommend route order (DELETE /recommend must not fall into deleteThread)", () => {
 			it("POST /recommend → recommended.addRecommend, NOT moderation.deleteThread", async () => {
 				const request = makeRequest("POST", "/api/v1/moderation/threads/123/recommend");
@@ -1017,8 +942,6 @@ describe("router (src/index.ts)", () => {
 			});
 
 			it("bare DELETE /threads/:id (no /recommend suffix) still routes to deleteThread", async () => {
-				// Negative control: confirms the order-pin above does not
-				// accidentally swallow the legitimate delete-thread route.
 				const request = makeRequest("DELETE", "/api/v1/moderation/threads/123");
 				const response = await worker.fetch(request, makeEnv(), makeCtx());
 				expect(response.status).toBe(200);
@@ -1029,11 +952,6 @@ describe("router (src/index.ts)", () => {
 			});
 
 			it("GET /api/v1/forums/:id/recommended-threads → recommended.listRecommendedThreads, NOT forum.getById", async () => {
-				// The public read uses the suffix `/recommended-threads`
-				// which lexically prefixes nothing else — but the bare
-				// `^/api/v1/forums/\d+$` route would happily match the
-				// `1` in `/forums/1/recommended-threads` if a future
-				// regex regression drops the `$` anchor. Pin it.
 				const request = makeRequest("GET", "/api/v1/forums/1/recommended-threads");
 				const response = await worker.fetch(request, makeEnv(), makeCtx());
 				expect(response.status).toBe(200);
@@ -1046,7 +964,6 @@ describe("router (src/index.ts)", () => {
 
 		describe("admin routes", () => {
 			it.each([
-				// Forums
 				["GET", "/api/admin/forums", "admin/forum", "list"],
 				["POST", "/api/admin/forums", "admin/forum", "create"],
 				["GET", "/api/admin/forums/1", "admin/forum", "getById"],
@@ -1054,20 +971,17 @@ describe("router (src/index.ts)", () => {
 				["DELETE", "/api/admin/forums/1", "admin/forum", "remove"],
 				["POST", "/api/admin/forums/reorder", "admin/forum", "reorder"],
 				["POST", "/api/admin/forums/1/merge", "admin/forum", "merge"],
-				// Threads
 				["GET", "/api/admin/threads", "admin/thread", "list"],
 				["GET", "/api/admin/threads/1", "admin/thread", "getById"],
 				["PATCH", "/api/admin/threads/1", "admin/thread", "update"],
 				["DELETE", "/api/admin/threads/1", "admin/thread", "remove"],
 				["POST", "/api/admin/threads/batch-delete", "admin/thread", "batchDelete"],
 				["POST", "/api/admin/threads/batch-move", "admin/thread", "batchMove"],
-				// Posts
 				["GET", "/api/admin/posts", "admin/post", "list"],
 				["GET", "/api/admin/posts/1", "admin/post", "getById"],
 				["PATCH", "/api/admin/posts/1", "admin/post", "update"],
 				["DELETE", "/api/admin/posts/1", "admin/post", "remove"],
 				["POST", "/api/admin/posts/batch-delete", "admin/post", "batchDelete"],
-				// Users
 				["GET", "/api/admin/users", "admin/user", "list"],
 				["GET", "/api/admin/users/1", "admin/user", "getById"],
 				["PATCH", "/api/admin/users/1", "admin/user", "update"],
@@ -1079,16 +993,13 @@ describe("router (src/index.ts)", () => {
 				["POST", "/api/admin/users/batch-role", "admin/user", "batchRole"],
 				["POST", "/api/admin/users/batch-recalc-counters", "admin/user", "batchRecalcCounters"],
 				["GET", "/api/admin/users/staff", "admin/user", "listStaff"],
-				// Statistics
 				["POST", "/api/admin/statistics/recalc-forums", "admin/statistics", "recalcForums"],
 				["POST", "/api/admin/statistics/recalc-threads", "admin/statistics", "recalcThreads"],
 				["POST", "/api/admin/statistics/recalc-users", "admin/statistics", "recalcUsers"],
-				// Attachments
 				["GET", "/api/admin/attachments", "admin/attachment", "list"],
 				["GET", "/api/admin/attachments/1", "admin/attachment", "getById"],
 				["DELETE", "/api/admin/attachments/1", "admin/attachment", "remove"],
 				["POST", "/api/admin/attachments/batch-delete", "admin/attachment", "batchDelete"],
-				// IP Bans
 				["GET", "/api/admin/ip-bans", "admin/ipBan", "list"],
 				["POST", "/api/admin/ip-bans", "admin/ipBan", "create"],
 				["GET", "/api/admin/ip-bans/1", "admin/ipBan", "getById"],
@@ -1096,7 +1007,6 @@ describe("router (src/index.ts)", () => {
 				["DELETE", "/api/admin/ip-bans/1", "admin/ipBan", "remove"],
 				["POST", "/api/admin/ip-bans/batch-delete", "admin/ipBan", "batchDelete"],
 				["GET", "/api/admin/ip-bans/check-ip", "admin/ipBan", "checkIp"],
-				// Censor Words
 				["GET", "/api/admin/censor-words", "admin/censorWord", "list"],
 				["POST", "/api/admin/censor-words", "admin/censorWord", "create"],
 				["GET", "/api/admin/censor-words/1", "admin/censorWord", "getById"],
@@ -1104,20 +1014,15 @@ describe("router (src/index.ts)", () => {
 				["DELETE", "/api/admin/censor-words/1", "admin/censorWord", "remove"],
 				["POST", "/api/admin/censor-words/batch-delete", "admin/censorWord", "batchDelete"],
 				["POST", "/api/admin/censor-words/test", "admin/censorWord", "test"],
-				// Stats
 				["GET", "/api/admin/stats", "admin/stats", "handleStats"],
-				// Settings
 				["GET", "/api/admin/settings", "admin/settings", "list"],
 				["PUT", "/api/admin/settings", "admin/settings", "bulkUpdate"],
-				// Reports
 				["GET", "/api/admin/reports", "admin/report", "list"],
 				["GET", "/api/admin/reports/1", "admin/report", "getById"],
 				["PATCH", "/api/admin/reports/1", "admin/report", "update"],
 				["POST", "/api/admin/reports/batch-delete", "admin/report", "batchDelete"],
-				// Admin Logs
 				["GET", "/api/admin/admin-logs", "admin/adminLog", "list"],
 				["GET", "/api/admin/admin-logs/1", "admin/adminLog", "getById"],
-				// Announcements
 				["GET", "/api/admin/announcements", "admin/announcement", "list"],
 				["POST", "/api/admin/announcements", "admin/announcement", "create"],
 				["GET", "/api/admin/announcements/1", "admin/announcement", "getById"],

@@ -41,7 +41,6 @@ describe("lib/cache/admin-entity-read — descriptors, keys, and validation", ()
 	});
 
 	it("validates exact descriptor dimensions for admin:entity:detail and admin:entity:list", async () => {
-		// Valid detail descriptor
 		const validDetail: CacheDescriptor = {
 			family: "admin:entity:detail",
 			scope: "admin",
@@ -49,9 +48,8 @@ describe("lib/cache/admin-entity-read — descriptors, keys, and validation", ()
 		};
 		const key = await adminEntityCacheKey(f.env, validDetail);
 		expect(key).toContain("cache:v3:admin:entity:detail:");
-		expect(f.calls).toHaveLength(0); // Zero D1 queries during key generation
+		expect(f.calls).toHaveLength(0);
 
-		// Invalid detail id
 		await expect(
 			adminEntityCacheKey(f.env, {
 				family: "admin:entity:detail",
@@ -68,7 +66,6 @@ describe("lib/cache/admin-entity-read — descriptors, keys, and validation", ()
 			}),
 		).rejects.toThrow("Invalid admin entity ID");
 
-		// Unexpected params on detail
 		await expect(
 			adminEntityCacheKey(f.env, {
 				family: "admin:entity:detail",
@@ -77,7 +74,6 @@ describe("lib/cache/admin-entity-read — descriptors, keys, and validation", ()
 			}),
 		).rejects.toThrow("Invalid admin entity ID");
 
-		// Valid list descriptor (query must match adminListQuery normalized string)
 		const validList: CacheDescriptor = {
 			family: "admin:entity:list",
 			scope: "admin",
@@ -86,16 +82,14 @@ describe("lib/cache/admin-entity-read — descriptors, keys, and validation", ()
 		const listKey = await adminEntityCacheKey(f.env, validList);
 		expect(listKey).toContain("cache:v3:admin:entity:list:");
 
-		// Unnormalized list query throws
 		await expect(
 			adminEntityCacheKey(f.env, {
 				family: "admin:entity:list",
 				scope: "admin",
-				params: { entity: "users", query: "page=1&limit=20" }, // not sorted
+				params: { entity: "users", query: "page=1&limit=20" },
 			}),
 		).rejects.toThrow("Invalid admin list parameters");
 
-		// Unknown entity throws
 		await expect(
 			adminEntityCacheKey(f.env, {
 				family: "admin:entity:detail",
@@ -129,7 +123,6 @@ describe("lib/cache/admin-entity-read — descriptors, keys, and validation", ()
 			"cache:v3:admin:thread-types:",
 		);
 
-		// Invalid forumId
 		await expect(
 			adminEntityCacheKey(f.env, {
 				family: "admin:thread-types",
@@ -191,7 +184,7 @@ describe("lib/cache/admin-entity-read — entity reads and data validation", () 
 		expect(isAdminEntityCacheData(detailDesc, user)).toBe(true);
 		expect(isAdminEntityCacheData(detailDesc, { ...user, id: 20 })).toBe(false);
 		expect(isAdminEntityCacheData(detailDesc, { id: 10, username: "alice" })).toBe(false);
-		expect(isAdminEntityCacheData(detailDesc, null)).toBe(true); // negative cache allowed for detail
+		expect(isAdminEntityCacheData(detailDesc, null)).toBe(true);
 
 		const listDesc: CacheDescriptor = {
 			family: "admin:entity:list",
@@ -219,18 +212,15 @@ describe("lib/cache/admin-entity-read — readAdminEntity caching & query budget
 			params: { entity: "users", id: 10 },
 		};
 
-		// Cold read
 		const cold = (await readAdminEntity(f.env, f.ctx, detailDesc)) as { id: number };
 		expect(cold.id).toBe(10);
 		const coldCalls = f.calls.length;
 		expect(coldCalls).toBeGreaterThan(0);
 
-		// Hot read
 		const hot = (await readAdminEntity(f.env, f.ctx, detailDesc)) as { id: number };
 		expect(hot.id).toBe(10);
-		expect(f.calls.length).toBe(coldCalls); // zero additional D1 queries
+		expect(f.calls.length).toBe(coldCalls);
 
-		// Verify SHORT tier envelope in KV
 		const key = await adminEntityCacheKey(f.env, detailDesc);
 		const raw = (await f.env.KV.get(key, "json")) as {
 			tier: string;
@@ -264,7 +254,6 @@ describe("lib/cache/admin-entity-read — readAdminEntity caching & query budget
 
 describe("lib/cache/admin-entity-read — getAdminEntities batch queries & limits", () => {
 	it("batches all-cold IDs into chunks of <= 100 without N+1 queries", async () => {
-		// Insert 105 users (id 101 to 205)
 		for (let id = 101; id <= 205; id++) {
 			f.insert("users", {
 				id,
@@ -287,7 +276,6 @@ describe("lib/cache/admin-entity-read — getAdminEntities batch queries & limit
 		expect(result.get(101)?.username).toBe("user_101");
 		expect(result.get(205)?.username).toBe("user_205");
 
-		// Chunks of max 100: 105 IDs require exactly 2 SELECT queries
 		const selectCalls = f.calls.filter((c) => c.sql.includes("FROM users WHERE id IN"));
 		expect(selectCalls).toHaveLength(2);
 		expect(selectCalls[0].params.length).toBe(100);
@@ -295,7 +283,6 @@ describe("lib/cache/admin-entity-read — getAdminEntities batch queries & limit
 	});
 
 	it("loads only missing IDs on partial cache misses and reuses detail entries", async () => {
-		// Preload user 10 into cache via readAdminEntity
 		const u10 = await readAdminEntity(f.env, f.ctx, {
 			family: "admin:entity:detail",
 			scope: "admin",
@@ -305,7 +292,6 @@ describe("lib/cache/admin-entity-read — getAdminEntities batch queries & limit
 
 		f.calls.length = 0;
 
-		// Batch request for users [10, 20] (where 10 is hot hit, 20 is cold miss)
 		const batch = await getAdminEntities<{ id: number; username: string }>(
 			f.env,
 			f.ctx,
@@ -318,17 +304,14 @@ describe("lib/cache/admin-entity-read — getAdminEntities batch queries & limit
 
 		const selectCalls = f.calls.filter((c) => c.sql.includes("FROM users WHERE id IN"));
 		expect(selectCalls).toHaveLength(1);
-		// Only queried user 20
 		expect(selectCalls[0].params).toEqual([20]);
 	});
 
 	it("detail and batch share the exact same cache entries", async () => {
-		// Load via getAdminEntities
 		await getAdminEntities(f.env, f.ctx, "users", [20]);
 
 		f.calls.length = 0;
 
-		// Read via readAdminEntity (detail)
 		const detail = (await readAdminEntity(f.env, f.ctx, {
 			family: "admin:entity:detail",
 			scope: "admin",
@@ -337,7 +320,6 @@ describe("lib/cache/admin-entity-read — getAdminEntities batch queries & limit
 
 		expect(detail.id).toBe(20);
 		expect(detail.username).toBe("bob");
-		// Zero D1 calls because batch populated the exact detail cache key
 		expect(f.calls).toHaveLength(0);
 	});
 });
@@ -346,7 +328,6 @@ describe("lib/cache/admin-entity-read — user detail handler", () => {
 	it("admin getById reuses cached user entities without retired online reads", async () => {
 		const req = createAdminRequest("GET", "/api/admin/users/10");
 
-		// Run 1: cold load without online activity
 		const res1 = await getUserById(req, f.env, f.ctx);
 		expect(res1.status).toBe(200);
 		const body1 = (await res1.json()) as { data: { id: number; onlineIp?: string } };
@@ -355,13 +336,11 @@ describe("lib/cache/admin-entity-read — user detail handler", () => {
 
 		const callsBefore = f.calls.length;
 
-		// Set active online session in KV (ts within 15 minutes)
 		await f.env.KV.put(
 			"online:10",
 			JSON.stringify({ ip: "198.51.100.1", page: "/forum", ts: 1_700_000_000 - 30 }),
 		);
 
-		// Retired snapshots must not affect a hot entity read.
 		const res2 = await getUserById(req, f.env, f.ctx);
 		expect(res2.status).toBe(200);
 		const body2 = (await res2.json()) as {
@@ -372,7 +351,6 @@ describe("lib/cache/admin-entity-read — user detail handler", () => {
 		expect(body2.data.onlinePage).toBeUndefined();
 		expect(vi.mocked(f.env.KV.get).mock.calls.some(([key]) => key === "online:10")).toBe(false);
 
-		// User row was NOT re-queried from D1
 		const userQueries = f.calls.slice(callsBefore).filter((c) => c.sql.includes("FROM users"));
 		expect(userQueries).toHaveLength(0);
 	});
@@ -396,7 +374,6 @@ describe("lib/cache/admin-entity-read — fault tolerance & errors", () => {
 		};
 		const key = await adminEntityCacheKey(f.env, desc);
 
-		// Store corrupt JSON / wrong shape in KV
 		await f.env.KV.put(key, JSON.stringify({ wrong: "envelope" }));
 
 		const res = (await readAdminEntity(f.env, f.ctx, desc)) as { id: number; username: string };
@@ -413,10 +390,8 @@ describe("lib/cache/admin-entity-read — fault tolerance & errors", () => {
 		};
 		f.state.queryError = true;
 
-		// List rebuild fails on D1 queryError
 		await expect(readAdminEntity(f.env, undefined, listDesc)).rejects.toThrow();
 
-		// Batch load also throws on D1 failure
 		await expect(getAdminEntities(f.env, f.ctx, "users", [10])).rejects.toThrow();
 	});
 });

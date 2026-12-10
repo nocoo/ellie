@@ -87,7 +87,6 @@ describe("resolveProxyAction", () => {
 	const authed = forumSession();
 
 	it.each<[string, ReturnType<typeof forumSession> | null, boolean | undefined, string]>([
-		// Public routes (anon + authed)
 		["/default-avatar.gif", null, true, "next"],
 		["/login", null, undefined, "next"],
 		["/api/auth/signin", null, undefined, "next"],
@@ -105,7 +104,6 @@ describe("resolveProxyAction", () => {
 		["/login", authed, undefined, "next"],
 		["/register", authed, undefined, "redirect:/"],
 
-		// Auth & messages routes
 		["/threads/new", null, undefined, "redirect:/login"],
 		["/threads/new", authed, undefined, "next"],
 		["/messages", null, undefined, "redirect:/login?redirect=%2Fmessages"],
@@ -113,7 +111,6 @@ describe("resolveProxyAction", () => {
 		["/messages", authed, undefined, "next"],
 		["/messages/123", authed, undefined, "next"],
 
-		// require_login flag
 		["/", null, false, "next"],
 		["/forums/10", null, false, "next"],
 		["/threads/123", null, false, "next"],
@@ -129,7 +126,6 @@ describe("resolveProxyAction", () => {
 		["/register", null, true, "next"],
 		["/api/auth/signin", null, true, "next"],
 
-		// Unknown non-public catch-all
 		["/some-unknown-route", null, undefined, "redirect:/login"],
 		["/some-unknown-route", authed, undefined, "next"],
 	])("%s (authed=%s, requireLogin=%s) -> %s", (path, session, requireLogin, expected) => {

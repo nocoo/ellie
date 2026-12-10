@@ -39,9 +39,6 @@ describe("buildDeleteThreadChildStatements", () => {
 				),
 			),
 		).toBe(true);
-		// Per migration 0045 contract: deleting a thread must also purge
-		// `forum_recommended_threads`, otherwise the (forum_id, thread_id)
-		// PK slot would block a future re-recommend on the same id.
 		expect(
 			sqls.some((s) =>
 				/DELETE FROM forum_recommended_threads WHERE thread_id IN \(SELECT value FROM json_each\(\?\)\)/.test(
@@ -50,7 +47,6 @@ describe("buildDeleteThreadChildStatements", () => {
 			),
 		).toBe(true);
 
-		// Every bind got the exact thread id list.
 		for (const c of captured) {
 			expect(c.params.every((p) => p === "[10,11,12]")).toBe(true);
 		}
@@ -72,7 +68,6 @@ describe("buildDeleteThreadChildStatements", () => {
 			env,
 			Array.from({ length: 1000 }, (_, i) => i + 1),
 		);
-		// Binding count stays constant, below the D1 limit.
 		expect(captured.every((s) => (s.match(/\?/g) ?? []).length <= 2)).toBe(true);
 	});
 });

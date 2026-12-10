@@ -10,8 +10,6 @@ import {
 } from "../../../../src/handlers/admin/ipBan";
 import { createAdminRequest, createMockDb, makeEnv } from "../../../helpers";
 
-// ─── Helpers ────────────────────────────────────────────────
-
 function makeIpBanRow(overrides?: Record<string, unknown>) {
 	return {
 		id: 1,
@@ -24,8 +22,6 @@ function makeIpBanRow(overrides?: Record<string, unknown>) {
 		...overrides,
 	};
 }
-
-// ─── list ───────────────────────────────────────────────────
 
 describe("admin ipBan handlers", () => {
 	describe("list", () => {
@@ -115,8 +111,6 @@ describe("admin ipBan handlers", () => {
 		});
 	});
 
-	// ─── getById ────────────────────────────────────────────
-
 	describe("getById", () => {
 		it("should return an ip ban by id", async () => {
 			const row = makeIpBanRow({ id: 5 });
@@ -146,15 +140,13 @@ describe("admin ipBan handlers", () => {
 		});
 	});
 
-	// ─── create ─────────────────────────────────────────────
-
 	describe("create", () => {
 		it("should create a valid ip ban", async () => {
 			const row = makeIpBanRow({ ip: "192.168.1.100" });
 			const { db } = createMockDb({
 				firstResults: {
-					"SELECT id FROM ip_bans WHERE ip": null, // no duplicate
-					"SELECT id, ip, admin_id": row, // re-fetch after INSERT
+					"SELECT id FROM ip_bans WHERE ip": null,
+					"SELECT id, ip, admin_id": row,
 				},
 			});
 			const env = makeEnv({ DB: db });
@@ -191,7 +183,7 @@ describe("admin ipBan handlers", () => {
 		it("should reject duplicate IP", async () => {
 			const { db } = createMockDb({
 				firstResults: {
-					"SELECT id FROM ip_bans WHERE ip": { id: 1 }, // duplicate exists
+					"SELECT id FROM ip_bans WHERE ip": { id: 1 },
 				},
 			});
 			const env = makeEnv({ DB: db });
@@ -319,20 +311,17 @@ describe("admin ipBan handlers", () => {
 			expect(response.status).toBe(201);
 			const insertCall = calls.find((c) => c.sql.includes("INSERT"));
 			expect(insertCall).toBeDefined();
-			// admin_name should be in the inserted params
 			expect(insertCall?.params).toContain("System");
 		});
 	});
-
-	// ─── update ─────────────────────────────────────────────
 
 	describe("update", () => {
 		it("should update reason and expiresAt", async () => {
 			const row = makeIpBanRow({ id: 3 });
 			const { db } = createMockDb({
 				firstResults: {
-					"SELECT * FROM ip_bans WHERE id": row, // fetchRowFull
-					"SELECT id, ip, admin_id": row, // re-fetch after UPDATE
+					"SELECT * FROM ip_bans WHERE id": row,
+					"SELECT id, ip, admin_id": row,
 				},
 			});
 			const env = makeEnv({ DB: db });
@@ -358,8 +347,6 @@ describe("admin ipBan handlers", () => {
 			expect(response.status).toBe(404);
 		});
 	});
-
-	// ─── remove ─────────────────────────────────────────────
 
 	describe("remove", () => {
 		it("should delete an ip ban", async () => {
@@ -388,8 +375,6 @@ describe("admin ipBan handlers", () => {
 			expect(response.status).toBe(404);
 		});
 	});
-
-	// ─── batchDelete ────────────────────────────────────────
 
 	describe("batchDelete", () => {
 		it("should batch delete ip bans", async () => {
@@ -421,8 +406,6 @@ describe("admin ipBan handlers", () => {
 			expect(response.status).toBe(400);
 		});
 	});
-
-	// ─── checkIp ────────────────────────────────────────────
 
 	describe("checkIp", () => {
 		it("should detect exact match", async () => {
@@ -557,7 +540,6 @@ describe("admin ipBan handlers", () => {
 			const body = (await response.json()) as Record<string, unknown>;
 			const data = body.data as Record<string, unknown>;
 			expect(data.banned).toBe(true);
-			// CIDR /8 has specificity 8, wildcard 10.*.*.* has specificity 1
 			expect((data.matchedRule as Record<string, unknown>).ip).toBe("10.0.0.0/8");
 		});
 
@@ -574,8 +556,6 @@ describe("admin ipBan handlers", () => {
 			expect(error.code).toBe("INVALID_REQUEST");
 		});
 	});
-
-	// ─── F3-c: audit instrumentation ─────────────────────────────────
 
 	describe("F3-c audit instrumentation", () => {
 		function actorReq(method: string, path: string, body?: unknown): Request {

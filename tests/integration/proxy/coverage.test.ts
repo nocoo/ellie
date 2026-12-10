@@ -1,49 +1,32 @@
-// tests/integration/proxy/coverage.test.ts — L2 Proxy Coverage Tests
-// Verifies that all browser-needed Worker endpoints have corresponding Next.js proxy routes
-
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { matchAdminProxyRoute } from "../../../apps/admin/src/lib/admin-proxy-allowlist";
 import { matchForumProxyRoute } from "../../../apps/web/src/lib/forum-proxy-allowlist";
 
-/**
- * Browser-callable endpoints that need Next.js proxy routes.
- * These are endpoints that:
- * 1. Are called directly from browser JavaScript (not SSR)
- * 2. Require authentication (JWT) which is handled client-side
- */
 const BROWSER_ENDPOINTS = [
-	// User self-service
 	{ method: "GET", path: "/api/v1/users/[id]", file: "v1/users/[id]/route.ts" },
 	{ method: "PATCH", path: "/api/v1/users/me", file: "v1/users/me/route.ts" },
 	{ method: "GET", path: "/api/v1/users/search", file: "v1/users/search/route.ts" },
 
-	// User content management
 	{ method: "DELETE", path: "/api/v1/me/posts/[id]", file: "v1/me/posts/[id]/route.ts" },
 	{ method: "DELETE", path: "/api/v1/me/threads/[id]", file: "v1/me/threads/[id]/route.ts" },
 	{ method: "PATCH", path: "/api/v1/me/posts/[id]", file: "v1/me/posts/[id]/route.ts" },
 
-	// Thread creation (browser form submit)
 	{ method: "POST", path: "/api/v1/threads", file: "v1/threads/route.ts" },
 
-	// Post creation (browser form submit)
 	{ method: "POST", path: "/api/v1/posts", file: "v1/posts/route.ts" },
 
-	// Post attachments
 	{
 		method: "GET",
 		path: "/api/v1/posts/[id]/attachments",
 		file: "v1/posts/[id]/attachments/route.ts",
 	},
 
-	// Password change
 	{ method: "POST", path: "/api/v1/users/me/password", file: "v1/users/me/password/route.ts" },
 
-	// Settings (feature flags)
 	{ method: "GET", path: "/api/v1/settings", file: "v1/settings/route.ts" },
 
-	// Messages
 	{ method: "GET", path: "/api/v1/messages", file: "v1/messages/route.ts" },
 	{ method: "POST", path: "/api/v1/messages", file: "v1/messages/route.ts" },
 	{ method: "GET", path: "/api/v1/messages/[id]", file: "v1/messages/[id]/route.ts" },
@@ -59,7 +42,6 @@ const BROWSER_ENDPOINTS = [
 		file: "v1/messages/mark-all-read/route.ts",
 	},
 
-	// Moderation - Thread actions
 	{
 		method: "PATCH",
 		path: "/api/v1/moderation/threads/[id]/sticky",
@@ -91,7 +73,6 @@ const BROWSER_ENDPOINTS = [
 		file: "v1/moderation/threads/[id]/route.ts",
 	},
 
-	// Moderation - Post actions
 	{
 		method: "DELETE",
 		path: "/api/v1/moderation/posts/[id]",
@@ -103,7 +84,6 @@ const BROWSER_ENDPOINTS = [
 		file: "v1/moderation/posts/[id]/route.ts",
 	},
 
-	// Moderation - User actions
 	{
 		method: "GET",
 		path: "/api/v1/moderation/users/[id]/status",
@@ -141,12 +121,7 @@ const BROWSER_ENDPOINTS = [
 	},
 ] as const;
 
-/**
- * Admin endpoints that need Next.js proxy routes.
- * All admin routes use Key B and are called from the admin dashboard.
- */
 const ADMIN_ENDPOINTS = [
-	// Forums
 	{ method: "GET", path: "/api/admin/forums", file: "admin/forums/route.ts" },
 	{ method: "POST", path: "/api/admin/forums", file: "admin/forums/route.ts" },
 	{ method: "GET", path: "/api/admin/forums/[id]", file: "admin/forums/[id]/route.ts" },
@@ -159,7 +134,6 @@ const ADMIN_ENDPOINTS = [
 		file: "admin/forums/[id]/merge/route.ts",
 	},
 
-	// Threads
 	{ method: "GET", path: "/api/admin/threads", file: "admin/threads/route.ts" },
 	{ method: "GET", path: "/api/admin/threads/[id]", file: "admin/threads/[id]/route.ts" },
 	{ method: "PATCH", path: "/api/admin/threads/[id]", file: "admin/threads/[id]/route.ts" },
@@ -175,7 +149,6 @@ const ADMIN_ENDPOINTS = [
 		file: "admin/threads/batch-move/route.ts",
 	},
 
-	// Posts
 	{ method: "GET", path: "/api/admin/posts", file: "admin/posts/route.ts" },
 	{ method: "GET", path: "/api/admin/posts/[id]", file: "admin/posts/[id]/route.ts" },
 	{ method: "PATCH", path: "/api/admin/posts/[id]", file: "admin/posts/[id]/route.ts" },
@@ -186,7 +159,6 @@ const ADMIN_ENDPOINTS = [
 		file: "admin/posts/batch-delete/route.ts",
 	},
 
-	// Users
 	{ method: "GET", path: "/api/admin/users", file: "admin/users/route.ts" },
 	{ method: "GET", path: "/api/admin/users/staff", file: "admin/users/staff/route.ts" },
 	{ method: "GET", path: "/api/admin/users/batch", file: "admin/users/batch/route.ts" },
@@ -211,7 +183,6 @@ const ADMIN_ENDPOINTS = [
 		file: "admin/users/batch-recalc-counters/route.ts",
 	},
 
-	// Statistics
 	{
 		method: "POST",
 		path: "/api/admin/statistics/recalc-forums",
@@ -253,7 +224,6 @@ const ADMIN_ENDPOINTS = [
 		file: "admin/statistics/job/post-forums/route.ts",
 	},
 
-	// Attachments
 	{ method: "GET", path: "/api/admin/attachments", file: "admin/attachments/route.ts" },
 	{ method: "GET", path: "/api/admin/attachments/[id]", file: "admin/attachments/[id]/route.ts" },
 	{
@@ -267,7 +237,6 @@ const ADMIN_ENDPOINTS = [
 		file: "admin/attachments/batch-delete/route.ts",
 	},
 
-	// IP Bans
 	{ method: "GET", path: "/api/admin/ip-bans", file: "admin/ip-bans/route.ts" },
 	{ method: "POST", path: "/api/admin/ip-bans", file: "admin/ip-bans/route.ts" },
 	{ method: "GET", path: "/api/admin/ip-bans/check-ip", file: "admin/ip-bans/check-ip/route.ts" },
@@ -280,7 +249,6 @@ const ADMIN_ENDPOINTS = [
 		file: "admin/ip-bans/batch-delete/route.ts",
 	},
 
-	// Censor Words
 	{ method: "GET", path: "/api/admin/censor-words", file: "admin/censor-words/route.ts" },
 	{ method: "POST", path: "/api/admin/censor-words", file: "admin/censor-words/route.ts" },
 	{
@@ -305,12 +273,10 @@ const ADMIN_ENDPOINTS = [
 		file: "admin/censor-words/batch-delete/route.ts",
 	},
 
-	// Admin Stats & Settings
 	{ method: "GET", path: "/api/admin/stats", file: "admin/stats/route.ts" },
 	{ method: "GET", path: "/api/admin/settings", file: "admin/settings/route.ts" },
 	{ method: "PUT", path: "/api/admin/settings", file: "admin/settings/route.ts" },
 
-	// Reports
 	{ method: "GET", path: "/api/admin/reports", file: "admin/reports/route.ts" },
 	{ method: "GET", path: "/api/admin/reports/[id]", file: "admin/reports/[id]/route.ts" },
 	{ method: "PATCH", path: "/api/admin/reports/[id]", file: "admin/reports/[id]/route.ts" },
@@ -320,11 +286,9 @@ const ADMIN_ENDPOINTS = [
 		file: "admin/reports/batch-delete/route.ts",
 	},
 
-	// Admin Logs
 	{ method: "GET", path: "/api/admin/admin-logs", file: "admin/admin-logs/route.ts" },
 	{ method: "GET", path: "/api/admin/admin-logs/[id]", file: "admin/admin-logs/[id]/route.ts" },
 
-	// Announcements
 	{ method: "GET", path: "/api/admin/announcements", file: "admin/announcements/route.ts" },
 	{ method: "POST", path: "/api/admin/announcements", file: "admin/announcements/route.ts" },
 	{

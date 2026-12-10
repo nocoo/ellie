@@ -5,10 +5,6 @@ import {
 	isForumSmileyCode,
 } from "@/viewmodels/forum/post-editor";
 
-// ---------------------------------------------------------------------------
-// canSubmit
-// ---------------------------------------------------------------------------
-
 describe("canSubmit", () => {
 	it("thread mode: requires both subject and content", () => {
 		expect(canSubmit("thread", "", "")).toBe(false);
@@ -35,17 +31,6 @@ describe("canSubmit", () => {
 		expect(canSubmit("reply", "", "   ")).toBe(false);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// emojiTokenToInsertion / isForumSmileyCode
-//
-// After the EmojiPicker + SmileyPicker unification (req msg=0c9265c6 +
-// reviewer msg=017bd790), the editor receives a single onSelect string
-// from `UnifiedEmojiPicker` for three sources (forum smiley / Unicode /
-// recent). The helper decides whether to append a trailing space:
-//   - forum smiley code (`:laugh:`, `:1:`, `{:2_133:}`, `{:3_149:}`) → `code `
-//   - anything else (Unicode emoji native chars) → unchanged
-// ---------------------------------------------------------------------------
 
 describe("isForumSmileyCode", () => {
 	it("matches default-pack named codes", () => {
@@ -76,8 +61,8 @@ describe("isForumSmileyCode", () => {
 		expect(isForumSmileyCode("laugh")).toBe(false);
 		expect(isForumSmileyCode(":laugh")).toBe(false);
 		expect(isForumSmileyCode("laugh:")).toBe(false);
-		expect(isForumSmileyCode(":Laugh:")).toBe(false); // uppercase rejected
-		expect(isForumSmileyCode(":la ugh:")).toBe(false); // space rejected
+		expect(isForumSmileyCode(":Laugh:")).toBe(false);
+		expect(isForumSmileyCode(":la ugh:")).toBe(false);
 		expect(isForumSmileyCode("{:2_:}")).toBe(false);
 	});
 });
@@ -97,9 +82,6 @@ describe("emojiTokenToInsertion", () => {
 	});
 
 	it("inserts unrecognized strings as-is", () => {
-		// Defensive: anything that doesn't match the smiley pattern is
-		// forwarded untouched — the renderer would not turn it into an
-		// <img> anyway, and we don't want to corrupt arbitrary text.
 		expect(emojiTokenToInsertion("hello")).toBe("hello");
 		expect(emojiTokenToInsertion("")).toBe("");
 	});

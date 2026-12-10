@@ -89,7 +89,6 @@ function explain(call: SqlCall): string {
 }
 
 function seedHistory(): void {
-	// Real schema/indexes, 30,000 historical rows, and tied timestamps.
 	f.sqlite.exec(`WITH RECURSIVE historical(n) AS (
 		SELECT 1 UNION ALL SELECT n + 1 FROM historical WHERE n < 30000
 	) INSERT INTO threads (id, forum_id, author_id, author_name, subject, created_at,
@@ -107,7 +106,6 @@ function seedHistory(): void {
 }
 
 describe("thread-list SQL plans and pagination", () => {
-	// Coverage instrumentation and parallel suites add overhead to the 30,000-row fixtures.
 	it("native ordinary order avoids a full CASE sort over historical rows", async () => {
 		seedHistory();
 		const data = await rebuildThreadListCache(f.env, undefined, localDescriptor());
@@ -115,7 +113,6 @@ describe("thread-list SQL plans and pagination", () => {
 		expect(captured.sql).toContain("ORDER BY t.sticky DESC, t.last_post_at DESC, t.id DESC");
 		const plan = explain(captured);
 		expect(plan).toContain("SEARCH t USING COVERING INDEX idx_threads_forum");
-		// The existing index may sort the last id term within a timestamp tie.
 		expect(plan).not.toContain("USE TEMP B-TREE FOR ORDER BY");
 		const previous = {
 			...captured,

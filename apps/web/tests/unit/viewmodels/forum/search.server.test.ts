@@ -2,10 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as forumApiModule from "@/lib/forum-api";
 import { loadSearchResults } from "@/viewmodels/forum/search.server";
 
-// ---------------------------------------------------------------------------
-// Test helpers
-// ---------------------------------------------------------------------------
-
 function mockForumApi(overrides: {
 	get?: typeof forumApiModule.forumApi.get;
 	getCursor?: typeof forumApiModule.forumApi.getCursor;
@@ -41,10 +37,6 @@ function createMockThread(id: number) {
 		typeName: "",
 	};
 }
-
-// ---------------------------------------------------------------------------
-// loadSearchResults — isSearchEnabled
-// ---------------------------------------------------------------------------
 
 describe("loadSearchResults — isSearchEnabled via settings", () => {
 	afterEach(() => {
@@ -117,15 +109,10 @@ describe("loadSearchResults — isSearchEnabled via settings", () => {
 
 		const result = await loadSearchResults({ query: "test" });
 
-		// Should proceed with search, not return disabled
 		expect(result.disabled).toBeUndefined();
 		expect(result.results.items).toHaveLength(1);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// loadSearchResults — empty query handling
-// ---------------------------------------------------------------------------
 
 describe("loadSearchResults — empty query handling", () => {
 	afterEach(() => {
@@ -183,7 +170,6 @@ describe("loadSearchResults — empty query handling", () => {
 			}),
 		});
 
-		// This is the key test: even with empty query, disabled state should be detected
 		const result = await loadSearchResults({ query: "" });
 
 		expect(result.disabled).toBe(true);
@@ -203,10 +189,6 @@ describe("loadSearchResults — empty query handling", () => {
 		expect(result.disabled).toBe(true);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// loadSearchResults — search results
-// ---------------------------------------------------------------------------
 
 describe("loadSearchResults — search results", () => {
 	afterEach(() => {
@@ -248,7 +230,7 @@ describe("loadSearchResults — search results", () => {
 		const result = await loadSearchResults({ query: "test" });
 
 		expect(result.results.nextCursor).toBe("abc123");
-		expect(result.results.prevCursor).toBeNull(); // FTS5 is forward-only
+		expect(result.results.prevCursor).toBeNull();
 	});
 
 	it("passes cursor parameter to API", async () => {
@@ -335,10 +317,6 @@ describe("loadSearchResults — search results", () => {
 		expect(capturedParams?.q).toBe("test");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// loadSearchResults — does NOT call search API when disabled
-// ---------------------------------------------------------------------------
 
 describe("loadSearchResults — API call behavior", () => {
 	afterEach(() => {

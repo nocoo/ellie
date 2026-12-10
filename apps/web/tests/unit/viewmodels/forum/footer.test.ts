@@ -7,10 +7,6 @@ import {
 	type OnlineStats,
 } from "@/viewmodels/forum/footer";
 
-// ---------------------------------------------------------------------------
-// buildHomeFooterViewModel
-// ---------------------------------------------------------------------------
-
 describe("buildHomeFooterViewModel", () => {
 	const emptySettings = {};
 
@@ -50,10 +46,6 @@ describe("buildHomeFooterViewModel", () => {
 		]);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// buildGlobalFooterViewModel
-// ---------------------------------------------------------------------------
 
 describe("buildGlobalFooterViewModel", () => {
 	const emptySettings = {};
@@ -124,10 +116,6 @@ describe("buildGlobalFooterViewModel", () => {
 		expect(vm.bgDark).toBe(SITE_ART.footer.dark.src);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// DEFAULT_ONLINE_STATS
-// ---------------------------------------------------------------------------
 
 describe("DEFAULT_ONLINE_STATS", () => {
 	it("has all fields set to zero/empty", () => {

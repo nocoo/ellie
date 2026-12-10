@@ -35,7 +35,6 @@ describe("prepareAnnouncement — validation", () => {
 	});
 
 	it("oversized input that sanitizes back into budget is accepted", () => {
-		// 5 KiB of <script> noise sanitizes to empty.
 		const noise = `<script>${"x".repeat(5000)}</script>real content`;
 		const r = prepareAnnouncement(noise);
 		expect(r.ok).toBe(true);
@@ -43,8 +42,6 @@ describe("prepareAnnouncement — validation", () => {
 	});
 
 	it("4 KiB cap enforced on POST-sanitize output, UTF-8 byte length", () => {
-		// 1500 chinese chars ~ 4500 bytes UTF-8 — should overflow even though
-		// char-count is well under 4096.
 		const overflow = "中".repeat(1500);
 		expect(prepareAnnouncement(overflow)).toEqual(
 			expect.objectContaining({ ok: false, code: "TOO_LONG" }),

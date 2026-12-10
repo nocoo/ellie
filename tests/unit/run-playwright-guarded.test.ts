@@ -49,7 +49,6 @@ describe("runPlaywrightGuarded", () => {
 			deps,
 		);
 
-		// Let the monitor loop observe one failure then recover, then exit cleanly.
 		await Promise.resolve();
 		await Promise.resolve();
 		await new Promise((r) => setTimeout(r, 30));
@@ -64,7 +63,6 @@ describe("runPlaywrightGuarded", () => {
 	it("kills once after consecutive failures and returns worker-aborted", async () => {
 		const child = makeChild();
 		const killTree = vi.fn(async () => {
-			// Simulate tree-kill completing the process.
 			queueMicrotask(() => child.emit("exit", 1, "SIGTERM"));
 		});
 		const health = vi.fn(async () => false);
@@ -92,7 +90,6 @@ describe("runPlaywrightGuarded", () => {
 			expect(result.reason).toMatch(/consecutive probe failures/);
 		}
 		expect(killTree).toHaveBeenCalledTimes(1);
-		// At least two failed probes before kill.
 		expect(health.mock.calls.length).toBeGreaterThanOrEqual(2);
 	});
 
@@ -123,7 +120,6 @@ describe("runPlaywrightGuarded", () => {
 			deps,
 		);
 
-		// Exit quickly on a clean run.
 		await new Promise((r) => setTimeout(r, 12));
 		const callsAtExit = healthCalls;
 		child.emit("exit", 0, null);
@@ -132,7 +128,6 @@ describe("runPlaywrightGuarded", () => {
 		expect(result).toEqual({ kind: "exit", code: 0 });
 		expect(killTree).not.toHaveBeenCalled();
 
-		// Give the event loop a beat — monitor must not keep probing.
 		await new Promise((r) => setTimeout(r, 30));
 		expect(healthCalls).toBe(callsAtExit);
 	});

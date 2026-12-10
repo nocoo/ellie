@@ -15,13 +15,10 @@ vi.mock("next/navigation", () => ({
 	permanentRedirect: mocks.permanentRedirect,
 }));
 
-// The alias imports `../page` (the bare `[id]/page.tsx`). Use the
-// alias path so vitest resolves to the same canonical module ID.
 vi.mock("@/app/(forum)/forums/[id]/page", () => ({
 	default: mocks.parent,
 }));
 
-// Re-import alias after the mocks are in place.
 import ForumThreadsPagedPage from "@/app/(forum)/forums/[id]/[page]/page";
 
 function callAlias(

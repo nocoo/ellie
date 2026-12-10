@@ -1,7 +1,3 @@
-// Unit tests for email-verification primitives (docs/17 §6.2).
-// Covers code generator distribution, HMAC determinism, constant-time compare,
-// email validation/normalization, and masking.
-
 import { describe, expect, it } from "vitest";
 import {
 	codeKvKey,
@@ -22,10 +18,6 @@ describe("generateCode", () => {
 	});
 
 	it("distributes uniformly enough across the 10⁶ space (chi-square sanity)", () => {
-		// 10k samples across 10 buckets (digit-0 of code) — expected 1000 each.
-		// We accept ±20% per bucket; a biased generator (e.g. naive %) would
-		// skew the high digits. Tight enough to catch regressions, loose
-		// enough to be non-flaky.
 		const buckets = new Array<number>(10).fill(0);
 		const N = 10_000;
 		for (let i = 0; i < N; i++) {
@@ -44,7 +36,7 @@ describe("computeCodeHmac", () => {
 		const a = await computeCodeHmac("k", 1, "u@example.com", "123456");
 		const b = await computeCodeHmac("k", 1, "u@example.com", "123456");
 		expect(a).toBe(b);
-		expect(a).toMatch(/^[0-9a-f]{64}$/); // SHA-256 hex
+		expect(a).toMatch(/^[0-9a-f]{64}$/);
 	});
 
 	it("changes when the userId changes", async () => {

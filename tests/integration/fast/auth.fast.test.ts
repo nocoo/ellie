@@ -1,11 +1,3 @@
-/**
- * tests/integration/fast/auth.fast.test.ts — auth endpoint 4xx edges.
- *
- * Mirrors tests/integration/http/auth.test.ts using the in-process
- * Worker. Covers credential validation, missing fields, and the JWT
- * gate on /api/v1/auth/me.
- */
-
 import "./_helpers/setup";
 
 import { describe, expect, test } from "bun:test";
@@ -26,8 +18,6 @@ describe("L2-fast: POST /api/v1/auth/login", () => {
 	});
 
 	test("returns 4xx for invalid credentials", async () => {
-		// 401 (auth fail), 404 (user not found), or 400 (validation) all valid;
-		// what matters is "no auth ever issued from an empty DB".
 		const env = createTestEnv();
 		const res = await post(env, "/api/v1/auth/login", {
 			username: "nonexistent_user_12345",

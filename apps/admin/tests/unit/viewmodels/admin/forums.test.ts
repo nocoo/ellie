@@ -111,10 +111,6 @@ describe("forums", () => {
 		});
 	});
 
-	// Phase H.3 — admin thread detail page renders a forum breadcrumb by
-	// walking the `parentId` chain. The viewmodel owns that chain build so
-	// the page stays declarative and the fallback behaviour is testable
-	// without rendering React.
 	describe("buildForumBreadcrumb", () => {
 		const mk = (id: number, parentId: number, name: string) => ({ id, parentId, name });
 
@@ -139,21 +135,16 @@ describe("forums", () => {
 		});
 
 		it("returns the resolved prefix when the parent chain breaks mid-walk", () => {
-			// forum 3's parent (id=2) is missing — chain stops at the orphan.
 			const forums = [mk(1, 0, "技术区"), mk(3, 2, "React")];
 			expect(buildForumBreadcrumb(forums, 3)).toEqual([{ id: 3, name: "React" }]);
 		});
 
 		it("is cycle-safe — does not hang when parentId loops back", () => {
-			// 1 → 2 → 1 (malformed data). Loop is bounded by forums.length and
-			// guarded by `seen`, so the chain terminates rather than spinning.
 			const forums = [
 				{ id: 1, parentId: 2, name: "A" },
 				{ id: 2, parentId: 1, name: "B" },
 			];
 			const chain = buildForumBreadcrumb(forums, 1);
-			// We don't pin the exact length — only that the call returns and
-			// includes the starting node.
 			expect(chain[chain.length - 1]).toEqual({ id: 1, name: "A" });
 			expect(chain.length).toBeLessThanOrEqual(forums.length + 1);
 		});

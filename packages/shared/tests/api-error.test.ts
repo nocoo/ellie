@@ -40,9 +40,6 @@ describe("ApiError", () => {
 		});
 
 		it("falls back to code as message when message is undefined", () => {
-			// The ?? fallback in `super(message ?? dataOrCode)` fires when
-			// message is undefined. We bypass the overload signature to test
-			// the runtime branch directly.
 			const err = new (ApiError as unknown as new (s: number, c: string, m?: string) => ApiError)(
 				403,
 				"FORBIDDEN",

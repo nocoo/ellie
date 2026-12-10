@@ -1,20 +1,3 @@
-// tests/e2e/bdd/admin/admin-auth.spec.ts — Feature: Admin Authentication Gate (BDD)
-// Ref: docs/23-l3-bdd-refactor.md §3 (Phase 4.1), §5.3 (合并表)
-//
-// 1:1 migration of the legacy admin-auth spec (3 tests) into 3 BDD
-// scenarios. No merges: each scenario exercises a distinct auth-gate
-// branch (anonymous → /login, whitelisted admin → dashboard, out-of-
-// whitelist → /login). Traceability map lives in the commit body.
-//
-// Imports the admin fixture (loginAsAdmin) from
-// tests/e2e/admin/fixtures/admin-base.ts — same source as the legacy
-// spec, so cookie minting + AUTH_SECRET + whitelist gating are unchanged.
-//
-// Collected by the `admin` Playwright project, whose testMatch was widened
-// during Stage 1 (playwright.config.ts) to include
-// /\/(admin\/[^/]+|bdd\/admin\/[^/]+)\.spec\.ts$/ so this file lands
-// automatically. Runs only via scripts/run-l3-admin.ts (port 7032).
-
 import { expect, test } from "../../admin/fixtures/admin-base";
 
 test.describe("Feature: Admin Authentication Gate", () => {

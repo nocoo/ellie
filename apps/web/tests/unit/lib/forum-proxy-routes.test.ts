@@ -71,7 +71,6 @@ describe("matchForumProxyRoute", () => {
 	});
 
 	it("blocks non-browser context/internal/SSR endpoints, wrong methods, and unsafe segments", () => {
-		// Server-only context & internal routes must never be exposed via browser proxy
 		expect(matchForumProxyRoute("POST", ["home", "context"])).toBeNull();
 		expect(matchForumProxyRoute("POST", ["forums", "context"])).toBeNull();
 		expect(matchForumProxyRoute("POST", ["threads", "context"])).toBeNull();
@@ -82,11 +81,9 @@ describe("matchForumProxyRoute", () => {
 		expect(matchForumProxyRoute("GET", ["posts"])).toBeNull();
 		expect(matchForumProxyRoute("POST", ["auth", "login"])).toBeNull();
 		expect(matchForumProxyRoute("POST", ["auth", "register"])).toBeNull();
-		// Static routes handled by dedicated route.ts files are not in catch-all allowlist
 		expect(matchForumProxyRoute("GET", ["settings"])).toBeNull();
 		expect(matchForumProxyRoute("POST", ["upload"])).toBeNull();
 		expect(matchForumProxyRoute("POST", ["cap", "challenge"])).toBeNull();
-		// Wrong HTTP methods & unsafe segments
 		expect(matchForumProxyRoute("DELETE", ["forums"])).toBeNull();
 		expect(matchForumProxyRoute("GET", [])).toBeNull();
 		expect(matchForumProxyRoute("GET", ["users", "..", "internal"])).toBeNull();

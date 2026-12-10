@@ -1,4 +1,3 @@
-// Reading-cache integration: real SQLite, real cache core, current authority gates.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as attachment from "../../../src/handlers/attachment";
 import * as post from "../../../src/handlers/post";
@@ -108,7 +107,7 @@ function generationWrites() {
 describe("reading cache hot paths", () => {
 	it("thread detail drops from 4 cold SELECTs to the current gate and fresh statistics without writes", async () => {
 		expect((await detail()).status).toBe(200);
-		expect(f.calls).toHaveLength(4); // gate, entity, statistics, user minis
+		expect(f.calls).toHaveLength(4);
 		expect(f.calls.filter((call) => call.mode === "run")).toEqual([]);
 		f.calls.length = 0;
 		expect((await detail()).status).toBe(200);
@@ -201,7 +200,7 @@ describe("current gates and audience projection over shared snapshots", () => {
 		f.sqlite.exec(
 			"UPDATE threads SET anonymous_author=1,anonymous_last_poster=1,last_poster_id=20 WHERE id=1; UPDATE posts SET anonymous=1 WHERE id=1",
 		);
-		await detail(1); // warm raw entities using an admin before other viewers
+		await detail(1);
 		await posts(1);
 		for (const userId of [undefined, 10, 20, 30, 2, 1]) {
 			const data = (await (await detail(userId)).json()).data;
@@ -248,7 +247,6 @@ describe("current gates and audience projection over shared snapshots", () => {
 		}
 		f.sqlite.exec("UPDATE forums SET moderator_ids='' WHERE id=1");
 		expect((await detail(30)).status).toBe(404);
-		// JWT still claims admin, but current DB role was revoked.
 		f.sqlite.exec("UPDATE users SET role=0 WHERE id=1");
 		expect((await detail(1)).status).toBe(404);
 		const before = f.calls.filter((call) => call.mode === "run").length;
@@ -376,7 +374,7 @@ describe("current gates and audience projection over shared snapshots", () => {
 			expect(f.calls.every((call) => call.params.length <= 100)).toBe(true);
 			f.calls.length = 0;
 			expect((await batch(kind, 1, ids)).status).toBe(200);
-			expect(f.calls).toHaveLength(3); // thread + 99-post gate + one-post gate
+			expect(f.calls).toHaveLength(3);
 			f.thread(2, { forum_id: 2 });
 			f.post(101, { thread_id: 2, forum_id: 2 });
 			f.insert("attachments", {
@@ -394,7 +392,7 @@ describe("current gates and audience projection over shared snapshots", () => {
 				author_id: 10,
 				content: "private comment",
 			});
-			await batch(kind, 2, [101], 1); // authorized warming of another thread's raw cache
+			await batch(kind, 2, [101], 1);
 			f.sqlite.exec("UPDATE posts SET invisible=1 WHERE id=1");
 			const response = await batch(kind, 1, [1, 101]);
 			expect(response.status).toBe(200);
@@ -536,7 +534,6 @@ describe("writes and fixed snapshots", () => {
 			filename: "restored.png",
 			file_path: "restored.png",
 		});
-		// Mirrors the parent-owned restore mutation's one thread-scoped bump.
 		await bumpPostListGen(f.env, 1);
 		expect((await (await postDetail()).json()).data.content).toBe("Restored body");
 		expect((await (await attachments()).json()).data[0].filename).toBe("restored.png");

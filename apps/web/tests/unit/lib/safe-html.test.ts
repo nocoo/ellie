@@ -2,8 +2,6 @@ import { describe, expect, test } from "vitest";
 import { sanitizeInlineHtml } from "@/lib/safe-html";
 
 describe("sanitizeInlineHtml", () => {
-	// ── Basic pass-through ──────────────────────────────────────────
-
 	test("returns empty string for null/undefined/empty", () => {
 		expect(sanitizeInlineHtml(null)).toBe("");
 		expect(sanitizeInlineHtml(undefined)).toBe("");
@@ -17,8 +15,6 @@ describe("sanitizeInlineHtml", () => {
 	test("preserves HTML entities", () => {
 		expect(sanitizeInlineHtml("&amp; &lt; &gt;")).toBe("&amp; &lt; &gt;");
 	});
-
-	// ── Whitelisted tags ────────────────────────────────────────────
 
 	test("keeps <strong> tags", () => {
 		expect(sanitizeInlineHtml("<strong>bold</strong>")).toBe("<strong>bold</strong>");
@@ -68,15 +64,11 @@ describe("sanitizeInlineHtml", () => {
 		expect(result).toContain('target="_self"');
 	});
 
-	// ── Real-world forum description ────────────────────────────────
-
 	test("handles forum description with mixed HTML", () => {
 		const input = "同济之痒 <strong>[同济建设]</strong>同济人，同济事，同济快讯一览无遗。";
 		const result = sanitizeInlineHtml(input);
 		expect(result).toBe("同济之痒 <strong>[同济建设]</strong>同济人，同济事，同济快讯一览无遗。");
 	});
-
-	// ── Stripped tags ───────────────────────────────────────────────
 
 	test("strips <script> tags but keeps content", () => {
 		expect(sanitizeInlineHtml("<script>alert(1)</script>")).toBe("alert(1)");
@@ -96,8 +88,6 @@ describe("sanitizeInlineHtml", () => {
 		expect(sanitizeInlineHtml('<iframe src="evil.html"></iframe>')).toBe("");
 	});
 
-	// ── Attribute filtering ─────────────────────────────────────────
-
 	test("strips non-whitelisted attributes from allowed tags", () => {
 		expect(sanitizeInlineHtml('<strong onclick="alert(1)">text</strong>')).toBe(
 			"<strong>text</strong>",
@@ -116,8 +106,6 @@ describe("sanitizeInlineHtml", () => {
 		);
 	});
 
-	// ── XSS prevention ──────────────────────────────────────────────
-
 	test("blocks javascript: in href", () => {
 		const result = sanitizeInlineHtml('<a href="javascript:alert(1)">xss</a>');
 		expect(result).not.toContain("javascript:");
@@ -133,16 +121,8 @@ describe("sanitizeInlineHtml", () => {
 		expect(result).not.toContain("vbscript:");
 	});
 
-	// ── Attribute injection via quote escape ────────────────────────
-	// Regression: single-quoted attribute values containing `"` previously
-	// escaped the attribute context when re-emitted with double quotes,
-	// e.g. `<a title='x" onclick="alert(1)' href="/">` would expand to
-	// `<a title="x" onclick="alert(1)" href="/">`. Attribute values must be
-	// HTML-escaped on output.
-
 	test("escapes double quotes in single-quoted attribute values", () => {
 		const result = sanitizeInlineHtml(`<a title='x" onclick="alert(1)' href="/">x</a>`);
-		// The injected `"` must be HTML-escaped so it can't close the attribute.
 		expect(result).not.toMatch(/"\s+onclick\s*=/);
 		expect(result).toContain('title="x&quot; onclick=&quot;alert(1)"');
 	});
@@ -159,7 +139,6 @@ describe("sanitizeInlineHtml", () => {
 
 	test("escapes quotes in href attribute", () => {
 		const result = sanitizeInlineHtml(`<a href='/safe" onclick="alert(1)'>x</a>`);
-		// The unescaped quote followed by an event handler must not appear.
 		expect(result).not.toMatch(/"\s+onclick\s*=/);
 		expect(result).toContain("&quot;");
 	});

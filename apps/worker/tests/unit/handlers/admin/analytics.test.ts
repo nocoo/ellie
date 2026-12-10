@@ -1,17 +1,3 @@
-// Admin analytics handler unit tests (P2 query-only, KV-bypass).
-//
-// SQL shape pinning per reviewer (msg=176f4860): we don't depend on
-// SQLite planner output; we assert the exact SQL string (whitespace-
-// collapsed) + bind params. Index correctness is guarded separately by
-// `tests/unit/migration-0041-schema.test.ts`.
-//
-// Cache policy: all four handlers bypass KV and respond with
-// `Cache-Control: no-store, private`. Admins need immediate feedback
-// after moderation actions, so the prior 60s-300s cache layer was
-// removed. The tests below assert (1) D1 is hit on every call,
-// (2) no KV.get / KV.put happens, and (3) the response header includes
-// no-store, private.
-
 import { describe, expect, it, vi } from "vitest";
 import {
 	_internal,
@@ -22,12 +8,6 @@ import {
 } from "../../../../src/handlers/admin/analytics";
 import { createAdminRequest, createMockKV, makeEnv } from "../../../helpers";
 
-// ─── Helpers ───────────────────────────────────────────────────
-
-/**
- * Mock ExecutionContext that synchronously collects waitUntil
- * promises and lets the test choose to await them or not.
- */
 function makeCtx() {
 	const promises: Promise<unknown>[] = [];
 	const ctx = {
@@ -44,11 +24,6 @@ function normalizeSql(s: string): string {
 	return s.replace(/\s+/g, " ").trim();
 }
 
-/**
- * Mock D1 that records (sql, params) per call and returns canned
- * results in the order they're prepared. `batch` consumes the next
- * `n` prepares.
- */
 function makeMockDb(opts: { canned?: Array<{ results: Array<Record<string, unknown>> }> }) {
 	const calls: Array<{ sql: string; binds: unknown[] }> = [];
 	let cursor = 0;
@@ -93,13 +68,9 @@ function makeMockDb(opts: { canned?: Array<{ results: Array<Record<string, unkno
 	return db as unknown as D1Database & { _calls: typeof calls };
 }
 
-// ─── localTodayStart / dayLocalToIso / fillDaily ─────────────────
-
 describe("analytics — time helpers", () => {
 	it("localTodayStart anchors to Asia/Shanghai local midnight", () => {
-		// 2026-01-01 00:00:00 UTC+8 == 2025-12-31 16:00:00 UTC.
 		const utcMidnight = Math.floor(Date.UTC(2025, 11, 31, 16, 0, 0) / 1000);
-		// Probe just after local midnight.
 		const nowSec = utcMidnight + 60;
 		expect(_internal.localTodayStart(nowSec)).toBe(utcMidnight);
 	});
@@ -111,7 +82,6 @@ describe("analytics — time helpers", () => {
 	});
 
 	it("fillDaily fills in missing days with count=0 and preserves order", () => {
-		// Anchor "today" to 2026-01-10 (UTC+8).
 		const utcMidnight = Math.floor(Date.UTC(2026, 0, 9, 16, 0, 0) / 1000);
 		const todayLocal = Math.floor((utcMidnight + 8 * 3600) / 86400);
 		const filled = _internal.fillDaily(
@@ -164,13 +134,11 @@ describe("analytics — time helpers", () => {
 	});
 
 	it("localTodayIso returns the YYYY-MM-DD key for Asia/Shanghai today", () => {
-		// 2026-01-01 00:30 UTC+8 == 2025-12-31 16:30 UTC. Day key is 2026-01-01.
 		const nowSec = Math.floor(Date.UTC(2025, 11, 31, 16, 30, 0) / 1000);
 		expect(_internal.localTodayIso(nowSec)).toBe("2026-01-01");
 	});
 
 	it("rangeDays-via-loaders maps each token to the expected window size", async () => {
-		// Indirectly probed: 90d -> 90 buckets in fillDaily.
 		const db = makeMockDb({ canned: [{ results: [] }] });
 		const env = makeEnv({ DB: db });
 		const ctx = makeCtx();
@@ -183,8 +151,6 @@ describe("analytics — time helpers", () => {
 		expect(body.data.series).toHaveLength(90);
 	});
 });
-
-// ─── Origin header propagation ──────────────────────────────────
 
 describe("analytics — Origin header", () => {
 	it("does not throw when request has no Origin", async () => {
@@ -237,8 +203,6 @@ describe("analytics — Origin header", () => {
 	});
 });
 
-// ─── overview ────────────────────────────────────────────────────
-
 describe("GET /api/admin/analytics/overview", () => {
 	it("aggregates today KPIs via batch with local-midnight bind", async () => {
 		const db = makeMockDb({
@@ -265,7 +229,6 @@ describe("GET /api/admin/analytics/overview", () => {
 			checkins: 44,
 		});
 
-		// 4 prepared statements with the expected WHERE shape.
 		const sqls = db._calls.map((c) => normalizeSql(c.sql));
 		expect(sqls).toEqual([
 			"SELECT COUNT(*) AS cnt FROM users WHERE reg_date >= 1704067200 AND reg_date >= ?",
@@ -273,8 +236,6 @@ describe("GET /api/admin/analytics/overview", () => {
 			"SELECT COUNT(*) AS cnt FROM posts WHERE created_at >= 1704067200 AND created_at >= ?",
 			"SELECT COUNT(*) AS cnt FROM checkin_history WHERE date_local = ?",
 		]);
-		// Same local-midnight bound across the three time-based filters.
-		// The checkin filter binds the day's YYYY-MM-DD canonical key.
 		const baseTs = db._calls[0].binds[0];
 		expect(typeof baseTs).toBe("number");
 		for (let i = 0; i < 3; i++) expect(db._calls[i].binds[0]).toBe(baseTs);
@@ -305,19 +266,14 @@ describe("GET /api/admin/analytics/overview", () => {
 			ctx,
 		);
 		expect(res.status).toBe(200);
-		// D1 is hit even though a cached entry exists.
 		expect(db._calls).toHaveLength(4);
 		const body = (await res.json()) as { data: { today: { newUsers: number } } };
 		expect(body.data.today.newUsers).toBe(11);
-		// KV is never touched on the read path.
 		expect(kv.get).toHaveBeenCalled();
 		expect(kv.put).toHaveBeenCalled();
-		// No-store header on every response.
 		expect(res.headers.get("Cache-Control")).toBe("no-store, private");
 	});
 });
-
-// ─── trend ───────────────────────────────────────────────────────
 
 describe("GET /api/admin/analytics/trend", () => {
 	it("rejects unknown metric and range", async () => {
@@ -362,7 +318,6 @@ describe("GET /api/admin/analytics/trend", () => {
 		expect(sql).toContain(`WHERE ${time} >=`);
 		expect(sql).toContain("GROUP BY day_local");
 		expect(sql).toContain("ORDER BY day_local ASC");
-		// Derived column expression matches the local-midnight offset.
 		expect(sql).toContain(`(${time} + 28800) / 86400) AS day_local`);
 		expect(typeof db._calls[0].binds[0]).toBe("number");
 	});
@@ -380,15 +335,10 @@ describe("GET /api/admin/analytics/trend", () => {
 		expect(db._calls).toHaveLength(1);
 		const sql = normalizeSql(db._calls[0].sql);
 		expect(sql).toContain("FROM checkin_history");
-		// Range scan against the canonical Shanghai day key. Inclusive
-		// on both ends so the index range is well-formed.
 		expect(sql).toContain("WHERE date_local >= ? AND date_local <= ?");
 		expect(sql).toContain("GROUP BY date_local");
 		expect(sql).toContain("ORDER BY date_local ASC");
-		// Must NOT fall back to created_at — that misses the index and
-		// drifts from write-side day-key semantics.
 		expect(sql).not.toContain("created_at");
-		// Both binds are YYYY-MM-DD strings.
 		const [startBind, endBind] = db._calls[0].binds;
 		expect(typeof startBind).toBe("string");
 		expect(typeof endBind).toBe("string");
@@ -398,8 +348,6 @@ describe("GET /api/admin/analytics/trend", () => {
 	});
 
 	it("fills missing days with 0 to produce a continuous series", async () => {
-		// Compute today_local for `Date.now()` so the mocked rows line up
-		// with the live (un-mocked) clock used inside the handler.
 		const nowSec = Math.floor(Date.now() / 1000);
 		const todayLocal = Math.floor((nowSec + 8 * 3600) / 86400);
 		const day3Ago = todayLocal - 3;
@@ -426,9 +374,7 @@ describe("GET /api/admin/analytics/trend", () => {
 			data: { series: Array<{ date: string; count: number }> };
 		};
 		expect(body.data.series).toHaveLength(7);
-		// 0-counts present.
 		expect(body.data.series.filter((p) => p.count === 0)).toHaveLength(5);
-		// Real-data days preserved (positions 3 and 5 in the 7-day window).
 		expect(body.data.series[3].count).toBe(9);
 		expect(body.data.series[5].count).toBe(4);
 	});
@@ -456,8 +402,6 @@ describe("GET /api/admin/analytics/trend", () => {
 		expect(res.headers.get("Cache-Control")).toBe("no-store, private");
 	});
 });
-
-// ─── forum-dist ──────────────────────────────────────────────────
 
 describe("GET /api/admin/analytics/forum-dist", () => {
 	it("pins SQL shape: forum_id leading GROUP, ORDER posts DESC, bound LIMIT", async () => {
@@ -490,8 +434,6 @@ describe("GET /api/admin/analytics/forum-dist", () => {
 		expect(sql).toContain("FROM posts p");
 		expect(sql).toContain("LEFT JOIN forums f ON f.id = p.forum_id");
 		expect(sql).toContain("WHERE p.created_at >= 1704067200 AND p.created_at >= ?");
-		// Drop tombstoned forums (status < 0). Missing rows from the
-		// LEFT JOIN are tripped by `COALESCE(f.status, -1)`.
 		expect(sql).toContain("COALESCE(f.status, -1) >= 0");
 		expect(sql).toContain("GROUP BY p.forum_id");
 		expect(sql).toContain("ORDER BY posts DESC, p.forum_id ASC");
@@ -513,8 +455,6 @@ describe("GET /api/admin/analytics/forum-dist", () => {
 	});
 });
 
-// ─── checkin trend ───────────────────────────────────────────────
-
 describe("GET /api/admin/analytics/checkin", () => {
 	it("pins SQL shape against checkin_history (date_local index range)", async () => {
 		const db = makeMockDb({ canned: [{ results: [] }] });
@@ -528,9 +468,6 @@ describe("GET /api/admin/analytics/checkin", () => {
 		expect(res.status).toBe(200);
 		const sql = normalizeSql(db._calls[0].sql);
 		expect(sql).toContain("FROM checkin_history");
-		// Range scan against the canonical Shanghai day key
-		// (`idx_checkin_history_date`). NOT `created_at` — that drifts
-		// from write-side semantics and full-scans the table.
 		expect(sql).toContain("WHERE date_local >= ? AND date_local <= ?");
 		expect(sql).toContain("GROUP BY date_local");
 		expect(sql).toContain("ORDER BY date_local ASC");
@@ -578,13 +515,6 @@ describe("GET /api/admin/analytics/checkin", () => {
 		expect(res.headers.get("Cache-Control")).toBe("no-store, private");
 	});
 });
-
-// ─── ctx is irrelevant (handlers don't call waitUntil) ─────────
-//
-// All four handlers bypass KV; ExecutionContext is unused on the read
-// path. Pinning that the handler still serves a fresh DB-direct
-// response when ctx is undefined documents the contract for callers
-// that hand a partial environment (e.g. ad-hoc internal scripts).
 
 describe("analytics — ctx=undefined fallback", () => {
 	it("overview falls back to a direct loader call", async () => {
@@ -645,8 +575,6 @@ describe("analytics — ctx=undefined fallback", () => {
 	});
 });
 
-// ─── range default + per-loader behaviour ───────────────────────
-
 describe("analytics — range defaults", () => {
 	it("trend defaults to 7d when range param is omitted", async () => {
 		const body = await (
@@ -674,13 +602,6 @@ describe("analytics — range defaults", () => {
 		expect(body.data.rows).toEqual([]);
 	});
 });
-
-// ─── KV-bypass cross-check ───────────────────────────────────────
-//
-// The KV layer is removed for these four admin endpoints. Verify
-// from the cross-cutting angle: regardless of what's in KV, the
-// handler reads D1 and returns no-store. (Per-endpoint asserts above
-// cover specific endpoints.)
 
 describe("analytics — KV bypass invariant", () => {
 	it.each([

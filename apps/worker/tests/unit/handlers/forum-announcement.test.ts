@@ -1,11 +1,3 @@
-// Tests for PATCH /api/v1/forums/:id/announcement.
-//
-// Two-layer permission gate (per reviewer requirement 5):
-//   - moderationMiddleware: role ∈ {Admin, SuperMod, Mod} + email verified + not banned
-//   - canModerate(user, forum): forum-scope (Mod must be in forum.moderators list)
-//
-// Cache invalidation: tree + summary gens bumped (announcement is non-digest-affecting).
-
 import { describe, expect, it } from "vitest";
 import { setAnnouncement } from "../../../src/handlers/forum";
 import { createJwt } from "../../../src/lib/jwt";
@@ -52,8 +44,6 @@ function mockForumRow(forumId = 1, moderators = "") {
 	};
 }
 
-// ─── Auth / role gate ────────────────────────────────────────────
-
 describe("PATCH /api/v1/forums/:id/announcement — auth", () => {
 	it("401 without auth", async () => {
 		const env = makeEnv();
@@ -73,7 +63,7 @@ describe("PATCH /api/v1/forums/:id/announcement — auth", () => {
 
 	it("403 USER_BANNED for banned mod", async () => {
 		const token = await makeToken(3, 2);
-		const { db } = createMockDb({ firstResults: { ...mockAuthRow(3, 1) } }); // status=1 banned
+		const { db } = createMockDb({ firstResults: { ...mockAuthRow(3, 1) } });
 		const env = makeEnv({ DB: db });
 		const res = await setAnnouncement(patchRequest(1, token, { announcement: "x" }), env);
 		expect(res.status).toBe(403);
@@ -89,8 +79,6 @@ describe("PATCH /api/v1/forums/:id/announcement — auth", () => {
 		expect(res.status).toBe(403);
 	});
 });
-
-// ─── Forum-scope gate ────────────────────────────────────────────
 
 describe("PATCH /api/v1/forums/:id/announcement — forum scope", () => {
 	it("200 for Admin on any forum", async () => {
@@ -156,7 +144,6 @@ describe("PATCH /api/v1/forums/:id/announcement — forum scope", () => {
 			firstResults: {
 				...mockAuthRow(1),
 				...mockUserRow(1, 1, "admin"),
-				// no mockForumRow → getForumForPermission returns null
 			},
 		});
 		const env = makeEnv({ DB: db });
@@ -164,8 +151,6 @@ describe("PATCH /api/v1/forums/:id/announcement — forum scope", () => {
 		expect(res.status).toBe(404);
 	});
 });
-
-// ─── Body validation ─────────────────────────────────────────────
 
 describe("PATCH /api/v1/forums/:id/announcement — body validation", () => {
 	it("400 INVALID_BODY when JSON is malformed", async () => {
@@ -218,8 +203,6 @@ describe("PATCH /api/v1/forums/:id/announcement — body validation", () => {
 	});
 });
 
-// ─── Sanitize + persist + invalidate ────────────────────────────
-
 describe("PATCH /api/v1/forums/:id/announcement — sanitize + persist + invalidate", () => {
 	it("strips <script>, persists sanitized HTML, returns updated forum", async () => {
 		const token = await makeToken(1);
@@ -238,7 +221,6 @@ describe("PATCH /api/v1/forums/:id/announcement — sanitize + persist + invalid
 		expect(data.data.announcement).not.toContain("script");
 		expect(data.data.announcement).not.toContain("alert");
 
-		// UPDATE called with sanitized HTML (not raw input)
 		const updateCall = calls.find((c) => c.sql.includes("UPDATE forums SET announcement"));
 		expect(updateCall).toBeDefined();
 		expect(updateCall?.params[0]).not.toContain("<script");
@@ -284,14 +266,10 @@ describe("PATCH /api/v1/forums/:id/announcement — sanitize + persist + invalid
 		const res = await setAnnouncement(patchRequest(1, token, { announcement: "x" }), env);
 		expect(res.status).toBe(200);
 
-		// Two PUTs to the gen keys (KV-backed counters) — values do not
-		// matter, only that the keys were touched, which forces caches
-		// to fall back to D1 and rewrite under new gens.
 		const puts = (kv.put as { mock: { calls: [string, string][] } }).mock.calls;
 		const keys = puts.map(([k]) => k);
 		expect(keys).toContain("forum:tree:gen");
 		expect(keys).not.toContain("forum:summary:gen");
-		// Digest gen NOT bumped — announcement is non-digest-affecting.
 		expect(keys).not.toContain("digest:gen");
 	});
 
@@ -301,7 +279,7 @@ describe("PATCH /api/v1/forums/:id/announcement — sanitize + persist + invalid
 			firstResults: {
 				...mockAuthRow(3),
 				...mockUserRow(2, 3, "moduser"),
-				...mockForumRow(1, "othermod"), // moduser NOT in moderators
+				...mockForumRow(1, "othermod"),
 			},
 		});
 		const env = makeEnv({ DB: db });

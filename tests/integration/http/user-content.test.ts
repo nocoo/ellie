@@ -1,12 +1,7 @@
-// tests/integration/http/user-content.test.ts — L2 Worker User Content Tests
-// Tests user content CRUD: create thread/post, edit/delete own content
-
 import { describe, expect, test } from "bun:test";
 import { createTestJwt, workerDelete, workerFetch, workerPatch, workerPost } from "../setup";
 
 describe("L2: Worker User Content API", () => {
-	// ─── Create Thread ─────────────────────────────────────────────
-
 	describe("POST /api/v1/threads", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerPost("/api/v1/threads", {
@@ -19,11 +14,7 @@ describe("L2: Worker User Content API", () => {
 
 		test("returns 400 for missing required fields", async () => {
 			const jwt = await createTestJwt(1, 0);
-			const res = await workerPost(
-				"/api/v1/threads",
-				{}, // Missing required fields
-				jwt,
-			);
+			const res = await workerPost("/api/v1/threads", {}, jwt);
 			expect(res.status).toBe(400);
 		});
 
@@ -38,12 +29,9 @@ describe("L2: Worker User Content API", () => {
 				},
 				jwt,
 			);
-			// Forum not found
 			expect([400, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Create Post ───────────────────────────────────────────────
 
 	describe("POST /api/v1/posts", () => {
 		test("returns 401 without JWT", async () => {
@@ -56,11 +44,7 @@ describe("L2: Worker User Content API", () => {
 
 		test("returns 400 for missing required fields", async () => {
 			const jwt = await createTestJwt(1, 0);
-			const res = await workerPost(
-				"/api/v1/posts",
-				{}, // Missing required fields
-				jwt,
-			);
+			const res = await workerPost("/api/v1/posts", {}, jwt);
 			expect(res.status).toBe(400);
 		});
 
@@ -78,8 +62,6 @@ describe("L2: Worker User Content API", () => {
 		});
 	});
 
-	// ─── Update Profile ────────────────────────────────────────────
-
 	describe("PATCH /api/v1/users/me", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerPatch("/api/v1/users/me", {
@@ -93,17 +75,13 @@ describe("L2: Worker User Content API", () => {
 			const res = await workerPatch(
 				"/api/v1/users/me",
 				{
-					// Empty update is valid but returns 400 due to no fields
 					bio: "Updated bio",
 				},
 				jwt,
 			);
-			// Could be 200, 400 (validation error), or 404 if user doesn't exist
 			expect([200, 400, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Change Password ───────────────────────────────────────────
 
 	describe("POST /api/v1/users/me/password", () => {
 		test("returns 401 without JWT", async () => {
@@ -121,8 +99,6 @@ describe("L2: Worker User Content API", () => {
 		});
 	});
 
-	// ─── Delete Own Post ───────────────────────────────────────────
-
 	describe("DELETE /api/v1/me/posts/:id", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerDelete("/api/v1/me/posts/1");
@@ -136,8 +112,6 @@ describe("L2: Worker User Content API", () => {
 		});
 	});
 
-	// ─── Delete Own Thread ─────────────────────────────────────────
-
 	describe("DELETE /api/v1/me/threads/:id", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerDelete("/api/v1/me/threads/1");
@@ -150,8 +124,6 @@ describe("L2: Worker User Content API", () => {
 			expect([403, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Edit Own Post ─────────────────────────────────────────────
 
 	describe("PATCH /api/v1/me/posts/:id", () => {
 		test("returns 401 without JWT", async () => {
@@ -173,8 +145,6 @@ describe("L2: Worker User Content API", () => {
 			expect([403, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Post comments (点评) ──────────────────────────────────────
 
 	describe("GET /api/v1/post-comments", () => {
 		test("returns 400 when postId is missing", async () => {
@@ -208,8 +178,6 @@ describe("L2: Worker User Content API", () => {
 		test("returns 400 for invalid body (no postId)", async () => {
 			const jwt = await createTestJwt(100, 0);
 			const res = await workerPost("/api/v1/post-comments", { content: "hi" }, jwt);
-			// Either INVALID_BODY (no postId) or a permission error before body
-			// validation; both still exercise the route.
 			expect([400, 403]).toContain(res.status);
 		});
 
@@ -233,13 +201,9 @@ describe("L2: Worker User Content API", () => {
 				threadId: 1,
 				postIds: [],
 			});
-			// Either 200 [] (handler short-circuit) or visibility/auth error;
-			// both still exercise the route in the L2 audit.
 			expect([200, 403, 404]).toContain(res.status);
 		});
 	});
-
-	// ─── Reports ───────────────────────────────────────────────────
 
 	describe("POST /api/v1/reports", () => {
 		test("returns 401 without JWT", async () => {
@@ -276,8 +240,6 @@ describe("L2: Worker User Content API", () => {
 		});
 	});
 
-	// ─── Posting permission ────────────────────────────────────────
-
 	describe("GET /api/v1/posting-permission", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerFetch("/api/v1/posting-permission");
@@ -295,8 +257,6 @@ describe("L2: Worker User Content API", () => {
 			expect(typeof data.data.allowed).toBe("boolean");
 		});
 	});
-
-	// ─── Posts attachments batch ───────────────────────────────────
 
 	describe("POST /api/v1/posts/attachments/batch", () => {
 		test("returns 400 for missing threadId", async () => {
@@ -323,15 +283,6 @@ describe("L2: Worker User Content API", () => {
 		});
 	});
 
-	// ─── Email verification (rev3) ─────────────────────────────────
-	//
-	// These two routes wrap a real Dove send + KV state machine. The L2 env
-	// does not provision EMAIL_VERIFY_HMAC_KEY / Dove credentials, so
-	// authenticated calls would return 500 INTERNAL_ERROR — that's still the
-	// route handler executing, but error-path coverage is more meaningful via
-	// the noauth gate (withAuthVerified rejects before any handler logic
-	// runs). We keep the 401 case as the canonical L2 hit.
-
 	describe("POST /api/v1/users/me/email/request-code", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerPost("/api/v1/users/me/email/request-code", { email: "x@y.com" });
@@ -353,8 +304,6 @@ describe("L2: Worker User Content API", () => {
 			expect(res.status).toBe(401);
 		});
 	});
-
-	// ─── Check-in (签到) ───────────────────────────────────────────
 
 	describe("GET /api/v1/checkin/status", () => {
 		test("returns 401 without JWT", async () => {
@@ -389,28 +338,20 @@ describe("L2: Worker User Content API", () => {
 		});
 	});
 
-	// ─── Upload ────────────────────────────────────────────────────
-
 	describe("POST /api/v1/upload", () => {
 		test("returns 401 without JWT", async () => {
-			// Body shape doesn't matter — auth gate fires first.
 			const res = await workerPost("/api/v1/upload", {});
 			expect(res.status).toBe(401);
 		});
 	});
 
-	// ─── Post images (R2 read-through) ─────────────────────────────
-
 	describe("GET /api/v1/post-images/:key", () => {
 		test("returns 404 for invalid key shape", async () => {
-			// `validatePostImageKey` rejects anything not matching the
-			// post-images/{uuid}.{ext} contract before R2 is touched.
 			const res = await workerFetch("/api/v1/post-images/not-a-real-key");
 			expect(res.status).toBe(404);
 		});
 
 		test("returns 404 for non-existent object", async () => {
-			// Well-formed key (uuid + jpg), but no R2 object at this path.
 			const key = "00000000-0000-0000-0000-000000000000.jpg";
 			const res = await workerFetch(`/api/v1/post-images/${key}`);
 			expect(res.status).toBe(404);

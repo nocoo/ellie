@@ -42,8 +42,6 @@ beforeEach(async () => {
 	vi.setSystemTime(new Date("2026-09-17T00:00:00Z"));
 	f = readingFixture();
 	f.env.R2 = createMockR2();
-	// The reading fixture shares real SQLite statements; this mutation suite
-	// also enforces D1's atomic batch commit/rollback semantics.
 	const batch = f.env.DB.batch.bind(f.env.DB);
 	f.env.DB.batch = async <T>(statements: D1PreparedStatement[]) => {
 		f.sqlite.exec("BEGIN");

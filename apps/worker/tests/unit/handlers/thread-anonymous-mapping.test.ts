@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { mapThreadRows } from "../../../src/handlers/thread";
 import { enrichThreadsWithUserCache } from "../../../src/lib/mappers";
 
-// Anchor row used by every test; properties not under test are fixed defaults.
 function makeRow(overrides: Record<string, unknown> = {}) {
 	return {
 		id: 1058149,
@@ -23,7 +22,6 @@ function makeRow(overrides: Record<string, unknown> = {}) {
 		highlight: 0,
 		recommends: 0,
 		type_name: "",
-		// Defaults — overrides flip them per test.
 		anonymous_author: 0,
 		anonymous_last_poster: 0,
 		...overrides,
@@ -52,7 +50,6 @@ describe("thread.mapThreadRows — anonymous masking (mig 0048)", () => {
 			expect(out[0].authorId).toBe(0);
 			expect(out[0].authorName).toBe("匿名");
 			expect(out[0].anonymousAuthor).toBe(1);
-			// last poster untouched
 			expect(out[0].lastPosterId).toBe(445134);
 		});
 
@@ -114,7 +111,6 @@ describe("thread.mapThreadRows — anonymous masking (mig 0048)", () => {
 				null,
 			);
 			expect(out[0].authorAvatarPath).toBe("");
-			// last poster wasn't anonymous → keep its avatar
 		});
 
 		it("strips last_poster avatar when last_poster is masked", () => {

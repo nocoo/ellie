@@ -31,15 +31,12 @@ describe("extractClientIp", () => {
 	});
 
 	test("does NOT trust inbound x-real-ip (would let attackers bypass rate limits)", () => {
-		// In production, x-real-ip from a public-internet request must be
-		// ignored. The BFF only re-emits a trustworthy IP under Key A.
 		vi.stubEnv("NODE_ENV", "production");
 		const ip = extractClientIp(makeReq({ "x-real-ip": "9.9.9.9" }));
 		expect(ip).toBe("");
 	});
 
 	test("ignores x-real-ip even outside production", () => {
-		// Belt-and-braces: never honor x-real-ip from inbound requests.
 		vi.stubEnv("NODE_ENV", "development");
 		const ip = extractClientIp(makeReq({ "x-real-ip": "9.9.9.9" }));
 		expect(ip).toBe("");

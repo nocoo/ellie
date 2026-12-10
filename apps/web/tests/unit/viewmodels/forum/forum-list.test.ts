@@ -13,10 +13,6 @@ import {
 	totalStats,
 } from "@/viewmodels/forum/forum-list";
 
-// ---------------------------------------------------------------------------
-// Factory helpers
-// ---------------------------------------------------------------------------
-
 function makeForum(overrides: Partial<Forum> & { id: number }): Forum {
 	return {
 		parentId: 0,
@@ -45,10 +41,6 @@ function makeGroup(id: number, overrides: Partial<Forum> = {}): Forum {
 function makeForumItem(id: number, parentId: number, overrides: Partial<Forum> = {}): Forum {
 	return makeForum({ id, parentId, type: ForumType.Forum, ...overrides });
 }
-
-// ---------------------------------------------------------------------------
-// buildVisibleTree
-// ---------------------------------------------------------------------------
 
 describe("buildVisibleTree", () => {
 	it("returns empty array for empty input", () => {
@@ -152,15 +144,10 @@ describe("buildVisibleTree", () => {
 		];
 
 		const tree = buildVisibleTree(forums);
-		// Self-referencing node is skipped entirely
 		expect(tree.length).toBe(1);
 		expect(tree[0]?.name).toBe("Group A");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// formatCount
-// ---------------------------------------------------------------------------
 
 describe("formatCount", () => {
 	it("formats small numbers", () => {
@@ -174,10 +161,6 @@ describe("formatCount", () => {
 		expect(formatCount(1234567)).toBe("1,234,567");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// totalStats
-// ---------------------------------------------------------------------------
 
 describe("totalStats", () => {
 	it("returns self stats for leaf node", () => {
@@ -227,10 +210,6 @@ describe("totalStats", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// parseModerators
-// ---------------------------------------------------------------------------
-
 describe("parseModerators", () => {
 	it("returns empty array for empty string", () => {
 		expect(parseModerators("")).toEqual([]);
@@ -252,10 +231,6 @@ describe("parseModerators", () => {
 		expect(parseModerators("alice,,bob,")).toEqual(["alice", "bob"]);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// GRID_THRESHOLD
-// ---------------------------------------------------------------------------
 
 describe("GRID_THRESHOLD", () => {
 	it("is a number constant", () => {

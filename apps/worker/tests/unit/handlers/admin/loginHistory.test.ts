@@ -1,13 +1,3 @@
-// Admin login-history handler unit tests (P4 audit endpoints).
-//
-// Coverage:
-//   - maskIp(): IPv4 keep-2-octet, IPv6 keep-2-group, pass-through on
-//     malformed input.
-//   - localTodayStart(): Asia/Shanghai (UTC+8) local midnight anchoring.
-//   - kpiHandler: SQL shape (single-pass conditional SUMs over today's window).
-//   - listHandler: filter binding (ok / kind / errorCode), pagination
-//     clamps, raw IP in response, `Cache-Control: no-store, private`.
-
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	_internal,
@@ -15,8 +5,6 @@ import {
 	getTodayLoginsList,
 } from "../../../../src/handlers/admin/loginHistory";
 import { createAdminRequest, createMockKV, makeEnv } from "../../../helpers";
-
-// ─── Local helpers ─────────────────────────────────────────────
 
 function makeCtx() {
 	const promises: Promise<unknown>[] = [];
@@ -34,11 +22,6 @@ function normalizeSql(s: string): string {
 	return s.replace(/\s+/g, " ").trim();
 }
 
-/**
- * Configurable mock D1. Each prepare() returns a chainable that records
- * (sql, binds) and resolves first()/all() against the canned queue in
- * preparation order.
- */
 function makeMockDb(opts: {
 	canned?: Array<{ first?: unknown; all?: { results: unknown[] }; run?: unknown }>;
 }) {
@@ -82,13 +65,10 @@ function makeMockDb(opts: {
 	return db;
 }
 
-// ─── Pure helpers ───────────────────────────────────────────────
-
 describe("loginHistory — pure helpers", () => {
 	it("localTodayStart anchors to Asia/Shanghai local midnight", () => {
-		// 2026-01-01 00:00:00 UTC+8 == 2025-12-31 16:00:00 UTC.
 		const utcMidnight = Math.floor(Date.UTC(2025, 11, 31, 16, 0, 0) / 1000);
-		const nowSec = utcMidnight + 3600; // 1h into the local day
+		const nowSec = utcMidnight + 3600;
 		expect(_internal.localTodayStart(nowSec)).toBe(utcMidnight);
 	});
 
@@ -102,35 +82,24 @@ describe("loginHistory — pure helpers", () => {
 	});
 
 	it("maskIp collapses unrecognized shapes to 'unknown' (never raw)", () => {
-		// Empty / junk / partial fragments must NOT pass through — this is
-		// the default-masked endpoint's last line of defense against a
-		// non-IPv4-non-IPv6 value reaching the admin UI.
 		expect(_internal.maskIp("")).toBe("unknown");
 		expect(_internal.maskIp("not-an-ip")).toBe("unknown");
 		expect(_internal.maskIp("1.2.3")).toBe("unknown");
-		expect(_internal.maskIp("1.2.3.4.5")).toBe("unknown"); // too many segments
-		expect(_internal.maskIp("a.b.c.d")).toBe("unknown"); // non-digit octets
-		expect(_internal.maskIp(":")).toBe("unknown"); // truncated v6
-		expect(_internal.maskIp("::1")).toBe("unknown"); // leading-empty v6 fragment
+		expect(_internal.maskIp("1.2.3.4.5")).toBe("unknown");
+		expect(_internal.maskIp("a.b.c.d")).toBe("unknown");
+		expect(_internal.maskIp(":")).toBe("unknown");
+		expect(_internal.maskIp("::1")).toBe("unknown");
 	});
 
 	it("isTodayLoginsKpi removed (KV bypass): loginHistoryConfig.mapper is identity", () => {
-		// The previous KPI validator (`isTodayLoginsKpi`) was removed when this
-		// endpoint stopped writing through KV — admin moderation needs realtime
-		// counters, so we return no-store every time. This test pins the
-		// removal so a future refactor that re-introduces a KPI validator must
-		// also re-add the corresponding KV bypass.
 		expect(_internal as Record<string, unknown>).not.toHaveProperty("isTodayLoginsKpi");
 	});
 });
-
-// ─── KPI handler ────────────────────────────────────────────────
 
 describe("loginHistory — KPI handler", () => {
 	afterEach(() => vi.useRealTimers());
 
 	it("returns single-SQL-pass conditional SUM aggregates on cache miss", async () => {
-		// Pin clock: 2026-01-01 12:00 local (UTC+8) → 04:00 UTC.
 		const nowMs = Date.UTC(2026, 0, 1, 4, 0, 0);
 		vi.useFakeTimers();
 		vi.setSystemTime(nowMs);
@@ -171,9 +140,6 @@ describe("loginHistory — KPI handler", () => {
 		expect(body.data.registerAttempts).toBe(7);
 		expect(body.data.dayStart).toBe(dayStart);
 
-		// SQL shape: single conditional-SUM scan against login_history. The
-		// cache layer may issue its own bookkeeping SQL — we filter to the
-		// login_history loader to keep the shape pin focused.
 		const kpiCalls = db._calls.filter((c) => c.sql.includes("FROM login_history"));
 		expect(kpiCalls).toHaveLength(1);
 		const sql = normalizeSql(kpiCalls[0].sql);
@@ -227,12 +193,10 @@ describe("loginHistory — KPI handler", () => {
 		expect(kv.get).toHaveBeenCalled();
 		expect(kv.put).toHaveBeenCalled();
 
-		// Pinned removal of the cache wiring constants — see test above.
 		expect(_internal as Record<string, unknown>).not.toHaveProperty("KPI_KV_KEY");
 		expect(_internal as Record<string, unknown>).not.toHaveProperty("KPI_FAMILY");
 		expect(_internal as Record<string, unknown>).not.toHaveProperty("KPI_TTL_SEC");
 
-		// And the D1 KPI loader was actually invoked (no stale KV short-circuit).
 		const kpiCalls = db._calls.filter((c) => c.sql.includes("FROM login_history"));
 		expect(kpiCalls).toHaveLength(1);
 	});
@@ -263,7 +227,6 @@ describe("loginHistory — KPI handler", () => {
 		const res = await getTodayLoginsKpi(
 			createAdminRequest("GET", "/api/admin/analytics/today/logins"),
 			env,
-			// ctx absent on purpose
 		);
 		expect(res.status).toBe(200);
 		const kpiCalls = db._calls.filter((c) => c.sql.includes("FROM login_history"));
@@ -272,8 +235,6 @@ describe("loginHistory — KPI handler", () => {
 	});
 
 	it("defaults all KPI counters to 0 when D1 returns null row", async () => {
-		// Pins the `Number(row?.X ?? 0)` fallback chain — empty login_history
-		// is the steady-state shape on a fresh deploy / before any login.
 		vi.useFakeTimers();
 		vi.setSystemTime(Date.UTC(2026, 0, 1, 4, 0, 0));
 		const db = makeMockDb({ canned: [{ first: null }] });
@@ -293,8 +254,6 @@ describe("loginHistory — KPI handler", () => {
 		expect(body.data.registerAttempts).toBe(0);
 	});
 });
-
-// ─── List handler ───────────────────────────────────────────────
 
 describe("loginHistory — list handler", () => {
 	afterEach(() => vi.useRealTimers());
@@ -392,7 +351,6 @@ describe("loginHistory — list handler", () => {
 		expect(countSql).toContain("ok = ?");
 		expect(countSql).toContain("kind = ?");
 		expect(countSql).toContain("error_code = ?");
-		// dayStart + ok=0 + kind='register' + errorCode='USERNAME_TAKEN'
 		expect(db._calls[0].binds.slice(1)).toEqual([0, "register", "USERNAME_TAKEN"]);
 	});
 
@@ -410,7 +368,6 @@ describe("loginHistory — list handler", () => {
 			env,
 		);
 
-		// LIMIT + OFFSET on the data query: last two binds.
 		const dataBinds = db._calls[1].binds;
 		const limitBind = dataBinds[dataBinds.length - 2];
 		expect(limitBind).toBe(_internal.LIST_PAGE_SIZE_MAX);
@@ -447,7 +404,6 @@ describe("loginHistory — list handler", () => {
 			createAdminRequest("GET", "/api/admin/analytics/today/logins/list?ok=bogus&kind=junk"),
 			env,
 		);
-		// Only the dayStart filter binds (count + data each get one).
 		expect(db._calls[0].binds).toHaveLength(1);
 	});
 
@@ -465,7 +421,6 @@ describe("loginHistory — list handler", () => {
 			env,
 		);
 		expect(res.status).toBe(200);
-		// OFFSET bind is last; must be 0 (= (1 - 1) * limit), not NaN.
 		const dataBinds = db._calls[1].binds;
 		const offsetBind = dataBinds[dataBinds.length - 1];
 		expect(offsetBind).toBe(0);

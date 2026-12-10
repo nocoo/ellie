@@ -1,16 +1,3 @@
-// Tests for PATCH /api/v1/threads/:id — author + moderator subject editing.
-// Pins the freeze rules per reviewer msg=a8ee78db:
-//   - permission: canEditThreadSubject (author/active/open OR mod-in-scope OR admin/supermod)
-//   - body strict: only `subject`, non-empty, ≤200 chars
-//   - censor: applyCensorFilter → banned ⇒ CONTENT_BANNED 403; replace ⇒ filtered value stored
-//   - cache invalidation: thread entity; lists compose the edited entity
-//   - semantic no-op: subject unchanged ⇒ 200 without any bump
-//   - audit: NO admin_logs writes from this endpoint
-//
-// Mock surface mirrors apps/worker/tests/unit/handlers/cache-invalidation-phase1.test.ts:
-// we mock the cache module + censor module so we can assert call counts without
-// touching real KV / DB.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../src/lib/cache/invalidate", async () => {
@@ -42,8 +29,6 @@ beforeEach(() => {
 	mockCensor.mockImplementation(async (content: string) => ({ banned: false, content }));
 });
 
-// ─── Mock-DB row builders ────────────────────────────────────────
-
 function dbRows(
 	overrides: {
 		authorId?: number;
@@ -65,20 +50,17 @@ function dbRows(
 	const subject = overrides.subject ?? "Original title";
 
 	const firstResults: Record<string, unknown> = {
-		// requireVerifiedEmail middleware lookup
 		"SELECT role, status, email_verified_at": {
 			role: userRole,
 			status: userStatus,
 			email_verified_at: 1700000000,
 		},
-		// permissionHelpers.getUserForPermission
 		"SELECT id, username, role, status FROM users": {
 			id: 10,
 			username,
 			role: userRole,
 			status: userStatus,
 		},
-		// permissionHelpers.getForumForPermission
 		"FROM forums WHERE id": { id: 1, moderators, moderator_ids: "" },
 	};
 	if (!overrides.threadMissing) {
@@ -103,8 +85,6 @@ function makeReq(body: unknown, token: string, idPath = "5"): Request {
 	});
 }
 
-// ─── Auth ─────────────────────────────────────────────────────────
-
 describe("editThreadSubject — auth", () => {
 	it("401 when Authorization header missing", async () => {
 		const env = makeEnv();
@@ -116,8 +96,6 @@ describe("editThreadSubject — auth", () => {
 		expect(res.status).toBe(401);
 	});
 });
-
-// ─── Body validation ──────────────────────────────────────────────
 
 describe("editThreadSubject — body validation", () => {
 	it("400 on invalid JSON body", async () => {
@@ -177,8 +155,6 @@ describe("editThreadSubject — body validation", () => {
 	});
 });
 
-// ─── 404 / 403 ────────────────────────────────────────────────────
-
 describe("editThreadSubject — not found / forbidden", () => {
 	it("404 when thread does not exist", async () => {
 		const token = await createJwtForRole(0, 10);
@@ -190,7 +166,6 @@ describe("editThreadSubject — not found / forbidden", () => {
 	});
 
 	it("403 when active user is neither author nor moderator", async () => {
-		// authUser.id = 10, but thread.author_id = 99 and forum.moderators = ""
 		const token = await createJwtForRole(0, 10);
 		const { db } = createMockDb({ firstResults: dbRows({ authorId: 99 }) });
 		const env = makeEnv({ DB: db });
@@ -213,8 +188,6 @@ describe("editThreadSubject — not found / forbidden", () => {
 	});
 });
 
-// ─── Censor ───────────────────────────────────────────────────────
-
 describe("editThreadSubject — censor", () => {
 	it("403 CONTENT_BANNED when censor reports banned", async () => {
 		mockCensor.mockResolvedValueOnce({ banned: true, content: "blocked" });
@@ -230,8 +203,6 @@ describe("editThreadSubject — censor", () => {
 	});
 
 	it("uses filtered subject from censor on replace action", async () => {
-		// Censor mutates the value — we expect the UPDATE statement to receive
-		// the FILTERED string, not the raw one.
 		mockCensor.mockResolvedValueOnce({ banned: false, content: "Hello ****" });
 		const token = await createJwtForRole(0, 10);
 		const { db, calls } = createMockDb({ firstResults: dbRows({ authorId: 10 }) });
@@ -241,12 +212,9 @@ describe("editThreadSubject — censor", () => {
 		expect(res.status).toBe(200);
 		const update = calls.find((c) => c.sql.startsWith("UPDATE threads SET subject"));
 		expect(update?.params[0]).toBe("Hello ****");
-		// Even with censor replacement, no admin_logs row is written.
 		expect(calls.find((c) => /admin_logs/i.test(c.sql))).toBeUndefined();
 	});
 });
-
-// ─── Happy paths + cache fan-out ──────────────────────────────────
 
 describe("editThreadSubject — happy path", () => {
 	it("active author on open thread updates subject and bumps only its entity", async () => {
@@ -262,7 +230,6 @@ describe("editThreadSubject — happy path", () => {
 		const json = (await res.json()) as { data: { id: number; updated: boolean } };
 		expect(json.data).toEqual({ id: 5, updated: true });
 
-		// UPDATE called once with the new subject
 		const update = calls.find((c) => c.sql.startsWith("UPDATE threads SET subject"));
 		expect(update).toBeDefined();
 		expect(update?.params).toEqual(["New title", 5]);
@@ -271,21 +238,18 @@ describe("editThreadSubject — happy path", () => {
 		expect(mockBumpMeta).toHaveBeenCalledWith(env, 5);
 		expect(mockBumpList).not.toHaveBeenCalled();
 
-		// NO admin_logs write — this endpoint is user-facing, not admin
-		// console. Freeze msg=a8ee78db, Directive 6 ("NO admin_logs").
-		// Scanning every SQL keeps the assertion robust to refactors.
 		const adminLogCall = calls.find((c) => /admin_logs/i.test(c.sql));
 		expect(adminLogCall).toBeUndefined();
 	});
 
 	it("moderator can edit a CLOSED thread (closed gate does not apply to mods)", async () => {
-		const token = await createJwtForRole(3, 10); // Mod role
+		const token = await createJwtForRole(3, 10);
 		const { db } = createMockDb({
 			firstResults: dbRows({
-				authorId: 99, // not the requester
-				closed: 1, // closed thread
-				username: "alice", // the requester's username
-				moderators: "alice", // requester is mod-in-forum
+				authorId: 99,
+				closed: 1,
+				username: "alice",
+				moderators: "alice",
 				userRole: 3,
 			}),
 		});

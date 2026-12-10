@@ -151,7 +151,6 @@ describe("GET /api/v1/posts/:id/locate", () => {
 				position: 1,
 				page: 1,
 			});
-			// Verify parameterized binding for post lookup
 			const postQuery = queries.find((q) => q.sql.includes("FROM posts WHERE id = ?"));
 			expect(postQuery?.bindings).toEqual([8509886]);
 		});
@@ -177,7 +176,6 @@ describe("GET /api/v1/posts/:id/locate", () => {
 		});
 
 		it("honors general.pagination.posts_per_page setting and clamps out-of-range values", async () => {
-			// Custom 15/page: position 322 -> ceil(322/15) = 22
 			const custom = createMockDb({
 				postRow: { id: 8729611, thread_id: 671274, position: 322, invisible: 0 },
 				visRow: makePublicVisRow(),
@@ -189,7 +187,6 @@ describe("GET /api/v1/posts/:id/locate", () => {
 			);
 			expect(((await resCustom.json()) as { data: { page: number } }).data.page).toBe(22);
 
-			// Oversized 500 clamped to 100: position 322 -> ceil(322/100) = 4
 			const clamped = createMockDb({
 				postRow: { id: 8729611, thread_id: 671274, position: 322, invisible: 0 },
 				visRow: makePublicVisRow(),
@@ -201,7 +198,6 @@ describe("GET /api/v1/posts/:id/locate", () => {
 			);
 			expect(((await resClamped.json()) as { data: { page: number } }).data.page).toBe(4);
 
-			// Non-positive setting falls back to default 20
 			const bad = createMockDb({
 				postRow: { id: 8729611, thread_id: 671274, position: 41, invisible: 0 },
 				visRow: makePublicVisRow(),

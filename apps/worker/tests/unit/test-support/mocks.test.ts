@@ -132,7 +132,6 @@ describe("createMockR2", () => {
 		await r2.put("k", "stream-me");
 		const obj = await r2.get("k");
 		expect(obj?.body).toBeDefined();
-		// drain the stream and confirm contents
 		if (!obj) throw new Error("expected R2 object");
 		const reader = (obj.body as ReadableStream<Uint8Array>).getReader();
 		const chunks: Uint8Array[] = [];

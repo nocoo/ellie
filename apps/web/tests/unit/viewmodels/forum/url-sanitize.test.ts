@@ -16,7 +16,6 @@ describe("sanitizeUrl", () => {
 		});
 
 		it("rejects javascript: hidden by control chars (TAB inside scheme)", () => {
-			// `\tjava\tscript:alert(1)` — browsers ignore the TABs and execute as javascript:
 			expect(sanitizeUrl("java\tscript:alert(1)").url).toBeNull();
 		});
 

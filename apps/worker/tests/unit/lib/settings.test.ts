@@ -1,5 +1,3 @@
-// apps/worker/tests/unit/lib/settings.test.ts
-
 import { CACHE_SCHEMA_VERSION, getCacheTTL } from "@ellie/types";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -13,8 +11,6 @@ import {
 	upsertSettings,
 } from "../../../src/lib/settings";
 import { createMockCtx, makeEnv } from "../../helpers";
-
-// ─── Helpers ──────────────────────────────────────────────────
 
 const SAMPLE_ROWS = [
 	{ key: "general.site.name", value: "Ellie", type: "string", updated_at: 1700000000 },
@@ -87,8 +83,6 @@ function makeDbMock(rows: Record<string, unknown>[] = SAMPLE_ROWS) {
 	} as unknown as D1Database;
 }
 
-// ─── Tests ────────────────────────────────────────────────────
-
 describe("settings cache helper", () => {
 	describe("getSettings", () => {
 		it("should return parsed map from KV cache on hit with schema v3 envelope", async () => {
@@ -105,27 +99,23 @@ describe("settings cache helper", () => {
 
 			expect(result).toEqual(cachedData);
 			expect(kv.get).toHaveBeenCalledWith(SETTINGS_KEY, "json");
-			// DB should NOT be called on cache hit
 			expect(db.prepare).not.toHaveBeenCalled();
 		});
 
 		it("should read from D1 and write envelope back to KV on cache miss", async () => {
-			const kv = makeKvMock(); // no cached value
+			const kv = makeKvMock();
 			const db = makeDbMock();
 			const env = makeEnv({ KV: kv, DB: db });
 			const ctx = createMockCtx();
 
 			const result = await getSettings(env, ctx);
 
-			// Should parse types correctly
 			expect(result["general.site.name"]).toBe("Ellie");
 			expect(result["general.pagination.posts_per_page"]).toBe(20);
 			expect(result["general.og.title"]).toBe("");
 			expect(result["general.assets.avatar_cdn_base"]).toBe("https://t.no.mt/avatar");
 
-			// Should have read from DB
 			expect(db.prepare).toHaveBeenCalled();
-			// Should backfill KV with envelope and metadata
 			expect(kv.put).toHaveBeenCalledWith(
 				SETTINGS_KEY,
 				expect.any(String),
@@ -234,9 +224,7 @@ describe("settings cache helper", () => {
 
 			const result = await getSettingsDetailed(env);
 
-			// Should always read from DB (admin needs fresh data)
 			expect(db.prepare).toHaveBeenCalled();
-			// Should include metadata
 			expect(result["general.site.name"]).toEqual({
 				value: "Ellie",
 				type: "string",
@@ -271,9 +259,7 @@ describe("settings cache helper", () => {
 				"general.pagination.posts_per_page": "30",
 			});
 
-			// Should use batch for atomic update
 			expect(db.batch).toHaveBeenCalledTimes(1);
-			// Should invalidate KV cache via cacheDelete
 			expect(kv.delete).toHaveBeenCalledWith(SETTINGS_KEY);
 		});
 

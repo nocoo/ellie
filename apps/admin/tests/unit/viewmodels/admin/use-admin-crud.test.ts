@@ -71,14 +71,12 @@ describe("useAdminList", () => {
 		expect(result.current.data).toEqual([]);
 		expect(result.current.selectedIds.size).toBe(0);
 
-		// Late resolution of first request must not clobber state.
 		await act(async () => {
 			resolveSlow({ data: [99], meta: { page: 1, pages: 1, total: 1, limit: 10 } });
 			await slowPromise;
 		});
 		expect(result.current.data).toEqual([]);
 
-		// Successful fetch with omitted meta uses defaults.
 		await act(async () => {
 			await result.current.fetchPage(1);
 		});
@@ -121,7 +119,6 @@ describe("useAdminConfirm", () => {
 	it("opens, succeeds, closes, and surfaces errors on failure", async () => {
 		const { result } = renderHook(() => useAdminConfirm());
 
-		// No-op when confirming without an active action.
 		await act(async () => {
 			await result.current.dialogProps.onConfirm();
 		});

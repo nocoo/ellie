@@ -19,10 +19,6 @@ import {
 	validateSubject,
 } from "@/viewmodels/forum/use-thread-submit";
 
-// ---------------------------------------------------------------------------
-// validateSubject
-// ---------------------------------------------------------------------------
-
 describe("validateSubject", () => {
 	describe("with default lengths (4-100)", () => {
 		it("returns valid for empty subject (not touched)", () => {
@@ -52,8 +48,8 @@ describe("validateSubject", () => {
 		});
 
 		it("trims whitespace before validation", () => {
-			expect(validateSubject("  ab  ").valid).toBe(false); // Only 2 chars after trim
-			expect(validateSubject("  abcd  ").valid).toBe(true); // 4 chars after trim
+			expect(validateSubject("  ab  ").valid).toBe(false);
+			expect(validateSubject("  abcd  ").valid).toBe(true);
 		});
 	});
 
@@ -70,10 +66,6 @@ describe("validateSubject", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// validateContent
-// ---------------------------------------------------------------------------
-
 describe("validateContent", () => {
 	describe("with default min length (10)", () => {
 		it("returns valid for content >= 10 chars", () => {
@@ -87,14 +79,13 @@ describe("validateContent", () => {
 		});
 
 		it("strips HTML tags before counting", () => {
-			// "ab" after stripping tags
 			const result = validateContent("<p><strong>ab</strong></p>");
 			expect(result.valid).toBe(false);
 		});
 
 		it("trims whitespace before counting", () => {
 			const result = validateContent("<p>   short   </p>");
-			expect(result.valid).toBe(false); // "short" is only 5 chars
+			expect(result.valid).toBe(false);
 		});
 	});
 
@@ -105,10 +96,6 @@ describe("validateContent", () => {
 		});
 	});
 });
-
-// ---------------------------------------------------------------------------
-// canSubmitThread
-// ---------------------------------------------------------------------------
 
 describe("canSubmitThread", () => {
 	it("returns true when all conditions met", () => {
@@ -128,8 +115,8 @@ describe("canSubmitThread", () => {
 	});
 
 	it("trims whitespace from subject", () => {
-		expect(canSubmitThread("  abc  ", false, 4, 100)).toBe(false); // 3 chars
-		expect(canSubmitThread("  abcd  ", false, 4, 100)).toBe(true); // 4 chars
+		expect(canSubmitThread("  abc  ", false, 4, 100)).toBe(false);
+		expect(canSubmitThread("  abcd  ", false, 4, 100)).toBe(true);
 	});
 
 	it("returns true at exact min length", () => {
@@ -140,10 +127,6 @@ describe("canSubmitThread", () => {
 		expect(canSubmitThread("a".repeat(100), false, 4, 100)).toBe(true);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// Error message integration
-// ---------------------------------------------------------------------------
 
 describe("error messages", () => {
 	it("subject error mentions character count", () => {
@@ -156,10 +139,6 @@ describe("error messages", () => {
 		expect(result.error).toContain("10个字符");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// submitThread
-// ---------------------------------------------------------------------------
 
 describe("submitThread", () => {
 	it("calls apiClient.post with forumId, trimmed subject, and content", async () => {
@@ -200,10 +179,6 @@ describe("submitThread", () => {
 		});
 	});
 });
-
-// ---------------------------------------------------------------------------
-// canSubmitThread typeId required
-// ---------------------------------------------------------------------------
 
 describe("canSubmitThread typeId required", () => {
 	it("returns false when required but typeId is null", () => {

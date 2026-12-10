@@ -7,10 +7,6 @@ import {
 	type SettingsMap,
 } from "@/viewmodels/forum/settings.server";
 
-// ---------------------------------------------------------------------------
-// getStr
-// ---------------------------------------------------------------------------
-
 describe("getStr", () => {
 	const settings: SettingsMap = {
 		name: "Ellie",
@@ -54,10 +50,6 @@ describe("getStr", () => {
 		expect(getStr(s, "name", "fallback")).toBe("");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// getNum
-// ---------------------------------------------------------------------------
 
 describe("getNum", () => {
 	it("returns number value when present", () => {
@@ -106,10 +98,6 @@ describe("getNum", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// getBool
-// ---------------------------------------------------------------------------
-
 describe("getBool", () => {
 	it("returns boolean value when present (true)", () => {
 		const settings: SettingsMap = { flag: true };
@@ -151,10 +139,6 @@ describe("getBool", () => {
 		expect(getBool(settings, "flag", false)).toBe(false);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// getArr
-// ---------------------------------------------------------------------------
 
 describe("getArr", () => {
 	it("returns array value when present", () => {

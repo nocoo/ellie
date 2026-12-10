@@ -1,18 +1,3 @@
-// tests/integration/http/ip-lookup.test.ts — L2 Worker admin ip-lookup
-// Covers GET /api/admin/ip-lookup added in Phase G.6.
-//
-// L2 environment does NOT set `IP_LOOKUP_API_KEY` (the upstream secret
-// only lives in the deployed Worker via `wrangler secret put`), so the
-// success path is unreachable here. Coverage strategy:
-//   - Validation branch: missing / private / malformed → 400 INVALID_IP
-//     with `details.reason` discriminator.
-//   - Configuration branch: a valid public IP without the secret → 503
-//     IP_LOOKUP_NOT_CONFIGURED, proving the route is wired and reaches
-//     the secret check after validation.
-//
-// The upstream fetch path itself (cache miss + echo.nocoo.cloud call +
-// 8KB raw guard) is exercised by the unit-level handler test.
-
 import { describe, expect, test } from "bun:test";
 import { adminGet } from "../setup";
 

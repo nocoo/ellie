@@ -10,13 +10,6 @@ import {
 } from "@ellie/types";
 import { describe, expect, it } from "vitest";
 
-// ---------------------------------------------------------------------------
-// getCheckinLevel — the only logic in checkin.ts. Tier resolution is a simple
-// linear scan over CHECKIN_LEVELS, but its boundary behavior is contractual:
-// returns the highest tier whose `minDays` is <= totalDays, or null below 1.
-// We exercise both branches of the loop conditional plus every tier boundary.
-// ---------------------------------------------------------------------------
-
 describe("getCheckinLevel — boundary contract", () => {
 	it("returns null when totalDays is below the first tier (0)", () => {
 		expect(getCheckinLevel(0)).toBeNull();
@@ -32,13 +25,11 @@ describe("getCheckinLevel — boundary contract", () => {
 	});
 
 	it("returns the highest tier when totalDays exceeds the last threshold", () => {
-		// 1500 is the last tier; an input far above it must still resolve there.
 		const last = CHECKIN_LEVELS[CHECKIN_LEVELS.length - 1];
 		expect(getCheckinLevel(10_000)).toEqual(last);
 	});
 
 	it("returns the previous tier just before the next threshold", () => {
-		// minDays of tier index 1 is 3 → 2 must still map to tier 0.
 		expect(getCheckinLevel(2)).toEqual(CHECKIN_LEVELS[0]);
 	});
 
@@ -57,12 +48,6 @@ describe("getCheckinLevel — boundary contract", () => {
 		},
 	);
 });
-
-// ---------------------------------------------------------------------------
-// Constants and lookup tables. These don't have logic but the documented
-// shape is part of the public contract — locking them down catches accidental
-// edits to the migration-0033 mapping.
-// ---------------------------------------------------------------------------
 
 describe("CHECKIN_MOODS", () => {
 	it("includes the 9 dsu_paulsign moods with non-empty Chinese labels", () => {

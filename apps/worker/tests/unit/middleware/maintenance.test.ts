@@ -5,7 +5,6 @@ import { checkMaintenance } from "../../../src/middleware/maintenance";
 import { makeEnv, TEST_JWT_SECRET } from "../../helpers";
 
 describe("maintenance middleware", () => {
-	/** Create a mock DB that returns settings for getSettingsFresh and optionally a user */
 	function createMockMaintenanceDb(options: {
 		maintenanceMode?: boolean;
 		adminBypass?: boolean;
@@ -68,7 +67,6 @@ describe("maintenance middleware", () => {
 		} as unknown as D1Database;
 	}
 
-	/** Create an env where maintenance mode is ON */
 	function makeMaintenanceEnv(adminBypass = false, dbUser?: { role: number; status?: number }) {
 		const db = createMockMaintenanceDb({
 			maintenanceMode: true,
@@ -79,7 +77,6 @@ describe("maintenance middleware", () => {
 		return makeEnv({ DB: db });
 	}
 
-	/** Create an env where maintenance mode is OFF */
 	function makeNormalEnv() {
 		const db = createMockMaintenanceDb({
 			maintenanceMode: false,
@@ -104,8 +101,6 @@ describe("maintenance middleware", () => {
 			vi.useRealTimers();
 		}
 	});
-
-	// ─── Bypass paths ────────────────────────────────────────
 
 	describe("bypass paths", () => {
 		it("should allow /api/live regardless of maintenance mode", async () => {
@@ -153,8 +148,6 @@ describe("maintenance middleware", () => {
 		});
 	});
 
-	// ─── Maintenance mode OFF ────────────────────────────────
-
 	describe("maintenance mode OFF", () => {
 		it("should allow all requests when maintenance mode is disabled", async () => {
 			const env = makeNormalEnv();
@@ -163,8 +156,6 @@ describe("maintenance middleware", () => {
 			expect(result).toBeNull();
 		});
 	});
-
-	// ─── Maintenance mode ON, no admin bypass ────────────────
 
 	describe("maintenance mode ON, no admin bypass", () => {
 		it("should block public requests with 503", async () => {
@@ -207,11 +198,8 @@ describe("maintenance middleware", () => {
 		});
 	});
 
-	// ─── Maintenance mode ON, admin bypass enabled ───────────
-
 	describe("maintenance mode ON, admin bypass enabled", () => {
 		it("should allow admin user with valid JWT and verified DB role", async () => {
-			// DB returns admin role and active status
 			const env = makeMaintenanceEnv(true, { role: UserRole.Admin, status: 0 });
 			const token = await createJwt(
 				{ userId: 1, role: UserRole.Admin, exp: Math.floor(Date.now() / 1000) + 3600 },
@@ -225,7 +213,6 @@ describe("maintenance middleware", () => {
 		});
 
 		it("should block demoted admin (JWT says admin but DB says user)", async () => {
-			// DB returns user role (demoted from admin)
 			const env = makeMaintenanceEnv(true, { role: UserRole.User, status: 0 });
 			const token = await createJwt(
 				{ userId: 1, role: UserRole.Admin, exp: Math.floor(Date.now() / 1000) + 3600 },
@@ -240,7 +227,6 @@ describe("maintenance middleware", () => {
 		});
 
 		it("should block banned admin (admin role but negative status)", async () => {
-			// DB returns admin role but banned status
 			const env = makeMaintenanceEnv(true, { role: UserRole.Admin, status: -1 });
 			const token = await createJwt(
 				{ userId: 1, role: UserRole.Admin, exp: Math.floor(Date.now() / 1000) + 3600 },

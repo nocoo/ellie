@@ -11,7 +11,7 @@ function makeUserRow(overrides?: Record<string, unknown>) {
 	return {
 		status: 0,
 		avatar_path: "",
-		reg_date: Math.floor(Date.now() / 1000) - 86400 * 30, // 30 days ago
+		reg_date: Math.floor(Date.now() / 1000) - 86400 * 30,
 		role: 0,
 		...overrides,
 	};
@@ -47,7 +47,7 @@ describe("checkPostingPermission", () => {
 	});
 
 	it("rejects user not found", async () => {
-		const { db } = createMockDb(); // returns null for all first() calls
+		const { db } = createMockDb();
 		const env = makeEnv({ DB: db });
 		const result = await checkPostingPermission(env, makeUser());
 		expect(result.allowed).toBe(false);
@@ -73,8 +73,6 @@ describe("checkPostingPermission", () => {
 			expect(result.error.status).toBe(403);
 		}
 	});
-
-	// ─── Global content switches ───────────────────────────
 
 	it("rejects thread creation when allow_new_thread is disabled", async () => {
 		const env = buildEnv(
@@ -106,11 +104,9 @@ describe("checkPostingPermission", () => {
 		expect(result.allowed).toBe(true);
 	});
 
-	// ─── Posting restrictions ──────────────────────────────
-
 	it("rejects user with insufficient registration days", async () => {
 		const env = buildEnv(
-			makeUserRow({ reg_date: Math.floor(Date.now() / 1000) - 86400 }), // 1 day ago
+			makeUserRow({ reg_date: Math.floor(Date.now() / 1000) - 86400 }),
 			makeSettingsRows({
 				"features.posting.enabled": "true",
 				"features.posting.min_registration_days": "7",

@@ -92,15 +92,12 @@ describe("ForumPanel & ForumCard (alignment, heritage icon, 11px meta, stretched
 
 		const html = renderToStaticMarkup(<ForumPanel forums={forums} layout="wide" />);
 
-		// No table header row
 		expect(html).not.toContain('data-testid="forum-wide-header"');
 		expect(html).not.toContain("版块与简介");
-		// Separate right-aligned thread / post cells
 		expect(html).toContain('data-testid="forum-stats-desktop"');
 		expect(html).toContain("94,669");
 		expect(html).toContain('data-testid="forum-stats-posts"');
 		expect(html).toContain("251,340");
-		// 11px explicit Tailwind v4 sizing on moderators & sub-forums (never broken text-2xs)
 		expect(html).toContain('data-testid="forum-meta-版主"');
 		expect(html).toContain("text-[11px]");
 		expect(html).not.toContain("text-2xs");
@@ -108,17 +105,13 @@ describe("ForumPanel & ForumCard (alignment, heritage icon, 11px meta, stretched
 		expect(html).toContain("猫七之翼");
 		expect(html).toContain("+1");
 		expect(html).not.toContain("第三版主</span>");
-		// Empty description shows quiet placeholder to lock 2-row rhythm
 		expect(html).toContain("暂无版块简介");
-		// Heritage forum icon restored + stretched whole-card hit target + compact 16px avatar
 		expect(html).toContain("/icons/forum.svg");
 		expect(html).toContain("after:inset-0");
 		expect(html).toContain("h-4 w-4 shrink-0");
-		// Raw <u> and embedded <a> stripped from card description
 		expect(html).toContain("工作实习请在此发布，本版禁止兼职信息 必读");
 		expect(html).not.toContain("<u>");
 		expect(html).not.toContain("thread-1-1-1.html");
-		// Sub-forum chip preserved
 		expect(html).toContain("LaTeX与学位论文");
 	});
 
@@ -142,7 +135,6 @@ describe("ForumPanel & ForumCard (alignment, heritage icon, 11px meta, stretched
 		expect(html).toContain('data-testid="forum-meta-版主"');
 		expect(html).toContain("暂无最新主题");
 
-		// Even count should not render tail spacer
 		const evenHtml = renderToStaticMarkup(
 			<ForumPanel forums={oddForums.slice(0, 2)} layout="grid" />,
 		);

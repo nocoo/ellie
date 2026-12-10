@@ -1,6 +1,3 @@
-// Focused invalidation fan-out regressions; real-SQL cache reads are covered
-// by the reading and administrative mutation suites (docs/20 §5).
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../src/lib/cache/invalidate", async () => {
@@ -167,9 +164,7 @@ describe("admin statistics invalidation", () => {
 			},
 		});
 		const env = makeEnv({ DB: db });
-		// 1) Initialize.
 		await recalcForums(createAdminRequest("POST", "/api/admin/statistics/recalc-forums"), env);
-		// 2) Advance — 1-forum batch, short final → status:done.
 		const res = await recalcForums(
 			createAdminRequest("POST", "/api/admin/statistics/recalc-forums"),
 			env,
@@ -188,9 +183,7 @@ describe("admin statistics invalidation", () => {
 			},
 		});
 		const env = makeEnv({ DB: db });
-		// 1) Initialize.
 		await recalcThreads(createAdminRequest("POST", "/api/admin/statistics/recalc-threads"), env);
-		// 2) First advance — empty batch transitions to done and finalize fires.
 		const res = await recalcThreads(
 			createAdminRequest("POST", "/api/admin/statistics/recalc-threads"),
 			env,
@@ -199,10 +192,6 @@ describe("admin statistics invalidation", () => {
 	});
 
 	it("recalcUsers invalidates only per-id statistics and self snapshots after each batch", async () => {
-		// Phase C job-mode: cache invalidation moved INSIDE advance (per
-		// batch), not finalize. We drive: initialize -> advance with 2
-		// users -> isFinal=true (2 < batchSize=1000) -> done after the
-		// in-batch invalidate fires.
 		const { db } = createMockDb({
 			firstResults: {
 				"SELECT COUNT(*) as cnt FROM users WHERE status >= 0": { cnt: 2 },
@@ -216,9 +205,7 @@ describe("admin statistics invalidation", () => {
 		});
 		const env = makeEnv({ DB: db });
 		const deleted = vi.spyOn(env.KV, "delete");
-		// 1) Initialize.
 		await recalcUsers(createAdminRequest("POST", "/api/admin/statistics/recalc-users"), env);
-		// 2) Advance — 2-user batch, short final → status:done.
 		const res = await recalcUsers(
 			createAdminRequest("POST", "/api/admin/statistics/recalc-users"),
 			env,

@@ -1,9 +1,3 @@
-// Schema + copy lock for the EmailNotVerifiedPayload contract (docs/17 §5.4).
-// This payload is referenced by Worker rejection responses, the web fetch
-// wrapper's 403 fallback, and the web write-button pre-flight dialog. The
-// schema and the canonical zh-CN copy are normative — any change has to come
-// back through this test (and the docs).
-
 import { describe, expect, it } from "vitest";
 import {
 	cloneEmailNotVerifiedPayload,
@@ -15,9 +9,6 @@ import {
 
 describe("EMAIL_NOT_VERIFIED_PAYLOAD — docs/17 §5.4 contract", () => {
 	it("matches the canonical schema and copy verbatim", () => {
-		// If this assertion changes you MUST update docs/17 §5.4 and the web
-		// dialog component in the same commit. Consider this the source-of-truth
-		// snapshot for the rev4 payload.
 		expect(EMAIL_NOT_VERIFIED_PAYLOAD).toEqual({
 			error: "EMAIL_NOT_VERIFIED",
 			message: "请先验证邮箱后再发布或回复内容。",
@@ -32,9 +23,6 @@ describe("EMAIL_NOT_VERIFIED_PAYLOAD — docs/17 §5.4 contract", () => {
 	});
 
 	it("uses the literal string `EMAIL_NOT_VERIFIED` for the error discriminator (NOT the wrapped { error: { code } } shape)", () => {
-		// Frontend dispatches dialogs by string-equal on `error`. If we ever
-		// regress this to the wrapped shape, every dialog trigger silently
-		// breaks.
 		expect(typeof EMAIL_NOT_VERIFIED_PAYLOAD.error).toBe("string");
 		expect(EMAIL_NOT_VERIFIED_PAYLOAD.error).toBe("EMAIL_NOT_VERIFIED");
 	});
@@ -46,7 +34,6 @@ describe("EMAIL_NOT_VERIFIED_PAYLOAD — docs/17 §5.4 contract", () => {
 	});
 
 	it("cta_variant is restricted to the rev4 enum", () => {
-		// Reserved for future expansion; only `"primary"` ships in rev4.
 		const allowed: ReadonlyArray<EmailNotVerifiedPayload["dialog"]["cta_variant"]> = ["primary"];
 		expect(allowed).toContain(EMAIL_NOT_VERIFIED_PAYLOAD.dialog.cta_variant);
 	});
@@ -67,7 +54,6 @@ describe("cloneEmailNotVerifiedPayload — defensive copy", () => {
 	it("returns a fresh nested dialog object so mutating a clone never touches the constant", () => {
 		const a = cloneEmailNotVerifiedPayload();
 		expect(a.dialog).not.toBe(EMAIL_NOT_VERIFIED_PAYLOAD.dialog);
-		// Mutate the clone — the constant must be unaffected.
 		a.dialog.title = "MUTATED";
 		expect(EMAIL_NOT_VERIFIED_PAYLOAD.dialog.title).toBe("需要验证邮箱");
 	});

@@ -1,6 +1,3 @@
-// Unit tests for the dove client (docs/17 §8).
-// Stubs global fetch — never makes a real network call.
-
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendDoveEmail } from "../../../src/lib/dove";
 import type { Env } from "../../../src/lib/env";

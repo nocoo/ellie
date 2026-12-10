@@ -1,17 +1,11 @@
-// tests/integration/http/moderation.test.ts — L2 Worker Moderation API Tests
-// Tests moderation endpoints: thread actions, post actions, user moderation
-
 import { describe, expect, test } from "bun:test";
 import { createTestJwt, workerDelete, workerFetch, workerPatch, workerPost } from "../setup";
 
-// Role constants (from apps/worker/src/lib/roles.ts)
 const ROLE_MODERATOR = 1;
 const _ROLE_SUPER_MOD = 2;
 const ROLE_ADMIN = 3;
 
 describe("L2: Worker Moderation API", () => {
-	// ─── Thread Moderation ─────────────────────────────────────────
-
 	describe("PATCH /api/v1/moderation/threads/:id/sticky", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerPatch("/api/v1/moderation/threads/1/sticky", {
@@ -21,7 +15,7 @@ describe("L2: Worker Moderation API", () => {
 		});
 
 		test("returns 403 for regular user", async () => {
-			const jwt = await createTestJwt(3, 0); // Regular user (seeded id=3, role=User)
+			const jwt = await createTestJwt(3, 0);
 			const res = await workerPatch("/api/v1/moderation/threads/1/sticky", { sticky: true }, jwt);
 			expect(res.status).toBe(403);
 		});
@@ -33,8 +27,6 @@ describe("L2: Worker Moderation API", () => {
 				{ sticky: true },
 				jwt,
 			);
-			// API validates request body first, returns 400 for missing 'sticky' boolean value
-			// or 404 for non-existent thread if body is valid
 			expect([200, 400, 404]).toContain(res.status);
 		});
 	});
@@ -116,8 +108,6 @@ describe("L2: Worker Moderation API", () => {
 		});
 	});
 
-	// ─── Post Moderation ───────────────────────────────────────────
-
 	describe("DELETE /api/v1/moderation/posts/:id", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerDelete("/api/v1/moderation/posts/1");
@@ -150,8 +140,6 @@ describe("L2: Worker Moderation API", () => {
 		});
 	});
 
-	// ─── User Moderation ───────────────────────────────────────────
-
 	describe("GET /api/v1/moderation/users/:id/status", () => {
 		test("returns 401 without JWT", async () => {
 			const res = await workerFetch("/api/v1/moderation/users/1/status");
@@ -171,8 +159,6 @@ describe("L2: Worker Moderation API", () => {
 			const res = await workerFetch("/api/v1/moderation/users/999999/status", {
 				headers: { Authorization: `Bearer ${jwt}` },
 			});
-			// Returns 403 because user id=1 (admin) doesn't have moderator permission for this endpoint
-			// which requires actual moderator privileges, not just admin role
 			expect([200, 403, 404]).toContain(res.status);
 		});
 	});
@@ -268,13 +254,8 @@ describe("L2: Worker Moderation API", () => {
 		});
 	});
 
-	// ─── Forum-scoped moderation ───────────────────────────────────
-
 	describe("PATCH /api/v1/forums/:id/announcement", () => {
 		test("returns 401 without JWT", async () => {
-			// Moderator-only edit. Smoke covers the dispatcher → auth path;
-			// detailed permission semantics are owned by unit tests in
-			// apps/worker/tests/unit/handlers/forum.test.ts.
 			const res = await workerPatch("/api/v1/forums/1/announcement", {
 				announcement: "x",
 			});

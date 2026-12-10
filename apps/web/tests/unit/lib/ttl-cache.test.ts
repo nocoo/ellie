@@ -140,13 +140,9 @@ describe("ttl-cache", () => {
 		const cache = createTtlCache<string>({ expirationMs: 60_000, load });
 
 		const inflight = cache.get();
-		// Mid-flight: clear the cache. The first loader hasn't resolved yet.
 		cache.clear();
-		// Now resolve the first loader. Existing awaiters see the value...
 		resolveFirst("stale");
 		expect(await inflight).toBe("stale");
-		// ...but it must NOT have been written into entries, so the next
-		// `get()` triggers a fresh load (call #2).
 		expect(cache.peek()).toBeUndefined();
 		expect(await cache.get()).toBe("fresh");
 		expect(load).toHaveBeenCalledTimes(2);

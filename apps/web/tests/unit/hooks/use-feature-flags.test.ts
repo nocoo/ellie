@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// We need to control the module-level cache variables
-// Strategy: test the hook's return value logic by controlling useState initial values
-
 let useStateCallIndex = 0;
-const stateValues: any[] = [null, true]; // [data, isLoading]
+const stateValues: any[] = [null, true];
 
 vi.mock("react", () => ({
 	useState: (init: any) => {
@@ -12,9 +9,7 @@ vi.mock("react", () => ({
 		const val = stateValues[idx] !== undefined ? stateValues[idx] : init;
 		return [val, vi.fn()];
 	},
-	useEffect: (_fn: () => void) => {
-		/* don't run effect in tests */
-	},
+	useEffect: (_fn: () => void) => {},
 }));
 
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
@@ -61,8 +56,8 @@ describe("useFeatureFlags", () => {
 
 		const flags = useFeatureFlags();
 		expect(flags.canCreateThread).toBe(true);
-		expect(flags.canReply).toBe(true); // default
-		expect(flags.isMaintenanceMode).toBe(false); // default
+		expect(flags.canReply).toBe(true);
+		expect(flags.isMaintenanceMode).toBe(false);
 		expect(flags.isLoading).toBe(false);
 	});
 
@@ -75,6 +70,6 @@ describe("useFeatureFlags", () => {
 
 		const flags = useFeatureFlags();
 		expect(flags.canCreateThread).toBe(true);
-		expect(flags.canReply).toBe(true); // "yes" !== "false"
+		expect(flags.canReply).toBe(true);
 	});
 });
