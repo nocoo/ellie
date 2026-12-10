@@ -10,6 +10,7 @@ import type {
 	PublicUser,
 	Thread,
 } from "./types";
+import { isNonNegInt, isPositiveInt, isRecord, isSha256Hex } from "./validate";
 
 export const THREAD_DETAIL_CONTEXT_PATH = "/api/v1/threads/context";
 export const THREAD_DETAIL_MAX_BODY_BYTES = 4096;
@@ -102,10 +103,6 @@ export type ThreadDetailParseResult =
 	| { ok: true; value: ThreadDetailContextRequest }
 	| { ok: false; message: string };
 
-function positive(value: unknown): value is number {
-	return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
 /** Canonical snapshot selection. Last-page mode ignores cursor position. */
 export function threadDetailSelection(
 	threadId: number,
@@ -121,12 +118,9 @@ export function threadDetailSelection(
 export function decodeThreadDetailCursor(cursor: string): number | null {
 	try {
 		const parsed: unknown = JSON.parse(atob(cursor));
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-		const record = parsed as Record<string, unknown>;
-		if (Object.keys(record).length !== 1 || !Object.hasOwn(record, "position")) return null;
-		const position = record.position;
-		if (!Number.isSafeInteger(position) || Number(position) < 0) return null;
-		return position as number;
+		if (!isRecord(parsed)) return null;
+		if (Object.keys(parsed).length !== 1 || !Object.hasOwn(parsed, "position")) return null;
+		return isNonNegInt(parsed.position) ? parsed.position : null;
 	} catch {
 		return null;
 	}
@@ -134,47 +128,41 @@ export function decodeThreadDetailCursor(cursor: string): number | null {
 
 export function parseThreadDetailContextRequest(body: unknown): ThreadDetailParseResult {
 	const fail = (message: string): ThreadDetailParseResult => ({ ok: false, message });
-	if (!body || typeof body !== "object" || Array.isArray(body)) {
-		return fail(THREAD_DETAIL_MESSAGES.invalidBody);
-	}
-	const record = body as Record<string, unknown>;
-	if (Object.keys(record).some((key) => !(REQUEST_KEYS as readonly string[]).includes(key))) {
+	if (!isRecord(body)) return fail(THREAD_DETAIL_MESSAGES.invalidBody);
+	if (Object.keys(body).some((key) => !(REQUEST_KEYS as readonly string[]).includes(key))) {
 		return fail(THREAD_DETAIL_MESSAGES.unknownField);
 	}
-	if (REQUEST_KEYS.some((key) => !Object.hasOwn(record, key))) {
+	if (REQUEST_KEYS.some((key) => !Object.hasOwn(body, key))) {
 		return fail(THREAD_DETAIL_MESSAGES.invalidBody);
 	}
-	if (!positive(record.threadId)) return fail(THREAD_DETAIL_MESSAGES.invalidThreadId);
-	if (!positive(record.limit) || record.limit > THREAD_DETAIL_MAX_LIMIT) {
+	if (!isPositiveInt(body.threadId)) return fail(THREAD_DETAIL_MESSAGES.invalidThreadId);
+	if (!isPositiveInt(body.limit) || body.limit > THREAD_DETAIL_MAX_LIMIT) {
 		return fail(THREAD_DETAIL_MESSAGES.invalidLimit);
 	}
-	if (typeof record.last !== "boolean") return fail(THREAD_DETAIL_MESSAGES.invalidLast);
-	if (record.cursor !== null && typeof record.cursor !== "string") {
+	if (typeof body.last !== "boolean") return fail(THREAD_DETAIL_MESSAGES.invalidLast);
+	if (body.cursor !== null && typeof body.cursor !== "string") {
 		return fail(THREAD_DETAIL_MESSAGES.invalidCursor);
 	}
-	if (record.last && record.cursor !== null) return fail(THREAD_DETAIL_MESSAGES.invalidCursor);
-	if (typeof record.cursor === "string" && decodeThreadDetailCursor(record.cursor) === null) {
+	if (body.last && body.cursor !== null) return fail(THREAD_DETAIL_MESSAGES.invalidCursor);
+	if (typeof body.cursor === "string" && decodeThreadDetailCursor(body.cursor) === null) {
 		return fail(THREAD_DETAIL_MESSAGES.invalidCursor);
 	}
-	if (
-		record.cachedRevision !== null &&
-		(typeof record.cachedRevision !== "string" || !/^[a-f0-9]{64}$/.test(record.cachedRevision))
-	) {
+	if (body.cachedRevision !== null && !isSha256Hex(body.cachedRevision)) {
 		return fail(THREAD_DETAIL_MESSAGES.invalidRevision);
 	}
-	if (typeof record.includeDisplay !== "boolean" || typeof record.includeStats !== "boolean") {
+	if (typeof body.includeDisplay !== "boolean" || typeof body.includeStats !== "boolean") {
 		return fail(THREAD_DETAIL_MESSAGES.invalidFlag);
 	}
 	return {
 		ok: true,
 		value: {
-			threadId: record.threadId,
-			limit: record.limit,
-			cursor: record.cursor,
-			last: record.last,
-			cachedRevision: record.cachedRevision,
-			includeDisplay: record.includeDisplay,
-			includeStats: record.includeStats,
+			threadId: body.threadId,
+			limit: body.limit,
+			cursor: body.cursor,
+			last: body.last,
+			cachedRevision: body.cachedRevision,
+			includeDisplay: body.includeDisplay,
+			includeStats: body.includeStats,
 		},
 	};
 }

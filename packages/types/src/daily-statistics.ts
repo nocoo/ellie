@@ -1,4 +1,5 @@
 import type { HomeStats } from "./home";
+import { isNonNegInt, isPositiveInt, isRecord } from "./validate";
 
 export const DAILY_STATISTICS_PATH = "/api/internal/statistics/snapshot";
 export const DAILY_STATISTICS_MAX_BYTES = 2 * 1024 * 1024;
@@ -37,43 +38,37 @@ export const EMPTY_HOME_STATS: Readonly<HomeStats> = {
 	peakDate: "",
 };
 
-function record(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function count(value: unknown): value is number {
-	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-
 export function isDailyStatistics(value: unknown): value is DailyStatistics {
 	if (
-		!record(value) ||
+		!isRecord(value) ||
 		typeof value.version !== "string" ||
 		!/^\d+-[a-f0-9-]{36}$/.test(value.version) ||
-		!count(value.generatedAt) ||
+		!isNonNegInt(value.generatedAt) ||
 		typeof value.day !== "string" ||
 		!/^\d{4}-\d{2}-\d{2}$/.test(value.day) ||
-		!record(value.stats) ||
+		!isRecord(value.stats) ||
 		typeof value.stats.peakDate !== "string" ||
-		!record(value.forums) ||
+		!isRecord(value.forums) ||
 		Object.keys(value.forums).length > DAILY_STATISTICS_MAX_FORUMS ||
 		value.stats.peakDate.length > 10
 	)
 		return false;
 	const stats = value.stats;
-	if (Object.keys(EMPTY_HOME_STATS).some((key) => key !== "peakDate" && !count(stats[key]))) {
+	if (Object.keys(EMPTY_HOME_STATS).some((key) => key !== "peakDate" && !isNonNegInt(stats[key]))) {
 		return false;
 	}
 	return Object.entries(value.forums).every(
 		([id, forum]) =>
 			/^(0|[1-9]\d*)$/.test(id) &&
-			record(forum) &&
-			count(forum.threads) &&
-			count(forum.posts) &&
-			count(forum.todayThreads) &&
-			record(forum.types) &&
+			isRecord(forum) &&
+			isNonNegInt(forum.threads) &&
+			isNonNegInt(forum.posts) &&
+			isNonNegInt(forum.todayThreads) &&
+			isRecord(forum.types) &&
 			Object.keys(forum.types).length <= DAILY_STATISTICS_MAX_TYPES &&
-			Object.entries(forum.types).every(([typeId, total]) => /^\d+$/.test(typeId) && count(total)),
+			Object.entries(forum.types).every(
+				([typeId, total]) => /^\d+$/.test(typeId) && isNonNegInt(total),
+			),
 	);
 }
 
@@ -116,7 +111,7 @@ export function applyDailyStatisticsDelta(
 	next.stats.todayPosts++;
 	next.stats.totalPosts++;
 	if (delta.kind === "thread") next.stats.totalThreads++;
-	if (delta.forumId !== undefined && Number.isSafeInteger(delta.forumId) && delta.forumId > 0) {
+	if (isPositiveInt(delta.forumId)) {
 		const old = next.forums[delta.forumId];
 		const forum = old
 			? { ...old, types: { ...old.types } }
@@ -126,8 +121,7 @@ export function applyDailyStatisticsDelta(
 			forum.threads++;
 			forum.todayThreads++;
 			const typeId = delta.typeId ?? 0;
-			if (Number.isSafeInteger(typeId) && typeId >= 0)
-				forum.types[typeId] = (forum.types[typeId] ?? 0) + 1;
+			if (isNonNegInt(typeId)) forum.types[typeId] = (forum.types[typeId] ?? 0) + 1;
 		}
 		next.forums[delta.forumId] = forum;
 	}

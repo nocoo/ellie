@@ -1,5 +1,7 @@
 /** Process-local Next.js memory cache management contract. */
 
+import { isPlainObject } from "./validate";
+
 export const MEMORY_CACHE_WEB_PATH = "/api/internal/memory-cache";
 export const MEMORY_CACHE_ADMIN_PATH = "/api/admin/memory-cache";
 export const MEMORY_CACHE_ADMIN_HEADER = "X-Ellie-Memory-Key";
@@ -330,12 +332,6 @@ function parseBoundedInt(
 		return fail("BAD_REQUEST", message);
 	}
 	return value;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-	const prototype = Object.getPrototypeOf(value);
-	return prototype === Object.prototype || prototype === null;
 }
 
 function optionalFamily(value: unknown): MemoryCacheParseResult<MemoryCacheFamilyId | undefined> {

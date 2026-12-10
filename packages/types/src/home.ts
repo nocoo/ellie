@@ -5,6 +5,7 @@ import type { ForumSummaryGate, ForumSummaryTopic } from "./reading";
 import { isReadingBucket, type ReadingBucket } from "./reading";
 import type { ForumType, ForumVisibility, ModeratorInfo } from "./types";
 import { UserRole } from "./types";
+import { isPositiveInt, isRecord } from "./validate";
 
 export const HOME_CONTEXT_PATH = "/api/v1/home/context";
 export const HOME_CONTEXT_MAX_BODY_BYTES = 32_768;
@@ -194,37 +195,34 @@ export function homeDigestGatePasses(
 }
 
 export function parseHomeContextRequest(body: unknown): HomeParseResult<HomeContextRequest> {
-	if (!body || typeof body !== "object" || Array.isArray(body)) {
-		return fail(HOME_MESSAGES.invalidBody);
-	}
-	const record = body as Record<string, unknown>;
-	const keys = Object.keys(record);
+	if (!isRecord(body)) return fail(HOME_MESSAGES.invalidBody);
+	const keys = Object.keys(body);
 	if (keys.some((key) => !(REQUEST_KEYS as readonly string[]).includes(key))) {
 		return fail(HOME_MESSAGES.unknownField);
 	}
-	if (REQUEST_KEYS.some((key) => !(key in record))) {
+	if (REQUEST_KEYS.some((key) => !(key in body))) {
 		return fail(HOME_MESSAGES.invalidBody);
 	}
-	const cachedBucket = record.cachedBucket;
+	const cachedBucket = body.cachedBucket;
 	if (
 		cachedBucket !== null &&
 		(typeof cachedBucket !== "string" || !isReadingBucket(cachedBucket))
 	) {
 		return fail(HOME_MESSAGES.invalidBucket);
 	}
-	if (typeof record.includeDisplay !== "boolean" || typeof record.includeStats !== "boolean") {
+	if (typeof body.includeDisplay !== "boolean" || typeof body.includeStats !== "boolean") {
 		return fail(HOME_MESSAGES.invalidFlag);
 	}
-	const summaryTopicIds = parseIds(record.summaryTopicIds, HOME_SUMMARY_TOPIC_MAX);
+	const summaryTopicIds = parseIds(body.summaryTopicIds, HOME_SUMMARY_TOPIC_MAX);
 	if (!summaryTopicIds.ok) return summaryTopicIds;
-	const digestTopicIds = parseIds(record.digestTopicIds, HOME_DIGEST_TOPIC_MAX);
+	const digestTopicIds = parseIds(body.digestTopicIds, HOME_DIGEST_TOPIC_MAX);
 	if (!digestTopicIds.ok) return digestTopicIds;
 	return {
 		ok: true,
 		value: {
 			cachedBucket,
-			includeDisplay: record.includeDisplay,
-			includeStats: record.includeStats,
+			includeDisplay: body.includeDisplay,
+			includeStats: body.includeStats,
 			summaryTopicIds: summaryTopicIds.value,
 			digestTopicIds: digestTopicIds.value,
 		},
@@ -237,9 +235,7 @@ function parseIds(value: unknown, max: number): HomeParseResult<number[]> {
 	const ids: number[] = [];
 	const seen = new Set<number>();
 	for (const item of value) {
-		if (typeof item !== "number" || !Number.isSafeInteger(item) || item <= 0) {
-			return fail(HOME_MESSAGES.invalidTopics);
-		}
+		if (!isPositiveInt(item)) return fail(HOME_MESSAGES.invalidTopics);
 		if (seen.has(item)) return fail(HOME_MESSAGES.duplicateTopic);
 		seen.add(item);
 		ids.push(item);

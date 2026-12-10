@@ -1,6 +1,7 @@
 import type { HomeStats, HomeUser } from "./home";
 import { isReadingBucket, type ReadingBucket } from "./reading";
 import type { Forum, ForumThreadType, ForumThreadTypeConfig, Thread } from "./types";
+import { isPositiveInt, isRecord, isSha256Hex } from "./validate";
 
 export const FORUM_LIST_CONTEXT_PATH = "/api/v1/forums/context";
 export const FORUM_LIST_MAX_BODY_BYTES = 256 * 1024;
@@ -74,65 +75,55 @@ const REQUEST_KEYS = [
 	"includeCount",
 ] as const;
 
-function positive(value: unknown): value is number {
-	return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
 export function parseForumListContextRequest(body: unknown): ForumListParseResult {
 	const fail = (message: string): ForumListParseResult => ({ ok: false, message });
-	if (!body || typeof body !== "object" || Array.isArray(body)) return fail("Invalid request body");
-	const record = body as Record<string, unknown>;
+	if (!isRecord(body)) return fail("Invalid request body");
 	if (
-		Object.keys(record).some(
+		Object.keys(body).some(
 			(key) => key !== "cachedRead" && !(REQUEST_KEYS as readonly string[]).includes(key),
 		)
 	) {
 		return fail("Unknown field");
 	}
-	if (REQUEST_KEYS.some((key) => !Object.hasOwn(record, key))) return fail("Invalid request body");
+	if (REQUEST_KEYS.some((key) => !Object.hasOwn(body, key))) return fail("Invalid request body");
 	if (
-		record.cachedRead !== undefined &&
-		record.cachedRead !== null &&
-		(typeof record.cachedRead !== "string" ||
-			new TextEncoder().encode(record.cachedRead).byteLength > 192 * 1024)
+		body.cachedRead !== undefined &&
+		body.cachedRead !== null &&
+		(typeof body.cachedRead !== "string" ||
+			new TextEncoder().encode(body.cachedRead).byteLength > 192 * 1024)
 	)
 		return fail("Invalid cachedRead");
-	if (!positive(record.forumId)) return fail("Invalid forumId");
-	if (!positive(record.page)) return fail("Invalid page");
-	if (!positive(record.limit) || record.limit > FORUM_LIST_MAX_LIMIT) return fail("Invalid limit");
-	if (!Number.isSafeInteger((record.page - 1) * record.limit)) return fail("Invalid page");
-	if (record.typeId !== null && !positive(record.typeId)) return fail("Invalid typeId");
+	if (!isPositiveInt(body.forumId)) return fail("Invalid forumId");
+	if (!isPositiveInt(body.page)) return fail("Invalid page");
+	if (!isPositiveInt(body.limit) || body.limit > FORUM_LIST_MAX_LIMIT) return fail("Invalid limit");
+	if (!Number.isSafeInteger((body.page - 1) * body.limit)) return fail("Invalid page");
+	if (body.typeId !== null && !isPositiveInt(body.typeId)) return fail("Invalid typeId");
 	if (
-		record.cachedBucket !== null &&
-		(typeof record.cachedBucket !== "string" || !isReadingBucket(record.cachedBucket))
+		body.cachedBucket !== null &&
+		(typeof body.cachedBucket !== "string" || !isReadingBucket(body.cachedBucket))
 	)
 		return fail("Invalid cachedBucket");
-	if (
-		record.cachedRevision !== null &&
-		(typeof record.cachedRevision !== "string" || !/^[a-f0-9]{64}$/.test(record.cachedRevision))
-	)
+	if (body.cachedRevision !== null && !isSha256Hex(body.cachedRevision))
 		return fail("Invalid cachedRevision");
 	if (
-		typeof record.includeDisplay !== "boolean" ||
-		typeof record.includeStats !== "boolean" ||
-		typeof record.includeCount !== "boolean"
+		typeof body.includeDisplay !== "boolean" ||
+		typeof body.includeStats !== "boolean" ||
+		typeof body.includeCount !== "boolean"
 	)
 		return fail("Invalid include flag");
 	return {
 		ok: true,
 		value: {
-			...(record.cachedRead === undefined
-				? {}
-				: { cachedRead: record.cachedRead as string | null }),
-			forumId: record.forumId,
-			page: record.page,
-			limit: record.limit,
-			typeId: record.typeId,
-			cachedBucket: record.cachedBucket,
-			cachedRevision: record.cachedRevision,
-			includeDisplay: record.includeDisplay,
-			includeStats: record.includeStats,
-			includeCount: record.includeCount,
+			...(body.cachedRead === undefined ? {} : { cachedRead: body.cachedRead as string | null }),
+			forumId: body.forumId,
+			page: body.page,
+			limit: body.limit,
+			typeId: body.typeId,
+			cachedBucket: body.cachedBucket,
+			cachedRevision: body.cachedRevision,
+			includeDisplay: body.includeDisplay,
+			includeStats: body.includeStats,
+			includeCount: body.includeCount,
 		},
 	};
 }

@@ -1,5 +1,7 @@
 /** Worker statistics batch contract. Management shape lives in memory-cache.ts. */
 
+import { isPlainObject, isPositiveInt, sameKeys } from "./validate";
+
 export const STATISTICS_BATCH_PATH = "/api/internal/statistics/batch";
 export const STATISTICS_WRITE_HEADER = "X-Ellie-Statistics-Key";
 export const STATISTICS_BATCH_NO_STORE = "no-store";
@@ -218,38 +220,17 @@ function fail(
 	return { ok: false, error: statisticsBatchError(code, message) };
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-	const prototype = Object.getPrototypeOf(value);
-	return prototype === Object.prototype || prototype === null;
-}
-
-function sameKeys(value: Record<string, unknown>, allowed: Set<string>): boolean {
-	const keys = Object.keys(value);
-	return keys.length === allowed.size && keys.every((key) => allowed.has(key));
-}
-
-function positiveId(value: unknown): value is number {
-	return (
-		typeof value === "number" &&
-		Number.isSafeInteger(value) &&
-		value >= 1 &&
-		value <= STATISTICS_ID_MAX
-	);
+function isValidIncrement(value: unknown): value is number {
+	return isPositiveInt(value) && value <= STATISTICS_VIEW_INCREMENT_MAX;
 }
 
 function parseView(item: unknown): StatisticsBatchParseResult<StatisticsViewIncrement> {
 	if (!isPlainObject(item) || !sameKeys(item, VIEW_KEYS)) {
 		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidViews);
 	}
-	if (!positiveId(item.threadId))
+	if (!isPositiveInt(item.threadId))
 		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidThreadId);
-	if (
-		typeof item.increment !== "number" ||
-		!Number.isSafeInteger(item.increment) ||
-		item.increment < 1 ||
-		item.increment > STATISTICS_VIEW_INCREMENT_MAX
-	) {
+	if (!isValidIncrement(item.increment)) {
 		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidIncrement);
 	}
 	return { ok: true, value: { threadId: item.threadId, increment: item.increment } };
@@ -259,7 +240,8 @@ function parseActivity(item: unknown): StatisticsBatchParseResult<StatisticsActi
 	if (!isPlainObject(item) || !sameKeys(item, ACTIVITY_KEYS)) {
 		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidActivities);
 	}
-	if (!positiveId(item.userId)) return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidUserId);
+	if (!isPositiveInt(item.userId))
+		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidUserId);
 	if (typeof item.observedAt !== "number" || !Number.isSafeInteger(item.observedAt)) {
 		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidObservedAt);
 	}
@@ -267,18 +249,14 @@ function parseActivity(item: unknown): StatisticsBatchParseResult<StatisticsActi
 }
 
 function parseViewResult(item: unknown): StatisticsBatchParseResult<StatisticsViewResult> {
-	if (!isPlainObject(item) || !sameKeys(item, VIEW_RESULT_KEYS) || !positiveId(item.threadId)) {
-		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidResult);
-	}
 	if (
-		typeof item.increment !== "number" ||
-		!Number.isSafeInteger(item.increment) ||
-		item.increment < 1 ||
-		item.increment > STATISTICS_VIEW_INCREMENT_MAX
+		!isPlainObject(item) ||
+		!sameKeys(item, VIEW_RESULT_KEYS) ||
+		!isPositiveInt(item.threadId) ||
+		!isValidIncrement(item.increment) ||
+		typeof item.status !== "string" ||
+		!isStatisticsWriteStatus(item.status)
 	) {
-		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidResult);
-	}
-	if (typeof item.status !== "string" || !isStatisticsWriteStatus(item.status)) {
 		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidResult);
 	}
 	return {
@@ -288,13 +266,15 @@ function parseViewResult(item: unknown): StatisticsBatchParseResult<StatisticsVi
 }
 
 function parseActivityResult(item: unknown): StatisticsBatchParseResult<StatisticsActivityResult> {
-	if (!isPlainObject(item) || !sameKeys(item, ACTIVITY_RESULT_KEYS) || !positiveId(item.userId)) {
-		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidResult);
-	}
-	if (typeof item.observedAt !== "number" || !Number.isSafeInteger(item.observedAt)) {
-		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidResult);
-	}
-	if (typeof item.status !== "string" || !isStatisticsWriteStatus(item.status)) {
+	if (
+		!isPlainObject(item) ||
+		!sameKeys(item, ACTIVITY_RESULT_KEYS) ||
+		!isPositiveInt(item.userId) ||
+		typeof item.observedAt !== "number" ||
+		!Number.isSafeInteger(item.observedAt) ||
+		typeof item.status !== "string" ||
+		!isStatisticsWriteStatus(item.status)
+	) {
 		return fail("BAD_REQUEST", STATISTICS_BATCH_MESSAGES.invalidResult);
 	}
 	return {
