@@ -1,55 +1,19 @@
-// Architecture guard — Phase C route-proxy abstraction.
-//
-// Forbids hand-rolled forum proxy boilerplate in Next route handlers under
-// `apps/web/src/app/api/v1/**/route.ts`. Any new v1 route handler must
-// declare itself via `proxyRoute()` from `@/lib/forum-route-proxy` and
-// must not directly reach into the underlying network/auth/csrf/error
-// helpers.
-//
-// Two scans run on every candidate route file (.ts under
-// `app/api/v1/.../route.ts`) that is NOT in the explicit allowlist:
-//
-//  1. Forbidden module imports — `from "@/lib/forum-api" |
-//     "@/lib/forum-auth" | "@/lib/csrf" | "@/lib/proxy-error"`.
-//
-//  2. Forbidden symbol tokens — `forumApi`, `ForumApiError`,
-//     `getWorkerJwt`, `validateOrigin`, `isMutatingMethod`,
-//     `forumApiErrorToProxyResponse`, `isEmailNotVerifiedPayload`.
-//     This catches namespace re-exports / aliasing that bypass the
-//     module-level import scan.
-//
-//  3. Positive rule — every non-allowlist route MUST `import` from
-//     `@/lib/forum-route-proxy` and reference the `proxyRoute` symbol.
-//     This prevents bypass via hand-rolled `NextResponse.json(...)` or
-//     re-routing through some other helper that still sidesteps the
-//     standard declarative shape.
-//
-// Allowlist captures route files that legitimately diverge from the
-// `proxyRoute` shape (optional auth, custom error/transform, raw multipart,
-// etc.). Each entry has a written reason and must be sign-off'd by the
-// reviewer; a stale allowlist entry (file no longer exists) fails the
-// guard so the list cannot rot. Inline bypass (suppression comments) is
-// not supported — every exception goes through the allowlist.
-//
-// Scanner reuses the conservative comment+string stripper from
-// `no-raw-fetch.test.ts` / `no-adhoc-cache.test.ts` so failures point at
-// real source lines.
-
-import { readdir, readFile, stat } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+	findIdentifierLines,
+	findLines,
+	SRC_ROOT,
+	stripCommentsAndStrings,
+	type Violation,
+	walkSourceFiles,
+} from "./scan-helpers";
 
-const SRC_ROOT = new URL("../../../src", import.meta.url).pathname;
 const V1_ROUTES_DIR = join(SRC_ROOT, "app", "api", "v1");
+const CATCH_ALL_ROUTE = "app/api/v1/[...path]/route.ts";
+const PROXY_DISPATCHER = "lib/forum-proxy-routes.ts";
 
-// ---------------------------------------------------------------------------
-// Allowlist — route files exempt from the route-proxy abstraction.
-//
-// Paths are POSIX-style, relative to `apps/web/src/`. Each value is the
-// disqualifier reason (why the file cannot adopt `proxyRoute()` today).
-// Adding to this map requires reviewer sign-off. New "standard" v1 routes
-// must use `lib/forum-route-proxy.ts`; do not add files here as a workaround.
-// ---------------------------------------------------------------------------
 const ALLOWLIST: Record<string, string> = {
 	"app/api/v1/settings/route.ts":
 		"local public-settings memory reader with fail-open empty object fallback",
@@ -58,115 +22,14 @@ const ALLOWLIST: Record<string, string> = {
 		"Cap widget native JSON passthrough (not the Ellie {data,meta} envelope)",
 };
 
-// ---------------------------------------------------------------------------
-// Scanner — comment+string stripper copied from sibling guards.
-// ---------------------------------------------------------------------------
-type Mode = "code" | "line-comment" | "block-comment" | "string-single" | "string-double";
-
-interface Step {
-	emit: string;
-	advance: number;
-	mode: Mode;
-}
-
-const CODE_TRANSITIONS: Record<string, { mode: Mode; emit: string; advance: number }> = {
-	"//": { mode: "line-comment", emit: "  ", advance: 2 },
-	"/*": { mode: "block-comment", emit: "  ", advance: 2 },
-	"'": { mode: "string-single", emit: " ", advance: 1 },
-	'"': { mode: "string-double", emit: " ", advance: 1 },
-};
-
-function stepCode(c: string, c2: string): Step {
-	const two = CODE_TRANSITIONS[c + c2];
-	if (two) return two;
-	const one = CODE_TRANSITIONS[c];
-	if (one) return one;
-	return { emit: c, advance: 1, mode: "code" };
-}
-
-function stepLineComment(c: string): Step {
-	if (c === "\n") return { emit: "\n", advance: 1, mode: "code" };
-	return { emit: " ", advance: 1, mode: "line-comment" };
-}
-
-function stepBlockComment(c: string, c2: string): Step {
-	if (c === "*" && c2 === "/") return { emit: "  ", advance: 2, mode: "code" };
-	return { emit: c === "\n" ? "\n" : " ", advance: 1, mode: "block-comment" };
-}
-
-function stepQuoted(c: string, next: string, mode: Mode, terminator: string): Step {
-	if (c === "\\" && next !== "") {
-		return { emit: next === "\n" ? "  \n" : "  ", advance: 2, mode };
-	}
-	if (c === terminator) return { emit: " ", advance: 1, mode: "code" };
-	return { emit: c === "\n" ? "\n" : " ", advance: 1, mode };
-}
-
-function nextStep(mode: Mode, c: string, c2: string, next: string): Step {
-	if (mode === "code") return stepCode(c, c2);
-	if (mode === "line-comment") return stepLineComment(c);
-	if (mode === "block-comment") return stepBlockComment(c, c2);
-	if (mode === "string-single") return stepQuoted(c, next, mode, "'");
-	return stepQuoted(c, next, mode, '"');
-}
-
-function stripCommentsAndStrings(src: string): string {
-	const out: string[] = [];
-	let i = 0;
-	const n = src.length;
-	let mode: Mode = "code";
-	while (i < n) {
-		const c = src[i];
-		const c2 = i + 1 < n ? src[i + 1] : "";
-		const next = i + 1 < n ? src[i + 1] : "";
-		const step = nextStep(mode, c, c2, next);
-		out.push(step.emit);
-		i += step.advance;
-		mode = step.mode;
-	}
-	return out.join("");
-}
-
-// ---------------------------------------------------------------------------
-// Walk + filter
-// ---------------------------------------------------------------------------
-async function* walk(dir: string): AsyncGenerator<string> {
-	const entries = await readdir(dir);
-	for (const entry of entries) {
-		const full = join(dir, entry);
-		const s = await stat(full);
-		if (s.isDirectory()) {
-			yield* walk(full);
-		} else if (s.isFile()) {
-			yield full;
-		}
-	}
-}
-
-function toPosix(p: string): string {
-	return sep === "/" ? p : p.split(sep).join("/");
-}
-
-async function exists(abs: string): Promise<boolean> {
-	try {
-		const s = await stat(abs);
-		return s.isFile();
-	} catch {
-		return false;
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Forbidden patterns
-// ---------------------------------------------------------------------------
-const FORBIDDEN_MODULES: readonly string[] = [
+const FORBIDDEN_MODULES = [
 	"@/lib/forum-api",
 	"@/lib/forum-auth",
 	"@/lib/csrf",
 	"@/lib/proxy-error",
-];
+] as const;
 
-const FORBIDDEN_SYMBOLS: readonly string[] = [
+const FORBIDDEN_SYMBOLS = [
 	"forumApi",
 	"ForumApiError",
 	"getWorkerJwt",
@@ -174,43 +37,28 @@ const FORBIDDEN_SYMBOLS: readonly string[] = [
 	"isMutatingMethod",
 	"forumApiErrorToProxyResponse",
 	"isEmailNotVerifiedPayload",
-];
+] as const;
 
-function findLines(stripped: string, predicate: (line: string) => boolean): number[] {
-	const lines: number[] = [];
-	const all = stripped.split("\n");
-	for (let i = 0; i < all.length; i += 1) {
-		if (predicate(all[i])) lines.push(i + 1);
-	}
-	return lines;
+function isRouteFile(rel: string): boolean {
+	return rel.endsWith("/route.ts") || rel.endsWith("/route.tsx");
 }
 
 function importsFrom(line: string, mod: string): boolean {
-	// Match `from "<mod>"` or `from '<mod>'`. We scan stripped source where
-	// string literal contents are blanked, so we re-check the ORIGINAL line
-	// at the call site instead. To keep this self-contained, the scanner
-	// passes the original line array separately.
 	return new RegExp(`from\\s*["']${mod.replace(/[/-]/g, (c) => `\\${c}`)}["']`).test(line);
 }
 
-function findIdentifierLines(stripped: string, ident: string): number[] {
-	const re = new RegExp(`\\b${ident}\\b`);
-	return findLines(stripped, (l) => re.test(l));
+async function exists(abs: string): Promise<boolean> {
+	try {
+		return (await stat(abs)).isFile();
+	} catch {
+		return false;
+	}
 }
 
-interface Violation {
-	file: string;
-	rule: string;
-	lines: number[];
-}
-
-function checkForbiddenImports(rel: string, originalLines: string[]): Violation[] {
+function checkForbidden(rel: string, src: string, stripped: string): Violation[] {
 	const out: Violation[] = [];
 	for (const mod of FORBIDDEN_MODULES) {
-		const lines: number[] = [];
-		for (let i = 0; i < originalLines.length; i += 1) {
-			if (importsFrom(originalLines[i], mod)) lines.push(i + 1);
-		}
+		const lines = findLines(src, (line) => importsFrom(line, mod));
 		if (lines.length > 0) {
 			out.push({
 				file: rel,
@@ -219,11 +67,6 @@ function checkForbiddenImports(rel: string, originalLines: string[]): Violation[
 			});
 		}
 	}
-	return out;
-}
-
-function checkForbiddenSymbols(rel: string, stripped: string): Violation[] {
-	const out: Violation[] = [];
 	for (const sym of FORBIDDEN_SYMBOLS) {
 		const lines = findIdentifierLines(stripped, sym);
 		if (lines.length > 0) {
@@ -237,23 +80,15 @@ function checkForbiddenSymbols(rel: string, stripped: string): Violation[] {
 	return out;
 }
 
-const CATCH_ALL_ROUTE = "app/api/v1/[...path]/route.ts";
-const PROXY_DISPATCHER = "lib/forum-proxy-routes.ts";
-
 function checkRequiredDelegation(
 	rel: string,
 	src: string,
 	expectedModule: string,
 	expectedSymbol: string,
 ): { file: string; reason: string } | null {
-	const stripped = stripCommentsAndStrings(src);
-	const originalLines = src.split("\n");
-	const hasImport = originalLines.some((line) => importsFrom(line, expectedModule));
-	const hasUsage = new RegExp(`\\b${expectedSymbol}\\b`).test(stripped);
-	if (!hasImport) {
-		return { file: rel, reason: `missing \`import ... from "${expectedModule}"\`` };
-	}
-	if (!hasUsage) {
+	const hasImport = src.split("\n").some((line) => importsFrom(line, expectedModule));
+	if (!hasImport) return { file: rel, reason: `missing \`import ... from "${expectedModule}"\`` };
+	if (!new RegExp(`\\b${expectedSymbol}\\b`).test(stripCommentsAndStrings(src))) {
 		return {
 			file: rel,
 			reason: `imports ${expectedModule} but never references \`${expectedSymbol}\``,
@@ -264,63 +99,39 @@ function checkRequiredDelegation(
 
 describe("architecture: Phase C — v1 route handlers must use proxyRoute()", () => {
 	it("non-allowlisted v1 routes and proxy dispatcher do not import or reference forbidden helpers", async () => {
-		const violations: Violation[] = [];
-
-		const targets: { abs: string; rel: string }[] = [
-			{ abs: join(SRC_ROOT, PROXY_DISPATCHER), rel: PROXY_DISPATCHER },
-		];
-		for await (const abs of walk(V1_ROUTES_DIR)) {
-			const rel = toPosix(relative(SRC_ROOT, abs));
-			if (!rel.endsWith("/route.ts") && !rel.endsWith("/route.tsx")) continue;
-			if (rel in ALLOWLIST) continue;
-			targets.push({ abs, rel });
+		const targets = [{ abs: join(SRC_ROOT, PROXY_DISPATCHER), rel: PROXY_DISPATCHER }];
+		for await (const target of walkSourceFiles(V1_ROUTES_DIR, isRouteFile)) {
+			if (!(target.rel in ALLOWLIST)) targets.push(target);
 		}
 
+		const violations: Violation[] = [];
 		for (const { abs, rel } of targets) {
 			const src = await readFile(abs, "utf8");
-			const stripped = stripCommentsAndStrings(src);
-			const originalLines = src.split("\n");
-
-			violations.push(...checkForbiddenImports(rel, originalLines));
-			violations.push(...checkForbiddenSymbols(rel, stripped));
+			violations.push(...checkForbidden(rel, src, stripCommentsAndStrings(src)));
 		}
 
 		if (violations.length > 0) {
-			const message = [
-				"Phase C route-proxy guard: v1 route handlers must declare via",
-				"`proxyRoute()` from `@/lib/forum-route-proxy.ts`.",
-				"",
-				"Do NOT import `@/lib/forum-api`, `@/lib/forum-auth`, `@/lib/csrf`,",
-				"or `@/lib/proxy-error` directly from a route handler, and do not",
-				"reference the symbols `forumApi`, `ForumApiError`, `getWorkerJwt`,",
-				"`validateOrigin`, `isMutatingMethod`, `forumApiErrorToProxyResponse`,",
-				"`isEmailNotVerifiedPayload`.",
-				"",
-				"If a route legitimately cannot adopt `proxyRoute()` (custom error",
-				"shape, optional auth, multipart, etc.), add it to the ALLOWLIST in",
-				"`tests/unit/architecture/no-adhoc-route-proxy.test.ts` with a written",
-				"reason and reviewer sign-off. Inline bypass is not supported.",
-				"",
-				"Violations:",
-				...violations.map((v) => `  - apps/web/src/${v.file}:${v.lines.join(",")}  [${v.rule}]`),
-			].join("\n");
-			expect.fail(message);
+			expect.fail(
+				[
+					"Phase C route-proxy guard: v1 route handlers must declare via `proxyRoute()` from `@/lib/forum-route-proxy.ts`.",
+					"Add genuine exceptions to ALLOWLIST in `tests/unit/architecture/no-adhoc-route-proxy.test.ts`.",
+					"",
+					"Violations:",
+					...violations.map((v) => `  - apps/web/src/${v.file}:${v.lines.join(",")}  [${v.rule}]`),
+				].join("\n"),
+			);
 		}
 	});
 
 	it("ALLOWLIST entries reference existing files (no stale allowlist)", async () => {
 		const stale: string[] = [];
 		for (const rel of Object.keys(ALLOWLIST)) {
-			const abs = join(SRC_ROOT, rel);
-			if (!(await exists(abs))) stale.push(rel);
+			if (!(await exists(join(SRC_ROOT, rel)))) stale.push(rel);
 		}
 		if (stale.length > 0) {
 			expect.fail(
 				[
 					"Phase C route-proxy guard: ALLOWLIST has stale entries.",
-					"Each entry must point at an existing file under apps/web/src/.",
-					"Remove entries for files that have been migrated or deleted.",
-					"",
 					"Stale entries:",
 					...stale.map((r) => `  - ${r}`),
 				].join("\n"),
@@ -331,11 +142,8 @@ describe("architecture: Phase C — v1 route handlers must use proxyRoute()", ()
 	it("v1 catch-all delegates to forum-proxy-routes, which uses proxyRoute()", async () => {
 		const missing: { file: string; reason: string }[] = [];
 
-		for await (const abs of walk(V1_ROUTES_DIR)) {
-			const rel = toPosix(relative(SRC_ROOT, abs));
-			if (!rel.endsWith("/route.ts") && !rel.endsWith("/route.tsx")) continue;
+		for await (const { abs, rel } of walkSourceFiles(V1_ROUTES_DIR, isRouteFile)) {
 			if (rel in ALLOWLIST) continue;
-
 			const src = await readFile(abs, "utf8");
 			const err =
 				rel === CATCH_ALL_ROUTE
@@ -354,15 +162,14 @@ describe("architecture: Phase C — v1 route handlers must use proxyRoute()", ()
 		if (dispatcherErr) missing.push(dispatcherErr);
 
 		if (missing.length > 0) {
-			const message = [
-				"Phase C route-proxy guard: v1 route handlers must declare via",
-				"`proxyRoute()` from `@/lib/forum-route-proxy.ts` or register in",
-				"`@/lib/forum-proxy-allowlist.ts`.",
-				"",
-				"Violations:",
-				...missing.map((m) => `  - apps/web/src/${m.file}  [${m.reason}]`),
-			].join("\n");
-			expect.fail(message);
+			expect.fail(
+				[
+					"Phase C route-proxy guard: v1 route handlers must declare via `proxyRoute()` or register in `@/lib/forum-proxy-allowlist.ts`.",
+					"",
+					"Violations:",
+					...missing.map((m) => `  - apps/web/src/${m.file}  [${m.reason}]`),
+				].join("\n"),
+			);
 		}
 	});
 });

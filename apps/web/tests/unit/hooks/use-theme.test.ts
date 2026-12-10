@@ -1,500 +1,184 @@
+// @vitest-environment happy-dom
+
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Theme, useTheme } from "@/hooks/use-theme";
 
-// ---------------------------------------------------------------------------
-// Shared mutable state (hoisted for vi.mock factory access)
-// ---------------------------------------------------------------------------
+let prefersDark = false;
+let mqListeners: Set<() => void>;
+let matchMediaSpy: ReturnType<typeof vi.fn>;
+let themeColorMeta: HTMLMetaElement;
+let statusBarMeta: HTMLMetaElement;
 
-type Theme = "light" | "dark" | "system";
-
-const sharedState = vi.hoisted(() => ({
-	capturedSubscribe: null as ((cb: () => void) => () => void) | null,
-	capturedGetSnapshot: null as (() => "light" | "dark" | "system") | null,
-	capturedGetServerSnapshot: null as (() => "light" | "dark" | "system") | null,
-	capturedUseEffectCleanup: null as (() => void) | null,
-}));
-
-// ---------------------------------------------------------------------------
-// Mock React to extract hook logic without a real reconciler
-// ---------------------------------------------------------------------------
-
-vi.mock("react", () => ({
-	useSyncExternalStore(
-		subscribe: (cb: () => void) => () => void,
-		getSnapshot: () => "light" | "dark" | "system",
-		getServerSnapshot: () => "light" | "dark" | "system",
-	) {
-		sharedState.capturedSubscribe = subscribe;
-		sharedState.capturedGetSnapshot = getSnapshot;
-		sharedState.capturedGetServerSnapshot = getServerSnapshot;
-		return getSnapshot();
-	},
-	useCallback(fn: unknown, _deps: unknown[]) {
-		return fn;
-	},
-	useEffect(fn: () => (() => void) | undefined, _deps: unknown[]) {
-		const cleanup = fn();
-		if (cleanup) sharedState.capturedUseEffectCleanup = cleanup;
-	},
-	useState(initial: unknown) {
-		return [initial, (_v: unknown) => {}];
-	},
-}));
-
-import { useTheme } from "@/hooks/use-theme";
-
-// ---------------------------------------------------------------------------
-// Mock browser globals BEFORE each test
-// ---------------------------------------------------------------------------
-
-function createLocalStorageMock() {
-	const store: Record<string, string> = {};
-	return {
-		getItem: vi.fn((key: string) => (key in store ? store[key] : null)),
-		setItem: vi.fn((key: string, value: string) => {
-			store[key] = value;
-		}),
-		removeItem: vi.fn((key: string) => {
-			delete store[key];
-		}),
-		clear: vi.fn(() => {
-			for (const k of Object.keys(store)) delete store[k];
-		}),
-		get length() {
-			return Object.keys(store).length;
-		},
-		key: vi.fn((_index: number) => null),
-		_store: store,
-	};
+function emitSystemThemeChange(dark: boolean) {
+	prefersDark = dark;
+	act(() => {
+		for (const listener of mqListeners) listener();
+	});
 }
 
-let localStorageMock: ReturnType<typeof createLocalStorageMock>;
-let matchMediaHandlers: Array<(e: { matches: boolean }) => void> = [];
-let matchMediaMatches = false;
-
-function createMatchMediaMock() {
-	return {
-		get matches() {
-			return matchMediaMatches;
-		},
-		addEventListener: vi.fn((event: string, handler: (e: { matches: boolean }) => void) => {
-			if (event === "change") matchMediaHandlers.push(handler);
-		}),
-		removeEventListener: vi.fn((event: string, handler: (e: { matches: boolean }) => void) => {
-			if (event === "change") {
-				matchMediaHandlers = matchMediaHandlers.filter((h) => h !== handler);
-			}
-		}),
-	};
+function SsrProbe() {
+	const { theme, resolved } = useTheme();
+	return createElement("span", null, `${theme}:${resolved}`);
 }
 
-const classListMethods = {
-	_classes: new Set<string>() as Set<string>,
-	toggle: vi.fn((_cls: string, _force?: boolean) => {}),
-	add: vi.fn((_cls: string) => {}),
-	remove: vi.fn((_cls: string) => {}),
-	contains: vi.fn((_cls: string) => false),
-};
-
-const documentElement = {
-	classList: classListMethods,
-	style: {} as Record<string, string>,
-	dataset: {},
-};
-
-const savedGlobals: Record<string, unknown> = {};
-const themeColorMeta = { setAttribute: vi.fn() };
-const statusBarMeta = { setAttribute: vi.fn() };
+function expectChrome(dark: boolean) {
+	expect(document.documentElement.classList.contains("dark")).toBe(dark);
+	expect(document.documentElement.style.colorScheme).toBe(dark ? "dark" : "light");
+	expect(themeColorMeta.getAttribute("content")).toBe(dark ? "hsl(0 0% 10.6%)" : "hsl(0 0% 97%)");
+	expect(statusBarMeta.getAttribute("content")).toBe(dark ? "black-translucent" : "default");
+}
 
 beforeEach(() => {
-	localStorageMock = createLocalStorageMock();
-	matchMediaHandlers = [];
-	matchMediaMatches = false;
+	localStorage.clear();
+	document.documentElement.className = "";
+	document.documentElement.style.colorScheme = "";
+	document.head.innerHTML = "";
 
-	classListMethods._classes = new Set<string>();
-	classListMethods.toggle.mockImplementation((cls: string, force?: boolean) => {
-		if (force === true) classListMethods._classes.add(cls);
-		else if (force === false) classListMethods._classes.delete(cls);
-		else if (classListMethods._classes.has(cls)) classListMethods._classes.delete(cls);
-		else classListMethods._classes.add(cls);
-	});
-	classListMethods.contains.mockImplementation((cls: string) => classListMethods._classes.has(cls));
+	themeColorMeta = document.createElement("meta");
+	themeColorMeta.name = "theme-color";
+	statusBarMeta = document.createElement("meta");
+	statusBarMeta.name = "apple-mobile-web-app-status-bar-style";
+	document.head.append(themeColorMeta, statusBarMeta);
 
-	savedGlobals.window = globalThis.window;
-	savedGlobals.localStorage = globalThis.localStorage;
-	savedGlobals.matchMedia = globalThis.matchMedia;
-	savedGlobals.document = globalThis.document;
-	savedGlobals.getComputedStyle = globalThis.getComputedStyle;
-	(globalThis as Record<string, unknown>).getComputedStyle = () => ({
-		getPropertyValue: () => (classListMethods._classes.has("dark") ? "0 0% 10.6%" : "0 0% 97%"),
-	});
-
-	(globalThis as Record<string, unknown>).localStorage = localStorageMock;
-	const matchMediaFn = vi.fn(() => createMatchMediaMock());
-	(globalThis as Record<string, unknown>).matchMedia = matchMediaFn;
-	(globalThis as Record<string, unknown>).document = {
-		documentElement,
-		querySelectorAll: () => [themeColorMeta],
-		querySelector: () => statusBarMeta,
-	};
-	(globalThis as Record<string, unknown>).window = { matchMedia: matchMediaFn };
+	prefersDark = false;
+	mqListeners = new Set();
+	matchMediaSpy = vi.fn(() => ({
+		get matches() {
+			return prefersDark;
+		},
+		addEventListener: vi.fn((event: string, cb: () => void) => {
+			if (event === "change") mqListeners.add(cb);
+		}),
+		removeEventListener: vi.fn((event: string, cb: () => void) => {
+			if (event === "change") mqListeners.delete(cb);
+		}),
+	}));
+	vi.stubGlobal("matchMedia", matchMediaSpy);
+	vi.stubGlobal("getComputedStyle", () => ({
+		getPropertyValue: () =>
+			document.documentElement.classList.contains("dark") ? "0 0% 10.6%" : "0 0% 97%",
+	}));
 });
 
 afterEach(() => {
-	(globalThis as Record<string, unknown>).window = savedGlobals.window;
-	(globalThis as Record<string, unknown>).localStorage = savedGlobals.localStorage;
-	(globalThis as Record<string, unknown>).matchMedia = savedGlobals.matchMedia;
-	(globalThis as Record<string, unknown>).document = savedGlobals.document;
-	(globalThis as Record<string, unknown>).getComputedStyle = savedGlobals.getComputedStyle;
+	cleanup();
+	vi.unstubAllGlobals();
 });
 
-describe("browser chrome", () => {
-	it("follows explicit overrides and resumed system preferences", () => {
-		const theme = useTheme();
-		theme.setTheme("dark");
-		expect(themeColorMeta.setAttribute).toHaveBeenLastCalledWith("content", "hsl(0 0% 10.6%)");
-		expect(statusBarMeta.setAttribute).toHaveBeenLastCalledWith("content", "black-translucent");
-		theme.setTheme("light");
-		expect(themeColorMeta.setAttribute).toHaveBeenLastCalledWith("content", "hsl(0 0% 97%)");
-		expect(statusBarMeta.setAttribute).toHaveBeenLastCalledWith("content", "default");
-		theme.setTheme("system");
-		matchMediaMatches = true;
-		for (const handler of matchMediaHandlers) handler({ matches: true });
-		expect(themeColorMeta.setAttribute).toHaveBeenLastCalledWith("content", "hsl(0 0% 10.6%)");
-	});
-});
+describe("useTheme", () => {
+	it.each<{ stored?: Theme; dark: boolean; theme: Theme; resolved: "light" | "dark" }>([
+		{ dark: false, theme: "system", resolved: "light" },
+		{ dark: true, theme: "system", resolved: "dark" },
+		{ stored: "light", dark: true, theme: "light", resolved: "light" },
+		{ stored: "dark", dark: false, theme: "dark", resolved: "dark" },
+	])(
+		"resolves initial state (stored=$stored, prefersDark=$dark -> $resolved)",
+		({ stored, dark, theme, resolved }) => {
+			if (stored) localStorage.setItem("theme", stored);
+			prefersDark = dark;
 
-// ---------------------------------------------------------------------------
-// Tests — useTheme module exports
-// ---------------------------------------------------------------------------
+			const { result } = renderHook(() => useTheme());
+			expect(result.current).toMatchObject({ theme, resolved });
+			expect(typeof result.current.setTheme).toBe("function");
+			expect(typeof result.current.cycleTheme).toBe("function");
+			expectChrome(resolved === "dark");
+		},
+	);
 
-describe("useTheme module exports", () => {
-	it("exports useTheme function", () => {
-		expect(typeof useTheme).toBe("function");
-	});
+	it("setTheme updates storage, DOM classes, colorScheme, and browser chrome meta tags", () => {
+		const { result } = renderHook(() => useTheme());
 
-	it("exports Theme type (light/dark/system)", () => {
-		const themes: Theme[] = ["light", "dark", "system"];
-		expect(themes).toHaveLength(3);
-	});
-});
+		act(() => result.current.setTheme("dark"));
+		expect(result.current).toMatchObject({ theme: "dark", resolved: "dark" });
+		expect(localStorage.getItem("theme")).toBe("dark");
+		expectChrome(true);
 
-// ---------------------------------------------------------------------------
-// Tests — getSnapshot / getServerSnapshot (via captured functions)
-// ---------------------------------------------------------------------------
+		prefersDark = false;
+		act(() => result.current.setTheme("system"));
+		expect(result.current).toMatchObject({ theme: "system", resolved: "light" });
+		expect(localStorage.getItem("theme")).toBeNull();
+		expectChrome(false);
 
-describe("useTheme — snapshot functions", () => {
-	it("returns 'system' as default when localStorage is empty", () => {
-		const result = useTheme();
-		expect(result.theme).toBe("system");
-	});
+		act(() => result.current.setTheme("light"));
+		expect(result.current).toMatchObject({ theme: "light", resolved: "light" });
+		expect(localStorage.getItem("theme")).toBe("light");
+		expectChrome(false);
 
-	it("returns 'light' when localStorage has 'light'", () => {
-		localStorageMock._store.theme = "light";
-		const result = useTheme();
-		expect(result.theme).toBe("light");
-	});
-
-	it("returns 'dark' when localStorage has 'dark'", () => {
-		localStorageMock._store.theme = "dark";
-		const result = useTheme();
-		expect(result.theme).toBe("dark");
+		prefersDark = true;
+		act(() => result.current.setTheme("system"));
+		expect(result.current).toMatchObject({ theme: "system", resolved: "dark" });
+		expect(localStorage.getItem("theme")).toBeNull();
+		expectChrome(true);
 	});
 
-	it("getServerSnapshot always returns 'system'", () => {
-		expect(sharedState.capturedGetServerSnapshot).not.toBeNull();
-		expect(sharedState.capturedGetServerSnapshot?.()).toBe("system");
-	});
+	it("cycleTheme cycles system -> light -> dark -> system", () => {
+		const { result } = renderHook(() => useTheme());
+		expect(result.current.theme).toBe("system");
 
-	it("getSnapshot returns 'system' when window is undefined (SSR guard)", () => {
-		const savedWin = (globalThis as Record<string, unknown>).window;
-		(globalThis as Record<string, unknown>).window = undefined;
-		expect(sharedState.capturedGetSnapshot?.()).toBe("system");
-		(globalThis as Record<string, unknown>).window = savedWin;
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Tests — resolveTheme / resolved value
-// ---------------------------------------------------------------------------
-
-describe("useTheme — resolved theme", () => {
-	it("resolved is 'light' when theme is 'light'", () => {
-		localStorageMock._store.theme = "light";
-		const result = useTheme();
-		expect(result.resolved).toBe("light");
-	});
-
-	it("resolved is 'dark' when theme is 'dark'", () => {
-		localStorageMock._store.theme = "dark";
-		const result = useTheme();
-		expect(result.resolved).toBe("dark");
-	});
-
-	it("resolved is 'light' when theme is 'system' and system prefers light", () => {
-		matchMediaMatches = false;
-		const result = useTheme();
-		expect(result.theme).toBe("system");
-		expect(result.resolved).toBe("light");
-	});
-
-	it("resolved is 'dark' when theme is 'system' and system prefers dark", () => {
-		matchMediaMatches = true;
-		const result = useTheme();
-		expect(result.theme).toBe("system");
-		expect(result.resolved).toBe("dark");
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Tests — setTheme
-// ---------------------------------------------------------------------------
-
-describe("useTheme — setTheme", () => {
-	it("setTheme('dark') stores to localStorage and applies dark class", () => {
-		const result = useTheme();
-		result.setTheme("dark");
-
-		expect(localStorageMock.setItem).toHaveBeenCalledWith("theme", "dark");
-		expect(classListMethods._classes.has("dark")).toBe(true);
-	});
-
-	it("setTheme('light') stores to localStorage and removes dark class", () => {
-		classListMethods._classes.add("dark");
-		const result = useTheme();
-		result.setTheme("light");
-
-		expect(localStorageMock.setItem).toHaveBeenCalledWith("theme", "light");
-		expect(classListMethods._classes.has("dark")).toBe(false);
-	});
-
-	it("setTheme('light') sets colorScheme to light", () => {
-		const result = useTheme();
-		result.setTheme("light");
-		expect(documentElement.style.colorScheme).toBe("light");
-	});
-
-	it("setTheme('dark') sets colorScheme to dark", () => {
-		const result = useTheme();
-		result.setTheme("dark");
-		expect(documentElement.style.colorScheme).toBe("dark");
-	});
-
-	it("setTheme('system') removes from localStorage", () => {
-		localStorageMock._store.theme = "dark";
-		const result = useTheme();
-		result.setTheme("system");
-
-		expect(localStorageMock.removeItem).toHaveBeenCalledWith("theme");
-	});
-
-	it("setTheme('system') resolves to light when system prefers light", () => {
-		matchMediaMatches = false;
-		const result = useTheme();
-		result.setTheme("system");
-		expect(classListMethods._classes.has("dark")).toBe(false);
-	});
-
-	it("setTheme('system') resolves to dark when system prefers dark", () => {
-		matchMediaMatches = true;
-		const result = useTheme();
-		result.setTheme("system");
-		expect(classListMethods._classes.has("dark")).toBe(true);
-	});
-
-	it("setTheme triggers emitChange (notifies subscribers)", () => {
-		let notified = false;
-		sharedState.capturedSubscribe?.(() => {
-			notified = true;
-		});
-
-		const result = useTheme();
-		result.setTheme("dark");
-		expect(notified).toBe(true);
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Tests — cycleTheme
-// ---------------------------------------------------------------------------
-
-describe("useTheme — cycleTheme", () => {
-	it("cycles light -> dark", () => {
-		localStorageMock._store.theme = "light";
-		const result = useTheme();
-		result.cycleTheme();
-		expect(localStorageMock.setItem).toHaveBeenCalledWith("theme", "dark");
-	});
-
-	it("cycles dark -> system", () => {
-		localStorageMock._store.theme = "dark";
-		const result = useTheme();
-		result.cycleTheme();
-		expect(localStorageMock.removeItem).toHaveBeenCalledWith("theme");
-	});
-
-	it("cycles system -> light", () => {
-		localStorageMock._store.theme = undefined;
-		const result = useTheme();
-		result.cycleTheme();
-		expect(localStorageMock.setItem).toHaveBeenCalledWith("theme", "light");
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Tests — useEffect (matchMedia listener)
-// ---------------------------------------------------------------------------
-
-describe("useTheme — useEffect for system preference", () => {
-	it("registers matchMedia change listener on mount", () => {
-		useTheme();
-		expect(globalThis.matchMedia).toHaveBeenCalledWith("(prefers-color-scheme: dark)");
-		expect(matchMediaHandlers.length).toBeGreaterThan(0);
-	});
-
-	it("applies theme on mount", () => {
-		localStorageMock._store.theme = "dark";
-		useTheme();
-		expect(classListMethods._classes.has("dark")).toBe(true);
-	});
-
-	it("applies light theme on mount", () => {
-		localStorageMock._store.theme = "light";
-		useTheme();
-		expect(classListMethods._classes.has("dark")).toBe(false);
-	});
-
-	it("system preference change handler applies dark when theme is 'system'", () => {
-		matchMediaMatches = false;
-		useTheme();
-
-		matchMediaMatches = true;
-		for (const handler of matchMediaHandlers) {
-			handler({ matches: true });
+		for (const [expectedTheme, expectedStorage] of [
+			["light", "light"],
+			["dark", "dark"],
+			["system", null],
+		] as const) {
+			act(() => result.current.cycleTheme());
+			expect(result.current.theme).toBe(expectedTheme);
+			expect(localStorage.getItem("theme")).toBe(expectedStorage);
 		}
-
-		expect(classListMethods._classes.has("dark")).toBe(true);
 	});
 
-	it("system preference change handler applies light when switching back", () => {
-		matchMediaMatches = true;
-		useTheme();
+	it("reacts to matchMedia changes only in system mode and removes listener on unmount", () => {
+		const { result, rerender, unmount } = renderHook(() => useTheme());
+		expect(matchMediaSpy).toHaveBeenCalledWith("(prefers-color-scheme: dark)");
+		expect(mqListeners.size).toBe(1);
 
-		// Initially dark (system = dark)
-		expect(classListMethods._classes.has("dark")).toBe(true);
+		const getItemSpy = vi.spyOn(localStorage, "getItem");
+		emitSystemThemeChange(true);
+		expectChrome(true);
+		expect(getItemSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+		rerender();
+		expect(result.current.resolved).toBe("dark");
 
-		// System switches to light
-		matchMediaMatches = false;
-		for (const handler of matchMediaHandlers) {
-			handler({ matches: false });
-		}
+		emitSystemThemeChange(false);
+		expectChrome(false);
+		rerender();
+		expect(result.current.resolved).toBe("light");
 
-		expect(classListMethods._classes.has("dark")).toBe(false);
+		act(() => result.current.setTheme("light"));
+		emitSystemThemeChange(true);
+		expectChrome(false);
+		expect(result.current.resolved).toBe("light");
+
+		unmount();
+		expect(mqListeners.size).toBe(0);
 	});
 
-	it("system preference change handler does nothing when theme is not 'system'", () => {
-		localStorageMock._store.theme = "light";
-		useTheme();
+	it("synchronizes multiple subscribers and stops notifying after unmount", () => {
+		const first = renderHook(() => useTheme());
+		const second = renderHook(() => useTheme());
 
-		matchMediaMatches = true;
-		for (const handler of matchMediaHandlers) {
-			handler({ matches: true });
-		}
+		act(() => first.result.current.setTheme("dark"));
+		expect(first.result.current.theme).toBe("dark");
+		expect(second.result.current.theme).toBe("dark");
 
-		expect(classListMethods._classes.has("dark")).toBe(false);
+		second.unmount();
+		act(() => first.result.current.setTheme("light"));
+		expect(first.result.current.theme).toBe("light");
+		expect(second.result.current.theme).toBe("dark");
 	});
 
-	it("system preference handler emits change notification", () => {
-		let notified = false;
-		sharedState.capturedSubscribe?.(() => {
-			notified = true;
-		});
+	it("handles SSR snapshots safely when window is undefined", () => {
+		const { result, unmount } = renderHook(() => useTheme());
+		const { cycleTheme } = result.current;
+		unmount();
 
-		matchMediaMatches = false;
-		useTheme();
+		vi.stubGlobal("window", undefined);
+		expect(renderToString(createElement(SsrProbe))).toBe("<span>system:light</span>");
 
-		matchMediaMatches = true;
-		for (const handler of matchMediaHandlers) {
-			handler({ matches: true });
-		}
-
-		expect(notified).toBe(true);
-	});
-
-	it("useEffect cleanup removes matchMedia listener", () => {
-		useTheme();
-
-		expect(sharedState.capturedUseEffectCleanup).not.toBeNull();
-		const handlerCountBefore = matchMediaHandlers.length;
-		sharedState.capturedUseEffectCleanup?.();
-		expect(matchMediaHandlers.length).toBe(handlerCountBefore - 1);
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Tests — subscribe (external store)
-// ---------------------------------------------------------------------------
-
-describe("useTheme — external store subscribe", () => {
-	it("subscribe returns unsubscribe function", () => {
-		useTheme();
-		const unsub = sharedState.capturedSubscribe?.(() => {});
-		expect(typeof unsub).toBe("function");
-	});
-
-	it("subscribe adds listener and unsubscribe removes it", () => {
-		useTheme();
-		const listener = vi.fn(() => {});
-		const unsub = sharedState.capturedSubscribe?.(listener);
-
-		// Trigger emitChange
-		const result = useTheme();
-		result.setTheme("dark");
-		expect(listener).toHaveBeenCalled();
-
-		// Unsubscribe
-		unsub?.();
-		listener.mockClear();
-		result.setTheme("light");
-		expect(listener).not.toHaveBeenCalled();
-	});
-
-	it("multiple subscribers all get notified", () => {
-		useTheme();
-		const listener1 = vi.fn(() => {});
-		const listener2 = vi.fn(() => {});
-		sharedState.capturedSubscribe?.(listener1);
-		sharedState.capturedSubscribe?.(listener2);
-
-		const result = useTheme();
-		result.setTheme("dark");
-
-		expect(listener1).toHaveBeenCalled();
-		expect(listener2).toHaveBeenCalled();
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Tests — return value shape
-// ---------------------------------------------------------------------------
-
-describe("useTheme — return value", () => {
-	it("returns all expected properties", () => {
-		const result = useTheme();
-		expect(result).toHaveProperty("theme");
-		expect(result).toHaveProperty("resolved");
-		expect(result).toHaveProperty("setTheme");
-		expect(result).toHaveProperty("cycleTheme");
-	});
-
-	it("setTheme and cycleTheme are functions", () => {
-		const result = useTheme();
-		expect(typeof result.setTheme).toBe("function");
-		expect(typeof result.cycleTheme).toBe("function");
-	});
-
-	it("theme and resolved are strings", () => {
-		const result = useTheme();
-		expect(typeof result.theme).toBe("string");
-		expect(typeof result.resolved).toBe("string");
+		// Calling cycleTheme with window undefined exercises getSnapshot's SSR guard.
+		cycleTheme();
+		expect(localStorage.getItem("theme")).toBe("light");
 	});
 });

@@ -1,12 +1,3 @@
-// BFF route test for /api/admin/memory-cache (docs/29 memory management).
-//
-// Verifies the admin proxy contract: configured-origin-only upstream call
-// with X-Ellie-Memory-Key, strict query/body validation via the frozen
-// shared parser, bounded/typed upstream mapping (data envelope, known error
-// codes with contract status, anything else → 502), no-store on every
-// response, config-missing fail-closed, and that the management key never
-// appears in any response.
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -23,20 +14,17 @@ import { resolveAdmin } from "@/lib/admin";
 
 const mockAuth = auth as ReturnType<typeof vi.fn>;
 const mockResolveAdmin = resolveAdmin as ReturnType<typeof vi.fn>;
-
 const UPSTREAM_BASE = "http://web.internal:3000";
 const ADMIN_KEY = "unit-memory-admin-key";
-
 const originalFetch = globalThis.fetch;
 const originalEnv = { ...process.env };
 let mockFetchFn: ReturnType<typeof vi.fn>;
 
-function upstreamJson(status: number, body: unknown, headers: Record<string, string> = {}) {
-	return new Response(JSON.stringify(body), {
+const upstreamJson = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+	new Response(JSON.stringify(body), {
 		status,
 		headers: { "Content-Type": "application/json", ...headers },
 	});
-}
 
 const OVERVIEW_DATA = {
 	instance: {
@@ -83,6 +71,16 @@ const OVERVIEW_DATA = {
 	history: [{ at: "2026-09-23T09:01:00.000Z", estimatedPayloadBytes: 1, pendingViews: 2 }],
 };
 
+const ctx = { params: Promise.resolve({}) } as never;
+const makeGet = (qs: string) =>
+	new Request(`http://localhost:7032/api/admin/memory-cache${qs}`, { method: "GET" }) as never;
+const makePost = (body: string) =>
+	new Request("http://localhost:7032/api/admin/memory-cache", {
+		method: "POST",
+		headers: { "Content-Type": "application/json", origin: "http://localhost:7032" },
+		body,
+	}) as never;
+
 beforeEach(() => {
 	process.env.WEB_MEMORY_ADMIN_URL = UPSTREAM_BASE;
 	process.env.MEMORY_CACHE_ADMIN_KEY = ADMIN_KEY;
@@ -100,40 +98,13 @@ afterEach(() => {
 	}
 });
 
-function makeGet(qs: string): Request {
-	return new Request(`http://localhost:7032/api/admin/memory-cache${qs}`, {
-		method: "GET",
-	}) as never;
-}
-
-function makePost(body: string): Request {
-	return new Request("http://localhost:7032/api/admin/memory-cache", {
-		method: "POST",
-		headers: { "Content-Type": "application/json", origin: "http://localhost:7032" },
-		body,
-	}) as never;
-}
-
-const ctx = { params: Promise.resolve({}) } as never;
-
 describe("GET /api/admin/memory-cache", () => {
-	it("never reflects an upstream error message containing the management secret", async () => {
-		mockFetchFn.mockResolvedValueOnce(
-			upstreamJson(400, { error: { code: "BAD_REQUEST", message: `Invalid header ${ADMIN_KEY}` } }),
-		);
-		const response = await GET(makeGet(""), ctx);
-		expect(response.status).toBe(400);
-		const text = await response.text();
-		expect(text).not.toContain(ADMIN_KEY);
-		expect(JSON.parse(text).error.message).toBe("Invalid request body");
-	});
-
-	it("forwards validated query to the configured Web origin with the management key only", async () => {
+	it("forwards validated query to configured Web origin with management key only", async () => {
 		const res = await GET(makeGet("?family=forum-summary&page=2&limit=100"), ctx);
 		expect(res.status).toBe(200);
 		expect(res.headers.get("Cache-Control")).toBe("no-store");
-		const body = (await res.json()) as { data: typeof OVERVIEW_DATA };
-		expect(body.data.instance.id).toBe("web-1");
+		expect(res.headers.get("Location")).toBeNull();
+		expect(((await res.json()) as { data: typeof OVERVIEW_DATA }).data.instance.id).toBe("web-1");
 
 		expect(mockFetchFn).toHaveBeenCalledTimes(1);
 		const [url, opts] = mockFetchFn.mock.calls[0] as [URL, RequestInit];
@@ -144,55 +115,51 @@ describe("GET /api/admin/memory-cache", () => {
 		expect(url.searchParams.get("limit")).toBe("100");
 		const headers = opts.headers as Record<string, string>;
 		expect(headers["X-Ellie-Memory-Key"]).toBe(ADMIN_KEY);
-		// No browser headers/credentials are forwarded.
 		expect(headers.Authorization).toBeUndefined();
 		expect(headers.Cookie).toBeUndefined();
 		expect(opts.redirect).toBe("error");
-		expect(res.headers.get("Location")).toBeNull();
 	});
 
-	it("rejects unknown or invalid query parameters with BAD_REQUEST 400", async () => {
-		for (const qs of ["?evil=1", "?family=nope", "?page=0", "?limit=101", "?page=1&page=2"]) {
+	it("never reflects an upstream error message containing the management secret", async () => {
+		mockFetchFn.mockResolvedValueOnce(
+			upstreamJson(400, { error: { code: "BAD_REQUEST", message: `Invalid header ${ADMIN_KEY}` } }),
+		);
+		const res = await GET(makeGet(""), ctx);
+		expect(res.status).toBe(400);
+		const text = await res.text();
+		expect(text).not.toContain(ADMIN_KEY);
+		expect(JSON.parse(text).error.message).toBe("Invalid request body");
+	});
+
+	it.each(["?evil=1", "?family=nope", "?page=0", "?limit=101", "?page=1&page=2"])(
+		"rejects invalid query %s with 400 BAD_REQUEST",
+		async (qs) => {
 			const res = await GET(makeGet(qs), ctx);
 			expect(res.status).toBe(400);
-			const body = (await res.json()) as { error: { code: string } };
-			expect(body.error.code).toBe("BAD_REQUEST");
 			expect(res.headers.get("Cache-Control")).toBe("no-store");
-		}
-		expect(mockFetchFn).not.toHaveBeenCalled();
-	});
+			expect(((await res.json()) as { error: { code: string } }).error.code).toBe("BAD_REQUEST");
+			expect(mockFetchFn).not.toHaveBeenCalled();
+		},
+	);
 
-	it("fails closed with 503 NOT_CONFIGURED (and no upstream call) when env is missing", async () => {
-		Reflect.deleteProperty(process.env, "WEB_MEMORY_ADMIN_URL");
+	it.each([
+		["missing URL", "WEB_MEMORY_ADMIN_URL", undefined],
+		["missing key", "MEMORY_CACHE_ADMIN_KEY", undefined],
+		["javascript: origin", "WEB_MEMORY_ADMIN_URL", "javascript:alert(1)"],
+		["credentials in URL", "WEB_MEMORY_ADMIN_URL", "http://user:pass@web.internal:3000"],
+		["malformed URL", "WEB_MEMORY_ADMIN_URL", "not a url"],
+		["origin with path", "WEB_MEMORY_ADMIN_URL", "http://web.internal:3000/prefix"],
+		["origin with query", "WEB_MEMORY_ADMIN_URL", "http://web.internal:3000?key=1"],
+	] as const)("fails closed with 503 NOT_CONFIGURED on %s", async (_name, key, value) => {
+		if (value === undefined) Reflect.deleteProperty(process.env, key);
+		else process.env[key] = value;
 		const res = await GET(makeGet(""), ctx);
 		expect(res.status).toBe(503);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("NOT_CONFIGURED");
-		expect(mockFetchFn).not.toHaveBeenCalled();
-
-		Reflect.deleteProperty(process.env, "MEMORY_CACHE_ADMIN_KEY");
-		process.env.WEB_MEMORY_ADMIN_URL = UPSTREAM_BASE;
-		const res2 = await GET(makeGet(""), ctx);
-		expect(res2.status).toBe(503);
+		expect(((await res.json()) as { error: { code: string } }).error.code).toBe("NOT_CONFIGURED");
 		expect(mockFetchFn).not.toHaveBeenCalled();
 	});
 
-	it("rejects a non-http(s) or malformed configured origin as NOT_CONFIGURED", async () => {
-		for (const bad of [
-			"javascript:alert(1)",
-			"http://user:pass@web.internal:3000",
-			"not a url",
-			"http://web.internal:3000/prefix",
-			"http://web.internal:3000?key=1",
-		]) {
-			process.env.WEB_MEMORY_ADMIN_URL = bad;
-			const res = await GET(makeGet(""), ctx);
-			expect(res.status).toBe(503);
-		}
-		expect(mockFetchFn).not.toHaveBeenCalled();
-	});
-
-	it("maps a contract error envelope to its contract status (409 conflict)", async () => {
+	it("maps contract 409 INSTANCE_CONFLICT envelope with no-store", async () => {
 		mockFetchFn.mockResolvedValueOnce(
 			upstreamJson(409, {
 				error: { code: "INSTANCE_CONFLICT", message: "Memory cache instance changed" },
@@ -200,146 +167,126 @@ describe("GET /api/admin/memory-cache", () => {
 		);
 		const res = await GET(makeGet(""), ctx);
 		expect(res.status).toBe(409);
-		const body = (await res.json()) as { error: { code: string; message: string } };
-		expect(body.error.code).toBe("INSTANCE_CONFLICT");
 		expect(res.headers.get("Cache-Control")).toBe("no-store");
+		expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+			"INSTANCE_CONFLICT",
+		);
 	});
 
-	it("wraps non-JSON, malformed, or oversized upstream responses as 502", async () => {
-		mockFetchFn.mockResolvedValueOnce(
-			new Response("<html>bad gateway</html>", {
-				status: 502,
-				headers: { "Content-Type": "text/html" },
-			}),
-		);
-		const res = await GET(makeGet(""), ctx);
-		expect(res.status).toBe(502);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("UPSTREAM_UNAVAILABLE");
+	it.each([
+		[
+			"non-JSON HTML",
+			() =>
+				new Response("<html>bad gateway</html>", {
+					status: 502,
+					headers: { "Content-Type": "text/html" },
+				}),
+		],
+		["malformed data shape", () => upstreamJson(200, { data: { instance: {} } })],
+		[
+			"oversized Content-Length",
+			() =>
+				new Response("x".repeat(64), {
+					status: 200,
+					headers: {
+						"Content-Type": "application/json",
+						"Content-Length": String(3 * 1024 * 1024),
+					},
+				}),
+		],
+		["data envelope on 500", () => upstreamJson(500, { data: OVERVIEW_DATA })],
+		[
+			"error envelope on 200",
+			() => upstreamJson(200, { error: { code: "INSTANCE_CONFLICT", message: "stale" } }),
+		],
+		[
+			"unknown error code",
+			() => upstreamJson(500, { error: { code: "SOMETHING_ELSE", message: "boom" } }),
+		],
+	] as const)(
+		"wraps bad upstream (%s) as 502 UPSTREAM_UNAVAILABLE without leaking key",
+		async (_name, mk) => {
+			mockFetchFn.mockResolvedValueOnce(mk());
+			const res = await GET(makeGet(""), ctx);
+			expect(res.status).toBe(502);
+			const text = await res.text();
+			expect(text).not.toContain(ADMIN_KEY);
+			expect(JSON.parse(text).error.code).toBe("UPSTREAM_UNAVAILABLE");
+		},
+	);
 
-		mockFetchFn.mockResolvedValueOnce(upstreamJson(200, { data: { instance: {} } }));
-		const res2 = await GET(makeGet(""), ctx);
-		expect(res2.status).toBe(502);
-
-		mockFetchFn.mockResolvedValueOnce(
-			new Response("x".repeat(64), {
-				status: 200,
-				headers: { "Content-Type": "application/json", "Content-Length": String(3 * 1024 * 1024) },
-			}),
-		);
-		const res3 = await GET(makeGet(""), ctx);
-		expect(res3.status).toBe(502);
-
-		// A data envelope on a failed HTTP status is not accepted.
-		mockFetchFn.mockResolvedValueOnce(upstreamJson(500, { data: OVERVIEW_DATA }));
-		const res4 = await GET(makeGet(""), ctx);
-		expect(res4.status).toBe(502);
-
-		// An error envelope whose status disagrees with the HTTP status is not accepted.
-		mockFetchFn.mockResolvedValueOnce(
-			upstreamJson(200, { error: { code: "INSTANCE_CONFLICT", message: "stale" } }),
-		);
-		const res5 = await GET(makeGet(""), ctx);
-		expect(res5.status).toBe(502);
-	});
-
-	it("maps an unknown upstream error code to 502 and never leaks the key", async () => {
-		mockFetchFn.mockResolvedValueOnce(
-			upstreamJson(500, { error: { code: "SOMETHING_ELSE", message: "boom" } }),
-		);
-		const res = await GET(makeGet(""), ctx);
-		expect(res.status).toBe(502);
-		const text = await res.text();
-		expect(text).not.toContain(ADMIN_KEY);
-	});
-
-	it("requires an admin session", async () => {
+	it("enforces admin session (401) and CSRF origin (403) with no-store", async () => {
 		mockResolveAdmin.mockReturnValueOnce(null);
-		const res = await GET(makeGet(""), ctx);
-		expect(res.status).toBe(401);
-		expect(res.headers.get("Cache-Control")).toBe("no-store");
-		expect(mockFetchFn).not.toHaveBeenCalled();
-	});
+		const unauth = await GET(makeGet(""), ctx);
+		expect(unauth.status).toBe(401);
+		expect(unauth.headers.get("Cache-Control")).toBe("no-store");
 
-	it("returns CSRF rejection with 403 and no-store without calling upstream", async () => {
 		const { validateOrigin } = await import("@/lib/csrf");
 		vi.mocked(validateOrigin).mockReturnValueOnce(false);
-		const res = await POST(makePost(JSON.stringify({ instanceId: "web-1", action: "clear" })), ctx);
-		expect(res.status).toBe(403);
-		expect(res.headers.get("Cache-Control")).toBe("no-store");
+		const csrf = await POST(
+			makePost(JSON.stringify({ instanceId: "web-1", action: "clear" })),
+			ctx,
+		);
+		expect(csrf.status).toBe(403);
+		expect(csrf.headers.get("Cache-Control")).toBe("no-store");
 		expect(mockFetchFn).not.toHaveBeenCalled();
 	});
 });
 
 describe("POST /api/admin/memory-cache", () => {
-	it("allows the Web flush deadline plus transport overhead", async () => {
+	it("forwards valid flush mutation with 40s timeout and returns {data:{ok:true}} no-store", async () => {
 		const timeout = vi.spyOn(AbortSignal, "timeout");
 		try {
 			mockFetchFn.mockResolvedValueOnce(upstreamJson(200, { data: { ok: true } }));
-			const response = await POST(
-				makePost(JSON.stringify({ instanceId: "web-1", action: "flush" })),
-				ctx,
-			);
-			expect(response.status).toBe(200);
+			const payload = JSON.stringify({ instanceId: "web-1", action: "flush" });
+			const res = await POST(makePost(payload), ctx);
+			expect(res.status).toBe(200);
+			expect(res.headers.get("Cache-Control")).toBe("no-store");
+			expect(await res.json()).toEqual({ data: { ok: true } });
 			expect(timeout).toHaveBeenCalledWith(40_000);
+
+			const [url, opts] = mockFetchFn.mock.calls[0] as [URL, RequestInit];
+			expect(url.pathname).toBe("/api/internal/memory-cache");
+			expect(opts.body).toBe(payload);
+			const headers = opts.headers as Record<string, string>;
+			expect(headers["X-Ellie-Memory-Key"]).toBe(ADMIN_KEY);
+			expect(headers["Content-Type"]).toBe("application/json");
 		} finally {
 			timeout.mockRestore();
 		}
 	});
 
-	it("forwards a valid mutation and returns {data:{ok:true}} with no-store", async () => {
-		mockFetchFn.mockResolvedValueOnce(upstreamJson(200, { data: { ok: true } }));
-		const res = await POST(makePost(JSON.stringify({ instanceId: "web-1", action: "flush" })), ctx);
-		expect(res.status).toBe(200);
-		expect(res.headers.get("Cache-Control")).toBe("no-store");
-		expect(await res.json()).toEqual({ data: { ok: true } });
-
-		const [url, opts] = mockFetchFn.mock.calls[0] as [URL, RequestInit];
-		expect(url.pathname).toBe("/api/internal/memory-cache");
-		expect(opts.body).toBe(JSON.stringify({ instanceId: "web-1", action: "flush" }));
-		const headers = opts.headers as Record<string, string>;
-		expect(headers["X-Ellie-Memory-Key"]).toBe(ADMIN_KEY);
-		expect(headers["Content-Type"]).toBe("application/json");
-	});
-
-	it("rejects invalid bodies locally with 400 (unknown action/field, bad instanceId)", async () => {
-		for (const body of [
-			JSON.stringify({ instanceId: "web-1", action: "nuke" }),
-			JSON.stringify({ instanceId: "web-1", action: "clear", extra: 1 }),
-			JSON.stringify({ instanceId: "bad id!", action: "clear" }),
-			JSON.stringify({ instanceId: "web-1", action: "flush", family: "forum-read" }),
-			JSON.stringify({ instanceId: "web-1", action: "clear", key: "k" }),
-			"not json",
-		]) {
-			const res = await POST(makePost(body), ctx);
-			expect(res.status).toBe(400);
-			const parsed = (await res.json()) as { error: { code: string } };
-			expect(parsed.error.code).toBe("BAD_REQUEST");
-		}
+	it.each([
+		JSON.stringify({ instanceId: "web-1", action: "nuke" }),
+		JSON.stringify({ instanceId: "web-1", action: "clear", extra: 1 }),
+		JSON.stringify({ instanceId: "bad id!", action: "clear" }),
+		JSON.stringify({ instanceId: "web-1", action: "flush", family: "forum-read" }),
+		JSON.stringify({ instanceId: "web-1", action: "clear", key: "k" }),
+		"not json",
+	])("rejects invalid body locally with 400 BAD_REQUEST: %s", async (body) => {
+		const res = await POST(makePost(body), ctx);
+		expect(res.status).toBe(400);
+		expect(((await res.json()) as { error: { code: string } }).error.code).toBe("BAD_REQUEST");
 		expect(mockFetchFn).not.toHaveBeenCalled();
 	});
 
-	it("passes an upstream 409 instance conflict through", async () => {
-		mockFetchFn.mockResolvedValueOnce(
-			upstreamJson(409, {
-				error: { code: "INSTANCE_CONFLICT", message: "Memory cache instance changed" },
-			}),
-		);
-		const res = await POST(makePost(JSON.stringify({ instanceId: "old", action: "flush" })), ctx);
-		expect(res.status).toBe(409);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INSTANCE_CONFLICT");
-	});
-
-	it("rejects a malformed mutation success payload as 502", async () => {
-		mockFetchFn.mockResolvedValueOnce(upstreamJson(200, { data: { ok: "yes" } }));
+	it.each([
+		[
+			"upstream 409 conflict",
+			409,
+			{ error: { code: "INSTANCE_CONFLICT", message: "changed" } },
+			409,
+			"INSTANCE_CONFLICT",
+		],
+		["malformed 200 payload", 200, { data: { ok: "yes" } }, 502, "UPSTREAM_UNAVAILABLE"],
+	] as const)("maps %s -> %d %s", async (_name, upStatus, upBody, expectedStatus, expectedCode) => {
+		mockFetchFn.mockResolvedValueOnce(upstreamJson(upStatus, upBody));
 		const res = await POST(makePost(JSON.stringify({ instanceId: "web-1", action: "flush" })), ctx);
-		expect(res.status).toBe(502);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("UPSTREAM_UNAVAILABLE");
+		expect(res.status).toBe(expectedStatus);
+		expect(((await res.json()) as { error: { code: string } }).error.code).toBe(expectedCode);
 	});
 
-	it("fails closed when not configured", async () => {
+	it("fails closed with 503 when not configured", async () => {
 		Reflect.deleteProperty(process.env, "MEMORY_CACHE_ADMIN_KEY");
 		const res = await POST(makePost(JSON.stringify({ instanceId: "web-1", action: "clear" })), ctx);
 		expect(res.status).toBe(503);

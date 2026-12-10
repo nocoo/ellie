@@ -17,7 +17,12 @@ function mockResponse(status: number, body: unknown) {
 			}),
 		),
 	);
-	globalThis.fetch = mockFetchFn as any;
+	globalThis.fetch = mockFetchFn as never;
+}
+
+function lastCall() {
+	const [url, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
+	return { url, opts, headers: (opts.headers ?? {}) as Record<string, string> };
 }
 
 beforeEach(() => {
@@ -33,214 +38,130 @@ afterEach(() => {
 });
 
 describe("adminApi", () => {
-	describe("get", () => {
-		it("sends GET with X-API-Key", async () => {
-			await adminApi.get("/api/admin/stats");
-			const [url, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-			expect(url).toContain("worker.example.com");
-			expect(url).toContain("/api/admin/stats");
-			expect(opts.method).toBe("GET");
-			expect((opts.headers as Record<string, string>)["X-API-Key"]).toBe("test-key-123");
-		});
-
-		it("passes search params", async () => {
-			await adminApi.get("/api/admin/settings", { prefix: "general" });
-			const [url] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-			expect(url).toContain("prefix=general");
-		});
-
-		it("strips trailing slashes from worker URL", async () => {
-			process.env.WORKER_API_URL = "https://worker.example.com///";
-			await adminApi.get("/api/test");
-			const [url] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-			expect(url).not.toContain("///");
-		});
-	});
-
-	describe("raw", () => {
-		it("returns raw Response", async () => {
-			const res = await adminApi.raw("GET", "/api/admin/export");
-			expect(res).toBeInstanceOf(Response);
-		});
-
-		it("includes API key in raw requests", async () => {
-			await adminApi.raw("POST", "/api/admin/import", { data: "x" });
-			const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-			expect((opts.headers as Record<string, string>)["X-API-Key"]).toBe("test-key-123");
-			expect(opts.body).toBe(JSON.stringify({ data: "x" }));
-		});
-	});
-
-	describe("error handling", () => {
-		it("throws AdminApiError on non-ok response", async () => {
-			mockResponse(400, { error: { code: "BAD_REQUEST", message: "Invalid" } });
-			await expect(adminApi.get("/api/fail")).rejects.toThrow(AdminApiError);
-		});
-
-		it("throws AdminApiError on parse failure", async () => {
-			mockFetchFn = vi.fn(() =>
-				Promise.resolve(
-					new Response("not json", { status: 200, headers: { "Content-Type": "text/plain" } }),
-				),
-			);
-			globalThis.fetch = mockFetchFn as any;
-			await expect(adminApi.get("/api/bad")).rejects.toThrow("Failed to parse");
-		});
-
-		it("throws when WORKER_API_URL is not set", async () => {
-			process.env.WORKER_API_URL = "";
-			await expect(adminApi.get("/api/x")).rejects.toThrow("WORKER_API_URL");
-		});
-
-		it("throws when ADMIN_API_KEY is not set", async () => {
-			process.env.ADMIN_API_KEY = "";
-			await expect(adminApi.get("/api/x")).rejects.toThrow("ADMIN_API_KEY");
-		});
-	});
-});
-
-// ─── adminApiAs (F1: actor-bound client) ─────────────────────────
-
-describe("adminApiAs", () => {
-	const actor = { email: "alice@example.com", name: "Alice" };
-
-	it("injects X-Admin-Actor headers on POST", async () => {
-		const api = adminApiAs(actor);
-		await api.raw("POST", "/api/admin/users/1/ban", { reason: "spam" });
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		const headers = opts.headers as Record<string, string>;
-		expect(headers["X-Admin-Actor-Email"]).toBe("alice@example.com");
-		expect(headers["X-Admin-Actor-Name"]).toBe("Alice");
+	it("sends GET with X-API-Key, query params, and strips trailing slashes", async () => {
+		process.env.WORKER_API_URL = "https://worker.example.com///";
+		await adminApi.get("/api/admin/settings", { prefix: "general" });
+		const { url, opts, headers } = lastCall();
+		expect(url).toBe("https://worker.example.com/api/admin/settings?prefix=general");
+		expect(opts.method).toBe("GET");
 		expect(headers["X-API-Key"]).toBe("test-key-123");
 	});
 
-	it.each(["PATCH", "PUT", "DELETE"])("injects actor headers on %s", async (method) => {
-		const api = adminApiAs(actor);
-		await api.raw(method, "/api/admin/x");
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		const headers = opts.headers as Record<string, string>;
-		expect(headers["X-Admin-Actor-Email"]).toBe("alice@example.com");
-		expect(headers["X-Admin-Actor-Name"]).toBe("Alice");
+	it("returns raw Response and forwards API key + JSON body on raw()", async () => {
+		expect(await adminApi.raw("GET", "/api/admin/export")).toBeInstanceOf(Response);
+		mockFetchFn.mockClear();
+		await adminApi.raw("POST", "/api/admin/import", { data: "x" });
+		expect(lastCall().headers["X-API-Key"]).toBe("test-key-123");
+		expect(lastCall().opts.body).toBe(JSON.stringify({ data: "x" }));
 	});
 
-	it("does NOT inject actor headers on GET", async () => {
-		const api = adminApiAs(actor);
-		await api.raw("GET", "/api/admin/users");
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		const headers = opts.headers as Record<string, string>;
+	it("throws AdminApiError on non-ok and non-JSON responses", async () => {
+		mockResponse(400, { error: { code: "BAD_REQUEST", message: "Invalid" } });
+		await expect(adminApi.get("/api/fail")).rejects.toThrow(AdminApiError);
+
+		mockFetchFn = vi.fn(() =>
+			Promise.resolve(
+				new Response("not json", { status: 200, headers: { "Content-Type": "text/plain" } }),
+			),
+		);
+		globalThis.fetch = mockFetchFn as never;
+		await expect(adminApi.get("/api/bad")).rejects.toThrow("Failed to parse");
+	});
+
+	it.each(["WORKER_API_URL", "ADMIN_API_KEY"] as const)("throws when %s is not set", async (k) => {
+		process.env[k] = "";
+		await expect(adminApi.get("/api/x")).rejects.toThrow(k);
+	});
+});
+
+describe("adminApiAs", () => {
+	const actor = { email: "alice@example.com", name: "Alice" };
+	const reqWith = (headers: Record<string, string>) =>
+		new Request("https://admin.example.com/api/admin/x", { headers });
+
+	it.each(["POST", "PATCH", "PUT", "DELETE", "post"])(
+		"injects actor headers and X-API-Key on %s",
+		async (method) => {
+			await adminApiAs(actor).raw(method, "/api/admin/users/1/ban", { reason: "spam" });
+			const { headers } = lastCall();
+			expect(headers["X-Admin-Actor-Email"]).toBe("alice@example.com");
+			expect(headers["X-Admin-Actor-Name"]).toBe("Alice");
+			expect(headers["X-API-Key"]).toBe("test-key-123");
+		},
+	);
+
+	it.each(["GET", "HEAD"])("omits actor headers on %s", async (method) => {
+		await adminApiAs(actor).raw(method, "/api/admin/users");
+		const { headers } = lastCall();
 		expect(headers["X-Admin-Actor-Email"]).toBeUndefined();
 		expect(headers["X-Admin-Actor-Name"]).toBeUndefined();
 	});
 
-	it("does NOT inject actor headers on HEAD", async () => {
-		const api = adminApiAs(actor);
-		await api.raw("HEAD", "/api/admin/users");
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		const headers = opts.headers as Record<string, string>;
-		expect(headers["X-Admin-Actor-Email"]).toBeUndefined();
+	it("merges extraHeaders and lets caller override actor headers", async () => {
+		await adminApiAs(actor).raw("POST", "/api/admin/x", { a: 1 }, { "X-Custom": "yes" });
+		expect(lastCall().headers["X-Custom"]).toBe("yes");
+		expect(lastCall().headers["X-Admin-Actor-Email"]).toBe("alice@example.com");
+
+		mockFetchFn.mockClear();
+		await adminApiAs(actor).raw("POST", "/api/admin/x", null, {
+			"X-Admin-Actor-Email": "override@example.com",
+		});
+		expect(lastCall().headers["X-Admin-Actor-Email"]).toBe("override@example.com");
+		expect(lastCall().headers["X-Admin-Actor-Name"]).toBe("Alice");
 	});
 
-	it("is case-insensitive on the method", async () => {
-		const api = adminApiAs(actor);
-		await api.raw("post", "/api/admin/x");
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		const headers = opts.headers as Record<string, string>;
-		expect(headers["X-Admin-Actor-Email"]).toBe("alice@example.com");
-	});
+	type IpCase = [
+		string,
+		string,
+		Record<string, string> | null,
+		string | undefined,
+		{ nodeEnv?: string; extra?: Record<string, string>; noActor?: boolean }?,
+	];
 
-	it("merges with caller-supplied extraHeaders without losing actor headers", async () => {
-		const api = adminApiAs(actor);
-		await api.raw("POST", "/api/admin/x", { a: 1 }, { "X-Custom": "yes" });
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		const headers = opts.headers as Record<string, string>;
-		expect(headers["X-Custom"]).toBe("yes");
-		expect(headers["X-Admin-Actor-Email"]).toBe("alice@example.com");
-	});
-
-	it("respects caller override of actor headers", async () => {
-		const api = adminApiAs(actor);
-		await api.raw("POST", "/api/admin/x", null, { "X-Admin-Actor-Email": "override@example.com" });
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		const headers = opts.headers as Record<string, string>;
-		expect(headers["X-Admin-Actor-Email"]).toBe("override@example.com");
-		// Name still comes from actor since caller did not override.
-		expect(headers["X-Admin-Actor-Name"]).toBe("Alice");
-	});
-
-	// ─── G.2: X-Real-IP propagation when bound to a request ───────────
-
-	function reqWithHeaders(headers: Record<string, string>): Request {
-		return new Request("https://admin.example.com/api/admin/x", { headers });
-	}
-
-	it("forwards X-Real-IP from CF-Connecting-IP on mutations", async () => {
-		const req = reqWithHeaders({ "CF-Connecting-IP": "203.0.113.7" });
-		const api = adminApiAs(actor, req);
-		await api.raw("POST", "/api/admin/users/1/ban");
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		const headers = opts.headers as Record<string, string>;
-		expect(headers["X-Ellie-Client-IP"]).toBe("203.0.113.7");
-	});
-
-	it("forwards X-Real-IP on GET (read-only path) too", async () => {
-		const req = reqWithHeaders({ "CF-Connecting-IP": "203.0.113.8" });
-		const api = adminApiAs(actor, req);
-		await api.raw("GET", "/api/admin/users/1");
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		const headers = opts.headers as Record<string, string>;
-		expect(headers["X-Ellie-Client-IP"]).toBe("203.0.113.8");
-		// GET still must not carry actor identity headers.
-		expect(headers["X-Admin-Actor-Email"]).toBeUndefined();
-	});
-
-	it("falls back to X-Forwarded-For first segment when CF header missing (non-prod)", async () => {
-		const prevNodeEnv = process.env.NODE_ENV;
-		(process.env as Record<string, string | undefined>).NODE_ENV = "test";
+	it.each<IpCase>([
+		["CF-Connecting-IP on POST", "POST", { "CF-Connecting-IP": "203.0.113.7" }, "203.0.113.7"],
+		[
+			"CF-Connecting-IP on GET (no actor)",
+			"GET",
+			{ "CF-Connecting-IP": "203.0.113.8" },
+			"203.0.113.8",
+			{ noActor: true },
+		],
+		[
+			"XFF first hop in non-prod",
+			"PATCH",
+			{ "X-Forwarded-For": "198.51.100.5, 10.0.0.1" },
+			"198.51.100.5",
+			{ nodeEnv: "test" },
+		],
+		[
+			"XFF ignored in production (anti-spoof)",
+			"POST",
+			{ "X-Forwarded-For": "198.51.100.5, 10.0.0.1" },
+			undefined,
+			{ nodeEnv: "production" },
+		],
+		["no IP header on bound request", "POST", {}, undefined],
+		["no bound request", "POST", null, undefined],
+		[
+			"caller extraHeaders override",
+			"POST",
+			{ "CF-Connecting-IP": "203.0.113.7" },
+			"127.0.0.1",
+			{ extra: { "X-Ellie-Client-IP": "127.0.0.1" } },
+		],
+	])("client IP propagation: %s", async (_name, method, reqHeaders, expectedIp, opts) => {
+		const env = process.env as Record<string, string | undefined>;
+		const prev = env.NODE_ENV;
+		if (opts?.nodeEnv !== undefined) env.NODE_ENV = opts.nodeEnv;
 		try {
-			const req = reqWithHeaders({ "X-Forwarded-For": "198.51.100.5, 10.0.0.1" });
-			const api = adminApiAs(actor, req);
-			await api.raw("PATCH", "/api/admin/users/1");
-			const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-			expect((opts.headers as Record<string, string>)["X-Ellie-Client-IP"]).toBe("198.51.100.5");
+			const req = reqHeaders === null ? undefined : reqWith(reqHeaders);
+			await adminApiAs(actor, req).raw(method, "/api/admin/x", null, opts?.extra);
+			const { headers } = lastCall();
+			expect(headers["X-Ellie-Client-IP"]).toBe(expectedIp);
+			if (opts?.noActor) expect(headers["X-Admin-Actor-Email"]).toBeUndefined();
 		} finally {
-			(process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+			env.NODE_ENV = prev;
 		}
-	});
-
-	it("does NOT inject X-Real-IP from XFF in production (anti-spoof)", async () => {
-		const prevNodeEnv = process.env.NODE_ENV;
-		(process.env as Record<string, string | undefined>).NODE_ENV = "production";
-		try {
-			const req = reqWithHeaders({ "X-Forwarded-For": "198.51.100.5, 10.0.0.1" });
-			const api = adminApiAs(actor, req);
-			await api.raw("POST", "/api/admin/users/1/ban");
-			const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-			expect((opts.headers as Record<string, string>)["X-Ellie-Client-IP"]).toBeUndefined();
-		} finally {
-			(process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
-		}
-	});
-
-	it("omits X-Real-IP when no IP header is present", async () => {
-		const req = reqWithHeaders({});
-		const api = adminApiAs(actor, req);
-		await api.raw("POST", "/api/admin/x");
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		expect((opts.headers as Record<string, string>)["X-Ellie-Client-IP"]).toBeUndefined();
-	});
-
-	it("omits X-Real-IP when no request is bound", async () => {
-		const api = adminApiAs(actor);
-		await api.raw("POST", "/api/admin/x");
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		expect((opts.headers as Record<string, string>)["X-Ellie-Client-IP"]).toBeUndefined();
-	});
-
-	it("respects caller override of X-Real-IP", async () => {
-		const req = reqWithHeaders({ "CF-Connecting-IP": "203.0.113.7" });
-		const api = adminApiAs(actor, req);
-		await api.raw("POST", "/api/admin/x", null, { "X-Ellie-Client-IP": "127.0.0.1" });
-		const [, opts] = mockFetchFn.mock.calls[0] as [string, RequestInit];
-		expect((opts.headers as Record<string, string>)["X-Ellie-Client-IP"]).toBe("127.0.0.1");
 	});
 });

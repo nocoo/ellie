@@ -18,17 +18,16 @@ import {
 import { describe, expect, it } from "vitest";
 
 const now = 1_700_000_000;
+const M = STATISTICS_BATCH_MESSAGES;
 
-function request(overrides: Record<string, unknown> = {}) {
-	return {
-		views: [{ threadId: 4, increment: 1 }],
-		activities: [{ userId: 9, observedAt: now }],
-		...overrides,
-	};
-}
+const request = (overrides: Record<string, unknown> = {}) => ({
+	views: [{ threadId: 4, increment: 1 }],
+	activities: [{ userId: 9, observedAt: now }],
+	...overrides,
+});
 
 describe("statistics batch contract", () => {
-	it("freezes the real-HTTP path, header, and statuses", () => {
+	it("freezes path, header, statuses, write statuses, and error envelopes", () => {
 		expect(STATISTICS_BATCH_PATH).toBe("/api/internal/statistics/batch");
 		expect(STATISTICS_WRITE_HEADER).toBe("X-Ellie-Statistics-Key");
 		expect(STATISTICS_BATCH_HTTP_STATUS).toEqual({
@@ -37,24 +36,22 @@ describe("statistics batch contract", () => {
 			METHOD_NOT_ALLOWED: 405,
 			NOT_CONFIGURED: 503,
 		});
-		expect(isStatisticsWriteStatus("confirmed")).toBe(true);
-		expect(isStatisticsWriteStatus("rejected")).toBe(true);
-		expect(isStatisticsWriteStatus("unconfirmed")).toBe(true);
+		for (const status of ["confirmed", "rejected", "unconfirmed"]) {
+			expect(isStatisticsWriteStatus(status)).toBe(true);
+		}
 		expect(isStatisticsWriteStatus("lost")).toBe(false);
-		expect(statisticsBatchError("UNAUTHORIZED", STATISTICS_BATCH_MESSAGES.unauthorized)).toEqual({
+		expect(statisticsBatchError("UNAUTHORIZED", M.unauthorized)).toEqual({
 			code: "UNAUTHORIZED",
 			message: "Unauthorized",
 		});
-		expect(
-			statisticsBatchErrorEnvelope("NOT_CONFIGURED", STATISTICS_BATCH_MESSAGES.notConfigured),
-		).toEqual({
-			error: { code: "NOT_CONFIGURED", message: STATISTICS_BATCH_MESSAGES.notConfigured },
+		expect(statisticsBatchErrorEnvelope("NOT_CONFIGURED", M.notConfigured)).toEqual({
+			error: { code: "NOT_CONFIGURED", message: M.notConfigured },
 		});
 	});
 });
 
 describe("parseStatisticsBatchRequest", () => {
-	it("accepts a mixed batch and either array alone", () => {
+	it("accepts a mixed batch, single-side batches, and null-prototype objects", () => {
 		expect(parseStatisticsBatchRequest(request())).toEqual({
 			ok: true,
 			value: {
@@ -69,136 +66,87 @@ describe("parseStatisticsBatchRequest", () => {
 		);
 	});
 
-	it("rejects shape, duplicates, and bounds before any write", () => {
-		expect(parseStatisticsBatchRequest(null)).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidBody },
-		});
-		expect(parseStatisticsBatchRequest([])).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidBody },
-		});
-		expect(parseStatisticsBatchRequest({ views: [] })).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.unknownField },
-		});
-		expect(parseStatisticsBatchRequest(request({ extra: 1 }))).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.unknownField },
-		});
-		expect(parseStatisticsBatchRequest(request({ views: {} }))).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidViews },
-		});
-		expect(parseStatisticsBatchRequest(request({ activities: {} }))).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidActivities },
-		});
-		expect(parseStatisticsBatchRequest({ views: [], activities: [] })).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.emptyBatch },
-		});
-		expect(
-			parseStatisticsBatchRequest({
+	it.each<[unknown, string]>([
+		[null, M.invalidBody],
+		[[], M.invalidBody],
+		[{ views: [] }, M.unknownField],
+		[request({ extra: 1 }), M.unknownField],
+		[request({ views: {} }), M.invalidViews],
+		[request({ activities: {} }), M.invalidActivities],
+		[{ views: [], activities: [] }, M.emptyBatch],
+		[
+			{
 				views: Array.from({ length: STATISTICS_BATCH_MAX_VIEWS + 1 }, (_, i) => ({
 					threadId: i + 1,
 					increment: 1,
 				})),
 				activities: [],
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidViews } });
-		expect(
-			parseStatisticsBatchRequest({
+			},
+			M.invalidViews,
+		],
+		[
+			{
 				views: [],
 				activities: Array.from({ length: STATISTICS_BATCH_MAX_ACTIVITIES + 1 }, (_, i) => ({
 					userId: i + 1,
 					observedAt: now,
 				})),
+			},
+			M.invalidActivities,
+		],
+		[
+			request({
+				views: [
+					{ threadId: 1, increment: 1 },
+					{ threadId: 1, increment: 2 },
+				],
 			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidActivities } });
-		expect(
-			parseStatisticsBatchRequest(
-				request({
-					views: [
-						{ threadId: 1, increment: 1 },
-						{ threadId: 1, increment: 2 },
-					],
-				}),
-			),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.duplicateThread } });
-		expect(
-			parseStatisticsBatchRequest(
-				request({
-					activities: [
-						{ userId: 3, observedAt: now },
-						{ userId: 3, observedAt: now },
-					],
-				}),
-			),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.duplicateUser } });
-		expect(parseStatisticsBatchRequest(request({ views: [{ increment: 1 }] }))).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidViews },
-		});
-		expect(
-			parseStatisticsBatchRequest(request({ views: [{ threadId: "1", increment: 1 }] })),
-		).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidThreadId },
-		});
-		expect(
-			parseStatisticsBatchRequest(request({ views: [{ threadId: 0, increment: 1 }] })),
-		).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidThreadId },
-		});
-		expect(
-			parseStatisticsBatchRequest(request({ views: [{ threadId: 1, increment: 1, extra: true }] })),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidViews } });
-		expect(
-			parseStatisticsBatchRequest(request({ views: [{ threadId: 1.5, increment: 1 }] })),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidThreadId } });
-		expect(
-			parseStatisticsBatchRequest(request({ views: [{ threadId: 1, increment: "1" }] })),
-		).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidIncrement },
-		});
-		expect(
-			parseStatisticsBatchRequest(request({ views: [{ threadId: 1, increment: 0 }] })),
-		).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidIncrement },
-		});
-		expect(
-			parseStatisticsBatchRequest(
-				request({ views: [{ threadId: 1, increment: STATISTICS_VIEW_INCREMENT_MAX + 1 }] }),
-			),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidIncrement } });
-		expect(
-			parseStatisticsBatchRequest(request({ activities: [{ observedAt: now }] })),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidActivities } });
-		expect(
-			parseStatisticsBatchRequest(request({ activities: [{ userId: "2", observedAt: now }] })),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidUserId } });
-		expect(
-			parseStatisticsBatchRequest(request({ activities: [{ userId: 0, observedAt: now }] })),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidUserId } });
-		expect(
-			parseStatisticsBatchRequest(request({ activities: [{ userId: 2, observedAt: "1" }] })),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidObservedAt } });
-		expect(
-			parseStatisticsBatchRequest(
-				request({ activities: [{ userId: 2, observedAt: now, extra: true }] }),
-			),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidActivities } });
-		expect(
-			parseStatisticsBatchRequest(request({ activities: [{ userId: 2, observedAt: 1.2 }] })),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidObservedAt } });
+			M.duplicateThread,
+		],
+		[
+			request({
+				activities: [
+					{ userId: 3, observedAt: now },
+					{ userId: 3, observedAt: now },
+				],
+			}),
+			M.duplicateUser,
+		],
+		[request({ views: [{ increment: 1 }] }), M.invalidViews],
+		[request({ views: [{ threadId: "1", increment: 1 }] }), M.invalidThreadId],
+		[request({ views: [{ threadId: 0, increment: 1 }] }), M.invalidThreadId],
+		[request({ views: [{ threadId: 1, increment: 1, extra: true }] }), M.invalidViews],
+		[request({ views: [{ threadId: 1.5, increment: 1 }] }), M.invalidThreadId],
+		[request({ views: [{ threadId: 1, increment: "1" }] }), M.invalidIncrement],
+		[request({ views: [{ threadId: 1, increment: 0 }] }), M.invalidIncrement],
+		[
+			request({ views: [{ threadId: 1, increment: STATISTICS_VIEW_INCREMENT_MAX + 1 }] }),
+			M.invalidIncrement,
+		],
+		[request({ activities: [{ observedAt: now }] }), M.invalidActivities],
+		[request({ activities: [{ userId: "2", observedAt: now }] }), M.invalidUserId],
+		[request({ activities: [{ userId: 0, observedAt: now }] }), M.invalidUserId],
+		[request({ activities: [{ userId: 2, observedAt: "1" }] }), M.invalidObservedAt],
+		[request({ activities: [{ userId: 2, observedAt: now, extra: true }] }), M.invalidActivities],
+		[request({ activities: [{ userId: 2, observedAt: 1.2 }] }), M.invalidObservedAt],
+	])("rejects invalid batch request %# with %s", (payload, message) => {
+		expect(parseStatisticsBatchRequest(payload)).toMatchObject({ error: { message } });
 	});
 });
 
 describe("observedAtInRange", () => {
-	it("accepts the inclusive skew window and rejects outside it", () => {
-		expect(observedAtInRange(now - STATISTICS_OBSERVED_AT_MAX_AGE_SECONDS, now)).toBe(true);
-		expect(observedAtInRange(now + STATISTICS_OBSERVED_AT_FUTURE_SKEW_SECONDS, now)).toBe(true);
-		expect(observedAtInRange(now - STATISTICS_OBSERVED_AT_MAX_AGE_SECONDS - 1, now)).toBe(false);
-		expect(observedAtInRange(now + STATISTICS_OBSERVED_AT_FUTURE_SKEW_SECONDS + 1, now)).toBe(
-			false,
-		);
+	it.each([
+		[now - STATISTICS_OBSERVED_AT_MAX_AGE_SECONDS, true],
+		[now + STATISTICS_OBSERVED_AT_FUTURE_SKEW_SECONDS, true],
+		[now - STATISTICS_OBSERVED_AT_MAX_AGE_SECONDS - 1, false],
+		[now + STATISTICS_OBSERVED_AT_FUTURE_SKEW_SECONDS + 1, false],
+	])("enforces inclusive skew window for %d -> %s", (observedAt, expected) => {
+		expect(observedAtInRange(observedAt, now)).toBe(expected);
 	});
 });
 
 describe("parseStatisticsBatchResult", () => {
-	it("accepts explicit per-item accounting and rejects a partial envelope", () => {
+	it("accepts explicit per-item accounting", () => {
 		expect(
 			parseStatisticsBatchResult({
 				data: {
@@ -213,97 +161,27 @@ describe("parseStatisticsBatchResult", () => {
 				activities: [{ userId: 9, observedAt: now, status: "rejected" }],
 			},
 		});
-		expect(parseStatisticsBatchResult(null)).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidResult },
+	});
+
+	it.each<unknown>([
+		null,
+		{ data: null },
+		{ views: [] },
+		{ data: { views: [] } },
+		{ data: { views: {}, activities: [] } },
+		{ data: { views: [{ threadId: 1, increment: 1 }], activities: [] } },
+		{ data: { views: [{ threadId: 1, increment: 1, status: 1 }], activities: [] } },
+		{ data: { views: [{ threadId: 1, increment: 1, status: "lost" }], activities: [] } },
+		{ data: { views: [], activities: [{ userId: 1, observedAt: now }] } },
+		{ data: { views: [], activities: [{ userId: 1, observedAt: now, status: 1 }] } },
+		{ data: { views: [], activities: [{ userId: 1, observedAt: now, status: "maybe" }] } },
+		{ data: { views: [{ threadId: 1, increment: 0, status: "confirmed" }], activities: [] } },
+		{ data: { views: [{ threadId: 0, increment: 1, status: "confirmed" }], activities: [] } },
+		{ data: { views: [], activities: [{ userId: 1, observedAt: 1.5, status: "unconfirmed" }] } },
+		{ data: { views: [], activities: [{ userId: 0, observedAt: now, status: "confirmed" }] } },
+	])("rejects invalid result envelope %#", (payload) => {
+		expect(parseStatisticsBatchResult(payload)).toMatchObject({
+			error: { message: M.invalidResult },
 		});
-		expect(parseStatisticsBatchResult({ data: null })).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidResult },
-		});
-		expect(parseStatisticsBatchResult({ views: [] })).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidResult },
-		});
-		expect(parseStatisticsBatchResult({ data: { views: [] } })).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidResult },
-		});
-		expect(parseStatisticsBatchResult({ data: { views: {}, activities: [] } })).toMatchObject({
-			error: { message: STATISTICS_BATCH_MESSAGES.invalidResult },
-		});
-		expect(
-			parseStatisticsBatchResult({
-				data: { views: [{ threadId: 1, increment: 1 }], activities: [] },
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
-		expect(
-			parseStatisticsBatchResult({
-				data: {
-					views: [{ threadId: 1, increment: 1, status: 1 }],
-					activities: [],
-				},
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
-		expect(
-			parseStatisticsBatchResult({
-				data: {
-					views: [{ threadId: 1, increment: 1, status: "lost" }],
-					activities: [],
-				},
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
-		expect(
-			parseStatisticsBatchResult({
-				data: {
-					views: [],
-					activities: [{ userId: 1, observedAt: now }],
-				},
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
-		expect(
-			parseStatisticsBatchResult({
-				data: {
-					views: [],
-					activities: [{ userId: 1, observedAt: now, status: 1 }],
-				},
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
-		expect(
-			parseStatisticsBatchResult({
-				data: {
-					views: [],
-					activities: [{ userId: 1, observedAt: now, status: "maybe" }],
-				},
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
-		expect(
-			parseStatisticsBatchResult({
-				data: {
-					views: [{ threadId: 1, increment: 0, status: "confirmed" }],
-					activities: [],
-				},
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
-		expect(
-			parseStatisticsBatchResult({
-				data: {
-					views: [{ threadId: 0, increment: 1, status: "confirmed" }],
-					activities: [],
-				},
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
-		expect(
-			parseStatisticsBatchResult({
-				data: {
-					views: [],
-					activities: [{ userId: 1, observedAt: 1.5, status: "unconfirmed" }],
-				},
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
-		expect(
-			parseStatisticsBatchResult({
-				data: {
-					views: [],
-					activities: [{ userId: 0, observedAt: now, status: "confirmed" }],
-				},
-			}),
-		).toMatchObject({ error: { message: STATISTICS_BATCH_MESSAGES.invalidResult } });
 	});
 });

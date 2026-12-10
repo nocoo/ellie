@@ -12,351 +12,237 @@ import {
 	RANGE_LABELS,
 } from "@/viewmodels/admin/analytics";
 
+const overview = (now = 0, newUsers = 0, newThreads = 0, newPosts = 0, checkins = 0) => ({
+	now,
+	today: { newUsers, newThreads, newPosts, checkins },
+});
+
+const ZERO_KPI = {
+	now: 0,
+	dayStart: 0,
+	totalAttempts: 0,
+	successAttempts: 0,
+	failedAttempts: 0,
+	uniqueUsers: 0,
+	uniqueIps: 0,
+	loginAttempts: 0,
+	registerAttempts: 0,
+};
+
 describe("analytics viewmodel", () => {
-	describe("constants", () => {
-		it("exposes the supported ranges", () => {
-			expect(ANALYTICS_RANGES).toEqual(["7d", "30d", "90d"]);
-		});
-
-		it("exposes the supported trend metrics", () => {
-			expect(ANALYTICS_TREND_METRICS).toEqual(["users", "threads", "posts", "checkins"]);
-		});
-
-		it("has Chinese labels for every metric", () => {
-			for (const m of ANALYTICS_TREND_METRICS) {
-				expect(METRIC_LABELS[m]).toBeTruthy();
-			}
-		});
-
-		it("has Chinese labels for every range", () => {
-			for (const r of ANALYTICS_RANGES) {
-				expect(RANGE_LABELS[r]).toBeTruthy();
-			}
-		});
+	it("exposes supported ranges, trend metrics, and non-empty labels", () => {
+		expect(ANALYTICS_RANGES).toEqual(["7d", "30d", "90d"]);
+		expect(ANALYTICS_TREND_METRICS).toEqual(["users", "threads", "posts", "checkins"]);
+		for (const m of ANALYTICS_TREND_METRICS) expect(METRIC_LABELS[m]).toBeTruthy();
+		for (const r of ANALYTICS_RANGES) expect(RANGE_LABELS[r]).toBeTruthy();
 	});
 
-	describe("parseOverview", () => {
-		it("parses a complete payload", () => {
-			const raw = {
-				now: 1_700_000_000,
-				today: { newUsers: 5, newThreads: 7, newPosts: 23, checkins: 12 },
-			};
-			const result = parseOverview(raw);
-			expect(result.now).toBe(1_700_000_000);
-			expect(result.today.newUsers).toBe(5);
-			expect(result.today.newThreads).toBe(7);
-			expect(result.today.newPosts).toBe(23);
-			expect(result.today.checkins).toBe(12);
-		});
-
-		it("defaults missing today fields to zero", () => {
-			const result = parseOverview({ now: 1, today: { newUsers: 5 } });
-			expect(result.today.newUsers).toBe(5);
-			expect(result.today.newThreads).toBe(0);
-			expect(result.today.newPosts).toBe(0);
-			expect(result.today.checkins).toBe(0);
-		});
-
-		it("handles null input", () => {
-			const result = parseOverview(null);
-			expect(result.now).toBe(0);
-			expect(result.today.newUsers).toBe(0);
-			expect(result.today.checkins).toBe(0);
-		});
-
-		it("handles undefined input", () => {
-			const result = parseOverview(undefined);
-			expect(result.now).toBe(0);
-			expect(result.today.newPosts).toBe(0);
-		});
-
-		it("coerces non-finite/string values to zero", () => {
-			const result = parseOverview({
+	it.each([
+		[
+			"complete payload",
+			overview(1_700_000_000, 5, 7, 23, 12),
+			overview(1_700_000_000, 5, 7, 23, 12),
+		],
+		["partial today fields", { now: 1, today: { newUsers: 5 } }, overview(1, 5, 0, 0, 0)],
+		["null", null, overview()],
+		["undefined", undefined, overview()],
+		[
+			"non-finite/string values",
+			{
 				now: Number.NaN,
 				today: {
-					newUsers: "5" as unknown as number,
+					newUsers: "5",
 					newThreads: Number.POSITIVE_INFINITY,
-					newPosts: null as unknown as number,
-					checkins: undefined as unknown as number,
+					newPosts: null,
+					checkins: undefined,
 				},
-			});
-			expect(result.now).toBe(0);
-			expect(result.today.newUsers).toBe(0);
-			// Infinity is not finite per Number.isFinite -> fallback 0
-			expect(result.today.newThreads).toBe(0);
-			expect(result.today.newPosts).toBe(0);
-			expect(result.today.checkins).toBe(0);
-		});
+			},
+			overview(),
+		],
+	])("parseOverview: %s", (_name, input, expected) => {
+		expect(parseOverview(input)).toEqual(expected);
 	});
 
-	describe("parseTrend", () => {
-		it("parses a complete payload and preserves point order", () => {
-			const raw = {
-				metric: "threads",
-				range: "30d",
-				series: [
-					{ date: "2026-05-01", count: 3 },
-					{ date: "2026-05-02", count: 7 },
-				],
-			};
-			const result = parseTrend(raw, "users", "7d");
-			expect(result.metric).toBe("threads");
-			expect(result.range).toBe("30d");
-			expect(result.series).toEqual([
-				{ date: "2026-05-01", count: 3 },
-				{ date: "2026-05-02", count: 7 },
-			]);
-		});
+	const trendPts = [
+		{ date: "2026-05-01", count: 3 },
+		{ date: "2026-05-02", count: 7 },
+	];
 
-		it("falls back to caller defaults when metric/range are unknown", () => {
-			const result = parseTrend({ metric: "bogus", range: "999d", series: [] }, "posts", "90d");
-			expect(result.metric).toBe("posts");
-			expect(result.range).toBe("90d");
-		});
-
-		it("returns empty series when series is missing or not an array", () => {
-			expect(parseTrend({ metric: "users", range: "7d" }, "users", "7d").series).toEqual([]);
-			expect(
-				parseTrend({ metric: "users", range: "7d", series: "nope" }, "users", "7d").series,
-			).toEqual([]);
-		});
-
-		it("defaults missing series point fields to safe zero/empty string", () => {
-			const raw = {
-				metric: "users",
-				range: "7d",
-				series: [{}, { date: "2026-05-03" }, { count: 9 }],
-			};
-			const result = parseTrend(raw, "users", "7d");
-			expect(result.series).toEqual([
+	it.each([
+		[
+			"complete",
+			{ metric: "threads", range: "30d", series: trendPts },
+			"users",
+			"7d",
+			"threads",
+			"30d",
+			trendPts,
+		],
+		[
+			"unknown metric/range",
+			{ metric: "bogus", range: "999d", series: [] },
+			"posts",
+			"90d",
+			"posts",
+			"90d",
+			[],
+		],
+		["missing series", { metric: "users", range: "7d" }, "users", "7d", "users", "7d", []],
+		[
+			"non-array series",
+			{ metric: "users", range: "7d", series: "nope" },
+			"users",
+			"7d",
+			"users",
+			"7d",
+			[],
+		],
+		[
+			"partial point fields",
+			{ metric: "users", range: "7d", series: [{}, { date: "2026-05-03" }, { count: 9 }] },
+			"users",
+			"7d",
+			"users",
+			"7d",
+			[
 				{ date: "", count: 0 },
 				{ date: "2026-05-03", count: 0 },
 				{ date: "", count: 9 },
-			]);
-		});
-
-		it("handles null and undefined input", () => {
-			const a = parseTrend(null, "users", "7d");
-			expect(a.metric).toBe("users");
-			expect(a.range).toBe("7d");
-			expect(a.series).toEqual([]);
-
-			const b = parseTrend(undefined, "checkins", "90d");
-			expect(b.metric).toBe("checkins");
-			expect(b.range).toBe("90d");
-		});
+			],
+		],
+		["null", null, "users", "7d", "users", "7d", []],
+		["undefined", undefined, "checkins", "90d", "checkins", "90d", []],
+	] as const)("parseTrend: %s", (_name, raw, dm, dr, metric, range, series) => {
+		expect(parseTrend(raw, dm, dr)).toEqual({ metric, range, series });
 	});
 
-	describe("parseForumDist", () => {
-		it("parses a complete payload", () => {
-			const raw = {
-				range: "30d",
-				rows: [
-					{ forumId: 1, forumName: "灌水", posts: 42 },
-					{ forumId: 2, forumName: "技术", posts: 17 },
-				],
-			};
-			const result = parseForumDist(raw, "7d");
-			expect(result.range).toBe("30d");
-			expect(result.rows).toHaveLength(2);
-			expect(result.rows[0]).toEqual({ forumId: 1, forumName: "灌水", posts: 42 });
-		});
+	const forumRows = [
+		{ forumId: 1, forumName: "灌水", posts: 42 },
+		{ forumId: 2, forumName: "技术", posts: 17 },
+	];
 
-		it("falls back to caller range when unknown", () => {
-			const result = parseForumDist({ range: "bogus", rows: [] }, "30d");
-			expect(result.range).toBe("30d");
-		});
-
-		it("returns empty rows when missing or not an array", () => {
-			expect(parseForumDist({ range: "7d" }, "7d").rows).toEqual([]);
-			expect(parseForumDist({ range: "7d", rows: "nope" }, "7d").rows).toEqual([]);
-		});
-
-		it("defaults missing row fields", () => {
-			const raw = { range: "7d", rows: [{}, { forumName: "X" }, { forumId: 3, posts: 5 }] };
-			const result = parseForumDist(raw, "7d");
-			expect(result.rows).toEqual([
+	it.each([
+		["complete", { range: "30d", rows: forumRows }, "7d", "30d", forumRows],
+		["unknown range", { range: "bogus", rows: [] }, "30d", "30d", []],
+		["missing rows", { range: "7d" }, "7d", "7d", []],
+		["non-array rows", { range: "7d", rows: "nope" }, "7d", "7d", []],
+		[
+			"partial row fields",
+			{ range: "7d", rows: [{}, { forumName: "X" }, { forumId: 3, posts: 5 }] },
+			"7d",
+			"7d",
+			[
 				{ forumId: 0, forumName: "", posts: 0 },
 				{ forumId: 0, forumName: "X", posts: 0 },
 				{ forumId: 3, forumName: "", posts: 5 },
-			]);
-		});
-
-		it("handles null and undefined input", () => {
-			expect(parseForumDist(null, "7d")).toEqual({ range: "7d", rows: [] });
-			expect(parseForumDist(undefined, "90d")).toEqual({ range: "90d", rows: [] });
-		});
+			],
+		],
+		["null", null, "7d", "7d", []],
+		["undefined", undefined, "90d", "90d", []],
+	] as const)("parseForumDist: %s", (_name, raw, dr, range, rows) => {
+		expect(parseForumDist(raw, dr)).toEqual({ range, rows });
 	});
 
-	describe("parseCheckinTrend", () => {
-		it("parses a complete payload", () => {
-			const raw = {
-				range: "7d",
-				series: [
-					{ date: "2026-05-01", count: 10 },
-					{ date: "2026-05-02", count: 15 },
-				],
-			};
-			const result = parseCheckinTrend(raw, "30d");
-			expect(result.range).toBe("7d");
-			expect(result.series).toEqual([
-				{ date: "2026-05-01", count: 10 },
-				{ date: "2026-05-02", count: 15 },
-			]);
-		});
+	const checkinPts = [
+		{ date: "2026-05-01", count: 10 },
+		{ date: "2026-05-02", count: 15 },
+	];
 
-		it("falls back to caller range when unknown", () => {
-			const result = parseCheckinTrend({ range: "bogus" }, "90d");
-			expect(result.range).toBe("90d");
-		});
-
-		it("returns empty series when missing or not an array", () => {
-			expect(parseCheckinTrend({ range: "7d" }, "7d").series).toEqual([]);
-			expect(parseCheckinTrend({ range: "7d", series: 42 }, "7d").series).toEqual([]);
-		});
-
-		it("handles null and undefined input", () => {
-			expect(parseCheckinTrend(null, "7d")).toEqual({ range: "7d", series: [] });
-			expect(parseCheckinTrend(undefined, "30d")).toEqual({ range: "30d", series: [] });
-		});
+	it.each([
+		["complete", { range: "7d", series: checkinPts }, "30d", "7d", checkinPts],
+		["unknown range", { range: "bogus" }, "90d", "90d", []],
+		["missing series", { range: "7d" }, "7d", "7d", []],
+		["non-array series", { range: "7d", series: 42 }, "7d", "7d", []],
+		["null", null, "7d", "7d", []],
+		["undefined", undefined, "30d", "30d", []],
+	] as const)("parseCheckinTrend: %s", (_name, raw, dr, range, series) => {
+		expect(parseCheckinTrend(raw, dr)).toEqual({ range, series });
 	});
 
-	describe("parseTodayLoginsKpi", () => {
-		it("parses a complete payload", () => {
-			const raw = {
-				now: 1_700_000_000,
-				dayStart: 1_699_900_000,
-				totalAttempts: 42,
-				successAttempts: 30,
-				failedAttempts: 12,
-				uniqueUsers: 25,
-				uniqueIps: 18,
-				loginAttempts: 35,
-				registerAttempts: 7,
-			};
-			const result = parseTodayLoginsKpi(raw);
-			expect(result.totalAttempts).toBe(42);
-			expect(result.successAttempts).toBe(30);
-			expect(result.failedAttempts).toBe(12);
-			expect(result.uniqueUsers).toBe(25);
-			expect(result.uniqueIps).toBe(18);
-			expect(result.loginAttempts).toBe(35);
-			expect(result.registerAttempts).toBe(7);
-			expect(result.now).toBe(1_700_000_000);
-			expect(result.dayStart).toBe(1_699_900_000);
-		});
+	const fullKpi = {
+		now: 1_700_000_000,
+		dayStart: 1_699_900_000,
+		totalAttempts: 42,
+		successAttempts: 30,
+		failedAttempts: 12,
+		uniqueUsers: 25,
+		uniqueIps: 18,
+		loginAttempts: 35,
+		registerAttempts: 7,
+	};
 
-		it("defaults missing fields to zero", () => {
-			const result = parseTodayLoginsKpi({});
-			expect(result.totalAttempts).toBe(0);
-			expect(result.successAttempts).toBe(0);
-			expect(result.failedAttempts).toBe(0);
-			expect(result.uniqueUsers).toBe(0);
-			expect(result.uniqueIps).toBe(0);
-			expect(result.loginAttempts).toBe(0);
-			expect(result.registerAttempts).toBe(0);
-		});
-
-		it("handles null and undefined input", () => {
-			expect(parseTodayLoginsKpi(null).totalAttempts).toBe(0);
-			expect(parseTodayLoginsKpi(undefined).totalAttempts).toBe(0);
-		});
-
-		it("coerces non-finite values to zero", () => {
-			const result = parseTodayLoginsKpi({
-				now: Number.NaN,
-				totalAttempts: Number.POSITIVE_INFINITY,
-				successAttempts: "30" as unknown as number,
-			});
-			expect(result.now).toBe(0);
-			expect(result.totalAttempts).toBe(0);
-			expect(result.successAttempts).toBe(0);
-		});
+	it.each([
+		["complete", fullKpi, fullKpi],
+		["empty", {}, ZERO_KPI],
+		["null", null, ZERO_KPI],
+		["undefined", undefined, ZERO_KPI],
+		[
+			"non-finite/string",
+			{ now: Number.NaN, totalAttempts: Number.POSITIVE_INFINITY, successAttempts: "30" },
+			ZERO_KPI,
+		],
+	])("parseTodayLoginsKpi: %s", (_name, raw, expected) => {
+		expect(parseTodayLoginsKpi(raw)).toEqual(expected);
 	});
 
 	describe("parseLoginAttemptList", () => {
-		it("parses a complete payload with masked rows", () => {
-			const raw = {
+		it("parses complete payload with masked rows", () => {
+			const rows = [
+				{
+					id: 100,
+					userId: 7,
+					username: "alice",
+					ok: 1,
+					kind: "login",
+					errorCode: "",
+					ip: "1.2.3.4",
+					userAgent: "Mozilla/5.0",
+					botClass: "human",
+					createdAt: 1000,
+				},
+				{
+					id: 99,
+					userId: null,
+					username: "bob",
+					ok: 0,
+					kind: "login",
+					errorCode: "INVALID_CREDENTIALS",
+					ip: "2001:db8:abcd:1234::5",
+					userAgent: "curl/7.0",
+					botClass: "ua-bot",
+					createdAt: 999,
+				},
+			];
+			expect(parseLoginAttemptList({ page: 1, limit: 20, total: 2, rows })).toEqual({
 				page: 1,
 				limit: 20,
 				total: 2,
-				rows: [
-					{
-						id: 100,
-						userId: 7,
-						username: "alice",
-						ok: 1,
-						kind: "login",
-						errorCode: "",
-						ip: "1.2.3.4",
-						userAgent: "Mozilla/5.0",
-						botClass: "human",
-						createdAt: 1000,
-					},
-					{
-						id: 99,
-						userId: null,
-						username: "bob",
-						ok: 0,
-						kind: "login",
-						errorCode: "INVALID_CREDENTIALS",
-						ip: "2001:db8:abcd:1234::5",
-						userAgent: "curl/7.0",
-						botClass: "ua-bot",
-						createdAt: 999,
-					},
-				],
-			};
-			const result = parseLoginAttemptList(raw);
-			expect(result.page).toBe(1);
-			expect(result.limit).toBe(20);
-			expect(result.total).toBe(2);
-			expect(result.rows).toHaveLength(2);
-			expect(result.rows[0].ip).toBe("1.2.3.4");
-			expect(result.rows[0].ok).toBe(1);
-			expect(result.rows[1].userId).toBeNull();
-			expect(result.rows[1].ok).toBe(0);
+				rows,
+			});
 		});
 
-		it("defaults page/limit/total to safe values when missing", () => {
-			const result = parseLoginAttemptList({});
-			expect(result.page).toBe(1);
-			expect(result.limit).toBe(20);
-			expect(result.total).toBe(0);
-			expect(result.rows).toEqual([]);
+		it.each([
+			["empty", {}],
+			["non-array rows", { rows: "nope" }],
+			["null", null],
+			["undefined", undefined],
+		])("falls back to safe defaults on %s", (_name, raw) => {
+			expect(parseLoginAttemptList(raw)).toEqual({ page: 1, limit: 20, total: 0, rows: [] });
 		});
 
-		it("handles non-array rows", () => {
-			expect(parseLoginAttemptList({ rows: "nope" }).rows).toEqual([]);
-		});
-
-		it("handles null and undefined input", () => {
-			expect(parseLoginAttemptList(null).rows).toEqual([]);
-			expect(parseLoginAttemptList(undefined).rows).toEqual([]);
-		});
-
-		it("coerces ok to 0/1 only", () => {
+		it("coerces ok to 0/1 and non-finite userId to null", () => {
 			const result = parseLoginAttemptList({
 				rows: [
-					{ id: 1, ok: 99 }, // invalid → fallback 0
-					{ id: 2, ok: 1 },
-					{ id: 3, ok: "yes" as unknown as number }, // string → asNumber → 0
+					{ id: 1, ok: 99, userId: Number.NaN },
+					{ id: 2, ok: 1, userId: "5" },
+					{ id: 3, ok: "yes" },
 				],
 			});
-			expect(result.rows[0].ok).toBe(0);
-			expect(result.rows[1].ok).toBe(1);
-			expect(result.rows[2].ok).toBe(0);
-		});
-
-		it("preserves non-finite userId as null", () => {
-			const result = parseLoginAttemptList({
-				rows: [
-					{ id: 1, userId: Number.NaN },
-					{ id: 2, userId: "5" as unknown as number },
-				],
-			});
-			expect(result.rows[0].userId).toBeNull();
-			expect(result.rows[1].userId).toBeNull();
+			expect(result.rows.map((r) => [r.ok, r.userId])).toEqual([
+				[0, null],
+				[1, null],
+				[0, null],
+			]);
 		});
 	});
 });

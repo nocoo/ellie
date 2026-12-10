@@ -7,431 +7,222 @@ import {
 	transformEditNotices,
 } from "../src/content";
 
-// ---------------------------------------------------------------------------
-// transformEditNotices
-// ---------------------------------------------------------------------------
-
 describe("transformEditNotices", () => {
-	it("transforms [i=s] edit notice with </em> closing", () => {
-		const input = "[i=s] 本帖最后由 张三 于 2024-5-18 14:30 编辑 </em>\n\n正文内容";
+	it.each([
+		[
+			"[i=s] 本帖最后由 张三 于 2024-5-18 14:30 编辑 </em>\n\n正文内容",
+			["本帖最后由 张三 于 2024-5-18 14:30 编辑", "正文内容"],
+			["[i=s]", "</em>"],
+		],
+		[
+			"[i=s] 本帖最后由 李四 于 2023-12-1 09:15 编辑 [/i]\n\n内容",
+			["本帖最后由 李四 于 2023-12-1 09:15 编辑"],
+			["[i=s]", "[/i]"],
+		],
+		[
+			"[i=s] 本帖最后由 VIDEOJEFF 于 2025-4-24 11:53 编辑 </em>",
+			["VIDEOJEFF", "2025-4-24 11:53"],
+			["[i=s]", "</em>"],
+		],
+	])("transforms edit notice %#", (input, expected, forbidden) => {
 		const result = transformEditNotices(input);
 		expect(result).toContain('class="dz-edit-notice"');
-		expect(result).toContain("本帖最后由 张三 于 2024-5-18 14:30 编辑");
-		expect(result).not.toContain("[i=s]");
-		expect(result).not.toContain("</em>");
-		expect(result).toContain("正文内容");
+		for (const s of expected) expect(result).toContain(s);
+		for (const s of forbidden) expect(result).not.toContain(s);
 	});
 
-	it("transforms [i=s] edit notice with [/i] closing", () => {
-		const input = "[i=s] 本帖最后由 李四 于 2023-12-1 09:15 编辑 [/i]\n\n内容";
-		const result = transformEditNotices(input);
-		expect(result).toContain('class="dz-edit-notice"');
-		expect(result).toContain("本帖最后由 李四 于 2023-12-1 09:15 编辑");
-		expect(result).not.toContain("[i=s]");
-		expect(result).not.toContain("[/i]");
-	});
+	it("escapes HTML in username and leaves non-matching content unchanged", () => {
+		const xss = transformEditNotices(
+			"[i=s] 本帖最后由 <script>alert(1)</script> 于 2024-1-1 00:00 编辑 </em>",
+		);
+		expect(xss).not.toContain("<script>");
+		expect(xss).toContain("&lt;script&gt;");
 
-	it("handles username with English characters", () => {
-		const input = "[i=s] 本帖最后由 VIDEOJEFF 于 2025-4-24 11:53 编辑 </em>";
-		const result = transformEditNotices(input);
-		expect(result).toContain("VIDEOJEFF");
-		expect(result).toContain("2025-4-24 11:53");
-	});
-
-	it("escapes HTML in username to prevent XSS", () => {
-		const input = "[i=s] 本帖最后由 <script>alert(1)</script> 于 2024-1-1 00:00 编辑 </em>";
-		const result = transformEditNotices(input);
-		expect(result).not.toContain("<script>");
-		expect(result).toContain("&lt;script&gt;");
-	});
-
-	it("leaves non-matching content unchanged", () => {
-		const input = "普通帖子内容，没有编辑记录";
-		const result = transformEditNotices(input);
-		expect(result).toBe(input);
+		const plain = "普通帖子内容，没有编辑记录";
+		expect(transformEditNotices(plain)).toBe(plain);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// cleanupLegacyBBCode
-// ---------------------------------------------------------------------------
 
 describe("cleanupLegacyBBCode", () => {
-	describe("[fly] tag", () => {
-		it("strips [fly] tags and keeps content", () => {
-			const input = "[fly]打分呀！投票呀！[/fly]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("打分呀！投票呀！");
-		});
-
-		it("handles multiline [fly] content", () => {
-			const input = "[fly]第一行\n第二行[/fly]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("第一行\n第二行");
-		});
+	it.each([
+		["[fly]打分呀！投票呀！[/fly]", "打分呀！投票呀！"],
+		["[fly]第一行\n第二行[/fly]", "第一行\n第二行"],
+		["[move]滚动文字[/move]", "滚动文字"],
+		["[glow=200,red,2]发光文字[/glow]", "发光文字"],
+		["[shadow=200,blue,left]阴影文字[/shadow]", "阴影文字"],
+		["[align=center]居中文字[/align]", '<div style="text-align:center">居中文字</div>'],
+		["[align=right]右对齐[/align]", '<div style="text-align:right">右对齐</div>'],
+		["[align=left]左对齐[/align]", '<div style="text-align:left">左对齐</div>'],
+		["[ALIGN=CENTER]居中[/ALIGN]", '<div style="text-align:center">居中</div>'],
+		["[font=宋体]宋体文字[/font]", "宋体文字"],
+		["[backcolor=yellow]高亮文字[/backcolor]", "高亮文字"],
+		["[free]免费内容[/free]", "免费内容"],
+		["[p=30, 2, left]段落内容[/p]", "段落内容"],
+		["[float=left]左浮动内容[/float]", '<div style="float:left">左浮动内容</div>'],
+		["[float=right]右浮动内容[/float]", '<div style="float:right">右浮动内容</div>'],
+		["[i=s] 一些内容", "一些内容"],
+		["编辑 </em> 更多内容", "编辑 更多内容"],
+		["<em>斜体</em>正常文本", "<em>斜体</em>正常文本"],
+		[
+			"[fly]飞行[/fly]和[move]滚动[/move]和[align=center]居中[/align]",
+			'飞行和滚动和<div style="text-align:center">居中</div>',
+		],
+	])("transforms legacy BBCode %#", (input, expected) => {
+		expect(cleanupLegacyBBCode(input)).toBe(expected);
 	});
 
-	describe("[move] tag", () => {
-		it("strips [move] tags and keeps content", () => {
-			const input = "[move]滚动文字[/move]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("滚动文字");
-		});
-	});
+	it.each([
+		[
+			'[COLOR=#000033]<font size="5"><strong>正文</strong>\n[color=black]内层[/color]</font>[/COLOR]',
+			'<font size="5"><strong>正文</strong>\n内层</font>',
+		],
+		['<font size="5">前[/color]后[color=#000]末</font>', '<font size="5">前后末</font>'],
+	])(
+		"strips nested or orphan color BBCode while preserving surrounding HTML %#",
+		(input, expected) => {
+			expect(renderContent(input)).toBe(expected);
+		},
+	);
 
-	describe("[glow] tag", () => {
-		it("strips [glow] tags and keeps content", () => {
-			const input = "[glow=200,red,2]发光文字[/glow]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("发光文字");
-		});
-	});
-
-	describe("[shadow] tag", () => {
-		it("strips [shadow] tags and keeps content", () => {
-			const input = "[shadow=200,blue,left]阴影文字[/shadow]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("阴影文字");
-		});
-	});
-
-	describe("[align] tag", () => {
-		it("converts [align=center] to div with style", () => {
-			const input = "[align=center]居中文字[/align]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe('<div style="text-align:center">居中文字</div>');
-		});
-
-		it("converts [align=right] to div with style", () => {
-			const input = "[align=right]右对齐[/align]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe('<div style="text-align:right">右对齐</div>');
-		});
-
-		it("converts [align=left] to div with style", () => {
-			const input = "[align=left]左对齐[/align]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe('<div style="text-align:left">左对齐</div>');
-		});
-
-		it("handles uppercase ALIGN", () => {
-			const input = "[ALIGN=CENTER]居中[/ALIGN]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe('<div style="text-align:center">居中</div>');
-		});
-	});
-
-	describe("[font] tag", () => {
-		it("strips [font] tags and keeps content", () => {
-			const input = "[font=宋体]宋体文字[/font]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("宋体文字");
-		});
-	});
-
-	describe("[backcolor] tag", () => {
-		it("strips [backcolor] tags and keeps content", () => {
-			const input = "[backcolor=yellow]高亮文字[/backcolor]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("高亮文字");
-		});
-	});
-
-	it("removes nested color BBCode without removing content or surrounding HTML formatting", () => {
-		const input =
-			'[COLOR=#000033]<font size="5"><strong>正文</strong>\n[color=black]内层[/color]</font>[/COLOR]';
-		expect(renderContent(input)).toBe('<font size="5"><strong>正文</strong>\n内层</font>');
-	});
-
-	it("removes orphan color tokens without closing surrounding font tags", () => {
-		expect(renderContent('<font size="5">前[/color]后[color=#000]末</font>')).toBe(
-			'<font size="5">前后末</font>',
-		);
-	});
-
-	describe("[free] tag", () => {
-		it("strips [free] tags and keeps content", () => {
-			const input = "[free]免费内容[/free]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("免费内容");
-		});
-	});
-
-	describe("[hide] tag", () => {
-		it("converts [hide] to placeholder", () => {
-			const input = "[hide]隐藏内容[/hide]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toContain('class="dz-hidden-content"');
-			expect(result).toContain("[隐藏内容]");
-			// The hidden content should be replaced, not exposed
-			expect(result).not.toContain("[hide]");
-		});
-
-		it("converts [hide=N] to placeholder with credit info", () => {
-			const input = "[hide=100]需要积分才能看的内容[/hide]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toContain('class="dz-hidden-content"');
-			expect(result).toContain("[需要积分查看的隐藏内容]");
-		});
-	});
-
-	describe("[p] paragraph tag", () => {
-		it("strips [p] tags and keeps content", () => {
-			const input = "[p=30, 2, left]段落内容[/p]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("段落内容");
-		});
-	});
-
-	describe("[float] tag", () => {
-		it("converts [float=left] to div with style", () => {
-			const input = "[float=left]左浮动内容[/float]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe('<div style="float:left">左浮动内容</div>');
-		});
-
-		it("converts [float=right] to div with style", () => {
-			const input = "[float=right]右浮动内容[/float]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe('<div style="float:right">右浮动内容</div>');
-		});
-	});
-
-	describe("orphan tags cleanup", () => {
-		it("removes orphan [i=s] tags", () => {
-			const input = "[i=s] 一些内容";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("一些内容");
-		});
-
-		it("removes orphan </em> only after edit text", () => {
-			const input = "编辑 </em> 更多内容";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("编辑 更多内容");
-		});
-
-		it("preserves valid </em> HTML tags", () => {
-			const input = "<em>斜体</em>正常文本";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe("<em>斜体</em>正常文本");
-		});
-	});
-
-	describe("combined tags", () => {
-		it("handles multiple BBCode tags in one content", () => {
-			const input = "[fly]飞行[/fly]和[move]滚动[/move]和[align=center]居中[/align]";
-			const result = cleanupLegacyBBCode(input);
-			expect(result).toBe('飞行和滚动和<div style="text-align:center">居中</div>');
-		});
+	it.each([
+		["[hide]隐藏内容[/hide]", "[隐藏内容]"],
+		["[hide=100]需要积分才能看的内容[/hide]", "[需要积分查看的隐藏内容]"],
+	])("replaces [hide] tag with placeholder %#", (input, placeholder) => {
+		const result = cleanupLegacyBBCode(input);
+		expect(result).toContain('class="dz-hidden-content"');
+		expect(result).toContain(placeholder);
+		expect(result).not.toContain("[hide");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// cleanupCETagParser
-// ---------------------------------------------------------------------------
 
 describe("cleanupCETagParser", () => {
-	it("removes CETagParser color comments with font tag", () => {
-		const input =
-			"&lt;!-- CETagParser ~color=#9932CC\n&lt;font color=&quot;#9932CC&quot;&gt;文字内容";
-		const result = cleanupCETagParser(input);
-		expect(result).toBe("文字内容");
-	});
-
-	it("removes CETagParser color close comments with closing font", () => {
-		const input = "内容&lt;!-- CETagParser ~/color\n&lt;/font&gt;";
-		const result = cleanupCETagParser(input);
-		expect(result).toBe("内容");
-	});
-
-	it("removes CETagParser quote comments", () => {
-		const input = "&lt;!-- CETagParser ~quote&gt;引用&lt;!-- CETagParser ~/quote&gt;";
-		const result = cleanupCETagParser(input);
-		expect(result).toBe("引用");
-	});
-
-	it("removes generic CETagParser comments", () => {
-		const input = "&lt;!-- CETagParser ~url&gt;链接";
-		const result = cleanupCETagParser(input);
-		expect(result).toBe("链接");
-	});
-
-	it("handles CRLF line endings", () => {
-		const input =
-			"&lt;!-- CETagParser ~color=#9932CC\r\n&lt;font color=&quot;#9932CC&quot;&gt;紫色";
-		const result = cleanupCETagParser(input);
-		expect(result).toBe("紫色");
+	it.each([
+		[
+			"&lt;!-- CETagParser ~color=#9932CC\n&lt;font color=&quot;#9932CC&quot;&gt;文字内容",
+			"文字内容",
+		],
+		["内容&lt;!-- CETagParser ~/color\n&lt;/font&gt;", "内容"],
+		["&lt;!-- CETagParser ~quote&gt;引用&lt;!-- CETagParser ~/quote&gt;", "引用"],
+		["&lt;!-- CETagParser ~url&gt;链接", "链接"],
+		["&lt;!-- CETagParser ~color=#9932CC\r\n&lt;font color=&quot;#9932CC&quot;&gt;紫色", "紫色"],
+	])("removes CETagParser comment %#", (input, expected) => {
+		expect(cleanupCETagParser(input)).toBe(expected);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// rewriteLegacyUrls
-// ---------------------------------------------------------------------------
 
 describe("rewriteLegacyUrls", () => {
-	it("rewrites http://bbs.tongji.net/images/smiles/ to CDN", () => {
-		const input = '<img src="http://bbs.tongji.net/images/smiles/tounge_smile.gif">';
-		const result = rewriteLegacyUrls(input);
-		expect(result).toBe('<img src="https://t.no.mt/static/image/smiley/default/tounge_smile.gif">');
-	});
-
-	it("rewrites https://bbs.tongji.net/images/smiles/ to CDN", () => {
-		const input = '<img src="https://bbs.tongji.net/images/smiles/smile.gif">';
-		const result = rewriteLegacyUrls(input);
-		expect(result).toBe('<img src="https://t.no.mt/static/image/smiley/default/smile.gif">');
-	});
-
-	it("rewrites /images/common/ to CDN common path", () => {
-		const input = '<img src="http://bbs.tongji.net/images/common/back.gif">';
-		const result = rewriteLegacyUrls(input);
-		expect(result).toBe('<img src="https://t.no.mt/static/image/common/back.gif">');
-	});
-
-	it("handles multiple URLs in same content", () => {
-		const input =
-			'<img src="http://bbs.tongji.net/images/smiles/a.gif"> text <img src="http://bbs.tongji.net/images/smiles/b.gif">';
-		const result = rewriteLegacyUrls(input);
-		expect(result).toContain("https://t.no.mt/static/image/smiley/default/a.gif");
-		expect(result).toContain("https://t.no.mt/static/image/smiley/default/b.gif");
-	});
-
-	it("leaves other URLs unchanged", () => {
-		const input = '<img src="https://example.com/image.gif">';
-		const result = rewriteLegacyUrls(input);
-		expect(result).toBe(input);
+	it.each([
+		[
+			'<img src="http://bbs.tongji.net/images/smiles/tounge_smile.gif">',
+			'<img src="https://t.no.mt/static/image/smiley/default/tounge_smile.gif">',
+		],
+		[
+			'<img src="https://bbs.tongji.net/images/smiles/smile.gif">',
+			'<img src="https://t.no.mt/static/image/smiley/default/smile.gif">',
+		],
+		[
+			'<img src="http://bbs.tongji.net/images/common/back.gif">',
+			'<img src="https://t.no.mt/static/image/common/back.gif">',
+		],
+		[
+			'<img src="http://bbs.tongji.net/images/smiles/a.gif"> text <img src="http://bbs.tongji.net/images/smiles/b.gif">',
+			'<img src="https://t.no.mt/static/image/smiley/default/a.gif"> text <img src="https://t.no.mt/static/image/smiley/default/b.gif">',
+		],
+		['<img src="https://example.com/image.gif">', '<img src="https://example.com/image.gif">'],
+	])("rewrites legacy asset URLs %#", (input, expected) => {
+		expect(rewriteLegacyUrls(input)).toBe(expected);
 	});
 });
 
-// ---------------------------------------------------------------------------
-// renderContent (integration)
-// ---------------------------------------------------------------------------
-
 describe("renderContent", () => {
-	it("returns empty string unchanged", () => {
+	it("returns empty, null, and undefined unchanged", () => {
 		expect(renderContent("")).toBe("");
-	});
-
-	it("returns null/undefined unchanged", () => {
 		// @ts-expect-error testing edge case
 		expect(renderContent(null)).toBe(null);
 		// @ts-expect-error testing edge case
 		expect(renderContent(undefined)).toBe(undefined);
 	});
 
-	it("processes edit notices, BBCode, and smileys together", () => {
-		const input =
-			"[i=s] 本帖最后由 测试用户 于 2024-6-1 12:00 编辑 </em>\n\n[fly]飞行文字[/fly] :smile:";
-		const result = renderContent(input);
+	it("processes edit notices, BBCode, CETagParser, and smileys together", () => {
+		const combined = renderContent(
+			"[i=s] 本帖最后由 测试用户 于 2024-6-1 12:00 编辑 </em>\n\n[fly]飞行文字[/fly] :smile:",
+		);
+		expect(combined).toContain('class="dz-edit-notice"');
+		expect(combined).toContain("测试用户");
+		expect(combined).not.toContain("[fly]");
+		expect(combined).toContain("飞行文字");
+		expect(combined).toContain('<img src="');
+		expect(combined).toContain('class="smiley"');
 
-		// Edit notice should be transformed
-		expect(result).toContain('class="dz-edit-notice"');
-		expect(result).toContain("测试用户");
-
-		// [fly] should be stripped
-		expect(result).not.toContain("[fly]");
-		expect(result).toContain("飞行文字");
-
-		// Smiley should be converted to img
-		expect(result).toContain('<img src="');
-		expect(result).toContain('class="smiley"');
+		const legacy = renderContent(
+			`[i=s] 本帖最后由 蓝天月光 于 2012-11-20 09:37 编辑 </em>\n\n极其全面，上了一课,hehe\n&lt;!-- CETagParser ~color=#9932CC\n&lt;font color=&quot;#9932CC&quot;&gt;紫色文字&lt;!-- CETagParser ~/color\n&lt;/font&gt;`,
+		);
+		expect(legacy).toContain('class="dz-edit-notice"');
+		expect(legacy).toContain("蓝天月光");
+		expect(legacy).not.toContain("CETagParser");
+		expect(legacy).toContain("紫色文字");
+		expect(legacy).toContain("极其全面");
 	});
 
-	it("handles real-world Discuz content", () => {
-		const input = `[i=s] 本帖最后由 蓝天月光 于 2012-11-20 09:37 编辑 </em>
+	it("preserves line breaks, smiley-only content, nested BBCode, and mixed HTML", () => {
+		const lines = renderContent("第一行\n第二行\r\n第三行");
+		expect(lines).toContain("\n");
+		expect(lines).toContain("\r\n");
 
-极其全面，上了一课,hehe
-&lt;!-- CETagParser ~color=#9932CC
-&lt;font color=&quot;#9932CC&quot;&gt;紫色文字&lt;!-- CETagParser ~/color
-&lt;/font&gt;`;
+		const smileys = renderContent(":smile: :biggrin: :cry:");
+		expect(smileys).toContain('<img src="');
+		expect((smileys.match(/class="smiley"/g) || []).length).toBe(3);
 
-		const result = renderContent(input);
+		expect(renderContent("[align=center][fly]居中飞行[/fly][/align]")).toBe(
+			'<div style="text-align:center">居中飞行</div>',
+		);
 
-		// Edit notice transformed
-		expect(result).toContain('class="dz-edit-notice"');
-		expect(result).toContain("蓝天月光");
-
-		// CETagParser removed
-		expect(result).not.toContain("CETagParser");
-		expect(result).toContain("紫色文字");
-
-		// Content preserved
-		expect(result).toContain("极其全面");
-	});
-
-	it("preserves line breaks in content", () => {
-		const input = "第一行\n第二行\r\n第三行";
-		const result = renderContent(input);
-		expect(result).toContain("\n");
-		expect(result).toContain("\r\n");
-	});
-
-	it("handles content with only smiley codes", () => {
-		const input = ":smile: :biggrin: :cry:";
-		const result = renderContent(input);
-		expect(result).toContain('<img src="');
-		expect((result.match(/class="smiley"/g) || []).length).toBe(3);
-	});
-
-	it("handles content with nested BBCode tags", () => {
-		const input = "[align=center][fly]居中飞行[/fly][/align]";
-		const result = renderContent(input);
-		expect(result).toBe('<div style="text-align:center">居中飞行</div>');
-	});
-
-	it("handles mixed HTML and BBCode", () => {
-		const input = "<strong>粗体</strong>[fly]飞行[/fly]<em>斜体</em>";
-		const result = renderContent(input);
-		// [fly] tags stripped, HTML preserved
-		expect(result).toContain("<strong>粗体</strong>");
-		expect(result).toContain("飞行");
-		expect(result).toContain("<em>斜体</em>");
-		expect(result).not.toContain("[fly]");
+		const mixed = renderContent("<strong>粗体</strong>[fly]飞行[/fly]<em>斜体</em>");
+		expect(mixed).toContain("<strong>粗体</strong>");
+		expect(mixed).toContain("飞行");
+		expect(mixed).toContain("<em>斜体</em>");
+		expect(mixed).not.toContain("[fly]");
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Edge cases and security
-// ---------------------------------------------------------------------------
-
 describe("security", () => {
 	it("escapes HTML in edit notice username", () => {
-		const input = "[i=s] 本帖最后由 <img src=x onerror=alert(1)> 于 2024-1-1 00:00 编辑 </em>";
-		const result = renderContent(input);
-		// The angle brackets should be escaped, preventing XSS
+		const result = renderContent(
+			"[i=s] 本帖最后由 <img src=x onerror=alert(1)> 于 2024-1-1 00:00 编辑 </em>",
+		);
 		expect(result).toContain("&lt;img");
 		expect(result).toContain("&gt;");
-		// Original unescaped tags should not exist
 		expect(result).not.toContain("<img src=x");
 	});
 
-	it("leaves malformed BBCode unchanged rather than breaking", () => {
-		// Malformed BBCode with injection attempt should NOT be processed
-		// because the regex won't match — this is the safer behavior
-		const input =
-			'[align=center"><script>alert(1)</script><div style="text-align:center]test[/align]';
+	it.each([
+		[
+			'[align=center"><script>alert(1)</script><div style="text-align:center]test[/align]',
+			"[align=",
+		],
+		["[align=center]<script>alert(1)</script>[/align]", 'style="text-align:center"'],
+	])("sanitizes embedded scripts in malformed and valid align BBCode %#", (input, expected) => {
 		const result = renderContent(input);
-		// The malformed BBCode stays text; any embedded HTML is still sanitized.
-		expect(result).toContain("[align=");
+		expect(result).toContain(expected);
 		expect(result).not.toContain("<script");
 		expect(result).not.toContain("alert(1)");
 	});
 
-	it("handles valid align BBCode safely", () => {
-		const input = "[align=center]<script>alert(1)</script>[/align]";
-		const result = renderContent(input);
-		// Generated formatting survives while the script and its body are removed.
-		expect(result).toContain('style="text-align:center"');
-		expect(result).not.toContain("<script");
-		expect(result).not.toContain("alert(1)");
-	});
-
-	it("removes active HTML on the server while keeping post formatting", () => {
-		const result = renderContent(
+	it("removes active HTML while preserving post formatting and safe links without arbitrary CSS", () => {
+		const active = renderContent(
 			'<p>正文 &amp; <strong>粗体</strong></p><img src="/photo.jpg" onerror="alert(1)"><script>alert(1)</script><style>body{display:none}</style><iframe srcdoc="<script>alert(1)</script>"></iframe>',
 		);
-		expect(result).toContain("<p>正文 &amp; <strong>粗体</strong></p>");
-		expect(result).toContain('src="/photo.jpg"');
-		expect(result).not.toMatch(/onerror|script|style|iframe|alert\(1\)|display:none/);
+		expect(active).toContain("<p>正文 &amp; <strong>粗体</strong></p>");
+		expect(active).toContain('src="/photo.jpg"');
+		expect(active).not.toMatch(/onerror|script|style|iframe|alert\(1\)|display:none/);
+
+		const styled = renderContent(
+			'<div style="text-align:center;position:fixed;background-image:url(https://example.com/track)"><a href="https://example.com/?a=1&amp;b=2" target="_blank" rel="opener">链接</a></div>',
+		);
+		expect(styled).toContain('style="text-align:center"');
+		expect(styled).toContain('href="https://example.com/?a=1&amp;b=2"');
+		expect(styled).toContain('rel="nofollow noopener noreferrer"');
+		expect(styled).not.toMatch(/position|background-image|track/);
 	});
 
 	it.each([
@@ -445,191 +236,130 @@ describe("security", () => {
 		expect(result).toContain("链接");
 		expect(result).not.toMatch(/\b(?:href|src)=/);
 	});
-
-	it("allows safe links and formatting, without arbitrary inline CSS", () => {
-		const result = renderContent(
-			'<div style="text-align:center;position:fixed;background-image:url(https://example.com/track)"><a href="https://example.com/?a=1&amp;b=2" target="_blank" rel="opener">链接</a></div>',
-		);
-		expect(result).toContain('style="text-align:center"');
-		expect(result).toContain('href="https://example.com/?a=1&amp;b=2"');
-		expect(result).toContain('rel="nofollow noopener noreferrer"');
-		expect(result).not.toMatch(/position|background-image|track/);
-	});
 });
 
-// ---------------------------------------------------------------------------
-// CETagParser legacy decode pipeline (entity-encoded content → renderable HTML)
-// ---------------------------------------------------------------------------
-
 describe("CETagParser legacy decode pipeline", () => {
-	describe("five tag kinds (single-encoded)", () => {
-		it("~size produces <font size> that survives sanitization", () => {
-			const input =
-				"&lt;!-- CETagParser ~size=5\r\n&lt;font size=5&gt;大字&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;";
-			const result = renderContent(input);
-			expect(result).toMatch(/<font[^>]*size="?5"?[^>]*>/);
-			expect(result).toContain("大字");
-			expect(result).not.toContain("CETagParser");
-		});
-
-		it("~color produces <font color> that survives sanitization", () => {
-			const input =
-				"&lt;!-- CETagParser ~color=#FF0000\r\n&lt;font color=&quot;#FF0000&quot;&gt;红色&lt;!-- CETagParser ~/color\r\n&lt;/font&gt;";
-			const result = renderContent(input);
-			expect(result).toMatch(/<font[^>]*color="?#FF0000"?[^>]*>/i);
-			expect(result).toContain("红色");
-			expect(result).not.toContain("CETagParser");
-		});
-
-		it("~font keeps inner content visible", () => {
-			const input =
-				"&lt;!-- CETagParser ~font=Arial\r\n&lt;font face=&quot;Arial&quot;&gt;字体内容&lt;!-- CETagParser ~/font\r\n&lt;/font&gt;";
-			const result = renderContent(input);
-			expect(result).toContain("字体内容");
-			expect(result).not.toContain("CETagParser");
-		});
-
-		it("~url produces <a href> that survives sanitization", () => {
-			const input =
-				"&lt;!-- CETagParser ~url=http://example.com\r\n&lt;a href=&quot;http://example.com&quot; target=&quot;_blank&quot;&gt;链接文字&lt;!-- CETagParser ~/url\r\n&lt;/a&gt;";
-			const result = renderContent(input);
-			expect(result).toMatch(/<a[^>]*href="?http:\/\/example\.com"?/i);
-			expect(result).toContain("链接文字");
-			expect(result).not.toContain("CETagParser");
-		});
-
-		it("~email produces mailto link that survives sanitization", () => {
-			const input =
-				"&lt;!-- CETagParser ~email=a@b.com\r\n&lt;a href=&quot;mailto:a@b.com&quot;&gt;给我发邮件&lt;!-- CETagParser ~/email\r\n&lt;/a&gt;";
-			const result = renderContent(input);
-			expect(result).toMatch(/<a[^>]*href="?mailto:a@b\.com"?/i);
-			expect(result).toContain("给我发邮件");
-			expect(result).not.toContain("CETagParser");
-		});
-	});
-
-	it("strips all CETagParser comment markers", () => {
-		const input =
-			"&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;A&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;B&lt;!-- CETagParser ~color=#000\r\n&lt;font color=&quot;#000&quot;&gt;C&lt;!-- CETagParser ~/color\r\n&lt;/font&gt;";
+	it.each([
+		[
+			"~size",
+			"&lt;!-- CETagParser ~size=5\r\n&lt;font size=5&gt;大字&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;",
+			"大字",
+			/<font[^>]*size="?5"?[^>]*>/,
+		],
+		[
+			"~color",
+			"&lt;!-- CETagParser ~color=#FF0000\r\n&lt;font color=&quot;#FF0000&quot;&gt;红色&lt;!-- CETagParser ~/color\r\n&lt;/font&gt;",
+			"红色",
+			/<font[^>]*color="?#FF0000"?[^>]*>/i,
+		],
+		[
+			"~font",
+			"&lt;!-- CETagParser ~font=Arial\r\n&lt;font face=&quot;Arial&quot;&gt;字体内容&lt;!-- CETagParser ~/font\r\n&lt;/font&gt;",
+			"字体内容",
+			null,
+		],
+		[
+			"~url",
+			"&lt;!-- CETagParser ~url=http://example.com\r\n&lt;a href=&quot;http://example.com&quot; target=&quot;_blank&quot;&gt;链接文字&lt;!-- CETagParser ~/url\r\n&lt;/a&gt;",
+			"链接文字",
+			/<a[^>]*href="?http:\/\/example\.com"?/i,
+		],
+		[
+			"~email",
+			"&lt;!-- CETagParser ~email=a@b.com\r\n&lt;a href=&quot;mailto:a@b.com&quot;&gt;给我发邮件&lt;!-- CETagParser ~/email\r\n&lt;/a&gt;",
+			"给我发邮件",
+			/<a[^>]*href="?mailto:a@b\.com"?/i,
+		],
+	])("decodes single-encoded %s tags safely", (_kind, input, text, tagPattern) => {
 		const result = renderContent(input);
-		expect(result).not.toContain("CETagParser");
-		expect(result).not.toMatch(/<!--/);
-		expect(result).toContain("A");
-		expect(result).toContain("B");
-		expect(result).toContain("C");
-	});
-
-	it("treats single-encoded, double-encoded, and raw input equivalently", () => {
-		const single =
-			"&lt;!-- CETagParser ~size=3\r\n&lt;font size=3&gt;同样的内容&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;";
-		const doubled =
-			"&amp;lt;!-- CETagParser ~size=3\r\n&amp;lt;font size=3&amp;gt;同样的内容&amp;lt;!-- CETagParser ~/size\r\n&amp;lt;/font&amp;gt;";
-		const raw =
-			'<!-- CETagParser ~size=3\r\n<font size="3">同样的内容<!-- CETagParser ~/size\r\n</font>';
-
-		const r1 = renderContent(single);
-		const r2 = renderContent(doubled);
-		const r3 = renderContent(raw);
-
-		for (const r of [r1, r2, r3]) {
-			expect(r).toContain("同样的内容");
-			expect(r).toMatch(/<font[^>]*size="?3"?/);
-			expect(r).not.toContain("CETagParser");
-		}
-	});
-
-	it("decodes numeric entity refs (decimal and hex)", () => {
-		// Real CETagParser always wraps the marker line with \r\n; numeric
-		// refs simply replace the `&lt;` / `&gt;` mechanism.
-		const decimal = "&#60;!-- CETagParser ~size=4\r\n&#60;font size=4&#62;十进制&#60;/font&#62;";
-		const hex = "&#x3c;!-- CETagParser ~size=4\r\n&#x3c;font size=4&#x3e;十六进制&#x3c;/font&#x3e;";
-		const r1 = renderContent(decimal);
-		const r2 = renderContent(hex);
-		expect(r1).toContain("十进制");
-		expect(r2).toContain("十六进制");
-		expect(r1).not.toContain("CETagParser");
-		expect(r2).not.toContain("CETagParser");
-	});
-
-	it("handles mixed encoded outer + raw inner markers", () => {
-		// Decoding entities must preserve both the encoded outer and raw inner tags.
-		const input =
-			'&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;外层<!-- CETagParser ~color=#0F0\r\n<font color="#0F0">内层</font></font>';
-		const result = renderContent(input);
-		expect(result).toContain("外层");
-		expect(result).toContain('<font color="#0F0">内层</font>');
+		if (tagPattern) expect(result).toMatch(tagPattern);
+		expect(result).toContain(text);
 		expect(result).not.toContain("CETagParser");
 	});
 
-	it("does not throw on unbalanced <font> tags", () => {
-		const input = "&lt;!-- CETagParser ~size=5\r\n&lt;font size=5&gt;只有开标签没有闭标签";
-		expect(() => renderContent(input)).not.toThrow();
+	it.each([
+		"&lt;!-- CETagParser ~size=3\r\n&lt;font size=3&gt;同样的内容&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;",
+		"&amp;lt;!-- CETagParser ~size=3\r\n&amp;lt;font size=3&amp;gt;同样的内容&amp;lt;!-- CETagParser ~/size\r\n&amp;lt;/font&amp;gt;",
+		'<!-- CETagParser ~size=3\r\n<font size="3">同样的内容<!-- CETagParser ~/size\r\n</font>',
+	])("treats single-encoded, double-encoded, and raw input equivalently %#", (input) => {
 		const result = renderContent(input);
-		expect(result).toContain("只有开标签没有闭标签");
+		expect(result).toContain("同样的内容");
+		expect(result).toMatch(/<font[^>]*size="?3"?/);
 		expect(result).not.toContain("CETagParser");
 	});
 
-	it("collapses trailing \\r\\n with stripped comments (no large blank gaps)", () => {
-		const input =
-			"前&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;中&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;后";
+	it.each([
+		["&#60;!-- CETagParser ~size=4\r\n&#60;font size=4&#62;十进制&#60;/font&#62;", "十进制"],
+		[
+			"&#x3c;!-- CETagParser ~size=4\r\n&#x3c;font size=4&#x3e;十六进制&#x3c;/font&#x3e;",
+			"十六进制",
+		],
+	])("decodes numeric entity refs %#", (input, text) => {
 		const result = renderContent(input);
-		// No more than 2 consecutive newlines should appear from comment stripping
-		expect(result).not.toMatch(/\n{4,}/);
-		expect(result).toContain("前");
-		expect(result).toContain("中");
-		expect(result).toContain("后");
-	});
-
-	it("gate isolation — non-CETagParser content with literal &lt;font…&gt; stays encoded", () => {
-		// Content does NOT include the CETagParser token, so the legacy branch
-		// must not fire and the encoded literal must reach sanitize as-is.
-		const input = "纯文字介绍 &lt;font size=5&gt; 这是字面量";
-		const result = renderContent(input);
-		// Escaped text must not become structural HTML outside the legacy branch.
-		expect(result).not.toMatch(/<font[^>]*size="?5"?[^>]*>/);
-		expect(result).toContain("纯文字介绍");
-	});
-
-	it("strips <script> embedded in legacy CETagParser content (XSS)", () => {
-		const input =
-			"&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;&lt;script&gt;alert(1)&lt;/script&gt;OK&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;";
-		const result = renderContent(input);
-		expect(result).not.toContain("<script");
-		expect(result).not.toContain("alert(1)");
-		expect(result).toContain("OK");
-	});
-
-	it("blocks javascript: hrefs decoded from legacy content", () => {
-		const input =
-			"&lt;!-- CETagParser ~url=javascript:alert(1)\r\n&lt;a href=&quot;javascript:alert(1)&quot;&gt;evil&lt;!-- CETagParser ~/url\r\n&lt;/a&gt;";
-		const result = renderContent(input);
-		expect(result).not.toMatch(/href\s*=\s*"?javascript:/i);
-	});
-
-	it("replaces smiley codes inside decoded legacy content", () => {
-		const input =
-			"&lt;!-- CETagParser ~size=3\r\n&lt;font size=3&gt;hi :smile: there&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;";
-		const result = renderContent(input);
-		expect(result).toContain('class="smiley"');
-		// Smiley replacement renders as <img alt=":smile:" …>, so the literal
-		// `:smile:` survives only inside the alt attribute — assert by counting
-		// occurrences instead of by absence.
-		expect(result).not.toMatch(/(^|[^"]):smile:(?!")/);
-		expect(result).toContain("hi");
-		expect(result).toContain("there");
-	});
-
-	it("renders the real D1 post #91 sample shape (nested size + color)", () => {
-		// Approximate the production sample: outer <font size=2>, inner
-		// <font color="#CD5C5C"> with text between CETagParser comments.
-		const input =
-			"&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;：&lt;!-- CETagParser ~color=#CD5C5C\r\n&lt;font color=&quot;#CD5C5C&quot;&gt;在公共场所遛狗的&lt;!-- CETagParser ~/color\r\n&lt;/font&gt;请拴绳&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;";
-		const result = renderContent(input);
-		expect(result).toMatch(/<font[^>]*size="?2"?/);
-		expect(result).toMatch(/<font[^>]*color="?#CD5C5C"?/i);
-		expect(result).toContain("在公共场所遛狗的");
-		expect(result).toContain("请拴绳");
+		expect(result).toContain(text);
 		expect(result).not.toContain("CETagParser");
+	});
+
+	it("strips comment markers, preserves mixed/nested/unbalanced tags, and avoids blank gaps", () => {
+		const multi = renderContent(
+			"&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;A&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;B&lt;!-- CETagParser ~color=#000\r\n&lt;font color=&quot;#000&quot;&gt;C&lt;!-- CETagParser ~/color\r\n&lt;/font&gt;",
+		);
+		expect(multi).not.toContain("CETagParser");
+		expect(multi).not.toMatch(/<!--/);
+		for (const s of ["A", "B", "C"]) expect(multi).toContain(s);
+
+		const mixed = renderContent(
+			'&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;外层<!-- CETagParser ~color=#0F0\r\n<font color="#0F0">内层</font></font>',
+		);
+		expect(mixed).toContain("外层");
+		expect(mixed).toContain('<font color="#0F0">内层</font>');
+		expect(mixed).not.toContain("CETagParser");
+
+		const unbalanced = "&lt;!-- CETagParser ~size=5\r\n&lt;font size=5&gt;只有开标签没有闭标签";
+		expect(() => renderContent(unbalanced)).not.toThrow();
+		expect(renderContent(unbalanced)).toContain("只有开标签没有闭标签");
+		expect(renderContent(unbalanced)).not.toContain("CETagParser");
+
+		const collapsed = renderContent(
+			"前&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;中&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;后",
+		);
+		expect(collapsed).not.toMatch(/\n{4,}/);
+		for (const s of ["前", "中", "后"]) expect(collapsed).toContain(s);
+
+		const d1Sample = renderContent(
+			"&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;：&lt;!-- CETagParser ~color=#CD5C5C\r\n&lt;font color=&quot;#CD5C5C&quot;&gt;在公共场所遛狗的&lt;!-- CETagParser ~/color\r\n&lt;/font&gt;请拴绳&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;",
+		);
+		expect(d1Sample).toMatch(/<font[^>]*size="?2"?/);
+		expect(d1Sample).toMatch(/<font[^>]*color="?#CD5C5C"?/i);
+		expect(d1Sample).toContain("在公共场所遛狗的");
+		expect(d1Sample).toContain("请拴绳");
+		expect(d1Sample).not.toContain("CETagParser");
+	});
+
+	it("enforces gate isolation, blocks XSS/javascript: URLs, and replaces smileys inside decoded content", () => {
+		const literal = renderContent("纯文字介绍 &lt;font size=5&gt; 这是字面量");
+		expect(literal).not.toMatch(/<font[^>]*size="?5"?[^>]*>/);
+		expect(literal).toContain("纯文字介绍");
+
+		const xss = renderContent(
+			"&lt;!-- CETagParser ~size=2\r\n&lt;font size=2&gt;&lt;script&gt;alert(1)&lt;/script&gt;OK&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;",
+		);
+		expect(xss).not.toContain("<script");
+		expect(xss).not.toContain("alert(1)");
+		expect(xss).toContain("OK");
+
+		const jsUrl = renderContent(
+			"&lt;!-- CETagParser ~url=javascript:alert(1)\r\n&lt;a href=&quot;javascript:alert(1)&quot;&gt;evil&lt;!-- CETagParser ~/url\r\n&lt;/a&gt;",
+		);
+		expect(jsUrl).not.toMatch(/href\s*=\s*"?javascript:/i);
+
+		const smiley = renderContent(
+			"&lt;!-- CETagParser ~size=3\r\n&lt;font size=3&gt;hi :smile: there&lt;!-- CETagParser ~/size\r\n&lt;/font&gt;",
+		);
+		expect(smiley).toContain('class="smiley"');
+		expect(smiley).not.toMatch(/(^|[^"]):smile:(?!")/);
+		expect(smiley).toContain("hi");
+		expect(smiley).toContain("there");
 	});
 });
 
@@ -649,12 +379,13 @@ describe("historical grapeman images", () => {
 		},
 	);
 
-	it("handles images without classes and remains idempotent", () => {
+	it("handles images without classes, remains idempotent, and tolerates missing src", () => {
 		const result = renderContent(
 			'<img src="http://jobs.tongji.net/static/image/smiley/grapeman/06.gif">',
 		);
 		expect(result).toContain('class="smiley"');
 		expect(renderContent(result)).toBe(result);
+		expect(renderContent('<img alt="missing">')).not.toContain('class="smiley"');
 	});
 
 	it.each([
@@ -665,50 +396,46 @@ describe("historical grapeman images", () => {
 	])("does not reinterpret unrecognized image URLs: %s", (src) => {
 		expect(renderContent(`<img src="${src}">`)).not.toContain('class="smiley"');
 	});
-
-	it("tolerates images without a source", () => {
-		expect(renderContent('<img alt="missing">')).not.toContain('class="smiley"');
-	});
 });
 
 describe("legacy internal link rewriting", () => {
-	it("rewrites Discuz viewthread #pid links to /posts/:pid?tid=:tid and opens in current tab", () => {
-		const html =
-			'<a href="http://bbs.tongji.net/viewthread.php?tid=671274&amp;page=17&amp;fromuid=75110#pid8729611" target="_blank">第26章</a>';
-		const result = renderContent(html);
-		expect(result).toBe('<a href="/posts/8729611?tid=671274">第26章</a>');
-	});
-
-	it("rewrites relative Discuz X quote back-links and Discuz 6/7 redirect.php links", () => {
-		const discuzX =
-			'<a href="forum.php?mod=redirect&amp;goto=findpost&amp;pid=9121951&amp;ptid=809947">回溯</a>';
-		expect(renderContent(discuzX)).toBe('<a href="/posts/9121951?tid=809947">回溯</a>');
-
-		const discuz7 =
-			'<a href="http://bbs.tongji.net/redirect.php?goto=findpost&amp;pid=7095419&amp;ptid=482718">回溯</a>';
-		expect(renderContent(discuz7)).toBe('<a href="/posts/7095419?tid=482718">回溯</a>');
-	});
-
-	it("rewrites thread/forum/user legacy links and keeps external Discuz sites untouched with _blank", () => {
-		expect(renderContent('<a href="http://bbs.tongji.net/thread-63879-1-1.html">原帖</a>')).toBe(
+	it.each([
+		[
+			'<a href="http://bbs.tongji.net/viewthread.php?tid=671274&amp;page=17&amp;fromuid=75110#pid8729611" target="_blank">第26章</a>',
+			'<a href="/posts/8729611?tid=671274">第26章</a>',
+		],
+		[
+			'<a href="forum.php?mod=redirect&amp;goto=findpost&amp;pid=9121951&amp;ptid=809947">回溯</a>',
+			'<a href="/posts/9121951?tid=809947">回溯</a>',
+		],
+		[
+			'<a href="http://bbs.tongji.net/redirect.php?goto=findpost&amp;pid=7095419&amp;ptid=482718">回溯</a>',
+			'<a href="/posts/7095419?tid=482718">回溯</a>',
+		],
+		[
+			'<a href="http://bbs.tongji.net/thread-63879-1-1.html">原帖</a>',
 			'<a href="/threads/63879">原帖</a>',
-		);
-		expect(
-			renderContent('<a href="http://bbs.tongji.net/forumdisplay.php?fid=228&amp;page=2">版块</a>'),
-		).toBe('<a href="/forums/228/2">版块</a>');
-		expect(renderContent('<a href="http://bbs.tongji.net/space-uid-157812.html">空间</a>')).toBe(
+		],
+		[
+			'<a href="http://bbs.tongji.net/forumdisplay.php?fid=228&amp;page=2">版块</a>',
+			'<a href="/forums/228/2">版块</a>',
+		],
+		[
+			'<a href="http://bbs.tongji.net/space-uid-157812.html">空间</a>',
 			'<a href="/users/157812">空间</a>',
-		);
+		],
+	])("rewrites legacy internal link %#", (html, expected) => {
+		expect(renderContent(html)).toBe(expected);
+	});
 
+	it("keeps external Discuz links with _blank and remains idempotent on rewritten internal links", () => {
 		const external = renderContent(
 			'<a href="http://bbs.db.kingsoft.com/viewthread.php?tid=557197">外站</a>',
 		);
 		expect(external).toContain('href="http://bbs.db.kingsoft.com/viewthread.php?tid=557197"');
 		expect(external).toContain('target="_blank"');
 		expect(external).toContain('rel="nofollow noopener noreferrer"');
-	});
 
-	it("remains idempotent on already-rewritten internal links", () => {
 		const first = renderContent(
 			'<a href="http://bbs.tongji.net/viewthread.php?tid=671274&amp;page=17#pid8729611">章</a>',
 		);

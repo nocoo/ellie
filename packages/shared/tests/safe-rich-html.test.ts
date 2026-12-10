@@ -1,475 +1,256 @@
-// Unit tests for the zero-dep forum-announcement sanitizer.
-//
-// Requirements mapped from reviewer msg 7867cc59:
-//   1. script/style/iframe/object/embed/form/base/meta/link entirely removed
-//   2. all on* attrs removed
-//   3. href/src only http/https/mailto + site-relative; reject javascript:,
-//      data:, vbscript:, entity/case confusables
-//   4. img only keeps safe src/alt/width/height (no style)
-//   5. font color only safe values
-//   6. <a> forced rel="nofollow noopener" target="_blank"
-
 import { describe, expect, it } from "vitest";
 import {
 	sanitizeRichHtmlWithStats as sanitizeForumAnnouncement,
 	sanitizeRichHtml,
 } from "../src/safe-rich-html";
 
+const san = (html: string) => sanitizeForumAnnouncement(html).html;
+
 describe("sanitizeForumAnnouncement — Req 1: dangerous tags wholesale removed", () => {
-	it("removes <script> including its inner JS source", () => {
-		const { html } = sanitizeForumAnnouncement('hi<script>alert("x")</script>bye');
-		expect(html).toBe("hibye");
-		expect(html).not.toContain("alert");
-		expect(html).not.toContain("script");
-	});
-
-	it("removes <style> including CSS rules", () => {
-		const { html } = sanitizeForumAnnouncement("a<style>body{color:red}</style>b");
-		expect(html).toBe("ab");
-		expect(html).not.toContain("color:red");
-	});
-
-	it("removes <iframe>", () => {
-		const { html } = sanitizeForumAnnouncement('<iframe src="evil.com"></iframe>ok');
-		expect(html).toBe("ok");
-		expect(html).not.toContain("iframe");
-	});
-
-	it("removes <object>, <embed>, <form>, <base>, <meta>, <link>", () => {
-		for (const tag of ["object", "embed", "form", "base", "meta", "link"]) {
-			const { html } = sanitizeForumAnnouncement(`<${tag}>x</${tag}>ok`);
-			expect(html).toBe("ok");
-		}
-	});
-
-	it("removes <svg> and <math> (XSS surface in legacy parsers)", () => {
-		expect(sanitizeForumAnnouncement("<svg><g/></svg>ok").html).toBe("ok");
-		expect(sanitizeForumAnnouncement("<math><mi/></math>ok").html).toBe("ok");
-	});
-
-	it("strips HTML comments and CDATA (IE conditional-comment script smuggling)", () => {
-		expect(sanitizeForumAnnouncement("a<!--[if IE]><script>x</script><![endif]-->b").html).toBe(
-			"ab",
-		);
-		expect(sanitizeForumAnnouncement("x<![CDATA[<script>y</script>]]>z").html).toBe("xz");
-	});
-
-	it("strips doctype and processing instructions", () => {
-		expect(sanitizeForumAnnouncement("<!DOCTYPE html>hi").html).toBe("hi");
-		expect(sanitizeForumAnnouncement("<?xml version='1.0'?>hi").html).toBe("hi");
+	it.each([
+		['hi<script>alert("x")</script>bye', "hibye"],
+		["a<style>body{color:red}</style>b", "ab"],
+		['<iframe src="evil.com"></iframe>ok', "ok"],
+		["<object>x</object>ok", "ok"],
+		["<embed>x</embed>ok", "ok"],
+		["<form>x</form>ok", "ok"],
+		["<base>x</base>ok", "ok"],
+		["<meta>x</meta>ok", "ok"],
+		["<link>x</link>ok", "ok"],
+		["<svg><g/></svg>ok", "ok"],
+		["<math><mi/></math>ok", "ok"],
+		["a<!--[if IE]><script>x</script><![endif]-->b", "ab"],
+		["x<![CDATA[<script>y</script>]]>z", "xz"],
+		["<!DOCTYPE html>hi", "hi"],
+		["<?xml version='1.0'?>hi", "hi"],
+	])("removes dangerous tag/markup %#", (input, expected) => {
+		expect(san(input)).toBe(expected);
 	});
 
 	it("counts dropped tags in stats", () => {
 		const { stats } = sanitizeForumAnnouncement("<script>x</script><iframe></iframe><div>y</div>");
-		expect(stats.droppedTags.script).toBe(1);
-		expect(stats.droppedTags.iframe).toBe(1);
-		expect(stats.droppedTags.div).toBe(1);
+		expect(stats.droppedTags).toMatchObject({ script: 1, iframe: 1, div: 1 });
 	});
 });
 
 describe("sanitizeForumAnnouncement — Req 2: on* event handlers removed", () => {
-	it("removes onclick / onmouseover / onerror from any tag", () => {
-		const { html } = sanitizeForumAnnouncement(
-			'<p onclick="x()">hi</p><a href="/x" onmouseover="y()">l</a>',
-		);
-		expect(html).not.toContain("onclick");
-		expect(html).not.toContain("onmouseover");
-		expect(html).toContain("<p>hi</p>");
-	});
+	it("removes inline, img, and uppercase event handlers", () => {
+		const p = san('<p onclick="x()">hi</p><a href="/x" onmouseover="y()">l</a>');
+		expect(p).not.toContain("onclick");
+		expect(p).not.toContain("onmouseover");
+		expect(p).toContain("<p>hi</p>");
 
-	it("removes onerror even on img (the classic XSS payload)", () => {
-		const { html } = sanitizeForumAnnouncement('<img src="/x.png" onerror="alert(1)" alt="cat" />');
-		expect(html).not.toContain("onerror");
-		expect(html).not.toContain("alert");
-		expect(html).toContain('src="/x.png"');
-		expect(html).toContain('alt="cat"');
-	});
+		const img = san('<img src="/x.png" onerror="alert(1)" alt="cat" />');
+		expect(img).not.toContain("onerror");
+		expect(img).not.toContain("alert");
+		expect(img).toContain('src="/x.png"');
+		expect(img).toContain('alt="cat"');
 
-	it("removes uppercase ONCLICK (case-insensitive name handling)", () => {
-		const { html } = sanitizeForumAnnouncement('<p ONCLICK="x()">hi</p>');
-		expect(html).not.toMatch(/onclick/i);
+		expect(san('<p ONCLICK="x()">hi</p>')).not.toMatch(/onclick/i);
 	});
 });
 
 describe("sanitizeForumAnnouncement — Req 3: URL scheme allowlist", () => {
-	it("accepts http / https / mailto / site-relative", () => {
-		expect(sanitizeForumAnnouncement('<a href="http://x.com">l</a>').html).toContain(
-			'href="http://x.com"',
-		);
-		expect(sanitizeForumAnnouncement('<a href="https://x.com">l</a>').html).toContain(
-			'href="https://x.com"',
-		);
-		expect(sanitizeForumAnnouncement('<a href="mailto:a@b.com">l</a>').html).toContain(
-			'href="mailto:a@b.com"',
-		);
-		expect(sanitizeForumAnnouncement('<a href="/forums/306">l</a>').html).toContain(
-			'href="/forums/306"',
-		);
+	it.each(["http://x.com", "https://x.com", "mailto:a@b.com", "/forums/306"])(
+		"accepts safe URL scheme: %s",
+		(url) => {
+			expect(san(`<a href="${url}">l</a>`)).toContain(`href="${url}"`);
+		},
+	);
+
+	it("rejects javascript: and data: schemes and counts dropped URLs", () => {
+		const js = sanitizeForumAnnouncement('<a href="javascript:alert(1)">l</a>');
+		expect(js.html).not.toContain("javascript");
+		expect(js.html).not.toContain("<a");
+		expect(js.stats.droppedUrls).toBe(1);
+
+		expect(san('<a href="data:text/html,<script>x</script>">l</a>')).not.toContain("data:");
+		expect(san('<img src="data:image/png;base64,xxx" />')).toBe("");
 	});
 
-	it("rejects javascript: scheme", () => {
-		const { html, stats } = sanitizeForumAnnouncement('<a href="javascript:alert(1)">l</a>');
-		// Anchor without href is dropped entirely (a-tag requires href).
-		expect(html).not.toContain("javascript");
-		expect(html).not.toContain("<a");
-		expect(stats.droppedUrls).toBe(1);
-	});
-
-	it("rejects data: scheme on href and img src", () => {
-		expect(
-			sanitizeForumAnnouncement('<a href="data:text/html,<script>x</script>">l</a>').html,
-		).not.toContain("data:");
-		expect(sanitizeForumAnnouncement('<img src="data:image/png;base64,xxx" />').html).toBe("");
-	});
-
-	it("rejects vbscript:, file:, ftp:, fragment-only, protocol-relative", () => {
-		for (const url of [
-			"vbscript:msgbox(1)",
-			"file:///etc/passwd",
-			"ftp://x.com",
-			"#frag",
-			"//x.com",
-		]) {
-			const { html } = sanitizeForumAnnouncement(`<a href="${url}">l</a>`);
-			expect(html).not.toContain("<a");
-		}
-	});
-
-	it("decodes HTML entity confusables before scheme check", () => {
-		// &#x6a;avascript: -> javascript:
-		expect(
-			sanitizeForumAnnouncement('<a href="&#x6a;avascript:alert(1)">l</a>').html,
-		).not.toContain("<a");
-		// &#106;avascript:
-		expect(
-			sanitizeForumAnnouncement('<a href="&#106;avascript:alert(1)">l</a>').html,
-		).not.toContain("<a");
-		// java&Tab;script:
-		expect(
-			sanitizeForumAnnouncement('<a href="java&Tab;script:alert(1)">l</a>').html,
-		).not.toContain("<a");
-		// java&#9;script:
-		expect(sanitizeForumAnnouncement('<a href="java&#9;script:alert(1)">l</a>').html).not.toContain(
-			"<a",
-		);
-	});
-
-	it("rejects mixed-case Javascript:/JAVASCRIPT:", () => {
-		expect(sanitizeForumAnnouncement('<a href="JaVaScRiPt:x">l</a>').html).not.toContain("<a");
-		expect(sanitizeForumAnnouncement('<a href="JAVASCRIPT:x">l</a>').html).not.toContain("<a");
-	});
-
-	it("rejects control-char tunneling (NUL, tab, leading-whitespace in scheme)", () => {
-		// Build the NUL-containing string in code so the source file stays
-		// free of literal control characters (biome lint).
-		const nulInside = `<a href="java${String.fromCharCode(0)}script:x">l</a>`;
-		expect(sanitizeForumAnnouncement(nulInside).html).not.toContain("<a");
-		expect(sanitizeForumAnnouncement('<a href="java\tscript:x">l</a>').html).not.toContain("<a");
-		expect(sanitizeForumAnnouncement('<a href="  javascript:x">l</a>').html).not.toContain("<a");
-	});
-
-	it("rejects unschemed paths like foo.html (forces explicit absolute or /-rooted)", () => {
-		expect(sanitizeForumAnnouncement('<a href="foo.html">l</a>').html).not.toContain("<a");
+	it.each([
+		"vbscript:msgbox(1)",
+		"file:///etc/passwd",
+		"ftp://x.com",
+		"#frag",
+		"//x.com",
+		"&#x6a;avascript:alert(1)",
+		"&#106;avascript:alert(1)",
+		"java&Tab;script:alert(1)",
+		"java&#9;script:alert(1)",
+		"JaVaScRiPt:x",
+		"JAVASCRIPT:x",
+		`java${String.fromCharCode(0)}script:x`,
+		"java\tscript:x",
+		"  javascript:x",
+		"foo.html",
+	])("rejects unsafe/obfuscated href %#", (url) => {
+		expect(san(`<a href="${url}">l</a>`)).not.toContain("<a");
 	});
 });
 
 describe("sanitizeForumAnnouncement — Req 4: img only safe attrs, no style", () => {
-	it("keeps src/alt/width/height", () => {
-		const { html } = sanitizeForumAnnouncement(
-			'<img src="/x.png" alt="cat" width="100" height="50" />',
-		);
-		expect(html).toContain('src="/x.png"');
-		expect(html).toContain('alt="cat"');
-		expect(html).toContain('width="100"');
-		expect(html).toContain('height="50"');
-	});
+	it("keeps safe attrs and percent sizes, drops disallowed or invalid attrs", () => {
+		const basic = san('<img src="/x.png" alt="cat" width="100" height="50" />');
+		for (const s of ['src="/x.png"', 'alt="cat"', 'width="100"', 'height="50"']) {
+			expect(basic).toContain(s);
+		}
 
-	it("drops style on img", () => {
-		const { html } = sanitizeForumAnnouncement(
-			'<img src="/x.png" style="background:url(javascript:x)" />',
-		);
-		expect(html).not.toContain("style");
-		expect(html).not.toContain("javascript");
-	});
+		const pct = san('<img src="/x.png" width="50%" height="100%" />');
+		expect(pct).toContain('width="50%"');
+		expect(pct).toContain('height="100%"');
 
-	it("drops class/id/data-*/aria-* on img", () => {
-		const { html } = sanitizeForumAnnouncement(
-			'<img src="/x.png" class="c" id="i" data-x="y" aria-label="z" />',
-		);
-		expect(html).not.toContain("class");
-		expect(html).not.toContain('id="i"');
-		expect(html).not.toContain("data-");
-		expect(html).not.toContain("aria-");
-	});
+		const styled = san('<img src="/x.png" style="background:url(javascript:x)" />');
+		expect(styled).not.toContain("style");
+		expect(styled).not.toContain("javascript");
 
-	it("rejects non-numeric width/height", () => {
-		const { html } = sanitizeForumAnnouncement(
-			'<img src="/x.png" width="100px" height="javascript:x" />',
-		);
-		expect(html).not.toContain("width=");
-		expect(html).not.toContain("height=");
-	});
+		const extra = san('<img src="/x.png" class="c" id="i" data-x="y" aria-label="z" />');
+		for (const s of ["class", 'id="i"', "data-", "aria-"]) expect(extra).not.toContain(s);
 
-	it("accepts percent-suffixed width/height", () => {
-		const { html } = sanitizeForumAnnouncement('<img src="/x.png" width="50%" height="100%" />');
-		expect(html).toContain('width="50%"');
-		expect(html).toContain('height="100%"');
-	});
+		const badSize = san('<img src="/x.png" width="100px" height="javascript:x" />');
+		expect(badSize).not.toContain("width=");
+		expect(badSize).not.toContain("height=");
 
-	it("drops img with no src", () => {
-		const { html } = sanitizeForumAnnouncement('<img alt="cat" />');
-		expect(html).toBe("");
-	});
-
-	it("drops img with unsafe src (data:)", () => {
-		const { html } = sanitizeForumAnnouncement('<img src="data:image/png;base64,xxx" />');
-		expect(html).toBe("");
+		expect(san('<img alt="cat" />')).toBe("");
+		expect(san('<img src="data:image/png;base64,xxx" />')).toBe("");
 	});
 });
 
 describe("sanitizeForumAnnouncement — Req 5: font color whitelisted", () => {
-	it("accepts named CSS color", () => {
-		expect(sanitizeForumAnnouncement('<font color="red">x</font>').html).toContain('color="red"');
-		expect(sanitizeForumAnnouncement('<font color="DarkOrange">x</font>').html).toContain(
-			'color="DarkOrange"',
-		);
+	it.each(["red", "DarkOrange", "#fff", "#FF8040"])("accepts safe font color: %s", (color) => {
+		expect(san(`<font color="${color}">x</font>`)).toContain(`color="${color}"`);
 	});
 
-	it("accepts #rgb and #rrggbb hex", () => {
-		expect(sanitizeForumAnnouncement('<font color="#fff">x</font>').html).toContain('color="#fff"');
-		expect(sanitizeForumAnnouncement('<font color="#FF8040">x</font>').html).toContain(
-			'color="#FF8040"',
-		);
-	});
+	it.each(["expression(alert(1))", "url(javascript:x)", "rgb(255,0,0)", "#xyz", "#ff"])(
+		"rejects unsafe/malformed font color: %s",
+		(color) => {
+			expect(san(`<font color="${color}">x</font>`)).not.toContain("color");
+		},
+	);
 
-	it("rejects expression(...) / url(...) / rgb(...)", () => {
-		expect(
-			sanitizeForumAnnouncement('<font color="expression(alert(1))">x</font>').html,
-		).not.toContain("color");
-		expect(
-			sanitizeForumAnnouncement('<font color="url(javascript:x)">x</font>').html,
-		).not.toContain("color");
-		expect(sanitizeForumAnnouncement('<font color="rgb(255,0,0)">x</font>').html).not.toContain(
-			"color",
-		);
-	});
-
-	it("rejects malformed hex", () => {
-		expect(sanitizeForumAnnouncement('<font color="#xyz">x</font>').html).not.toContain("color");
-		expect(sanitizeForumAnnouncement('<font color="#ff">x</font>').html).not.toContain("color");
-	});
-
-	it("drops font size attribute (not in allowlist)", () => {
-		const { html } = sanitizeForumAnnouncement('<font color="red" size="7">x</font>');
+	it("drops font size attribute", () => {
+		const html = san('<font color="red" size="7">x</font>');
 		expect(html).toContain('color="red"');
 		expect(html).not.toContain("size");
 	});
 });
 
 describe("sanitizeForumAnnouncement — Req 6: anchor hardening", () => {
-	it("forces rel=nofollow noopener and target=_blank on every <a>", () => {
-		const { html } = sanitizeForumAnnouncement('<a href="https://x.com">l</a>');
-		expect(html).toContain('rel="nofollow noopener"');
-		expect(html).toContain('target="_blank"');
+	it("forces rel/target, overrides user-supplied values, and drops unsafe href", () => {
+		const plain = san('<a href="https://x.com">l</a>');
+		expect(plain).toContain('rel="nofollow noopener"');
+		expect(plain).toContain('target="_blank"');
+
+		const overridden = san('<a href="https://x.com" rel="dofollow" target="_self">l</a>');
+		expect(overridden).toContain('rel="nofollow noopener"');
+		expect(overridden).toContain('target="_blank"');
+		expect(overridden).not.toContain("dofollow");
+		expect(overridden).not.toContain("_self");
+		expect(overridden.match(/rel=/g)?.length).toBe(1);
+		expect(overridden.match(/target=/g)?.length).toBe(1);
+
+		const unsafe = san('<a href="javascript:x">link</a>');
+		expect(unsafe).toBe("link");
+		expect(unsafe).not.toContain("<a");
+	});
+});
+
+describe("sanitizeForumAnnouncement — control chars, escaping, entities, and tag boundaries", () => {
+	it("strips NUL, keeps tabs/newlines, and escapes text and attribute quotes", () => {
+		const nul = sanitizeForumAnnouncement(`hello${String.fromCharCode(0)} world`);
+		expect(nul.html).toBe("hello world");
+		expect(nul.stats.nulRemoved).toBe(1);
+
+		expect(san("abc\td\ne\rf")).toBe("abc\td\ne\rf");
+		expect(san("a < b && c > d")).toBe("a &lt; b &amp;&amp; c &gt; d");
+		expect(san('<a href="/x" title=\'a"b\'>l</a>')).toContain('title="a&quot;b"');
 	});
 
-	it("overrides user-supplied rel and target (drops them, re-adds forced values)", () => {
-		const { html } = sanitizeForumAnnouncement(
-			'<a href="https://x.com" rel="dofollow" target="_self">l</a>',
+	it("round-trips entities without double-escaping and blocks entity-encoded XSS", () => {
+		const href = san('<a href="http://x.test/?a=1&amp;b=2">x</a>');
+		expect(href).toContain('href="http://x.test/?a=1&amp;b=2"');
+		expect(href).not.toContain("amp;amp;");
+
+		const nbsp = san("foo&nbsp;bar");
+		expect(nbsp).toBe("foo\u00a0bar");
+		expect(nbsp).not.toContain("&nbsp;");
+		expect(nbsp).not.toContain("&amp;nbsp;");
+
+		const entities = san("a &amp; b &lt; c &gt; d");
+		expect(entities).toBe("a &amp; b &lt; c &gt; d");
+		expect(san(entities)).toBe(entities);
+
+		for (const payload of [
+			'<a href="&amp;#106;avascript:alert(1)">x</a>',
+			'<a href="&#106;avascript:alert(1)">x</a>',
+		]) {
+			const out = san(payload);
+			expect(out).not.toContain("javascript");
+			expect(out).not.toContain("alert");
+		}
+
+		const textTag = san("foo &lt;script&gt;bar");
+		expect(textTag).toBe("foo &lt;script&gt;bar");
+		expect(textTag).not.toMatch(/<script/i);
+	});
+
+	it("handles `>` inside quoted attribute values on anchors and images", () => {
+		const anchor = san('<a href="https://x.com" title="a>b">x</a>');
+		expect(anchor).toContain('href="https://x.com"');
+		expect(anchor).toContain('title="a&gt;b"');
+		expect(anchor).toContain(">x</a>");
+		expect(anchor).not.toContain("b&quot;");
+		expect(anchor).not.toMatch(/b"&gt;/);
+
+		expect(san('<img src="https://x.com/a>b.png" alt="x>y" width="10">')).toBe(
+			'<img src="https://x.com/a&gt;b.png" alt="x&gt;y" width="10" />',
 		);
-		expect(html).toContain('rel="nofollow noopener"');
-		expect(html).toContain('target="_blank"');
-		expect(html).not.toContain("dofollow");
-		expect(html).not.toContain("_self");
-		expect(html.match(/rel=/g)?.length).toBe(1);
-		expect(html.match(/target=/g)?.length).toBe(1);
-	});
-
-	it("drops <a> entirely if href is unsafe", () => {
-		const { html } = sanitizeForumAnnouncement('<a href="javascript:x">link</a>');
-		expect(html).toBe("link");
-		expect(html).not.toContain("<a");
 	});
 });
 
-describe("sanitizeForumAnnouncement — control chars + text escaping", () => {
-	it("strips NUL and counts it", () => {
-		const input = `hello${String.fromCharCode(0)} world`;
-		const { html, stats } = sanitizeForumAnnouncement(input);
-		expect(html).toBe("hello world");
-		expect(stats.nulRemoved).toBe(1);
-	});
-
-	it("strips other C0 controls except \\t \\n \\r", () => {
-		const { html } = sanitizeForumAnnouncement("abc\td\ne\rf");
-		expect(html).toBe("abc\td\ne\rf");
-	});
-
-	it("escapes < > & in text nodes", () => {
-		const { html } = sanitizeForumAnnouncement("a < b && c > d");
-		expect(html).toBe("a &lt; b &amp;&amp; c &gt; d");
-	});
-
-	it("escapes quotes within attr values", () => {
-		const { html } = sanitizeForumAnnouncement('<a href="/x" title=\'a"b\'>l</a>');
-		expect(html).toContain('title="a&quot;b"');
-	});
-});
-
-describe("sanitizeForumAnnouncement — entity round-trip (no double-escape)", () => {
-	// Reviewer msg 3ab6a827: legacy Discuz announcements contain
-	// pre-escaped entities like `&amp;` in href and `&nbsp;` in text.
-	// Re-escaping them turns `&amp;` into `&amp;amp;` (visible bug in
-	// fid=306, where `forum.php?mod=forumdisplay&amp;fid=134` was
-	// rendering with literal `&amp;amp;` in the URL) and `&nbsp;` into
-	// `&amp;nbsp;` (literal "&nbsp;" displayed instead of NBSP).
-	// The sanitizer must decode known entities once before re-escaping
-	// so its output is idempotent.
-
-	it("does not double-escape &amp; inside href query string", () => {
-		const { html } = sanitizeForumAnnouncement('<a href="http://x.test/?a=1&amp;b=2">x</a>');
-		expect(html).toContain('href="http://x.test/?a=1&amp;b=2"');
-		expect(html).not.toContain("amp;amp;");
-	});
-
-	it("decodes &nbsp; in text to literal NBSP, not &amp;nbsp;", () => {
-		const { html } = sanitizeForumAnnouncement("foo&nbsp;bar");
-		// U+00A0 NBSP, not the literal six-char sequence "&nbsp;".
-		expect(html).toBe("foo bar");
-		expect(html).not.toContain("&nbsp;");
-		expect(html).not.toContain("&amp;nbsp;");
-	});
-
-	it("decodes &amp;/&lt;/&gt;/&quot; round-trip cleanly", () => {
-		// `&amp;` should become `&amp;` (decoded then re-escaped),
-		// `&lt;` / `&gt;` re-escaped, `&quot;` re-escaped in attr context.
-		const { html } = sanitizeForumAnnouncement("a &amp; b &lt; c &gt; d");
-		expect(html).toBe("a &amp; b &lt; c &gt; d");
-		// And again — running twice yields the same bytes.
-		const { html: pass2 } = sanitizeForumAnnouncement(html);
-		expect(pass2).toBe(html);
-	});
-
-	it("is idempotent: sanitize(sanitize(x)) === sanitize(x)", () => {
-		const input = '<a href="http://x.test/?a=1&amp;b=2" title="A&amp;B">x&nbsp;y &lt;tag&gt;</a>';
-		const once = sanitizeForumAnnouncement(input).html;
-		const twice = sanitizeForumAnnouncement(once).html;
-		expect(twice).toBe(once);
-	});
-
-	it("still blocks javascript: hiding behind &amp;#106; (double entity)", () => {
-		// `&amp;#106;avascript:` decodes to `&#106;avascript:` which then
-		// decodes to `javascript:` — `isSafeUrl` runs decodeEntities
-		// once, which catches the first layer; the URL still fails the
-		// scheme test because the second layer leaves `&#106;avascript:`
-		// (not a recognized scheme). Either way the attribute is dropped.
-		const { html } = sanitizeForumAnnouncement('<a href="&amp;#106;avascript:alert(1)">x</a>');
-		expect(html).not.toContain("javascript");
-		expect(html).not.toContain("alert");
-	});
-
-	it("still blocks javascript: hiding behind numeric entity", () => {
-		const { html } = sanitizeForumAnnouncement('<a href="&#106;avascript:alert(1)">x</a>');
-		expect(html).not.toContain("javascript");
-		expect(html).not.toContain("alert");
-	});
-
-	it("does not let entity-encoded `<` smuggle a tag through text", () => {
-		// Decoding entities in text could in principle re-introduce a `<`
-		// that then gets re-escaped — but it must NOT be parsed as a tag.
-		const { html } = sanitizeForumAnnouncement("foo &lt;script&gt;bar");
-		expect(html).toBe("foo &lt;script&gt;bar");
-		expect(html).not.toMatch(/<script/i);
-	});
-});
-
-describe("sanitizeForumAnnouncement — quote-aware tag boundary", () => {
-	it('keeps title containing `>` intact (anchor: title="a>b")', () => {
-		const { html } = sanitizeForumAnnouncement('<a href="https://x.com" title="a>b">x</a>');
-		// Both attrs preserved, no leakage of attr text into body.
-		expect(html).toContain('href="https://x.com"');
-		expect(html).toContain('title="a&gt;b"');
-		expect(html).toContain(">x</a>");
-		// No stray quote/text escaped into output as content.
-		expect(html).not.toContain("b&quot;");
-		expect(html).not.toMatch(/b"&gt;/);
-	});
-
-	it("keeps img src/alt containing `>` intact", () => {
-		const { html } = sanitizeForumAnnouncement(
-			'<img src="https://x.com/a>b.png" alt="x>y" width="10">',
-		);
-		expect(html).toContain('src="https://x.com/a&gt;b.png"');
-		expect(html).toContain('alt="x&gt;y"');
-		expect(html).toContain('width="10"');
-		// Tag terminates cleanly; no escaped `>` leaks out as body text
-		// after the tag closes.
-		expect(html).toBe('<img src="https://x.com/a&gt;b.png" alt="x&gt;y" width="10" />');
-	});
-});
-
-describe("sanitizeForumAnnouncement — structure", () => {
-	it("preserves allowed structural tags p/br/span/ul/ol/li", () => {
-		const input = "<p>hi<br/></p><ul><li>a</li></ul><ol><li>b</li></ol><span>c</span>";
-		const { html } = sanitizeForumAnnouncement(input);
-		expect(html).toContain("<p>");
-		expect(html).toContain("<br />");
-		expect(html).toContain("<ul>");
-		expect(html).toContain("<li>a</li>");
-		expect(html).toContain("<ol>");
-		expect(html).toContain("<span>c</span>");
-	});
-
-	it("preserves strong/em/b/i/u inline tags", () => {
-		const { html } = sanitizeForumAnnouncement(
+describe("sanitizeForumAnnouncement — structure and sanitizeRichHtml", () => {
+	it("preserves allowed structural/inline tags and strips unknown wrapper tags", () => {
+		const structural = san("<p>hi<br/></p><ul><li>a</li></ul><ol><li>b</li></ol><span>c</span>");
+		for (const s of ["<p>", "<br />", "<ul>", "<li>a</li>", "<ol>", "<span>c</span>"]) {
+			expect(structural).toContain(s);
+		}
+		expect(san("<strong>a</strong><em>b</em><b>c</b><i>d</i><u>e</u>")).toBe(
 			"<strong>a</strong><em>b</em><b>c</b><i>d</i><u>e</u>",
 		);
-		expect(html).toBe("<strong>a</strong><em>b</em><b>c</b><i>d</i><u>e</u>");
+		expect(san("<div>hello</div>")).toBe("hello");
 	});
 
-	it("drops unknown structural tags but keeps text inside", () => {
-		const { html } = sanitizeForumAnnouncement("<div>hello</div>");
-		expect(html).toBe("hello");
+	it.each([
+		'<a href="http://x.test/?a=1&amp;b=2" title="A&amp;B">x&nbsp;y &lt;tag&gt;</a>',
+		'<p>Welcome <a href="/f/306">Jiading</a></p>',
+		'<script>x</script><img src="/x.png" />',
+		'<font color="red">hot</font>',
+	])("is idempotent %#", (input) => {
+		const once = san(input);
+		expect(san(once)).toBe(once);
 	});
 
-	it("idempotent: sanitize(sanitize(x)) === sanitize(x)", () => {
-		const inputs = [
-			'<p>Welcome <a href="/f/306">Jiading</a></p>',
-			'<script>x</script><img src="/x.png" />',
-			'<font color="red">hot</font>',
-		];
-		for (const inp of inputs) {
-			const once = sanitizeForumAnnouncement(inp).html;
-			const twice = sanitizeForumAnnouncement(once).html;
-			expect(twice).toBe(once);
+	it("preserves Chinese text and real-world legacy fid=306 payload", () => {
+		const cn = san('<p>嘉定新风欢迎你，嘉定妖风也醉人 || 座位虽少 <a href="/r/x">取之有道</a></p>');
+		for (const s of ["嘉定新风欢迎你", 'href="/r/x"', "取之有道"]) expect(cn).toContain(s);
+
+		const legacy = san(
+			'<p><font color="#FF8040">嘉定新风欢迎你</font>，嘉定妖风也醉人 || 座位虽少 <strong>取之有道</strong>' +
+				' 本版对<a href="https://example.com/rules" rel="nofollow">谴责占座行为</a>的人身攻击不予制止</p>',
+		);
+		for (const s of [
+			"嘉定新风欢迎你",
+			'color="#FF8040"',
+			"<strong>取之有道</strong>",
+			'href="https://example.com/rules"',
+			'rel="nofollow noopener"',
+			'target="_blank"',
+		]) {
+			expect(legacy).toContain(s);
 		}
 	});
 
-	it("preserves Chinese text", () => {
-		const { html } = sanitizeForumAnnouncement(
-			'<p>嘉定新风欢迎你，嘉定妖风也醉人 || 座位虽少 <a href="/r/x">取之有道</a></p>',
-		);
-		expect(html).toContain("嘉定新风欢迎你");
-		expect(html).toContain('href="/r/x"');
-		expect(html).toContain("取之有道");
-	});
-
-	it("real-world legacy fid=306 style payload survives intact", () => {
-		const input =
-			'<p><font color="#FF8040">嘉定新风欢迎你</font>，嘉定妖风也醉人 || 座位虽少 <strong>取之有道</strong>' +
-			' 本版对<a href="https://example.com/rules" rel="nofollow">谴责占座行为</a>的人身攻击不予制止</p>';
-		const { html } = sanitizeForumAnnouncement(input);
-		expect(html).toContain("嘉定新风欢迎你");
-		expect(html).toContain('color="#FF8040"');
-		expect(html).toContain("<strong>取之有道</strong>");
-		expect(html).toContain('href="https://example.com/rules"');
-		expect(html).toContain('rel="nofollow noopener"');
-		expect(html).toContain('target="_blank"');
-	});
-});
-
-describe("sanitizeRichHtml", () => {
-	it("returns empty string for null/undefined/empty and sanitized html otherwise", () => {
+	it("sanitizeRichHtml handles null/undefined/empty and strips active tags", () => {
 		expect(sanitizeRichHtml(null)).toBe("");
 		expect(sanitizeRichHtml(undefined)).toBe("");
 		expect(sanitizeRichHtml("")).toBe("");

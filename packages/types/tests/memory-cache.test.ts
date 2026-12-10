@@ -26,8 +26,10 @@ import {
 } from "@ellie/types";
 import { describe, expect, it } from "vitest";
 
+const M = MEMORY_CACHE_MESSAGES;
+
 describe("memory cache management contract", () => {
-	it("freezes routes, header, families, and capacities", () => {
+	it("freezes routes, header, families, capacities, guards, and error envelopes", () => {
 		expect(MEMORY_CACHE_WEB_PATH).toBe("/api/internal/memory-cache");
 		expect(MEMORY_CACHE_ADMIN_PATH).toBe("/api/admin/memory-cache");
 		expect(MEMORY_CACHE_ADMIN_HEADER).toBe("X-Ellie-Memory-Key");
@@ -53,83 +55,59 @@ describe("memory cache management contract", () => {
 		expect(MEMORY_CACHE_HTTP_STATUS.INSTANCE_CONFLICT).toBe(409);
 		expect(MEMORY_CACHE_HTTP_STATUS.UPSTREAM_UNAVAILABLE).toBe(502);
 		expect(MEMORY_CACHE_ERROR_CODES).toContain("NOT_CONFIGURED");
-	});
 
-	it("recognizes only the frozen family and action ids", () => {
-		expect(isMemoryCacheFamilyId("forum-read")).toBe(true);
-		expect(isMemoryCacheFamilyId("forum-summary")).toBe(true);
-		expect(isMemoryCacheFamilyId("forum-list")).toBe(true);
-		expect(isMemoryCacheFamilyId("home-display")).toBe(true);
-		expect(isMemoryCacheFamilyId("forum-list")).toBe(true);
+		for (const family of MEMORY_CACHE_FAMILIES) expect(isMemoryCacheFamilyId(family)).toBe(true);
 		expect(isMemoryCacheFamilyId("views")).toBe(false);
-		expect(isMemoryCacheAction("clear")).toBe(true);
-		expect(isMemoryCacheAction("flush")).toBe(true);
+		for (const action of MEMORY_CACHE_ACTIONS) expect(isMemoryCacheAction(action)).toBe(true);
 		expect(isMemoryCacheAction("drop")).toBe(false);
-	});
 
-	it("builds the shared error envelope", () => {
-		expect(memoryCacheError("UNAUTHORIZED", MEMORY_CACHE_MESSAGES.unauthorized)).toEqual({
+		expect(memoryCacheError("UNAUTHORIZED", M.unauthorized)).toEqual({
 			code: "UNAUTHORIZED",
 			message: "Unauthorized",
 		});
-		expect(memoryCacheErrorEnvelope("NOT_CONFIGURED", MEMORY_CACHE_MESSAGES.notConfigured)).toEqual(
-			{
-				error: {
-					code: "NOT_CONFIGURED",
-					message: MEMORY_CACHE_MESSAGES.notConfigured,
-				},
-			},
-		);
+		expect(memoryCacheErrorEnvelope("NOT_CONFIGURED", M.notConfigured)).toEqual({
+			error: { code: "NOT_CONFIGURED", message: M.notConfigured },
+		});
 	});
 });
 
 describe("parseMemoryCacheQuery", () => {
-	it("defaults page and limit", () => {
+	it("parses default and bounded queries", () => {
 		expect(parseMemoryCacheQuery(new URLSearchParams())).toEqual({
 			ok: true,
 			value: { page: MEMORY_CACHE_PAGE_DEFAULT, limit: MEMORY_CACHE_LIMIT_DEFAULT },
 		});
-	});
-
-	it("accepts a known family and bounded page", () => {
-		const parsed = parseMemoryCacheQuery(
-			new URLSearchParams({ family: "forum-list", page: "2", limit: "100" }),
-		);
-		expect(parsed).toEqual({
+		expect(
+			parseMemoryCacheQuery(new URLSearchParams({ family: "forum-list", page: "2", limit: "100" })),
+		).toEqual({
 			ok: true,
 			value: { family: "forum-list", page: 2, limit: MEMORY_CACHE_LIMIT_MAX },
 		});
 	});
 
-	it("rejects unknown, repeated, and invalid query values", () => {
+	it("rejects unknown and repeated query parameters", () => {
 		expect(parseMemoryCacheQuery(new URLSearchParams({ extra: "1" })).ok).toBe(false);
-		const repeated = new URLSearchParams();
-		repeated.append("page", "1");
-		repeated.append("page", "2");
+		const repeated = new URLSearchParams([
+			["page", "1"],
+			["page", "2"],
+		]);
 		expect(parseMemoryCacheQuery(repeated)).toMatchObject({
 			ok: false,
-			error: { code: "BAD_REQUEST", message: MEMORY_CACHE_MESSAGES.repeatedQuery },
+			error: { code: "BAD_REQUEST", message: M.repeatedQuery },
 		});
-		expect(parseMemoryCacheQuery(new URLSearchParams({ family: "views" }))).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidFamily },
-		});
-		expect(parseMemoryCacheQuery(new URLSearchParams({ page: "0" }))).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidPage },
-		});
-		expect(parseMemoryCacheQuery(new URLSearchParams({ page: "01" }))).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidPage },
-		});
-		expect(
-			parseMemoryCacheQuery(new URLSearchParams({ page: String(MEMORY_CACHE_PAGE_MAX + 1) })),
-		).toMatchObject({ error: { message: MEMORY_CACHE_MESSAGES.invalidPage } });
-		expect(parseMemoryCacheQuery(new URLSearchParams({ page: "9".repeat(20) }))).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidPage },
-		});
-		expect(parseMemoryCacheQuery(new URLSearchParams({ limit: "0" }))).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidLimit },
-		});
-		expect(parseMemoryCacheQuery(new URLSearchParams({ limit: "101" }))).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidLimit },
+	});
+
+	it.each<[Record<string, string>, string]>([
+		[{ family: "views" }, M.invalidFamily],
+		[{ page: "0" }, M.invalidPage],
+		[{ page: "01" }, M.invalidPage],
+		[{ page: String(MEMORY_CACHE_PAGE_MAX + 1) }, M.invalidPage],
+		[{ page: "9".repeat(20) }, M.invalidPage],
+		[{ limit: "0" }, M.invalidLimit],
+		[{ limit: "101" }, M.invalidLimit],
+	])("rejects invalid query %o with %s", (params, message) => {
+		expect(parseMemoryCacheQuery(new URLSearchParams(params))).toMatchObject({
+			error: { message },
 		});
 	});
 });
@@ -137,120 +115,43 @@ describe("parseMemoryCacheQuery", () => {
 describe("parseMemoryCacheMutation", () => {
 	const instanceId = "web-1";
 
-	it("accepts flush and each clear scope", () => {
-		expect(parseMemoryCacheMutation({ instanceId, action: "flush" })).toEqual({
-			ok: true,
-			value: { instanceId, action: "flush" },
-		});
-		expect(parseMemoryCacheMutation({ instanceId, action: "clear" })).toEqual({
-			ok: true,
-			value: { instanceId, action: "clear" },
-		});
-		expect(parseMemoryCacheMutation({ action: "clear" })).toEqual({
-			ok: true,
-			value: { action: "clear" },
-		});
-		expect(parseMemoryCacheMutation({ action: "clear", family: "forum-read" })).toEqual({
-			ok: true,
-			value: { action: "clear", family: "forum-read" },
-		});
-		expect(
-			parseMemoryCacheMutation({ action: "clear", family: "forum-summary", key: "forum:9" }),
-		).toEqual({
-			ok: true,
-			value: { action: "clear", family: "forum-summary", key: "forum:9" },
-		});
-		expect(parseMemoryCacheMutation({ instanceId, action: "clear", family: "forum-read" })).toEqual(
-			{
-				ok: true,
-				value: { instanceId, action: "clear", family: "forum-read" },
-			},
-		);
-		expect(
-			parseMemoryCacheMutation({
-				instanceId,
-				action: "clear",
-				family: "forum-summary",
-				key: "forum:9",
-			}),
-		).toEqual({
-			ok: true,
-			value: { instanceId, action: "clear", family: "forum-summary", key: "forum:9" },
-		});
+	it.each([
+		{ instanceId, action: "flush" },
+		{ instanceId, action: "clear" },
+		{ action: "clear" },
+		{ action: "clear", family: "forum-read" },
+		{ action: "clear", family: "forum-summary", key: "forum:9" },
+		{ instanceId, action: "clear", family: "forum-read" },
+		{ instanceId, action: "clear", family: "forum-summary", key: "forum:9" },
+	])("accepts valid mutation %o", (payload) => {
+		expect(parseMemoryCacheMutation(payload)).toEqual({ ok: true, value: payload });
 	});
 
-	it("rejects non-objects, unknown fields, and invalid selectors", () => {
-		expect(parseMemoryCacheMutation(null)).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidBody },
-		});
-		expect(parseMemoryCacheMutation([])).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidBody },
-		});
-		expect(parseMemoryCacheMutation("flush")).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidBody },
-		});
-		expect(parseMemoryCacheMutation(Object.create(null))).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.unknownAction },
-		});
-		expect(parseMemoryCacheMutation({ action: "flush" })).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidInstanceId },
-		});
-		expect(parseMemoryCacheMutation({ instanceId, action: "flush", drop: true })).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.unknownField },
-		});
-		expect(parseMemoryCacheMutation({ instanceId: "", action: "flush" })).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidInstanceId },
-		});
-		expect(parseMemoryCacheMutation({ instanceId: "bad id", action: "flush" })).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidInstanceId },
-		});
-		expect(
-			parseMemoryCacheMutation({ instanceId: `a${"b".repeat(128)}`, action: "flush" }),
-		).toMatchObject({ error: { message: MEMORY_CACHE_MESSAGES.invalidInstanceId } });
-		const foreign = Object.create({ inherited: true });
-		expect(parseMemoryCacheMutation(foreign)).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidBody },
-		});
-		expect(parseMemoryCacheMutation({ instanceId, action: "drop" })).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.unknownAction },
-		});
-		expect(parseMemoryCacheMutation({ instanceId, action: 1 })).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.unknownAction },
-		});
-		expect(
-			parseMemoryCacheMutation({ instanceId, action: "clear", family: "views" }),
-		).toMatchObject({ error: { message: MEMORY_CACHE_MESSAGES.invalidFamily } });
-		expect(parseMemoryCacheMutation({ instanceId, action: "clear", family: 1 })).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidFamily },
-		});
-		expect(parseMemoryCacheMutation({ instanceId, action: "clear", key: 1 })).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidKey },
-		});
-		expect(parseMemoryCacheMutation({ instanceId, action: "clear", key: "" })).toMatchObject({
-			error: { message: MEMORY_CACHE_MESSAGES.invalidKey },
-		});
-		expect(
-			parseMemoryCacheMutation({ instanceId, action: "clear", key: "a".repeat(257) }),
-		).toMatchObject({ error: { message: MEMORY_CACHE_MESSAGES.invalidKey } });
-		expect(
-			parseMemoryCacheMutation({ instanceId, action: "clear", key: "bad\nkey" }),
-		).toMatchObject({ error: { message: MEMORY_CACHE_MESSAGES.invalidKey } });
-		expect(
-			parseMemoryCacheMutation({ instanceId, action: "clear", key: "bad\u007fkey" }),
-		).toMatchObject({ error: { message: MEMORY_CACHE_MESSAGES.invalidKey } });
-		expect(
-			parseMemoryCacheMutation({ instanceId, action: "clear", key: "only-key" }),
-		).toMatchObject({ error: { message: MEMORY_CACHE_MESSAGES.keyRequiresFamily } });
-		expect(
-			parseMemoryCacheMutation({
-				instanceId,
-				action: "flush",
-				family: "forum-read",
-			}),
-		).toMatchObject({ error: { message: MEMORY_CACHE_MESSAGES.flushRejectsSelector } });
-		expect(parseMemoryCacheMutation({ instanceId, action: "flush", key: "forum:1" })).toMatchObject(
-			{ error: { message: MEMORY_CACHE_MESSAGES.flushRejectsSelector } },
-		);
+	it.each<[unknown, string]>([
+		[null, M.invalidBody],
+		[[], M.invalidBody],
+		["flush", M.invalidBody],
+		[Object.create(null), M.unknownAction],
+		[{ action: "flush" }, M.invalidInstanceId],
+		[{ instanceId, action: "flush", drop: true }, M.unknownField],
+		[{ instanceId: "", action: "flush" }, M.invalidInstanceId],
+		[{ instanceId: "bad id", action: "flush" }, M.invalidInstanceId],
+		[{ instanceId: `a${"b".repeat(128)}`, action: "flush" }, M.invalidInstanceId],
+		[Object.create({ inherited: true }), M.invalidBody],
+		[{ instanceId, action: "drop" }, M.unknownAction],
+		[{ instanceId, action: 1 }, M.unknownAction],
+		[{ instanceId, action: "clear", family: "views" }, M.invalidFamily],
+		[{ instanceId, action: "clear", family: 1 }, M.invalidFamily],
+		[{ instanceId, action: "clear", key: 1 }, M.invalidKey],
+		[{ instanceId, action: "clear", key: "" }, M.invalidKey],
+		[{ instanceId, action: "clear", key: "a".repeat(257) }, M.invalidKey],
+		[{ instanceId, action: "clear", key: "bad\nkey" }, M.invalidKey],
+		[{ instanceId, action: "clear", key: "bad\u007fkey" }, M.invalidKey],
+		[{ instanceId, action: "clear", key: "only-key" }, M.keyRequiresFamily],
+		[{ instanceId, action: "flush", family: "forum-read" }, M.flushRejectsSelector],
+		[{ instanceId, action: "flush", key: "forum:1" }, M.flushRejectsSelector],
+	])("rejects invalid mutation %# with %s", (payload, message) => {
+		expect(parseMemoryCacheMutation(payload)).toMatchObject({ error: { message } });
 	});
 });
 
@@ -264,7 +165,8 @@ describe("boundMemoryCachePreview", () => {
 		);
 		expect(bounded.endsWith("测")).toBe(true);
 		expect(bounded.length).toBeLessThan(wide.length);
-		const ascii = "a".repeat(MEMORY_CACHE_PREVIEW_MAX_BYTES + 8);
-		expect(boundMemoryCachePreview(ascii)).toHaveLength(MEMORY_CACHE_PREVIEW_MAX_BYTES);
+		expect(boundMemoryCachePreview("a".repeat(MEMORY_CACHE_PREVIEW_MAX_BYTES + 8))).toHaveLength(
+			MEMORY_CACHE_PREVIEW_MAX_BYTES,
+		);
 	});
 });

@@ -1,31 +1,11 @@
-// Helper unit tests for `lib/forum-route-proxy.ts` (Phase C1).
-//
-// Covers the contract that future route migrations rely on:
-//   - CSRF: bad/missing Origin → 403 CSRF_REJECTED before auth/dispatch.
-//   - Auth: `auth: "required"` (default) returns 401 NOT_AUTHENTICATED when
-//     `getWorkerJwt()` resolves null; `auth: "none"` (GET only) skips JWT
-//     entirely and uses the unauthenticated `forumApi.get`.
-//   - Body strategies: `"json"` reads `request.json()`; `"empty"` forwards
-//     `{}`; the helper requires a body strategy for every non-GET method
-//     (POST/PATCH/DELETE) — none of the dispatch verbs accept undefined.
-//   - Query: GET default `"passthrough"` flattens `searchParams` and forwards
-//     to `forumApi.get*`; empty search → `undefined`.
-//   - successStatus: defaults to 200, overridable to 201 for create routes.
-//   - Errors: `ForumApiError` is forwarded through
-//     `forumApiErrorToProxyResponse` (preserving the docs/17 §5.4 flat
-//     payload). Unknown thrown values collapse to 500 INTERNAL_ERROR.
-//
-// Mocks the three dependency modules — `@/lib/forum-api`,
-// `@/lib/forum-auth`, `@/lib/csrf` — so no real network or env state is
-// touched.
-
 import { EMAIL_NOT_VERIFIED_PAYLOAD } from "@ellie/types";
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ForumApiError } from "@/lib/forum-api";
 import { proxyRoute } from "@/lib/forum-route-proxy";
 
 const getMock = vi.fn();
+const getAllMock = vi.fn();
 const getAuthMock = vi.fn();
 const postAuthMock = vi.fn();
 const patchAuthMock = vi.fn();
@@ -40,6 +20,7 @@ vi.mock("@/lib/forum-api", async () => {
 		...actual,
 		forumApi: {
 			get: (...args: unknown[]) => getMock(...args),
+			getAll: (...args: unknown[]) => getAllMock(...args),
 			getAuth: (...args: unknown[]) => getAuthMock(...args),
 			postAuth: (...args: unknown[]) => postAuthMock(...args),
 			patchAuth: (...args: unknown[]) => patchAuthMock(...args),
@@ -55,28 +36,48 @@ vi.mock("@/lib/forum-auth", () => ({
 
 vi.mock("@/lib/csrf", async () => {
 	const actual = await vi.importActual<typeof import("@/lib/csrf")>("@/lib/csrf");
-	return {
-		...actual,
-		validateOrigin: (req: Request) => validateOriginMock(req),
-	};
+	return { ...actual, validateOrigin: (req: Request) => validateOriginMock(req) };
 });
 
-vi.mock("@/lib/client-ip", () => ({
-	extractClientIp: () => "",
-}));
+vi.mock("@/lib/client-ip", () => ({ extractClientIp: () => "" }));
 
 const emptyClient = { ip: undefined, userAgent: undefined };
+const BASE = "https://web.example.com/api/v1";
+
+function makeReq(
+	path: string,
+	init: { method?: string; body?: unknown; rawBody?: string; origin?: string | null } = {},
+): NextRequest {
+	const headers: Record<string, string> = {};
+	if (init.body !== undefined || init.rawBody !== undefined) {
+		headers["Content-Type"] = "application/json";
+	}
+	if (init.origin !== null) headers.Origin = init.origin ?? "https://web.example.com";
+	return new NextRequest(`${BASE}${path}`, {
+		method: init.method ?? "GET",
+		headers,
+		body: init.rawBody ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
+	});
+}
+
+function paramsFor<P>(p: P): { params: Promise<P> } {
+	return { params: Promise.resolve(p) };
+}
 
 beforeEach(() => {
-	getMock.mockReset();
-	getAuthMock.mockReset();
-	postAuthMock.mockReset();
-	patchAuthMock.mockReset();
-	deleteAuthMock.mockReset();
-	getWorkerJwtMock.mockReset();
-	authPatchMock.mockReset();
-	validateOriginMock.mockReset();
-	// Default: CSRF passes. Individual tests override for rejection cases.
+	for (const fn of [
+		getMock,
+		getAllMock,
+		getAuthMock,
+		postAuthMock,
+		patchAuthMock,
+		deleteAuthMock,
+		getWorkerJwtMock,
+		authPatchMock,
+		validateOriginMock,
+	]) {
+		fn.mockReset();
+	}
 	validateOriginMock.mockReturnValue(true);
 });
 
@@ -84,72 +85,51 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function makeRequest(
-	url: string,
-	init: { method?: string; body?: unknown; origin?: string | null } = {},
-): NextRequest {
-	const headers: Record<string, string> = {};
-	if (init.body !== undefined) headers["Content-Type"] = "application/json";
-	if (init.origin !== null) headers.Origin = init.origin ?? "https://web.example.com";
-	const reqInit: RequestInit = {
-		method: init.method ?? "GET",
-		headers,
-	};
-	if (init.body !== undefined) reqInit.body = JSON.stringify(init.body);
-	return new NextRequest(url, reqInit);
-}
-
-function paramsFor<P>(p: P): { params: Promise<P> } {
-	return { params: Promise.resolve(p) };
-}
-
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
 describe("proxyRoute option validation", () => {
-	it("rejects GET with body strategy", () => {
-		expect(() =>
-			proxyRoute<Record<string, never>>({ method: "GET", path: () => "/x", body: "json" }),
-		).toThrow(/GET handlers must not declare a body/);
-	});
-	it("rejects non-GET without body strategy", () => {
-		expect(() => proxyRoute<Record<string, never>>({ method: "POST", path: () => "/x" })).toThrow(
-			/POST handlers must declare body/,
-		);
-	});
-	it("rejects non-GET with query mode", () => {
-		expect(() =>
-			proxyRoute<Record<string, never>>({
-				method: "POST",
-				path: () => "/x",
-				body: "json",
-				query: "passthrough",
-			}),
-		).toThrow(/query is only valid for GET/);
-	});
-	it('rejects auth:"none" on non-GET', () => {
-		expect(() =>
-			proxyRoute<Record<string, never>>({
-				method: "POST",
-				path: () => "/x",
-				body: "json",
-				auth: "none",
-			}),
-		).toThrow(/auth: "none" is only supported for GET/);
+	it.each<[string, Parameters<typeof proxyRoute>[0], RegExp]>([
+		[
+			"GET with body",
+			{ method: "GET", path: () => "/x", body: "json" },
+			/GET handlers must not declare a body/,
+		],
+		["POST without body", { method: "POST", path: () => "/x" }, /POST handlers must declare body/],
+		[
+			"POST with query",
+			{ method: "POST", path: () => "/x", body: "json", query: "passthrough" },
+			/query is only valid for GET/,
+		],
+		[
+			"POST with auth: none",
+			{ method: "POST", path: () => "/x", body: "json", auth: "none" },
+			/auth: "none" is only supported for GET/,
+		],
+		[
+			"POST with read",
+			{ method: "POST", path: () => "/messages", body: "json", read: async () => ({}) },
+			/read is only valid for GET/,
+		],
+		[
+			"POST with auth: optional",
+			{ method: "POST", path: () => "/x", body: "empty", auth: "optional" },
+			/auth: "optional" is only supported for GET/,
+		],
+		[
+			"POST with auth: patch",
+			{ method: "POST", path: () => "/x", body: "empty", auth: "patch" },
+			/auth: "patch" is only supported for PATCH/,
+		],
+		[
+			"POST with auth: custom without perform/read",
+			{ method: "POST", path: () => "/x", body: "empty", auth: "custom" },
+			/auth: "custom" requires a perform or read handler/,
+		],
+	])("rejects %s", (_label, opts, errRe) => {
+		expect(() => proxyRoute(opts)).toThrow(errRe);
 	});
 });
 
-// ---------------------------------------------------------------------------
-// CSRF
-// ---------------------------------------------------------------------------
-
 describe("CSRF gate", () => {
-	it("rejects mutating method when validateOrigin is false (auto)", async () => {
+	it("rejects mutating requests on bad origin before auth/dispatch", async () => {
 		validateOriginMock.mockReturnValue(false);
 		const handler = proxyRoute<Record<string, never>>({
 			method: "POST",
@@ -157,498 +137,228 @@ describe("CSRF gate", () => {
 			body: "json",
 		});
 		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/threads", {
-				method: "POST",
-				body: { title: "t" },
-				origin: null,
-			}),
+			makeReq("/threads", { method: "POST", body: { title: "t" }, origin: null }),
 			paramsFor({}),
 		);
 		expect(res.status).toBe(403);
-		const body = await res.json();
-		expect(body).toEqual({ error: { code: "CSRF_REJECTED", message: "Origin not allowed" } });
+		expect(await res.json()).toEqual({
+			error: { code: "CSRF_REJECTED", message: "Origin not allowed" },
+		});
 		expect(getWorkerJwtMock).not.toHaveBeenCalled();
 		expect(postAuthMock).not.toHaveBeenCalled();
 	});
 
-	it("does NOT gate GET requests by default (auto)", async () => {
+	it.each<[string, Parameters<typeof proxyRoute>[0], number]>([
+		["GET default (auto) allows bad origin", { method: "GET", path: () => "/forums" }, 200],
+		[
+			"GET csrf: always rejects bad origin",
+			{ method: "GET", path: () => "/forums", csrf: "always" },
+			403,
+		],
+		[
+			"POST csrf: never allows bad origin",
+			{ method: "POST", path: () => "/x", body: "json", csrf: "never" },
+			200,
+		],
+	])("%s -> %d", async (_label, opts, status) => {
 		validateOriginMock.mockReturnValue(false);
+		getWorkerJwtMock.mockResolvedValue("jwt-x");
 		getAuthMock.mockResolvedValue({ ok: true });
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		const handler = proxyRoute<Record<string, never>>({ method: "GET", path: () => "/forums" });
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/forums", { origin: null }),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(200);
-	});
-
-	it('csrf: "always" gates GET too', async () => {
-		validateOriginMock.mockReturnValue(false);
-		const handler = proxyRoute<Record<string, never>>({
-			method: "GET",
-			path: () => "/forums",
-			csrf: "always",
-		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/forums", { origin: null }),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(403);
-	});
-
-	it('csrf: "never" lets a mutating method through with bad origin', async () => {
-		validateOriginMock.mockReturnValue(false);
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
 		postAuthMock.mockResolvedValue({ ok: true });
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/x",
-			body: "json",
-			csrf: "never",
+
+		const handler = proxyRoute(opts);
+		const req = makeReq("/x", {
+			method: opts.method,
+			body: opts.method === "POST" ? {} : undefined,
+			origin: null,
 		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/x", {
-				method: "POST",
-				body: {},
-				origin: null,
-			}),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(200);
+		expect((await handler(req, paramsFor({}))).status).toBe(status);
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Auth
-// ---------------------------------------------------------------------------
-
-describe("auth", () => {
-	it('"required" returns 401 wrapped when JWT is null', async () => {
-		getWorkerJwtMock.mockResolvedValue(null);
+describe("auth modes", () => {
+	it("returns 401 when required JWT is null and 500 when getWorkerJwt throws", async () => {
 		const handler = proxyRoute<Record<string, never>>({
 			method: "POST",
 			path: () => "/x",
 			body: "empty",
 		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/x", { method: "POST", body: {} }),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(401);
-		expect(await res.json()).toEqual({
+
+		getWorkerJwtMock.mockResolvedValueOnce(null);
+		const unauth = await handler(makeReq("/x", { method: "POST", body: {} }), paramsFor({}));
+		expect(unauth.status).toBe(401);
+		expect(await unauth.json()).toEqual({
 			error: { code: "NOT_AUTHENTICATED", message: "Not authenticated" },
 		});
 		expect(postAuthMock).not.toHaveBeenCalled();
-	});
 
-	it('"required" returns 500 INTERNAL_ERROR when getWorkerJwt throws', async () => {
-		const err = new Error("session blew up");
-		getWorkerJwtMock.mockRejectedValue(err);
 		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/x",
-			body: "empty",
-		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/x", { method: "POST", body: {} }),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(500);
-		expect(await res.json()).toEqual({
+		getWorkerJwtMock.mockRejectedValueOnce(new Error("session blew up"));
+		const failed = await handler(makeReq("/x", { method: "POST", body: {} }), paramsFor({}));
+		expect(failed.status).toBe(500);
+		expect(await failed.json()).toEqual({
 			error: { code: "INTERNAL_ERROR", message: "Internal server error" },
 		});
 		expect(errSpy).toHaveBeenCalled();
 	});
 
-	it('"none" skips JWT and dispatches via forumApi.get (public GET)', async () => {
+	it("dispatches auth: none via forumApi.get and auth: required GET via forumApi.getAuth", async () => {
 		getMock.mockResolvedValue({ public: true });
-		const handler = proxyRoute<Record<string, never>>({
-			method: "GET",
-			path: () => "/public",
-			auth: "none",
-		});
-		const res = await handler(makeRequest("https://web.example.com/api/v1/public"), paramsFor({}));
-		expect(res.status).toBe(200);
-		expect(await res.json()).toEqual({ public: true });
+		const pubHandler = proxyRoute({ method: "GET", path: () => "/public", auth: "none" });
+		const pubRes = await pubHandler(makeReq("/public"), paramsFor({}));
+		expect(pubRes.status).toBe(200);
+		expect(await pubRes.json()).toEqual({ public: true });
 		expect(getWorkerJwtMock).not.toHaveBeenCalled();
 		expect(getAuthMock).not.toHaveBeenCalled();
 		expect(getMock).toHaveBeenCalledWith("/public", undefined);
-	});
 
-	it('"required" GET dispatches via forumApi.getAuth with the JWT', async () => {
 		getWorkerJwtMock.mockResolvedValue("jwt-abc");
 		getAuthMock.mockResolvedValue({ data: 1 });
-		const handler = proxyRoute<Record<string, never>>({ method: "GET", path: () => "/me" });
-		const res = await handler(makeRequest("https://web.example.com/api/v1/me"), paramsFor({}));
-		expect(res.status).toBe(200);
+		const authHandler = proxyRoute({ method: "GET", path: () => "/me" });
+		expect((await authHandler(makeReq("/me"), paramsFor({}))).status).toBe(200);
 		expect(getAuthMock).toHaveBeenCalledWith("/me", "jwt-abc", undefined, emptyClient);
 	});
-});
 
-// ---------------------------------------------------------------------------
-// Body
-// ---------------------------------------------------------------------------
-
-describe("body strategies", () => {
-	it('"json" reads request.json() and forwards on POST', async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		postAuthMock.mockResolvedValue({ created: true });
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/threads",
-			body: "json",
-		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/threads", {
-				method: "POST",
-				body: { title: "hello" },
-			}),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(200);
-		expect(postAuthMock).toHaveBeenCalledWith("/threads", { title: "hello" }, "jwt-x", emptyClient);
-	});
-
-	it('"json" reads request.json() and forwards on PATCH', async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		patchAuthMock.mockResolvedValue({ updated: true });
-		const handler = proxyRoute<{ id: string }>({
-			method: "PATCH",
-			path: (p) => `/threads/${p.id}`,
-			body: "json",
-		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/threads/42", {
-				method: "PATCH",
-				body: { title: "renamed" },
-			}),
-			paramsFor({ id: "42" }),
-		);
-		expect(res.status).toBe(200);
-		expect(patchAuthMock).toHaveBeenCalledWith(
-			"/threads/42",
-			{ title: "renamed" },
-			"jwt-x",
-			emptyClient,
-		);
-	});
-
-	it('"empty" forwards {} as body on POST without reading request', async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		postAuthMock.mockResolvedValue({ ok: true });
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/checkin",
-			body: "empty",
-		});
-		// Send a body to confirm it is ignored.
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/checkin", {
-				method: "POST",
-				body: { junk: 1 },
-			}),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(200);
-		expect(postAuthMock).toHaveBeenCalledWith("/checkin", {}, "jwt-x", emptyClient);
-	});
-
-	it('"empty" forwards {} as body on DELETE', async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		deleteAuthMock.mockResolvedValue({ removed: true });
-		const handler = proxyRoute<{ id: string }>({
-			method: "DELETE",
-			path: (p) => `/threads/${p.id}`,
-			body: "empty",
-		});
-		const res = await handler(
-			new NextRequest("https://web.example.com/api/v1/threads/9", {
-				method: "DELETE",
-				headers: { Origin: "https://web.example.com" },
-			}),
-			paramsFor({ id: "9" }),
-		);
-		expect(res.status).toBe(200);
-		expect(deleteAuthMock).toHaveBeenCalledWith("/threads/9", {}, "jwt-x", emptyClient);
-	});
-
-	it("returns 400 BAD_REQUEST when JSON body is invalid", async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/x",
-			body: "json",
-		});
-		const req = new NextRequest("https://web.example.com/api/v1/x", {
-			method: "POST",
-			headers: { Origin: "https://web.example.com", "Content-Type": "application/json" },
-			body: "{ not json",
-		});
-		const res = await handler(req, paramsFor({}));
-		expect(res.status).toBe(400);
-		expect(await res.json()).toEqual({
-			error: { code: "BAD_REQUEST", message: "Invalid request body" },
-		});
-		expect(postAuthMock).not.toHaveBeenCalled();
-		expect(errSpy).toHaveBeenCalled();
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Query
-// ---------------------------------------------------------------------------
-
-describe("query strategies", () => {
-	it('default "passthrough" flattens searchParams', async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		getAuthMock.mockResolvedValue({ list: [] });
-		const handler = proxyRoute<Record<string, never>>({ method: "GET", path: () => "/threads" });
-		await handler(
-			makeRequest("https://web.example.com/api/v1/threads?cursor=abc&limit=20"),
-			paramsFor({}),
-		);
-		expect(getAuthMock).toHaveBeenCalledWith(
-			"/threads",
-			"jwt-x",
-			{ cursor: "abc", limit: "20" },
-			emptyClient,
-		);
-	});
-
-	it("passes undefined when search is empty", async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		getAuthMock.mockResolvedValue({ list: [] });
-		const handler = proxyRoute<Record<string, never>>({ method: "GET", path: () => "/threads" });
-		await handler(makeRequest("https://web.example.com/api/v1/threads"), paramsFor({}));
-		expect(getAuthMock).toHaveBeenCalledWith("/threads", "jwt-x", undefined, emptyClient);
-	});
-
-	it("allowlist mode picks only the listed keys", async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		getAuthMock.mockResolvedValue({ list: [] });
-		const handler = proxyRoute<Record<string, never>>({
-			method: "GET",
-			path: () => "/threads",
-			query: ["cursor"],
-		});
-		await handler(
-			makeRequest("https://web.example.com/api/v1/threads?cursor=abc&limit=20&secret=oops"),
-			paramsFor({}),
-		);
-		expect(getAuthMock).toHaveBeenCalledWith("/threads", "jwt-x", { cursor: "abc" }, emptyClient);
-	});
-
-	it('"none" skips query forwarding even when searchParams are present', async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		getAuthMock.mockResolvedValue({ list: [] });
-		const handler = proxyRoute<Record<string, never>>({
-			method: "GET",
-			path: () => "/threads",
-			query: "none",
-		});
-		await handler(makeRequest("https://web.example.com/api/v1/threads?cursor=abc"), paramsFor({}));
-		expect(getAuthMock).toHaveBeenCalledWith("/threads", "jwt-x", undefined, emptyClient);
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Success status
-// ---------------------------------------------------------------------------
-
-describe("successStatus", () => {
-	it("defaults to 200", async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		postAuthMock.mockResolvedValue({ ok: true });
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/x",
-			body: "empty",
-		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/x", { method: "POST", body: {} }),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(200);
-	});
-
-	it("can be overridden to 201 for create endpoints", async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		postAuthMock.mockResolvedValue({ id: "t-1" });
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/threads",
-			body: "json",
-			successStatus: 201,
-		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/threads", {
-				method: "POST",
-				body: { title: "t" },
-			}),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(201);
-		expect(await res.json()).toEqual({ id: "t-1" });
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Errors
-// ---------------------------------------------------------------------------
-
-describe("error handling", () => {
-	it("forwards ForumApiError via forumApiErrorToProxyResponse — wrapped shape", async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		const err = new ForumApiError(409, { code: "DISPLAY_NAME_TAKEN", message: "Already used" });
-		postAuthMock.mockRejectedValue(err);
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/x",
-			body: "empty",
-		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/x", { method: "POST", body: {} }),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(409);
-		expect(await res.json()).toEqual({
-			error: { code: "DISPLAY_NAME_TAKEN", message: "Already used" },
-		});
-	});
-
-	it("forwards the docs/17 §5.4 EMAIL_NOT_VERIFIED flat payload verbatim", async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		const err = new ForumApiError(403, {
-			code: "EMAIL_NOT_VERIFIED",
-			message: EMAIL_NOT_VERIFIED_PAYLOAD.message,
-		});
-		err.rawBody = EMAIL_NOT_VERIFIED_PAYLOAD;
-		postAuthMock.mockRejectedValue(err);
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/x",
-			body: "empty",
-		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/x", { method: "POST", body: {} }),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(403);
-		expect(await res.json()).toEqual(EMAIL_NOT_VERIFIED_PAYLOAD);
-	});
-
-	it("collapses unknown thrown values to 500 INTERNAL_ERROR", async () => {
-		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		postAuthMock.mockRejectedValue(new Error("boom"));
-		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-		const handler = proxyRoute<Record<string, never>>({
-			method: "POST",
-			path: () => "/x",
-			body: "empty",
-		});
-		const res = await handler(
-			makeRequest("https://web.example.com/api/v1/x", { method: "POST", body: {} }),
-			paramsFor({}),
-		);
-		expect(res.status).toBe(500);
-		expect(await res.json()).toEqual({
-			error: { code: "INTERNAL_ERROR", message: "Internal server error" },
-		});
-		expect(errSpy).toHaveBeenCalled();
-	});
-});
-
-it("restricts custom memory reads to authenticated GET dispatch", () => {
-	expect(() =>
-		proxyRoute({ method: "POST", path: () => "/messages", body: "json", read: async () => ({}) }),
-	).toThrow("read is only valid for GET");
-});
-
-describe("extended proxyRoute features", () => {
-	it('validates auth: "optional" / "patch" / "custom" option constraints', () => {
-		expect(() =>
-			proxyRoute({ method: "POST", path: () => "/x", body: "empty", auth: "optional" }),
-		).toThrow(/auth: "optional" is only supported for GET/);
-		expect(() =>
-			proxyRoute({ method: "POST", path: () => "/x", body: "empty", auth: "patch" }),
-		).toThrow(/auth: "patch" is only supported for PATCH/);
-		expect(() =>
-			proxyRoute({ method: "POST", path: () => "/x", body: "empty", auth: "custom" }),
-		).toThrow(/auth: "custom" requires a perform or read handler/);
-	});
-
-	it('auth: "optional" falls back to public getAll when getWorkerJwt throws', async () => {
-		const getAllMock = vi.fn().mockResolvedValue({ data: [] });
-		const { forumApi } = await import("@/lib/forum-api");
-		(forumApi as unknown as { getAll: unknown }).getAll = getAllMock;
+	it("auth: optional falls back to getAll on error and auth: patch handles 401 + onSuccess", async () => {
+		getAllMock.mockResolvedValue({ data: [] });
 		getWorkerJwtMock.mockRejectedValue(new Error("cookie error"));
 		const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-		const handler = proxyRoute({
+		const optHandler = proxyRoute({
 			method: "GET",
 			path: () => "/forums",
 			auth: "optional",
 			getAllOnPublic: true,
 			query: "none",
 		});
-		const res = await handler(new Request("https://web.example.com/api/v1/forums"));
-		expect(res.status).toBe(200);
+		expect((await optHandler(new Request(`${BASE}/forums`))).status).toBe(200);
 		expect(getAllMock).toHaveBeenCalledWith("/forums");
 		expect(warnSpy).toHaveBeenCalled();
-	});
 
-	it('auth: "patch" dispatches via authPatch and handles 401 + success', async () => {
-		authPatchMock.mockResolvedValueOnce({ error: "NOT_AUTHENTICATED" });
 		const onSuccess = vi.fn();
-		const handler = proxyRoute({
+		const patchHandler = proxyRoute({
 			method: "PATCH",
 			path: () => "/users/me",
 			auth: "patch",
 			body: "json",
 			onSuccess,
 		});
-		const denied = await handler(
-			makeRequest("https://web.example.com/api/v1/users/me", {
-				method: "PATCH",
-				body: { bio: "hi" },
-			}),
-		);
-		expect(denied.status).toBe(401);
+		authPatchMock.mockResolvedValueOnce({ error: "NOT_AUTHENTICATED" });
+		expect(
+			(await patchHandler(makeReq("/users/me", { method: "PATCH", body: { bio: "hi" } }))).status,
+		).toBe(401);
 		expect(onSuccess).not.toHaveBeenCalled();
 
 		authPatchMock.mockResolvedValueOnce({ data: { id: 1 }, meta: { requestId: "r1" } });
-		const ok = await handler(
-			makeRequest("https://web.example.com/api/v1/users/me", {
-				method: "PATCH",
-				body: { bio: "hi" },
-			}),
-		);
-		expect(ok.status).toBe(200);
+		expect(
+			(await patchHandler(makeReq("/users/me", { method: "PATCH", body: { bio: "hi" } }))).status,
+		).toBe(200);
 		expect(onSuccess).toHaveBeenCalledTimes(1);
 	});
+});
 
-	it('supports body: "none", noContent: true, omitClientOnGet, and validateRequest', async () => {
+describe("body, query, status, and error handling", () => {
+	it("forwards json/empty/none bodies across POST/PATCH/DELETE and rejects invalid JSON with 400", async () => {
 		getWorkerJwtMock.mockResolvedValue("jwt-x");
-		deleteAuthMock.mockResolvedValue(undefined);
-		const delHandler = proxyRoute<{ id: string }>({
+		postAuthMock.mockResolvedValue({ ok: true });
+		patchAuthMock.mockResolvedValue({ updated: true });
+		deleteAuthMock.mockResolvedValue({ removed: true });
+
+		const postJson = proxyRoute({ method: "POST", path: () => "/threads", body: "json" });
+		expect(
+			(
+				await postJson(
+					makeReq("/threads", { method: "POST", body: { title: "hello" } }),
+					paramsFor({}),
+				)
+			).status,
+		).toBe(200);
+		expect(postAuthMock).toHaveBeenCalledWith("/threads", { title: "hello" }, "jwt-x", emptyClient);
+
+		const patchJson = proxyRoute<{ id: string }>({
+			method: "PATCH",
+			path: (p) => `/threads/${p.id}`,
+			body: "json",
+		});
+		expect(
+			(
+				await patchJson(
+					makeReq("/threads/42", { method: "PATCH", body: { title: "renamed" } }),
+					paramsFor({ id: "42" }),
+				)
+			).status,
+		).toBe(200);
+		expect(patchAuthMock).toHaveBeenCalledWith(
+			"/threads/42",
+			{ title: "renamed" },
+			"jwt-x",
+			emptyClient,
+		);
+
+		const postEmpty = proxyRoute({ method: "POST", path: () => "/checkin", body: "empty" });
+		await postEmpty(makeReq("/checkin", { method: "POST", body: { junk: 1 } }), paramsFor({}));
+		expect(postAuthMock).toHaveBeenLastCalledWith("/checkin", {}, "jwt-x", emptyClient);
+
+		const delEmpty = proxyRoute<{ id: string }>({
+			method: "DELETE",
+			path: (p) => `/threads/${p.id}`,
+			body: "empty",
+		});
+		await delEmpty(makeReq("/threads/9", { method: "DELETE" }), paramsFor({ id: "9" }));
+		expect(deleteAuthMock).toHaveBeenCalledWith("/threads/9", {}, "jwt-x", emptyClient);
+
+		deleteAuthMock.mockResolvedValueOnce(undefined);
+		const delNoContent = proxyRoute<{ id: string }>({
 			method: "DELETE",
 			path: (p) => `/messages/${p.id}`,
 			body: "none",
 			noContent: true,
 		});
-		const delRes = await delHandler(
-			makeRequest("https://web.example.com/api/v1/messages/7", { method: "DELETE" }),
+		const noContentRes = await delNoContent(
+			makeReq("/messages/7", { method: "DELETE" }),
 			paramsFor({ id: "7" }),
 		);
-		expect(delRes.status).toBe(204);
-		expect(await delRes.text()).toBe("");
-		expect(deleteAuthMock).toHaveBeenCalledWith("/messages/7", undefined, "jwt-x", emptyClient);
+		expect(noContentRes.status).toBe(204);
+		expect(await noContentRes.text()).toBe("");
+		expect(deleteAuthMock).toHaveBeenLastCalledWith("/messages/7", undefined, "jwt-x", emptyClient);
 
+		postAuthMock.mockClear();
+		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const badRes = await postJson(
+			makeReq("/threads", { method: "POST", rawBody: "{ not json" }),
+			paramsFor({}),
+		);
+		expect(badRes.status).toBe(400);
+		expect(await badRes.json()).toEqual({
+			error: { code: "BAD_REQUEST", message: "Invalid request body" },
+		});
+		expect(postAuthMock).not.toHaveBeenCalled();
+		expect(errSpy).toHaveBeenCalled();
+	});
+
+	it.each<
+		[string, Parameters<typeof proxyRoute>[0]["query"], string, Record<string, string> | undefined]
+	>([
+		[
+			"default passthrough",
+			undefined,
+			"/threads?cursor=abc&limit=20",
+			{ cursor: "abc", limit: "20" },
+		],
+		["empty search", undefined, "/threads", undefined],
+		["allowlist", ["cursor"], "/threads?cursor=abc&limit=20&secret=oops", { cursor: "abc" }],
+		["none", "none", "/threads?cursor=abc", undefined],
+	])("query strategy %s", async (_label, query, path, expectedQuery) => {
+		getWorkerJwtMock.mockResolvedValue("jwt-x");
+		getAuthMock.mockResolvedValue({ list: [] });
+		const handler = proxyRoute({ method: "GET", path: () => "/threads", query });
+		await handler(makeReq(path), paramsFor({}));
+		expect(getAuthMock).toHaveBeenCalledWith("/threads", "jwt-x", expectedQuery, emptyClient);
+	});
+
+	it("supports omitClientOnGet, validateRequest, and custom successStatus", async () => {
+		getWorkerJwtMock.mockResolvedValue("jwt-x");
 		getAuthMock.mockResolvedValue({ data: [] });
-		const { NextResponse } = await import("next/server");
-		const commentsHandler = proxyRoute({
+		const validated = proxyRoute({
 			method: "GET",
 			path: () => "/post-comments",
 			query: ["postId", "limit"],
@@ -658,12 +368,55 @@ describe("extended proxyRoute features", () => {
 					? null
 					: NextResponse.json({ error: { code: "INVALID_REQUEST" } }, { status: 400 }),
 		});
-		const bad = await commentsHandler(new Request("https://web.example.com/api/v1/post-comments"));
-		expect(bad.status).toBe(400);
-		const good = await commentsHandler(
-			new Request("https://web.example.com/api/v1/post-comments?postId=5"),
-		);
-		expect(good.status).toBe(200);
+		expect((await validated(new Request(`${BASE}/post-comments`))).status).toBe(400);
+		expect((await validated(new Request(`${BASE}/post-comments?postId=5`))).status).toBe(200);
 		expect(getAuthMock).toHaveBeenCalledWith("/post-comments", "jwt-x", { postId: "5" });
+
+		postAuthMock.mockResolvedValue({ id: "t-1" });
+		const createHandler = proxyRoute({
+			method: "POST",
+			path: () => "/threads",
+			body: "json",
+			successStatus: 201,
+		});
+		const created = await createHandler(
+			makeReq("/threads", { method: "POST", body: { title: "t" } }),
+			paramsFor({}),
+		);
+		expect(created.status).toBe(201);
+		expect(await created.json()).toEqual({ id: "t-1" });
+	});
+
+	it("forwards wrapped ForumApiError, flat EMAIL_NOT_VERIFIED payload, and 500 on unknown errors", async () => {
+		getWorkerJwtMock.mockResolvedValue("jwt-x");
+		const handler = proxyRoute({ method: "POST", path: () => "/x", body: "empty" });
+
+		postAuthMock.mockRejectedValueOnce(
+			new ForumApiError(409, { code: "DISPLAY_NAME_TAKEN", message: "Already used" }),
+		);
+		const conflict = await handler(makeReq("/x", { method: "POST", body: {} }), paramsFor({}));
+		expect(conflict.status).toBe(409);
+		expect(await conflict.json()).toEqual({
+			error: { code: "DISPLAY_NAME_TAKEN", message: "Already used" },
+		});
+
+		const flatErr = new ForumApiError(403, {
+			code: "EMAIL_NOT_VERIFIED",
+			message: EMAIL_NOT_VERIFIED_PAYLOAD.message,
+		});
+		flatErr.rawBody = EMAIL_NOT_VERIFIED_PAYLOAD;
+		postAuthMock.mockRejectedValueOnce(flatErr);
+		const unverified = await handler(makeReq("/x", { method: "POST", body: {} }), paramsFor({}));
+		expect(unverified.status).toBe(403);
+		expect(await unverified.json()).toEqual(EMAIL_NOT_VERIFIED_PAYLOAD);
+
+		const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		postAuthMock.mockRejectedValueOnce(new Error("boom"));
+		const crash = await handler(makeReq("/x", { method: "POST", body: {} }), paramsFor({}));
+		expect(crash.status).toBe(500);
+		expect(await crash.json()).toEqual({
+			error: { code: "INTERNAL_ERROR", message: "Internal server error" },
+		});
+		expect(errSpy).toHaveBeenCalled();
 	});
 });
