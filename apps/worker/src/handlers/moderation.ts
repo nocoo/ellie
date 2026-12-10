@@ -1,6 +1,3 @@
-// Moderation handlers — Key A + JWT + role ∈ {Admin, SuperMod, Mod}
-// Forum-frontend operations used by moderators (not admin console operations).
-
 import {
 	canAccessAdmin,
 	canDeletePost,
@@ -39,8 +36,6 @@ import { STICKY_FORUM, STICKY_GLOBAL, STICKY_NONE } from "../lib/visibility";
 import { moderationMiddleware } from "../middleware/auth";
 import { errorResponse } from "../middleware/error";
 import { invalidateRecommendedCache } from "./recommended";
-
-// ─── Shared Helpers ──────────────────────────────────────────────
 
 const STICKY_MAP: Record<string, number> = {
 	none: STICKY_NONE,
@@ -165,8 +160,6 @@ async function updateModUserStatus(env: Env, userId: number, status: -2 | -1 | 0
 	}
 }
 
-// ─── PATCH /api/v1/moderation/threads/:id/sticky ─────────────────
-
 export async function setSticky(request: Request, env: Env): Promise<Response> {
 	const ctx = await loadModThreadAction(request, env, (body, origin) => {
 		if (typeof body.level !== "string" || !Object.hasOwn(STICKY_MAP, body.level)) {
@@ -188,7 +181,6 @@ export async function setSticky(request: Request, env: Env): Promise<Response> {
 		.first<{ sticky: number; digest: number }>();
 	const prevSticky = prevRow?.sticky ?? STICKY_NONE;
 
-	// At most ONE thread can be sticky=global site-wide; demote prior globals to forum-pinned.
 	let demotedThreads: { id: number; forum_id: number }[] = [];
 	const writes: D1PreparedStatement[] = [];
 	if (stickyValue === STICKY_GLOBAL) {
@@ -246,8 +238,6 @@ export async function setSticky(request: Request, env: Env): Promise<Response> {
 	return jsonResponse({ id: threadId, sticky: stickyValue }, origin);
 }
 
-// ─── PATCH /api/v1/moderation/threads/:id/digest ─────────────────
-
 export async function setDigest(request: Request, env: Env): Promise<Response> {
 	const ctx = await loadModThreadAction(request, env, (body, origin) => {
 		const { level } = body;
@@ -276,8 +266,6 @@ export async function setDigest(request: Request, env: Env): Promise<Response> {
 	return jsonResponse({ id: threadId, digest: level }, origin);
 }
 
-// ─── PATCH /api/v1/moderation/threads/:id/close ──────────────────
-
 export async function setClose(request: Request, env: Env): Promise<Response> {
 	const ctx = await loadModThreadAction(request, env, (body, origin) => {
 		if (typeof body.closed !== "boolean") {
@@ -302,8 +290,6 @@ export async function setClose(request: Request, env: Env): Promise<Response> {
 
 	return jsonResponse({ id: threadId, closed: closedValue }, origin);
 }
-
-// ─── PATCH /api/v1/moderation/threads/:id/move ───────────────────
 
 export async function moveThread(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
@@ -393,8 +379,6 @@ export async function moveThread(request: Request, env: Env): Promise<Response> 
 	return jsonResponse({ id, forumId: targetForumId, moved: true }, origin);
 }
 
-// ─── DELETE /api/v1/moderation/posts/:id ─────────────────────────
-
 export async function deletePost(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const authResult = await moderationMiddleware(request, env);
@@ -459,9 +443,6 @@ export async function deletePost(request: Request, env: Env): Promise<Response> 
 	return jsonResponse({ deleted: true, id }, origin);
 }
 
-// ─── PATCH /api/v1/moderation/threads/:id/highlight ──────────────
-
-/** Format: bits 0-23 = RGB color, bit24 = bold, bit25 = italic, bit26 = underline */
 function encodeHighlight(
 	color: string | null,
 	bold: boolean,
@@ -526,8 +507,6 @@ export async function setHighlight(request: Request, env: Env): Promise<Response
 
 	return jsonResponse({ id, highlight: highlightValue }, origin);
 }
-
-// ─── DELETE /api/v1/moderation/threads/:id ───────────────────────
 
 export async function deleteThread(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
@@ -604,8 +583,6 @@ export async function deleteThread(request: Request, env: Env): Promise<Response
 	return jsonResponse({ deleted: true, id }, origin);
 }
 
-// ─── PATCH /api/v1/moderation/posts/:id ──────────────────────────
-
 export async function editPost(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const authResult = await moderationMiddleware(request, env);
@@ -648,10 +625,6 @@ export async function editPost(request: Request, env: Env): Promise<Response> {
 
 	return jsonResponse({ id, updated: true }, origin);
 }
-
-// ═══════════════════════════════════════════════════════════════════
-// User Moderation (Admin/SuperMod only)
-// ═══════════════════════════════════════════════════════════════════
 
 export async function getUserStatus(request: Request, env: Env): Promise<Response> {
 	const ctx = await loadModTargetUser(
@@ -712,9 +685,7 @@ export async function muteUser(request: Request, env: Env): Promise<Response> {
 	let body: Record<string, unknown> = {};
 	try {
 		body = (await request.json()) as Record<string, unknown>;
-	} catch {
-		// optional body
-	}
+	} catch {}
 
 	await updateModUserStatus(env, userId, -2);
 	return jsonResponse(

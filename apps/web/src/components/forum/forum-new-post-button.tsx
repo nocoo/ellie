@@ -1,8 +1,5 @@
 "use client";
 
-// components/forum/forum-new-post-button.tsx — Secondary new-thread action
-// Opens the NewThreadDialog when clicked, with write-gate preflight.
-
 import { Button } from "@nocoo/basalt/components/button";
 import { PenLine } from "@nocoo/basalt/icons";
 import { useCallback, useState } from "react";
@@ -14,7 +11,6 @@ interface ForumNewPostButtonProps {
 	forumId: number;
 	forumName: string;
 	selfEmailVerifiedAt: number | null;
-	/** Server-injected 主题分类 payload (null when feature off / load failed). */
 	threadTypes?: ForumThreadTypesPublic | null;
 }
 

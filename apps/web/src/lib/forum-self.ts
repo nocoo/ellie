@@ -37,23 +37,12 @@ import { getWorkerJwt } from "@/lib/forum-auth";
 import { getMemoryRuntime } from "@/lib/memory-runtime";
 import type { EmailVerificationUserView } from "@/viewmodels/forum/email-verification";
 
-/**
- * The shape consumed by the /me page. Currently the same as
- * `EmailVerificationUserView` plus the user's id / username so the
- * surrounding page can render breadcrumbs / titles. Extend as more /me
- * sections come online.
- */
 export interface SelfForumUser {
 	id: number;
 	username: string;
 	avatarPath: string;
 	email: string;
 	emailVerifiedAt: number;
-	/**
-	 * Unix seconds of the most recent pre-verification email correction.
-	 * Drives the "纠错一次" affordance in `EmailVerificationCard` — non-zero
-	 * means the one-shot correction has already been used.
-	 */
 	emailChangedAt: number;
 	/**
 	 * Role and status fields are needed for forum-scope permission
@@ -68,11 +57,6 @@ export interface SelfForumUser {
 	status: number;
 }
 
-/**
- * Project a Worker `User` (the SelfUser shape returned by /api/v1/auth/me)
- * down to the narrow `SelfForumUser` view. Pure function so it can be
- * unit-tested without mocks.
- */
 export function projectSelfForumUser(user: User): SelfForumUser {
 	return {
 		id: user.id,
@@ -120,8 +104,6 @@ export async function getSelfForumUser(): Promise<SelfForumUser | null> {
 		const jwt = await getWorkerJwt();
 		if (!jwt) return null;
 		const { data } = await forumApi.getAuth<User>("/api/v1/auth/me", jwt);
-		// Doc/29: a successful Worker-verified identity load is the only
-		// activity signal — no extra auth request, no unverified cookie claim.
 		getMemoryRuntime().recordActivity(data.id);
 		return projectSelfForumUser(data);
 	} catch (err) {

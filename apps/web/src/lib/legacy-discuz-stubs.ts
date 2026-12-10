@@ -27,11 +27,6 @@
 //   - Already-defined functions (e.g. someone replaces a stub later with a
 //     real impl) are preserved — we never overwrite.
 
-/**
- * Subset of `Window` (plus an index signature) that we treat as a stub
- * install target. Kept loose so callers in tests can hand in a plain
- * object instead of a real `Window`.
- */
 export interface LegacyDiscuzStubTarget {
 	thumbImg?: unknown;
 	attachimg?: unknown;

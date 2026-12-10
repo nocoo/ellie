@@ -8,10 +8,6 @@ import { AdminDialogContent } from "@/components/admin/admin-dialog-content";
 import type { Post, PostUpdate } from "@/viewmodels/admin/posts";
 import { AdminInlineMessage } from "./admin-inline-message";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface PostEditDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -20,10 +16,6 @@ export interface PostEditDialogProps {
 	error?: string | null;
 	onSave: (id: number, data: PostUpdate) => void;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function PostEditDialog({
 	open,

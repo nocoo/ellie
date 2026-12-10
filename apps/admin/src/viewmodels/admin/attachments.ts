@@ -1,9 +1,5 @@
 import { apiClient } from "@/lib/api-client";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface Attachment {
 	id: number;
 	postId: number;
@@ -35,10 +31,6 @@ export interface BatchResult {
 	affected: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
 export function buildAttachmentSearchParams(
 	filters: AttachmentFilters,
 ): Record<string, string | number | boolean | undefined | null> {
@@ -59,10 +51,6 @@ export function formatFileSize(bytes: number): string {
 	const value = bytes / 1024 ** i;
 	return `${Number.parseFloat(value.toFixed(2))} ${units[i]}`;
 }
-
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
 
 export async function deleteAttachment(id: number): Promise<DeleteResult> {
 	const res = await apiClient.delete<DeleteResult>(`/api/admin/attachments/${id}`);

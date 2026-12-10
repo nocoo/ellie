@@ -31,34 +31,23 @@ import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
 import { errorResponse } from "../../middleware/error";
 
-/** Upstream fetch timeout (ms). Matches dove client. */
 const IP_LOOKUP_TIMEOUT_MS = 5_000;
-/** Maximum bytes of raw upstream JSON we persist verbatim. */
 const RAW_MAX_BYTES = 8 * 1024;
 
 const PRIVATE_V4_RANGES: Array<[number, number]> = [
-	// 10.0.0.0/8
 	[ipv4ToInt("10.0.0.0"), ipv4ToInt("10.255.255.255")],
-	// 172.16.0.0/12
 	[ipv4ToInt("172.16.0.0"), ipv4ToInt("172.31.255.255")],
-	// 192.168.0.0/16
 	[ipv4ToInt("192.168.0.0"), ipv4ToInt("192.168.255.255")],
 ];
 
 const RESERVED_V4_RANGES: Array<[number, number]> = [
-	// 0.0.0.0/8
 	[0, ipv4ToInt("0.255.255.255")],
-	// 127.0.0.0/8 (loopback)
 	[ipv4ToInt("127.0.0.0"), ipv4ToInt("127.255.255.255")],
-	// 169.254.0.0/16 (link-local)
 	[ipv4ToInt("169.254.0.0"), ipv4ToInt("169.254.255.255")],
-	// 100.64.0.0/10 (CGNAT)
 	[ipv4ToInt("100.64.0.0"), ipv4ToInt("100.127.255.255")],
-	// 192.0.2.0/24 / 198.51.100.0/24 / 203.0.113.0/24 (TEST-NET docs)
 	[ipv4ToInt("192.0.2.0"), ipv4ToInt("192.0.2.255")],
 	[ipv4ToInt("198.51.100.0"), ipv4ToInt("198.51.100.255")],
 	[ipv4ToInt("203.0.113.0"), ipv4ToInt("203.0.113.255")],
-	// 224.0.0.0/4 (multicast)
 	[ipv4ToInt("224.0.0.0"), ipv4ToInt("239.255.255.255")],
 	// 240.0.0.0/4 (reserved future)
 	[ipv4ToInt("240.0.0.0"), 0xff_ff_ff_ff],
@@ -104,11 +93,8 @@ function validateIpv6(ip: string): ValidationOk | ValidationFail {
 	}
 	if (!host) return { ok: false, reason: "malformed" };
 	if (host === "::1" || host === "::") return { ok: false, reason: "reserved" };
-	// fc00::/7 ULA
 	if (/^fc/.test(host) || /^fd/.test(host)) return { ok: false, reason: "private" };
-	// fe80::/10 link-local
 	if (/^fe[89ab]/.test(host)) return { ok: false, reason: "reserved" };
-	// 2001:db8::/32 documentation block (RFC 3849)
 	if (/^2001:0*db8(:|$)/.test(host)) return { ok: false, reason: "reserved" };
 	return { ok: true, ip: host };
 }
@@ -341,9 +327,7 @@ async function fetchUpstream(
 			let snippet = "";
 			try {
 				snippet = (await res.text()).slice(0, 512).toLowerCase();
-			} catch {
-				/* ignore */
-			}
+			} catch {}
 			if (snippet.includes("invalid_ip") || snippet.includes("invalid ip")) {
 				return {
 					ok: false,
@@ -373,7 +357,6 @@ async function fetchUpstream(
 	} catch {
 		return { ok: false, code: "IP_LOOKUP_PARSE_FAILED", status: res.status };
 	}
-	// Reject arrays / primitives — guard 4 from the design spec.
 	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
 		return { ok: false, code: "IP_LOOKUP_PARSE_FAILED", status: res.status };
 	}

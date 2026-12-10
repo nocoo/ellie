@@ -1,5 +1,3 @@
-/** Worker statistics batch contract. Management shape lives in memory-cache.ts. */
-
 import { isPlainObject, isPositiveInt, sameKeys } from "./validate";
 
 export const STATISTICS_BATCH_PATH = "/api/internal/statistics/batch";
@@ -71,7 +69,6 @@ export interface StatisticsActivityObservation {
 	observedAt: number;
 }
 
-/** Both arrays are required. One may be empty. Duplicates fail the whole request. */
 export interface StatisticsBatchRequest {
 	views: StatisticsViewIncrement[];
 	activities: StatisticsActivityObservation[];
@@ -85,11 +82,6 @@ export interface StatisticsActivityResult extends StatisticsActivityObservation 
 	status: StatisticsWriteStatus;
 }
 
-/**
- * Explicit per-item accounting in request order.
- * HTTP 200 means this accounting was produced, not that every item committed.
- * A missing or non-200 response leaves the whole request unconfirmed.
- */
 export interface StatisticsBatchResult {
 	views: StatisticsViewResult[];
 	activities: StatisticsActivityResult[];
@@ -130,7 +122,6 @@ export function isStatisticsWriteStatus(value: string): value is StatisticsWrite
 	return (STATISTICS_WRITE_STATUSES as readonly string[]).includes(value);
 }
 
-/** Structural validation only. Clock bounds are `observedAtInRange`. */
 export function parseStatisticsBatchRequest(
 	body: unknown,
 ): StatisticsBatchParseResult<StatisticsBatchRequest> {
@@ -178,7 +169,6 @@ export function parseStatisticsBatchRequest(
 	return { ok: true, value: { views, activities } };
 }
 
-/** Inclusive unix-second window against the worker clock. */
 export function observedAtInRange(observedAt: number, nowSeconds: number): boolean {
 	return (
 		observedAt >= nowSeconds - STATISTICS_OBSERVED_AT_MAX_AGE_SECONDS &&

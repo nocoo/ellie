@@ -94,10 +94,6 @@ import {
 	updateUser,
 } from "@/viewmodels/admin/users";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function fmtTimestamp(seconds: number | null | undefined): string {
 	if (!seconds) return "—";
 	return new Date(seconds * 1000).toLocaleString();
@@ -136,15 +132,6 @@ function PurgeCompletion({ result, onBack }: { result: PurgeResult; onBack?: () 
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
-/**
- * Discriminator for `onChanged` so callers can refresh only what they
- * care about (e.g. a row-status badge after `ban` / `unban`, or close
- * the dialog after `purge`).
- */
 export type UserDetailChangeKind = "edit" | "ban" | "unban" | "purge";
 
 export interface UserDetailPanelProps {
@@ -178,10 +165,6 @@ export interface UserDetailPanelProps {
 	 */
 	onChanged?: (event: { kind: UserDetailChangeKind; userId: number }) => void;
 }
-
-// ---------------------------------------------------------------------------
-// Panel
-// ---------------------------------------------------------------------------
 
 export function UserDetailPanel({
 	userId,
@@ -220,10 +203,6 @@ export function UserDetailPanel({
 	const [banLoading, setBanLoading] = useState(false);
 	const [banError, setBanError] = useState<string | null>(null);
 
-	// D4-d: typed-confirm purge dialog. Worker enforces all guards
-	// (CONFIRM_MISMATCH / CANNOT_PURGE_STAFF); UI just
-	// surfaces the error in the dialog. Allow opening for staff so the
-	// 403 path is reachable from this single source of truth.
 	const [purgeDialogOpen, setPurgeDialogOpen] = useState(false);
 	const [purgeLoading, setPurgeLoading] = useState(false);
 	const [purgeError, setPurgeError] = useState<string | null>(null);
@@ -233,10 +212,6 @@ export function UserDetailPanel({
 		type: "success" | "error";
 		text: string;
 	} | null>(null);
-
-	// -----------------------------------------------------------------------
-	// Mutation handlers
-	// -----------------------------------------------------------------------
 
 	const handleEditSave = async (id: number, update: UserUpdate) => {
 		setEditLoading(true);
@@ -305,10 +280,6 @@ export function UserDetailPanel({
 		onChanged?.({ kind: "purge", userId: user.id });
 	};
 
-	// -----------------------------------------------------------------------
-	// Top-level loading / error
-	// -----------------------------------------------------------------------
-
 	if (Number.isNaN(userId)) {
 		return (
 			<div className="space-y-4">
@@ -350,10 +321,6 @@ export function UserDetailPanel({
 
 	const user = state.user;
 	const tombstoned = user.status === -99;
-
-	// -----------------------------------------------------------------------
-	// Render
-	// -----------------------------------------------------------------------
 
 	return (
 		<div className="space-y-4">
@@ -442,7 +409,6 @@ export function UserDetailPanel({
 						</h2>
 					</LayerCard.Header>
 					<LayerCard.Well className="flex-1 space-y-4">
-						{/* 登录 IP — persistent users.reg_ip / users.last_ip. */}
 						<DescriptionList columns={1}>
 							<DescriptionList.Item term="注册 IP">
 								<div className="flex flex-wrap items-center gap-1">
@@ -484,11 +450,6 @@ export function UserDetailPanel({
 					</LayerCard.Well>
 				</LayerCard>
 
-				{/*
-				 * Write-permission checklist. Tombstone users get no card —
-				 * every row would just render "status skip" (same short-
-				 * circuit rationale as the previous <UserCheckinPanel> guard).
-				 */}
 				{!tombstoned && <UserWritePermissionCard user={user} />}
 			</div>
 
@@ -557,11 +518,6 @@ export function UserDetailPanel({
 				</LayerCard.Well>
 			</LayerCard>
 
-			{/*
-			 * Row 2 — check-in panel. Renders its own internal 3:1 split
-			 * (aggregate + timeline on the left, streak-override on the
-			 * right) so this file just supplies it a single slot.
-			 */}
 			{!tombstoned && (
 				<>
 					<Separator className="border-basalt-border" decorative={false} />
@@ -615,10 +571,6 @@ export function UserDetailPanel({
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Local sub-components
-// ---------------------------------------------------------------------------
-
 function BackLinkButton({ onClick }: { onClick: () => void }) {
 	return (
 		<Button
@@ -634,12 +586,6 @@ function BackLinkButton({ onClick }: { onClick: () => void }) {
 	);
 }
 
-/**
- * Header-right action cluster. Split out from the main panel so
- * `UserDetailPanel`'s cognitive complexity stays under biome's 25 cap
- * even after inlining these branches. Behaviour is identical to the
- * old bottom-of-page "操作" card — only the mount point moved.
- */
 interface UserActionButtonsProps {
 	user: User;
 	unbanLoading: boolean;
@@ -687,10 +633,6 @@ function UserActionButtons({
 		</div>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Column definitions (extracted so the JSX above stays readable)
-// ---------------------------------------------------------------------------
 
 const threadColumns: ColumnDef<Thread>[] = [
 	{

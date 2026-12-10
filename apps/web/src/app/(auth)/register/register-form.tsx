@@ -50,10 +50,6 @@ import {
 
 const CAP_API_ENDPOINT = resolveCapApiEndpoint();
 
-// ---------------------------------------------------------------------------
-// Username availability status
-// ---------------------------------------------------------------------------
-
 type UsernameStatus = "idle" | "checking" | "available" | "taken" | "banned" | "invalid" | "error";
 
 function usernameStatusText(status: UsernameStatus): string | null {
@@ -88,10 +84,6 @@ function usernameStatusColor(status: UsernameStatus): string {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Password strength bar
-// ---------------------------------------------------------------------------
-
 function StrengthBar({ strength }: { strength: PasswordStrength }) {
 	if (strength === "none") return null;
 
@@ -111,22 +103,11 @@ function StrengthBar({ strength }: { strength: PasswordStrength }) {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Select options
-// ---------------------------------------------------------------------------
-
 const GENDER_OPTIONS = [
 	{ value: 0, label: "未设置" },
 	{ value: 1, label: "男" },
 	{ value: 2, label: "女" },
 ];
-
-// CAMPUS_OPTIONS / IDENTITY_OPTIONS now live in viewmodels/forum/profile-options
-// so register and profile-edit share the same source of truth.
-
-// ---------------------------------------------------------------------------
-// Posting conditions info
-// ---------------------------------------------------------------------------
 
 function PostingConditionsNote() {
 	return (
@@ -141,14 +122,8 @@ function PostingConditionsNote() {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Shared register form core (used by both standalone & dialog)
-// ---------------------------------------------------------------------------
-
 interface RegisterFormCoreProps {
-	/** Standalone page and login dialog share all fields and validation. */
 	variant: "standalone" | "dialog";
-	/** Called on successful registration (dialog closes itself) */
 	onSuccess?: () => void;
 	onPendingChange?: (pending: boolean) => void;
 }
@@ -172,7 +147,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 		setWidgetKey((key) => key + 1);
 	};
 
-	// Profile fields
 	const [gender, setGender] = useState(REGISTER_PROFILE_DEFAULTS.gender);
 	const [campus, setCampus] = useState(REGISTER_PROFILE_DEFAULTS.campus);
 	const [birthYear, setBirthYear] = useState(REGISTER_PROFILE_DEFAULTS.birthYear);
@@ -216,7 +190,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 	const qqError = validateQQ(qq);
 	const siteError = validateSite(site);
 
-	// Debounced username availability check
 	useEffect(() => {
 		const localError = validateUsername(username);
 		if (localError) {
@@ -268,7 +241,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 			}
 
 			completed = true;
-			// Keep the create request locked even if automatic sign-in fails.
 			const { signIn } = await import("next-auth/react");
 			const signInResult = await signIn("credentials", {
 				username: username.trim(),
@@ -277,7 +249,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 			});
 
 			if (!signInResult?.ok || signInResult.error) {
-				// Registration succeeded but auto-login failed — redirect to login
 				window.location.href = `/login?redirect=${encodeURIComponent(callbackUrl)}`;
 			} else if (onSuccess) {
 				onSuccess();
@@ -300,14 +271,8 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 		}
 	};
 
-	// ---------------------------------------------------------------------------
-	// Field fragments
-	// ---------------------------------------------------------------------------
-
-	/** Account fields: username, password, confirm, email, birthday */
 	const accountFields = (
 		<>
-			{/* Username */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-username" className="text-sm">
 					用户名
@@ -332,7 +297,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				)}
 			</div>
 
-			{/* Password */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-password" className="text-sm">
 					密码
@@ -350,7 +314,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				<StrengthBar strength={strength} />
 			</div>
 
-			{/* Confirm Password */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-confirmPassword" className="text-sm">
 					确认密码
@@ -370,7 +333,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				)}
 			</div>
 
-			{/* Email */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-email" className="text-sm">
 					邮箱
@@ -388,7 +350,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				{emailError && <p className="text-xs text-basalt-destructive">{emailError}</p>}
 			</div>
 
-			{/* Birthday */}
 			<div className="space-y-2 sm:col-span-2">
 				<Label className="text-sm">出生日期</Label>
 				<div className="flex gap-2">
@@ -430,10 +391,8 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 		</>
 	);
 
-	/** Education fields: identity type (graduateSchool), campus */
 	const educationFields = (
 		<>
-			{/* Identity type (stored as graduateSchool) */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-identity" className="text-sm">
 					身份类型
@@ -465,7 +424,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				</Select>
 			</div>
 
-			{/* Campus */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-campus" className="text-sm">
 					校区
@@ -499,10 +457,8 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 		</>
 	);
 
-	/** Personal fields: gender, residence, bio, interest, qq, site, signature */
 	const personalFields = (
 		<>
-			{/* Gender */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-gender" className="text-sm">
 					性别
@@ -538,7 +494,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				</Select>
 			</div>
 
-			{/* Residence */}
 			<div className="space-y-2">
 				<Label className="text-sm">现居住地</Label>
 				<div className="flex gap-2">
@@ -563,7 +518,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				</div>
 			</div>
 
-			{/* Bio */}
 			<div className="space-y-2 sm:col-span-2">
 				<Label htmlFor="reg-bio" className="text-sm">
 					个人简介
@@ -579,7 +533,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				/>
 			</div>
 
-			{/* Interest */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-interest" className="text-sm">
 					爱好特长
@@ -595,7 +548,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				/>
 			</div>
 
-			{/* QQ */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-qq" className="text-sm">
 					QQ
@@ -613,7 +565,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				{qqError && <p className="text-xs text-basalt-destructive">{qqError}</p>}
 			</div>
 
-			{/* Site */}
 			<div className="space-y-2">
 				<Label htmlFor="reg-site" className="text-sm">
 					个人网站
@@ -646,7 +597,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 		</>
 	);
 
-	/** CAP is required: missing configuration keeps registration disabled. */
 	const captchaField = capConfigured ? (
 		<div className="w-full">
 			<CapWidget
@@ -723,10 +673,6 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Standalone register form (used by /register page)
-// ---------------------------------------------------------------------------
-
 export default function RegisterForm() {
 	return (
 		<Suspense
@@ -740,10 +686,6 @@ export default function RegisterForm() {
 		</Suspense>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Dialog variant export (used by login page)
-// ---------------------------------------------------------------------------
 
 export function RegisterFormDialog({
 	onSuccess,

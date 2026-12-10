@@ -22,10 +22,6 @@ import { AdminDialogContent } from "@/components/admin/admin-dialog-content";
 import type { Thread, ThreadUpdate } from "@/viewmodels/admin/threads";
 import { AdminInlineMessage } from "./admin-inline-message";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface ThreadEditDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -34,10 +30,6 @@ export interface ThreadEditDialogProps {
 	error?: string | null;
 	onSave: (id: number, data: ThreadUpdate) => void;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function ThreadEditDialog({
 	open,

@@ -13,19 +13,10 @@ import { HeaderTooltip } from "@/components/header-links";
 import { cn } from "@/lib/utils";
 import { fetchUnreadCount, MESSAGE_BADGE_REFRESH_EVENT } from "@/viewmodels/forum/messages";
 
-// ---------------------------------------------------------------------------
-// Refresh interval for polling unread count
-// ---------------------------------------------------------------------------
-
-// Passive checks are at most once per hour, including tab refocus.
 const POLL_INTERVAL_MS = 3_600_000;
 // Browser effects alone populate this single-account snapshot. Route remounts
 // share the request as well as its result, so navigation cannot restart polling.
 let lastCheck: { userId: string; at: number; result: Promise<number> } | undefined;
-
-// ---------------------------------------------------------------------------
-// Main Component
-// ---------------------------------------------------------------------------
 
 export function MessageBadgeIcon() {
 	const { data: session, status } = useSession();
@@ -54,9 +45,7 @@ export function MessageBadgeIcon() {
 				.then((count) => {
 					if (!cancelled && lastCheck === checkResult) setUnreadCount(count);
 				})
-				.catch(() => {
-					/* Retry at the next passive check. */
-				});
+				.catch(() => {});
 			timer = setTimeout(check, Math.max(1, POLL_INTERVAL_MS - (Date.now() - lastCheck.at)));
 		};
 		const refresh = () => {

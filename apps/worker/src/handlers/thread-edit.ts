@@ -26,12 +26,9 @@ import { errorResponse } from "../middleware/error";
 
 const SUBJECT_MAX = 200;
 
-// ─── PATCH /api/v1/threads/:id ───────────────────────────────────
-
 export async function editThreadSubject(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 
-	// Auth: verified email + active status (banned users blocked upstream).
 	const authResult = await requireVerifiedEmail(request, env);
 	if (authResult instanceof Response) return authResult;
 	const { user: authUser } = authResult;
@@ -132,9 +129,6 @@ export async function editThreadSubject(request: Request, env: Env): Promise<Res
 	}
 	const finalSubject = censor.content;
 
-	// Semantic no-op: nothing changed after censor + trim. Return 200 OK
-	// without bumping any cache gen — invalidations on no-ops are pure
-	// overhead and would mask hot caches with cold reads.
 	if (finalSubject === thread.subject) {
 		return jsonResponse({ id, updated: false }, origin);
 	}
@@ -143,7 +137,6 @@ export async function editThreadSubject(request: Request, env: Env): Promise<Res
 		env.DB.prepare("UPDATE threads SET subject = ? WHERE id = ?").bind(finalSubject, id),
 	);
 
-	// Lists, recommendations and summaries compose this entity by ID.
 	await bumpThreadMetaGen(env, id);
 
 	return jsonResponse({ id, updated: true }, origin);

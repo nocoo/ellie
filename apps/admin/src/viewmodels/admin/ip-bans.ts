@@ -1,9 +1,5 @@
 import { apiClient } from "@/lib/api-client";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface IpBan {
 	id: number;
 	ip: string;
@@ -41,11 +37,6 @@ export interface BatchResult {
 	affected: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
-/** Build search params from IpBanFilters, omitting empty values. */
 export function buildIpBanSearchParams(
 	filters: IpBanFilters,
 ): Record<string, string | number | boolean | undefined | null> {
@@ -57,15 +48,10 @@ export function buildIpBanSearchParams(
 	};
 }
 
-/** Format an expiration date for display. Returns "永不过期" when null. */
 export function formatExpiry(expiresAt: number | null): string {
 	if (!expiresAt) return "永不过期";
 	return new Date(expiresAt * 1000).toLocaleString();
 }
-
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
 
 export async function createIpBan(data: IpBanCreate): Promise<IpBan> {
 	const res = await apiClient.post<IpBan>("/api/admin/ip-bans", data);

@@ -14,18 +14,12 @@ import { useCallback, useState } from "react";
 import { AdminDialogContent } from "@/components/admin/admin-dialog-content";
 import { AdminInlineMessage } from "./admin-inline-message";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface AdminConfirmDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	title: string;
 	description: string;
-	/** If set, user must type this string to confirm (dangerous action) */
 	requireInput?: string;
-	/** Placeholder for the confirmation input */
 	inputPlaceholder?: string;
 	confirmLabel?: string;
 	cancelLabel?: string;
@@ -34,10 +28,6 @@ export interface AdminConfirmDialogProps {
 	error?: string | null;
 	onConfirm: () => void;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function AdminConfirmDialog({
 	open,

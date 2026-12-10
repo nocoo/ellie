@@ -1,22 +1,5 @@
 "use client";
 
-// Avatar section for the /me page.
-//
-// Why this exists
-// ---------------
-// The write-gate REQUIRE_AVATAR CTA navigates to `/me#avatar`. Before this
-// section existed `/me` only rendered the email-verification card, so users
-// who clicked "去设置头像" landed on what looked like the verification page.
-// This component gives that anchor a real home: an avatar uploader the user
-// can interact with immediately.
-//
-// Behavior mirrors `ProfileEditDialog`'s avatar flow:
-// - reuse the shared `AvatarUpload` widget (upload API, validation, toast,
-//   `invalidateWriteGateCache()` all stay inside it),
-// - on success, update the saved avatar URL so every avatar on the
-//   page repaints from the fresh URL, then call `router.refresh()` to
-//   re-run the server component for any avatar-dependent rendering.
-
 import { ImagePlus } from "@nocoo/basalt/icons";
 import { useRouter } from "next/navigation";
 import { AvatarUpload } from "@/components/forum/avatar-upload";

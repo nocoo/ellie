@@ -1,15 +1,5 @@
 "use client";
 
-// components/forum/thread-title-edit-dialog.tsx — Edit thread subject (PC + mobile-safe).
-//
-// Both authors (active + open thread) and moderators converge on this one
-// dialog. Permission visibility is gated by `canEditSubject` on the SSR
-// page data; the Worker re-enforces via `canEditThreadSubject`.
-//
-// The entry point is a small Pencil icon button rendered next to the
-// thread title `<h1>`, marked `hidden sm:inline-flex` so the affordance
-// is PC-only per the reviewer design freeze (msg=a8ee78db).
-
 import { Button } from "@nocoo/basalt/components/button";
 import {
 	Dialog,
@@ -50,8 +40,6 @@ export function ThreadTitleEditDialog({
 	const submittingRef = useRef(false);
 	const [error, setError] = useState<string | null>(null);
 
-	// Reset local input + error when the dialog opens or the source subject
-	// changes (e.g. another tab updated the thread and SSR refetched).
 	useEffect(() => {
 		if (open) {
 			setValue(currentSubject);
@@ -102,7 +90,7 @@ export function ThreadTitleEditDialog({
 						className="h-11"
 						value={value}
 						onChange={(e) => setValue(e.target.value)}
-						maxLength={SUBJECT_MAX + 50 /* allow soft over-typing; UI guards canSubmit */}
+						maxLength={SUBJECT_MAX + 50}
 						aria-invalid={tooLong || (value !== "" && empty)}
 						placeholder="输入新的主题标题"
 						disabled={submitting}

@@ -24,19 +24,11 @@ import {
 } from "@/viewmodels/admin/admin-logs";
 import { ADMIN_WIDE_DIALOG_BODY_CLASS, ADMIN_WIDE_DIALOG_CONTENT_CLASS } from "./dialog-presets";
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
 export interface AdminLogDetailDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	log: AdminLog | null;
 }
-
-// ---------------------------------------------------------------------------
-// Component — read-only. No mutations, no actions besides close.
-// ---------------------------------------------------------------------------
 
 export function AdminLogDetailDialog({ open, onOpenChange, log }: AdminLogDetailDialogProps) {
 	const parsed = log ? parseDetails(log.details) : null;
@@ -130,10 +122,6 @@ export function AdminLogDetailDialog({ open, onOpenChange, log }: AdminLogDetail
 		</Dialog>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function renderDetails(parsed: ReturnType<typeof parseDetails> | null): string {
 	if (!parsed) return "";

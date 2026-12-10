@@ -42,7 +42,6 @@ function validParams(value: unknown): value is CacheParams {
 	);
 }
 
-/** Structural validation is separate from expiry so Admin can diagnose old values. */
 export function isCacheEnvelope(value: unknown): value is CacheEnvelope {
 	if (typeof value !== "object" || value === null) return false;
 	const entry = value as Partial<CacheEnvelope>;
@@ -123,7 +122,6 @@ export function createCacheEnvelope<T>(
 	if (data === undefined || (options.validator && !options.validator(data))) {
 		throw new TypeError("Cache loader returned an invalid value");
 	}
-	// Empty optional post data is a valid snapshot, not a missing resource.
 	const keepEmpty =
 		Array.isArray(data) &&
 		["post:attachments", "post:comments", "post:rating-rows", "user:search"].includes(
@@ -178,7 +176,6 @@ export async function putCacheEnvelope(
 	});
 }
 
-/** Read only; old raw payloads and expired envelopes are cache misses. */
 export async function cacheRead<T>(
 	env: Env,
 	key: string,
@@ -191,13 +188,10 @@ export async function cacheRead<T>(
 		if (acceptsCacheValue(raw, options)) {
 			return raw.data;
 		}
-	} catch {
-		// Cache errors fall back to the authoritative source.
-	}
+	} catch {}
 	return null;
 }
 
-/** Bounded KV bulk reads; callers batch only the missing D1 entities afterwards. */
 export async function cacheReadMany<T>(
 	env: Env,
 	keys: string[],
@@ -220,9 +214,7 @@ export async function cacheReadMany<T>(
 				if (!(loaded instanceof Map)) throw new TypeError("Invalid KV bulk response");
 				values = loaded;
 			}
-		} catch {
-			// Cache errors fall back to the authoritative source.
-		}
+		} catch {}
 		for (const { key, setting } of batch) {
 			const value = values.get(key);
 			if (acceptsCacheValue(value, setting)) {

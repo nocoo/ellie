@@ -125,15 +125,10 @@ export async function recomputeFromHistory(
 		};
 	}
 
-	// total_days: every history row counts (composite PK enforces one per day).
 	const totalDays = rows.length;
 
-	// reward_total: sum of all reward fields.
 	const rewardTotal = rows.reduce((acc, r) => acc + (r.reward ?? 0), 0);
 
-	// last_checkin_at: max(created_at) — for admin-filled rows this is
-	// shanghaiNoonUnix(dateLocal); for organic public POSTs it's Date.now()
-	// at insert. Either way, the most recent business activity timestamp.
 	const lastCheckinAt = rows.reduce((acc, r) => Math.max(acc, r.created_at ?? 0), 0);
 
 	// month_days: rows in the CURRENT Shanghai month — matches the public

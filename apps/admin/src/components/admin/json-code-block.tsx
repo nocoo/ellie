@@ -3,7 +3,6 @@ import type React from "react";
 import { twMerge as cn } from "tailwind-merge";
 
 export interface JsonCodeBlockProps {
-	/** Anything JSON-serialisable; strings are rendered as plain text. */
 	value: unknown;
 	className?: string;
 }

@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Today's login-attempt audit panel (P4).
- *
- * KPI summary card row + detail list with raw IP/UA (admin-only, no masking).
- */
-
 import { Badge, LayerCard, SegmentControl, TablePager } from "@nocoo/basalt";
 import {
 	Table,
@@ -43,10 +37,6 @@ function formatTs(ts: number): string {
 	if (!ts) return "—";
 	return new Date(ts * 1000).toLocaleString("zh-CN", { hour12: false });
 }
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
 
 const PAGE_SIZE = 20;
 
@@ -146,7 +136,6 @@ export function LoginAttemptsPanel() {
 				)}
 			</section>
 
-			{/* ── Detail list with reveal ─────────────────────────────────── */}
 			<LayerCard>
 				<LayerCard.Header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<h2 className="flex items-center gap-2 text-sm font-semibold">

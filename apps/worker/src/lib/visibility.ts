@@ -10,13 +10,6 @@
 import type { ForumVisibility, VisibilityContext } from "@ellie/types";
 import { UserRole } from "@ellie/types";
 
-// ─── SQL Filter Constants ────────────────────────────────────
-
-/**
- * SQL condition for visible threads.
- * sticky >= 0: Normal (0) and sticky (1/2/3) threads are visible
- * sticky < 0: Hidden (-1), deleted (-2), placeholder (-3) are hidden
- */
 export const THREAD_VISIBLE = "sticky >= 0";
 
 // ─── Sticky levels ──────────────────────────────────────────
@@ -24,55 +17,29 @@ export const THREAD_VISIBLE = "sticky >= 0";
 // announcement (visible at the top of every forum), 3 category-pinned.
 // Centralized so call sites don't sprinkle magic numbers.
 
-/** Site-wide announcement: appears on top of every forum's thread list. */
 export const STICKY_GLOBAL = 2;
 
-/** Per-forum pinned thread: appears only in its own forum's list. */
 export const STICKY_FORUM = 1;
 
-/** Normal (unpinned) thread. */
 export const STICKY_NONE = 0;
 
-/** Pending moderator review (hidden from public, visible to author + staff). */
 export const STICKY_MODERATED = -2;
 
-/**
- * SQL condition for visible posts.
- * invisible = 0: Normal visible posts
- * invisible != 0: Deleted, pending moderation, or ignored posts
- */
 export const POST_VISIBLE = "invisible = 0";
 
-/**
- * SQL condition for normal users (not banned/archived/placeholder).
- * status >= 0: Normal (0) and higher statuses
- * status < 0: Banned (-1), archived (-2), placeholder (-3)
- */
 export const USER_ACTIVE = "status >= 0";
 
-/** Thread visibility with table prefix */
 export const threadVisible = (alias = "t") => `${alias}.sticky >= 0`;
 
-/** Post visibility with table prefix */
 export const postVisible = (alias = "p") => `${alias}.invisible = 0`;
 
-/** Forum active status with table prefix */
 export const forumActive = (alias = "f") => `${alias}.status = 1`;
 
-/**
- * Runtime predicate: is this forum row publicly active?
- * Equivalent to the SQL `forumActive(alias)` filter.
- * Active = status === 1; everything else (hidden 0, deleted -1,
- * paused 2, QQ-group 3, or any future unknown positive status)
- * is treated as not active so unknown states default to hidden.
- */
 export function isForumActive<T extends { status: number }>(
 	forum: T | null | undefined,
 ): forum is T {
 	return forum != null && forum.status === 1;
 }
-
-// ─── Forum Visibility Context ────────────────────────────────
 
 // Reusable VisibilityContext for the anonymous (logged-out) caller. The
 // shape never varies, so we hand out a frozen singleton instead of
@@ -83,10 +50,6 @@ const ANONYMOUS_VIS_CTX: VisibilityContext = Object.freeze({
 	role: UserRole.User,
 }) as VisibilityContext;
 
-/**
- * Build visibility context from optional user auth.
- * Used for forum visibility filtering.
- */
 export function buildVisibilityContext(
 	user: { userId: number; role: number } | null,
 ): VisibilityContext {
@@ -97,15 +60,6 @@ export function buildVisibilityContext(
 	};
 }
 
-/**
- * Build SQL WHERE clause for forum visibility filtering (visibility only).
- * Returns conditions that filter forums based on user's visibility context.
- * Does NOT include status check - use buildForumFilter for full filtering.
- *
- * @param visCtx - Visibility context from user auth
- * @param alias - Table alias for forums table (default: "f")
- * @returns SQL condition string for visibility only
- */
 export function buildForumVisibilityFilter(visCtx: VisibilityContext, alias = "f"): string {
 	const conditions: string[] = [`${alias}.visibility = 'public'`];
 
@@ -126,25 +80,12 @@ export function buildForumVisibilityFilter(visCtx: VisibilityContext, alias = "f
 	return `(${conditions.join(" OR ")})`;
 }
 
-/**
- * Build SQL WHERE clause for forum filtering (status + visibility).
- * Combines status = 1 check with visibility filtering.
- * Use this when querying across forums (e.g., user's threads/posts across all forums).
- *
- * @param visCtx - Visibility context from user auth
- * @param alias - Table alias for forums table (default: "f")
- * @returns SQL condition string for status AND visibility
- */
 export function buildForumFilter(visCtx: VisibilityContext, alias = "f"): string {
 	const statusFilter = forumActive(alias);
 	const visibilityFilter = buildForumVisibilityFilter(visCtx, alias);
 	return `${statusFilter} AND ${visibilityFilter}`;
 }
 
-/**
- * Check if a user can view a forum with given visibility level.
- * TypeScript version of the SQL filter for post-query filtering.
- */
 export function canViewForumVisibility(
 	visibility: ForumVisibility,
 	visCtx: VisibilityContext,

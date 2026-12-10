@@ -1,6 +1,3 @@
-// Proxy GET /api/v1/settings to Worker API
-// Used by useFeatureFlags hook to fetch feature flags
-
 import { NextResponse } from "next/server";
 import { getPublicSettings } from "@/lib/public-settings";
 

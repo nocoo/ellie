@@ -70,17 +70,14 @@ export default async function ForumLayout({ children }: { children: ReactNode })
 			: isThread
 				? getCachedThreadContext
 				: null;
-	// First, fetch settings to check maintenance mode
 	const settings = await fetchPublicSettings();
 	const isMaintenanceMode = getBool(settings, "features.access.maintenance_mode", false);
 	const adminBypass = getBool(settings, "features.access.maintenance_admin_bypass", false);
 
-	// If maintenance mode is on, check if admin bypass is enabled
 	if (isMaintenanceMode) {
 		let canBypass = false;
 
 		if (adminBypass) {
-			// Check if current user is a forum admin (role = 1)
 			const currentUser = loadContext
 				? (await loadContext().catch(() => null))?.user
 				: await loadCurrentUser();
@@ -129,7 +126,6 @@ export default async function ForumLayout({ children }: { children: ReactNode })
 	);
 }
 
-/** Load bounded site statistics; return display defaults on failure. */
 async function loadStats(): Promise<HeaderStats> {
 	try {
 		const data = await loadSiteStats();
@@ -145,13 +141,11 @@ async function loadStats(): Promise<HeaderStats> {
 	}
 }
 
-/** Load current user info from NextAuth session + Worker API. */
 async function loadCurrentUser(): Promise<HeaderUserInfo | null> {
 	try {
 		const forumUser = await getCurrentForumUser();
 		if (!forumUser) return null;
 
-		// Fetch full user profile for credits and group info
 		const { data: user } = await forumApi.get<PublicUser>(`/api/v1/users/${forumUser.userId}`);
 
 		return {

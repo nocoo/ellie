@@ -1,4 +1,3 @@
-// Shared display pipeline for forum posts and signatures, on the server and in the browser.
 import { decodeHTML } from "entities";
 import sanitize from "sanitize-html";
 import { isCanonicalInternalHref, rewriteLegacyInternalHref } from "./legacy-url";
@@ -172,7 +171,6 @@ export function renderContent(content: string): string {
 
 	let result = content;
 	if (result.includes("CETagParser")) {
-		// Migrated posts can be encoded once or twice. Decode without flattening raw tags.
 		result = decodeHTML(decodeHTML(result)).replace(RE_CETAGPARSER_DECODED, "");
 	}
 	result = rewriteLegacyUrls(result);

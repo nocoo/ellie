@@ -31,33 +31,17 @@ import {
 	type WorkerErrorBody,
 } from "@/viewmodels/admin/stats-recalc";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface StatsRecalcState {
-	/** Latest snapshot from the worker. `null` before the first read. */
 	snapshot: StatsJobSnapshot | null;
-	/** True while the initial GET is in flight. */
 	loading: boolean;
-	/** True while a POST (tick or reset) is in flight. */
 	isPosting: boolean;
-	/**
-	 * Latest hard-failure message, or `null`. A 409 soft conflict
-	 * (`CONCURRENT_TICK` / `RUNNING_JOB_EXISTS`) clears this — only a
-	 * real failure (500, network, parse) lights the badge red.
-	 */
 	error: string | null;
 }
 
 export interface StatsRecalcActions {
-	/** First POST → server `initialize`s the job. */
 	start: () => Promise<void>;
-	/** Subsequent POST → server runs one batch. */
 	advance: () => Promise<void>;
-	/** POST `{reset:true}` → re-open a terminal job. */
 	reset: () => Promise<void>;
-	/** Force a snapshot re-fetch without advancing. */
 	refresh: () => Promise<void>;
 }
 
@@ -67,21 +51,10 @@ export interface UseStatsRecalcReturn {
 }
 
 export interface UseStatsRecalcOptions {
-	/** Kind this hook drives. Stable per card. */
 	kind: StatsJobKind;
-	/** Poll interval (ms) while the job is `running`. Default 1500. */
 	pollIntervalMs?: number;
-	/**
-	 * When true (default), the polling timer auto-POSTs the next
-	 * batch while `status==="running"`. Set to false for tests or for
-	 * a "step manually" mode in the UI.
-	 */
 	autoAdvance?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for unit tests)
-// ---------------------------------------------------------------------------
 
 /**
  * Parse a fetch Response into either a snapshot or a structured error.
@@ -131,13 +104,11 @@ export async function parseRecalcResponse(
 	}
 
 	if (res.ok) {
-		// Worker 2xx envelope: `{data, meta}` from jsonNoStoreResponse.
 		if (!body || typeof body !== "object" || !("data" in (body as object))) {
 			return { kind: "hard", message: "返回数据格式无效", snapshot: null };
 		}
 		const data = (body as { data: unknown }).data;
 		if (data === null) {
-			// GET against a kind with no KV state yet — not an error.
 			return { kind: "empty" };
 		}
 		if (!isSnapshot(data)) {
@@ -156,7 +127,6 @@ export async function parseRecalcResponse(
 		return { kind: "snapshot", snapshot: data };
 	}
 
-	// Non-OK. Flat error shape `{error:{code, details:{payload?}}}`.
 	const embedded = extractSnapshotFromError(body);
 	const embeddedSafe = embedded && embedded.kind === expectedKind ? embedded : null;
 	const code = (body as WorkerErrorBody | undefined)?.error?.code ?? "";
@@ -173,11 +143,6 @@ export async function parseRecalcResponse(
 	return { kind: "hard", message, snapshot: embeddedSafe };
 }
 
-/**
- * Whether the polling timer should drive an auto-advance POST right
- * now. Centralised so the test can assert the rule without spinning
- * up timers.
- */
 export function shouldAutoAdvance(
 	snapshot: StatsJobSnapshot | null,
 	isPosting: boolean,
@@ -188,10 +153,6 @@ export function shouldAutoAdvance(
 	if (!snapshot) return false;
 	return snapshot.status === "running";
 }
-
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
 
 export function useStatsRecalc({
 	kind,
@@ -211,17 +172,12 @@ export function useStatsRecalc({
 	const snapshotRef = useRef<StatsJobSnapshot | null>(null);
 	const cancelledRef = useRef(false);
 
-	// Keep the refs in sync.
 	useEffect(() => {
 		isPostingRef.current = isPosting;
 	}, [isPosting]);
 	useEffect(() => {
 		snapshotRef.current = snapshot;
 	}, [snapshot]);
-
-	// -------------------------------------------------------------------------
-	// Internal: apply a parsed response (no posting / loading flag changes).
-	// -------------------------------------------------------------------------
 
 	const applyParsed = useCallback((parsed: ParsedResponse) => {
 		if (cancelledRef.current) return;
@@ -231,9 +187,6 @@ export function useStatsRecalc({
 				setError(null);
 				return;
 			case "empty":
-				// Kind has no KV state yet (fresh GET before first POST).
-				// Clear any prior error and keep snapshot null so the card
-				// shows the 「尚未开始」 placeholder.
 				setSnapshot(null);
 				setError(null);
 				return;
@@ -248,10 +201,6 @@ export function useStatsRecalc({
 		}
 	}, []);
 
-	// -------------------------------------------------------------------------
-	// Internal: GET snapshot (no advance).
-	// -------------------------------------------------------------------------
-
 	const refresh = useCallback(async () => {
 		try {
 			const res = await fetch(jobEndpoint(kind), { method: "GET" });
@@ -263,10 +212,6 @@ export function useStatsRecalc({
 			if (!cancelledRef.current) setLoading(false);
 		}
 	}, [kind, applyParsed]);
-
-	// -------------------------------------------------------------------------
-	// Internal: POST (initialize, advance, or reset).
-	// -------------------------------------------------------------------------
 
 	const postTick = useCallback(
 		async (body?: Record<string, unknown>) => {
@@ -291,17 +236,9 @@ export function useStatsRecalc({
 		[kind, applyParsed],
 	);
 
-	// -------------------------------------------------------------------------
-	// Public actions
-	// -------------------------------------------------------------------------
-
 	const start = useCallback(() => postTick(), [postTick]);
 	const advance = useCallback(() => postTick(), [postTick]);
 	const reset = useCallback(() => postTick({ reset: true }), [postTick]);
-
-	// -------------------------------------------------------------------------
-	// Lifecycle: initial GET on mount.
-	// -------------------------------------------------------------------------
 
 	useEffect(() => {
 		cancelledRef.current = false;
@@ -318,8 +255,8 @@ export function useStatsRecalc({
 	// -------------------------------------------------------------------------
 
 	useEffect(() => {
-		if (snapshot === null) return; // Wait for the initial GET.
-		if (snapshot.status !== "running") return; // Terminal: stop polling.
+		if (snapshot === null) return;
+		if (snapshot.status !== "running") return;
 		const id = setInterval(() => {
 			const snap = snapshotRef.current;
 			if (!snap) return;

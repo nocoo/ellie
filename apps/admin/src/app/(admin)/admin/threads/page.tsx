@@ -59,9 +59,6 @@ import {
 //     operator can scope the list to a single forum / sub. Groups are
 //     dropped because threads cannot live in groups.
 
-// Build the FILTERS array given the loaded forum list. `forums = []` produces
-// only the static filters, so the page can render before the forum fetch
-// resolves without flashing an empty select.
 function buildFilters(forums: Forum[]): FilterDef[] {
 	const forumOpts = forums
 		.filter((f) => f.type !== "group")
@@ -134,10 +131,6 @@ const BATCH_ACTIONS: BatchAction[] = [
 	// pull the trigger by itself.
 	{ key: "delete", label: "批量删除", variant: "destructive" },
 ];
-
-// ---------------------------------------------------------------------------
-// Page component
-// ---------------------------------------------------------------------------
 
 export default function ThreadsPage() {
 	// Phase H.3.2 — `ThreadsPageInner` uses `useSearchParams()`, which in

@@ -1,9 +1,3 @@
-// viewmodels/admin/use-user-detail.ts — ViewModel for Admin User Detail page
-// MVVM Pattern: encapsulates per-user fetch + threads/posts pagination
-// for /admin/users/[id]. The actual mutation handlers (edit / unban /
-// purge) live next to the destructive UI; this hook only owns reads
-// + pagination state so the page composition stays small.
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -11,10 +5,6 @@ import { extractErrorMessage } from "@/lib/admin-error";
 import { fetchPosts, type Post } from "@/viewmodels/admin/posts";
 import { fetchThread, fetchThreads, type Thread } from "@/viewmodels/admin/threads";
 import { fetchUser, type User } from "@/viewmodels/admin/users";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export interface PaginationInfo {
 	page: number;
@@ -24,20 +14,15 @@ export interface PaginationInfo {
 }
 
 export interface UserDetailState {
-	/** Full user record (null while loading or on error). */
 	user: User | null;
-	/** Top-level loading state for the user record. */
 	loading: boolean;
-	/** Top-level error from fetching the user record. */
 	error: string | null;
 
-	/** Threads authored by this user (current page). */
 	threads: Thread[];
 	threadsPagination: PaginationInfo;
 	threadsLoading: boolean;
 	threadsError: string | null;
 
-	/** Posts authored by this user (current page). */
 	posts: UserDetailPost[];
 	postsPagination: PaginationInfo;
 	postsLoading: boolean;
@@ -45,11 +30,8 @@ export interface UserDetailState {
 }
 
 export interface UserDetailActions {
-	/** Re-fetch the user record (after edit/unban). */
 	reloadUser: () => Promise<void>;
-	/** Switch threads tab to a specific page. */
 	setThreadsPage: (page: number) => void;
-	/** Switch posts tab to a specific page. */
 	setPostsPage: (page: number) => void;
 }
 
@@ -59,27 +41,14 @@ export interface UseUserDetailReturn {
 }
 
 export interface UseUserDetailOptions {
-	/** Admin user id to load (from route param). */
 	userId: number;
-	/** Page size for threads & posts panels. Default 20. */
 	pageSize?: number;
 }
 
-/**
- * Post enriched with its parent thread's subject for display in the user
- * detail page (the admin posts list API does not include thread metadata,
- * so we patch it on after the fact via per-thread fetches).
- */
 export interface UserDetailPost extends Post {
-	/** Subject of the parent thread, or undefined if the lookup failed. */
 	threadSubject?: string;
 }
 
-/**
- * Patch each post with its parent thread's subject from the lookup map.
- * Posts whose thread is missing from the map keep `threadSubject: undefined`
- * so the UI can fall back to `#${threadId}`. Pure for testability.
- */
 export function enrichPostsWithThreadSubjects(
 	posts: Post[],
 	subjectsByThreadId: Map<number, string>,
@@ -90,33 +59,16 @@ export function enrichPostsWithThreadSubjects(
 	});
 }
 
-// ---------------------------------------------------------------------------
-// Defaults
-// ---------------------------------------------------------------------------
-
 const DEFAULT_PAGINATION: PaginationInfo = { page: 1, pages: 0, total: 0, limit: 20 };
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
-
-/**
- * Loads `/api/admin/users/:id` once on mount, then independently paginates
- * threads (`/api/admin/threads?authorId`) and posts (`/api/admin/posts?authorId`).
- *
- * Failures on any panel are surfaced as inline error strings; the other
- * panels keep their data so a 500 on threads doesn't blank the page.
- */
 export function useUserDetail({
 	userId,
 	pageSize = 20,
 }: UseUserDetailOptions): UseUserDetailReturn {
-	// User record
 	const [user, setUser] = useState<User | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
-	// Threads panel
 	const [threads, setThreads] = useState<Thread[]>([]);
 	const [threadsPagination, setThreadsPagination] = useState<PaginationInfo>({
 		...DEFAULT_PAGINATION,
@@ -126,7 +78,6 @@ export function useUserDetail({
 	const [threadsError, setThreadsError] = useState<string | null>(null);
 	const [threadsPage, setThreadsPageState] = useState(1);
 
-	// Posts panel
 	const [posts, setPosts] = useState<UserDetailPost[]>([]);
 	const [postsPagination, setPostsPagination] = useState<PaginationInfo>({
 		...DEFAULT_PAGINATION,
@@ -135,10 +86,6 @@ export function useUserDetail({
 	const [postsLoading, setPostsLoading] = useState(true);
 	const [postsError, setPostsError] = useState<string | null>(null);
 	const [postsPage, setPostsPageState] = useState(1);
-
-	// -------------------------------------------------------------------------
-	// User record
-	// -------------------------------------------------------------------------
 
 	const reloadUser = useCallback(async () => {
 		setLoading(true);
@@ -157,10 +104,6 @@ export function useUserDetail({
 	useEffect(() => {
 		reloadUser();
 	}, [reloadUser]);
-
-	// -------------------------------------------------------------------------
-	// Threads panel
-	// -------------------------------------------------------------------------
 
 	useEffect(() => {
 		let cancelled = false;
@@ -194,10 +137,6 @@ export function useUserDetail({
 	const setThreadsPage = useCallback((page: number) => {
 		setThreadsPageState(page);
 	}, []);
-
-	// -------------------------------------------------------------------------
-	// Posts panel
-	// -------------------------------------------------------------------------
 
 	useEffect(() => {
 		let cancelled = false;

@@ -1,5 +1,3 @@
-// Admin statistics handlers — recalculate denormalized counters in cursor-based KV jobs.
-
 import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
 	bumpThreadListGen,
@@ -22,12 +20,9 @@ import {
 } from "../../lib/stats-job";
 import { errorResponse } from "../../middleware/error";
 
-// D1 caps prepared statements at 100 bound variables; keep IN chunks strictly below 100.
 const IN_CHUNK = 90;
 const BATCH_SIZE = 90;
 const KV_CHUNK = 50;
-
-// ─── Shared Job & Batch Utilities ────────────────────────────────
 
 async function writeBatches(env: Env, statements: D1PreparedStatement[]): Promise<void> {
 	for (let i = 0; i < statements.length; i += BATCH_SIZE) {
@@ -151,8 +146,6 @@ function createRecalcHandler(ticker: StatsJobTicker) {
 	};
 }
 
-// ─── POST /api/admin/statistics/recalc-forums ────────────────────
-
 interface ForumLastThreadRow {
 	forum_id: number;
 	id: number;
@@ -253,8 +246,6 @@ export const forumsTicker: StatsJobTicker = {
 };
 
 export const recalcForums = createRecalcHandler(forumsTicker);
-
-// ─── POST /api/admin/statistics/recalc-threads ───────────────────
 
 interface ThreadBatchRow {
 	id: number;
@@ -377,8 +368,6 @@ export const threadsTicker: StatsJobTicker = {
 
 export const recalcThreads = createRecalcHandler(threadsTicker);
 
-// ─── POST /api/admin/statistics/recalc-users ─────────────────────
-
 async function invalidateUsersChunked(env: Env, userIds: number[]): Promise<void> {
 	for (let i = 0; i < userIds.length; i += KV_CHUNK) {
 		await Promise.all(
@@ -462,8 +451,6 @@ export const usersTicker: StatsJobTicker = {
 
 export const recalcUsers = createRecalcHandler(usersTicker);
 
-// ─── POST /api/admin/statistics/recalc-post-forums ───────────────
-
 interface PostBatchRow {
 	id: number;
 	thread_id: number;
@@ -532,8 +519,6 @@ export const postForumsTicker: StatsJobTicker = {
 };
 
 export const recalcPostForumIds = createRecalcHandler(postForumsTicker);
-
-// ─── GET /api/admin/statistics/job/:kind ─────────────────────────
 
 export const getStatsJob = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;

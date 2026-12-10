@@ -1,7 +1,5 @@
 "use client";
 
-// components/forum/highlight-dialog.tsx — Thread highlight color/style dialog
-
 import { decodeHighlight } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
 import { Checkbox } from "@nocoo/basalt/components/checkbox";
@@ -50,7 +48,6 @@ export function HighlightDialog({
 	const [italic, setItalic] = useState(decoded?.italic ?? false);
 	const [underline, setUnderline] = useState(decoded?.underline ?? false);
 
-	// Reset state when dialog opens
 	useEffect(() => {
 		if (open) {
 			const d = decodeHighlight(currentHighlight);
@@ -90,7 +87,6 @@ export function HighlightDialog({
 				</DialogHeader>
 
 				<div className="min-h-0 overflow-y-auto overscroll-contain space-y-5 py-2">
-					{/* Color selection */}
 					<div>
 						<div className="text-sm font-medium mb-2">颜色</div>
 						<div className="flex flex-wrap gap-2">
@@ -121,7 +117,6 @@ export function HighlightDialog({
 						</div>
 					</div>
 
-					{/* Style options */}
 					<div>
 						<div className="text-sm font-medium mb-2">样式</div>
 						<div className="flex flex-wrap gap-4">
@@ -148,7 +143,6 @@ export function HighlightDialog({
 						</div>
 					</div>
 
-					{/* Preview */}
 					<div>
 						<div className="text-sm font-medium mb-2">预览</div>
 						<div className="p-3 rounded-lg border border-basalt-border bg-basalt-muted/30">

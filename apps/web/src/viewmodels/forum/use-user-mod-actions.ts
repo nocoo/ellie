@@ -61,7 +61,6 @@ export const MOD_ACTION_CONFIG: Record<
 export interface UseUserModActionsOptions {
 	userId: number;
 	enabled: boolean;
-	/** Called after a successful action. Return `false` to skip status refetch (e.g. redirect on nuke). */
 	onAfterSuccess?: (
 		action: Exclude<ModAction, null>,
 	) => Promise<boolean | undefined> | boolean | undefined;

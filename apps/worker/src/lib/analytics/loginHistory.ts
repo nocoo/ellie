@@ -67,7 +67,6 @@
 import type { Env } from "../env";
 import { type BotClass, parseBotClass } from "./bot-class";
 
-/** Maximum bytes we keep for `user_agent`. Real-world UAs run ~200 chars. */
 const USER_AGENT_MAX = 256;
 
 /** Maximum bytes we accept for `ip`. IPv6 maxes ~45 chars; >64 = broken. */
@@ -80,48 +79,26 @@ const IP_MAX = 64;
  */
 export type LoginHistoryKind = "login" | "register";
 
-/**
- * Documented failure codes that the audit log persists. Every value here
- * corresponds to a real return branch in `apps/worker/src/handlers/auth.ts`.
- * If you remove a branch, remove the code; if you add a code without a
- * branch, the regression tests in `auth-login-history-instrumentation`
- * will fail. Empty string is the success case (ok=1).
- */
 export type LoginHistoryErrorCode =
-	| "" // success
-	// login branches (auth.ts login())
+	| ""
 	| "INVALID_CREDENTIALS"
 	| "USER_BANNED"
 	| "RATE_LIMITED_IP"
 	| "LOCKED_OUT_IP"
-	// register branches (auth.ts register())
 	| "REGISTRATION_DISABLED"
 	| "USERNAME_BANNED"
 	| "RATE_LIMITED"
 	| "EMAIL_ALREADY_IN_USE"
 	| "USERNAME_TAKEN";
 
-/**
- * One auth attempt row, pre-resolution and pre-truncation. The caller
- * supplies whatever it knows from the request after trust-edge resolution;
- * we apply length guards + bot classification inside the helper so every
- * call site is consistent.
- */
 export interface LoginHistoryRow {
-	/** Matched user id, or null if no user row matched (failed-username login / USERNAME_BANNED register). */
 	userId: number | null;
-	/** Username from the request body. Always populated by the caller. */
 	username: string;
-	/** 1 = success, 0 = failure. */
 	ok: 0 | 1;
 	kind: LoginHistoryKind;
-	/** Empty string on success; documented enum on failure. */
 	errorCode: LoginHistoryErrorCode;
-	/** From `extractTrustedClientIp` — caller has already enforced non-empty. */
 	ip: string;
-	/** Raw User-Agent header (may be null/empty). */
 	userAgent: string | null;
-	/** Unix seconds. */
 	createdAt: number;
 }
 
@@ -221,8 +198,6 @@ export async function cleanupLoginHistory(env: Env, retentionDays = 30): Promise
 	const changes = Number(result.meta.changes ?? 0);
 	return Number.isFinite(changes) ? changes : 0;
 }
-
-// ─── Test-only internals ───────────────────────────────────────
 
 /**
  * Internal handles for unit tests. Production code MUST import the

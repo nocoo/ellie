@@ -1,6 +1,3 @@
-// viewmodels/forum/user-profile.ts — User profile pure logic
-// Ref: 04d §UserProfile — formatting helpers, tab types
-
 import { formatLocaleDate, formatNumber } from "@ellie/shared";
 import {
 	type User,
@@ -9,10 +6,6 @@ import {
 	UserRole,
 	UserStatus,
 } from "@ellie/types";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export type ProfileTab = "threads" | "posts" | "digest";
 
@@ -29,11 +22,6 @@ export const PROFILE_TABS: { key: ProfileTab; label: string }[] = [
 	{ key: "digest", label: "精华" },
 ];
 
-// ---------------------------------------------------------------------------
-// Formatting helpers
-// ---------------------------------------------------------------------------
-
-/** Format user role to display label. */
 export function formatUserRole(role: UserRole): string {
 	switch (role) {
 		case UserRole.Admin:
@@ -47,7 +35,6 @@ export function formatUserRole(role: UserRole): string {
 	}
 }
 
-/** Map user role to badge tone/variant props for display. */
 export function getUserRoleBadgeProps(role: UserRole): {
 	tone: "neutral" | "info" | "danger";
 	variant?: "outline";
@@ -64,7 +51,6 @@ export function getUserRoleBadgeProps(role: UserRole): {
 	}
 }
 
-/** Format user status to display label. */
 export function formatUserStatus(status: UserStatus): string {
 	switch (status) {
 		case UserStatus.Active:
@@ -78,7 +64,6 @@ export function formatUserStatus(status: UserStatus): string {
 	}
 }
 
-/** Build user stats summary from User object. */
 export function buildProfileStats(user: User): ProfileStats {
 	return {
 		threads: user.threads,
@@ -88,7 +73,6 @@ export function buildProfileStats(user: User): ProfileStats {
 	};
 }
 
-/** Resolve profile tab from URL search param value. */
 export function resolveTab(raw: string | undefined): ProfileTab {
 	if (raw === "posts") return "posts";
 	if (raw === "digest") return "digest";
@@ -150,11 +134,6 @@ export function isUserPostHistoryItem(value: unknown): value is UserPostHistoryI
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Profile info formatting
-// ---------------------------------------------------------------------------
-
-/** Format gender number to display label. */
 export function formatGender(gender: number): string | null {
 	switch (gender) {
 		case 1:
@@ -166,7 +145,6 @@ export function formatGender(gender: number): string | null {
 	}
 }
 
-/** Format birthday from year/month/day. Returns null if all zeroes. */
 export function formatBirthday(year: number, month: number, day: number): string | null {
 	if (year === 0 && month === 0 && day === 0) return null;
 	const parts: string[] = [];
@@ -176,7 +154,6 @@ export function formatBirthday(year: number, month: number, day: number): string
 	return parts.join("") || null;
 }
 
-/** Format location from province/city. Returns null if both empty. */
 export function formatLocation(
 	province: string | undefined | null,
 	city: string | undefined | null,
@@ -188,20 +165,14 @@ export function formatLocation(
 	return p || c;
 }
 
-/** Format online time in hours to a human-readable string. */
 export function formatOlTime(hours: number): string | null {
 	if (hours <= 0) return null;
 	return `${formatNumber(hours)} 小时`;
 }
 
-/** Format Unix timestamp to relative or absolute date. */
 export function formatLastActivity(timestamp: number): string | null {
 	return formatLocaleDate(timestamp);
 }
-
-// ---------------------------------------------------------------------------
-// Check-in formatting
-// ---------------------------------------------------------------------------
 
 /**
  * Format the check-in level label, e.g. "Lv.5 常住居民I".
@@ -212,10 +183,6 @@ export function formatCheckinLevel(checkin: UserCheckinSummary | null): string |
 	return `Lv.${checkin.level.level} ${checkin.level.label}`;
 }
 
-/**
- * Format cumulative check-in days, e.g. "签到 365 天".
- * Returns null for non-positive values.
- */
 export function formatCheckinDays(totalDays: number | undefined | null): string | null {
 	if (!totalDays || totalDays <= 0) return null;
 	return `签到 ${formatNumber(totalDays)} 天`;

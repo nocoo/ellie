@@ -1,11 +1,3 @@
-/**
- * Auth.js v5 configuration for Ellie Forum.
- *
- * Forum user authentication using Credentials provider (username/password → Worker JWT).
- *
- * Ref: docs/04g-user-auth.md §2
- */
-
 import { headers } from "next/headers";
 import type { Account, Session, User } from "next-auth";
 import NextAuth from "next-auth";
@@ -13,10 +5,6 @@ import type { JWT } from "next-auth/jwt";
 import Credentials from "next-auth/providers/credentials";
 
 import { extractClientIp } from "@/lib/client-ip";
-
-// ---------------------------------------------------------------------------
-// Environment helpers (only accessed at runtime, server-side)
-// ---------------------------------------------------------------------------
 
 function getWorkerUrl(): string {
 	return (process.env.WORKER_API_URL ?? "").replace(/\/+$/, "");
@@ -44,10 +32,6 @@ async function getClientUA(): Promise<string | undefined> {
 	return h.get("User-Agent") || undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (testable without next-auth runtime)
-// ---------------------------------------------------------------------------
-
 /**
  * Decode JWT payload to extract `exp` claim.
  * No cryptographic verification — we trust the token because we just
@@ -58,7 +42,6 @@ export function decodeJwtExp(jwt: string | undefined | null): number {
 	try {
 		const parts = jwt.split(".");
 		if (parts.length !== 3) return 0;
-		// Handle both standard base64 and base64url
 		const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
 		const payload = JSON.parse(atob(base64));
 		return typeof payload.exp === "number" ? payload.exp : 0;
@@ -67,10 +50,6 @@ export function decodeJwtExp(jwt: string | undefined | null): number {
 	}
 }
 
-/**
- * Call Worker refresh endpoint. Returns new token pair or null on failure.
- * Server-side only — uses Key A (FORUM_API_KEY).
- */
 export async function refreshWorkerToken(
 	refreshToken: string | undefined | null,
 ): Promise<{ token: string; refreshToken: string } | null> {
@@ -102,11 +81,6 @@ export async function refreshWorkerToken(
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Exported callbacks (pure functions, testable in isolation)
-// ---------------------------------------------------------------------------
-
-/** JWT callback — handles Credentials provider login and token refresh. */
 export function jwtCallback({
 	token,
 	user,
@@ -116,7 +90,6 @@ export function jwtCallback({
 	user?: User;
 	account?: Account | null;
 }): JWT | Promise<JWT> {
-	// ── Credentials first login ──
 	if (account?.provider === "credentials" && user) {
 		// Skip banned sentinel (signIn callback will reject)
 		if (user.banned) return token;
@@ -132,15 +105,13 @@ export function jwtCallback({
 		return token;
 	}
 
-	// ── Subsequent requests: check Worker JWT expiry ──
 	if (token.provider === "credentials" && token.workerJwtExp) {
 		// Don't retry if already in error state
 		if (token.error === "RefreshTokenExpired") return token;
 
 		const now = Math.floor(Date.now() / 1000);
-		const buffer = 5 * 60; // Refresh 5 minutes before expiry
+		const buffer = 5 * 60;
 		if (now > token.workerJwtExp - buffer) {
-			// Need async refresh — return a promise
 			return (async () => {
 				const refreshed = await refreshWorkerToken(token.workerRefreshToken);
 				if (refreshed) {
@@ -159,7 +130,6 @@ export function jwtCallback({
 	return token;
 }
 
-/** Session callback — expose user info to client (no workerJwt). */
 export function sessionCallback({ session, token }: { session: Session; token: JWT }): Session {
 	session.user = {
 		id: token.sub ?? "",
@@ -173,7 +143,6 @@ export function sessionCallback({ session, token }: { session: Session; token: J
 	return session;
 }
 
-/** signIn callback — intercept banned users from Credentials provider. */
 export function signInCallback({
 	user,
 	account,
@@ -182,22 +151,11 @@ export function signInCallback({
 	account?: Account | null;
 }): boolean {
 	if (account?.provider === "credentials" && user.banned) {
-		return false; // → NextAuth throws AccessDenied
+		return false;
 	}
 	return true;
 }
 
-// ---------------------------------------------------------------------------
-// NextAuth configuration — lazy init pattern
-// ---------------------------------------------------------------------------
-
-/**
- * Core authorize logic for the Credentials provider.
- *
- * Extracted from the inline `authorize` callback so it can be unit-tested
- * independently of the NextAuth runtime. The thin wrapper inside Credentials
- * just calls this with the resolved client IP.
- */
 export async function authorizeCredentials(
 	credentials: { username?: string; password?: string },
 	clientIP: string,
@@ -232,7 +190,7 @@ export async function authorizeCredentials(
 			// Sentinel for signIn callback (§2.5)
 			return { id: "banned", name: "", banned: true };
 		}
-		return null; // → CredentialsSignin
+		return null;
 	}
 
 	const { data } = (await res.json()) as {
@@ -276,7 +234,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => ({
 	],
 	session: {
 		strategy: "jwt" as const,
-		maxAge: 30 * 24 * 60 * 60, // 30 days — align with refresh token TTL
+		maxAge: 30 * 24 * 60 * 60,
 	},
 	callbacks: {
 		signIn: signInCallback,

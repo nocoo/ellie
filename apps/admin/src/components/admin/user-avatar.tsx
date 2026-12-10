@@ -5,16 +5,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@nocoo/basalt";
 import { useState } from "react";
 
 interface UserAvatarProps {
-	/** Username, used as `alt` text for accessibility. */
 	username: string;
 	avatarPath: string;
-	/**
-	 * Pixel size; sets both width and height inline. Omit to control sizing
-	 * entirely through `className` (e.g. responsive utilities like
-	 * `h-12 w-12 md:h-16 md:w-16`).
-	 */
 	size?: number;
-	/** Extra Tailwind classes (rounding/shadow/responsive sizing/etc.). */
 	className?: string;
 }
 

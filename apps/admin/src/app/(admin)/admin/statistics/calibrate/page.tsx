@@ -24,8 +24,6 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import { AdminMetrics } from "@/components/admin/admin-metrics";
 
-// ─── Types ───────────────────────────────────────────────────
-
 interface CounterRow {
 	key: string;
 	stored: number;
@@ -48,8 +46,6 @@ interface CalibratePostResponse {
 	};
 }
 
-// ─── Helpers ─────────────────────────────────────────────────
-
 const COUNTER_LABELS: Record<string, string> = {
 	"stats.total_threads": "总主题数",
 	"stats.total_posts": "总帖子数",
@@ -60,8 +56,6 @@ const COUNTER_LABELS: Record<string, string> = {
 function formatNumber(n: number): string {
 	return n.toLocaleString("zh-CN");
 }
-
-// ─── Page Component ──────────────────────────────────────────
 
 export default function StatsCalibratePage() {
 	const [counters, setCounters] = useState<CounterRow[]>([]);
@@ -74,7 +68,6 @@ export default function StatsCalibratePage() {
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
 
-	// Fetch current state
 	const fetchState = useCallback(async () => {
 		try {
 			setLoading(true);
@@ -97,7 +90,6 @@ export default function StatsCalibratePage() {
 		void fetchState();
 	}, [fetchState]);
 
-	// Run COUNT(*) queries
 	const runStats = useCallback(async () => {
 		try {
 			setRunning(true);
@@ -121,7 +113,6 @@ export default function StatsCalibratePage() {
 		}
 	}, []);
 
-	// Apply real values
 	const applyReal = useCallback(async () => {
 		try {
 			setApplying(true);
@@ -144,7 +135,6 @@ export default function StatsCalibratePage() {
 		}
 	}, [fetchState]);
 
-	// Apply offsets
 	const applyOffsets = useCallback(async () => {
 		const nonZeroOffsets = Object.fromEntries(Object.entries(offsets).filter(([, v]) => v !== 0));
 		if (Object.keys(nonZeroOffsets).length === 0) {
@@ -172,18 +162,15 @@ export default function StatsCalibratePage() {
 		}
 	}, [offsets, fetchState]);
 
-	// Calculate final value with offset
 	const getFinal = (row: CounterRow): number => {
 		return row.stored + (offsets[row.key] ?? 0);
 	};
 
-	// Get diff between stored and real
 	const getDiff = (row: CounterRow): number | null => {
 		if (row.real === null) return null;
 		return row.real - row.stored;
 	};
 
-	// Check if any counter has drift
 	const hasDrift = counters.some((row) => {
 		const diff = getDiff(row);
 		return diff !== null && diff !== 0;
@@ -236,7 +223,6 @@ export default function StatsCalibratePage() {
 				]}
 			/>
 
-			{/* Main calibration card */}
 			<LayerCard padding="none" className="overflow-hidden">
 				<LayerCard.Header className="flex-col items-stretch gap-2 p-4">
 					<div className="flex flex-wrap items-center justify-between gap-3">

@@ -8,7 +8,6 @@ import { getPrivateData } from "../lib/cache/private-read";
 import { cacheDelete } from "../lib/cache/wrap";
 import { readCapToken } from "../lib/cap";
 import { requireCapToken } from "../lib/cap-gate";
-// Auth handlers for Cloudflare Worker
 import { checkCensorWords } from "../lib/censor";
 import { extractTrustedClientIp } from "../lib/clientIp";
 import { extractTrustedUserAgent } from "../lib/clientUa";
@@ -33,15 +32,6 @@ import { DB_COLUMNS, validateProfileFields } from "./me";
 // lockout and block ALL users.
 const RATE_LIMIT_IP_WHITELIST: ReadonlySet<string> = new Set(["74.226.88.37"]);
 
-// Admin analytics login_history audit log (P4) is wired through these
-// handlers. The collector contract pins:
-//   - rows are written ONLY after trust-edge resolution (we have a usable
-//     ip + a parsed username) so the audit trail is meaningful;
-//   - every write goes through `scheduleLoginHistory(env, ctx?, row)` —
-//     when `ctx` is undefined (test stubs), it is a documented no-op.
-// See `apps/worker/src/lib/analytics/loginHistory.ts` for the full
-// branches-that-write contract and the matching tests.
-
 interface LoginInput {
 	username: string;
 	password: string;
@@ -53,7 +43,6 @@ interface AuthUser {
 	role: number;
 }
 
-/** Build a LoginHistoryRow stub for the helper. Helpers below thread the variable fields. */
 function authAuditRow(
 	username: string,
 	userId: number | null,
@@ -76,14 +65,6 @@ function authAuditRow(
 	};
 }
 
-/**
- * POST /api/v1/auth/login - Login with password upgrade
- *
- * `ctx` is OPTIONAL so the existing 2-arg call sites (tests, internal
- * re-entries) keep compiling. When the router passes a real
- * ExecutionContext, the analytics audit log writes are deferred onto
- * `ctx.waitUntil`; without `ctx`, the audit write is a documented no-op.
- */
 export async function login(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	try {
@@ -107,9 +88,6 @@ export async function login(request: Request, env: Env, ctx?: ExecutionContext):
 			return errorResponse("INVALID_REQUEST", 400, { message: "Missing client IP" }, origin);
 		}
 
-		// BFF server IP whitelist — when CF-Connecting-IP resolution fails on
-		// the web side (e.g. proxy-caddy strips the header), all login requests
-		// arrive with the VPS origin IP. Whitelisting prevents a global lockout.
 		const ipWhitelisted = RATE_LIMIT_IP_WHITELIST.has(ip);
 
 		const ipLockoutKey = `login-lockout-ip:${ip}`;
@@ -135,7 +113,6 @@ export async function login(request: Request, env: Env, ctx?: ExecutionContext):
 		const ipAttempts = Number.parseInt(ipAttemptsStr ?? "0", 10);
 
 		if (ipAttempts >= 5) {
-			// Trigger 24-hour lockout for this IP
 			await env.KV.put(ipLockoutKey, "1", { expirationTtl: 24 * 60 * 60 });
 			scheduleLoginHistory(
 				env,
@@ -176,7 +153,6 @@ export async function login(request: Request, env: Env, ctx?: ExecutionContext):
 			status: number;
 		};
 
-		// Check if user is banned
 		if (user.status !== 0) {
 			scheduleLoginHistory(
 				env,
@@ -192,7 +168,6 @@ export async function login(request: Request, env: Env, ctx?: ExecutionContext):
 			// Old Discuz format: md5(md5(password) + salt)
 			isValid = await verifyDiscuzPassword(password, user.password_hash, user.password_salt);
 		} else {
-			// New PBKDF2 format
 			isValid = await verifyPassword(password, user.password_hash);
 		}
 
@@ -275,7 +250,6 @@ export async function login(request: Request, env: Env, ctx?: ExecutionContext):
 	}
 }
 
-/** POST /api/v1/auth/refresh - Exchange refresh token for new JWT + rotated refresh token */
 export async function refresh(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	try {
@@ -286,34 +260,28 @@ export async function refresh(request: Request, env: Env): Promise<Response> {
 			return errorResponse("INVALID_REQUEST", 400, { message: "refreshToken is required" }, origin);
 		}
 
-		// Look up refresh token in KV
 		const userId = await env.KV.get(`refresh:${refreshToken}`);
 		if (!userId) {
 			return errorResponse("INVALID_REFRESH_TOKEN", 401, undefined, origin);
 		}
 
-		// Fetch user from D1
 		const userIdNum = Number.parseInt(userId, 10);
 		const row = await env.DB.prepare("SELECT id, username, role, status FROM users WHERE id = ?")
 			.bind(userIdNum)
 			.first();
 
 		if (!row) {
-			// User deleted — clean up orphan token
 			await env.KV.delete(`refresh:${refreshToken}`);
 			return errorResponse("INVALID_REFRESH_TOKEN", 401, undefined, origin);
 		}
 
 		const user = row as { id: number; username: string; role: number; status: number };
 
-		// Check if user is banned
 		if (user.status !== 0) {
 			await env.KV.delete(`refresh:${refreshToken}`);
 			return errorResponse("USER_BANNED", 403, undefined, origin);
 		}
 
-		// Rotate: delete old refresh token + create new one + sign JWT in
-		// parallel — the three operations are independent of each other.
 		const newRefreshToken = crypto.randomUUID();
 		const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
 		const [, , token] = await Promise.all([
@@ -341,7 +309,6 @@ export async function refresh(request: Request, env: Env): Promise<Response> {
 	}
 }
 
-/** DELETE /api/v1/auth/logout - Invalidate refresh token */
 export async function logout(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	try {
@@ -352,7 +319,6 @@ export async function logout(request: Request, env: Env): Promise<Response> {
 			return errorResponse("INVALID_REQUEST", 400, { message: "refreshToken is required" }, origin);
 		}
 
-		// Delete refresh token from KV (fire-and-forget, always succeeds)
 		await env.KV.delete(`refresh:${refreshToken}`);
 
 		return jsonResponse({ loggedOut: true }, origin);
@@ -361,7 +327,6 @@ export async function logout(request: Request, env: Env): Promise<Response> {
 	}
 }
 
-/** GET /api/v1/auth/me - Get current user profile */
 export const me = withAuthVerified(async (request, env, user, ctx) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
@@ -378,14 +343,8 @@ export const me = withAuthVerified(async (request, env, user, ctx) => {
 	return jsonResponse({ ...row, role: user.role, status: 0 }, origin);
 });
 
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-/** Validate username format: 2-15 chars, Chinese/English/digits/underscore */
 const USERNAME_REGEX = /^[\u4e00-\u9fa5a-zA-Z0-9_]{2,15}$/;
 
-/** Validate email format (loose) */
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface RegisterInput {
@@ -393,11 +352,9 @@ interface RegisterInput {
 	password: string;
 	email: string;
 	capToken?: string;
-	/** Optional profile fields — validated via shared validateProfileFields */
 	profile?: Record<string, unknown>;
 }
 
-/** Extract and validate core register fields. Returns parsed values or error Response. */
 function parseRegisterInput(
 	body: RegisterInput,
 	origin: string | undefined,
@@ -419,7 +376,6 @@ function parseRegisterInput(
 	return { username, password, email };
 }
 
-/** Build INSERT columns + params for a new user, merging base fields with optional profile fields. */
 function buildInsertQuery(
 	base: {
 		username: string;
@@ -483,17 +439,10 @@ function buildInsertQuery(
 	};
 }
 
-/** Classify a D1 UNIQUE constraint error into a structured error code. */
 function classifyUniqueConstraintError(err: Error): "EMAIL_ALREADY_IN_USE" | "USERNAME_TAKEN" {
 	return err.message.includes("email_normalized") ? "EMAIL_ALREADY_IN_USE" : "USERNAME_TAKEN";
 }
 
-/**
- * POST /api/v1/auth/register - Register a new forum user
- *
- * `ctx` is OPTIONAL so existing 2-arg call sites keep compiling. See
- * `login()` above for the audit-write contract.
- */
 async function parseRegisterRequest(
 	request: Request,
 	env: Env,
@@ -558,7 +507,6 @@ export async function register(
 			RATE_LIMIT_IP_WHITELIST.has(ip) ? Promise.resolve(null) : env.KV.get(rateLimitKey),
 		]);
 
-		// Default to true if setting doesn't exist
 		const allowRegistration = registrationSetting?.value !== "false";
 		if (!allowRegistration) {
 			scheduleLoginHistory(
@@ -588,12 +536,10 @@ export async function register(
 			return errorResponse("RATE_LIMITED", 429, undefined, origin);
 		}
 
-		// ── Hash password (PBKDF2-SHA256) ──
 		const passwordHash = await hashPassword(password);
 		const now = Math.floor(Date.now() / 1000);
 		const emailNormalized = normalizeEmail(email);
 
-		// ── Build & execute INSERT ──
 		const { sql, params } = buildInsertQuery(
 			{ username, email, emailNormalized, passwordHash, ip, now },
 			profileFields,
@@ -621,7 +567,6 @@ export async function register(
 			throw e;
 		}
 
-		// ── Issue JWT + refresh token (same as login) ──
 		const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
 		const token = await createJwt({ userId, role: 0, exp }, env.JWT_SECRET);
 
@@ -635,7 +580,6 @@ export async function register(
 			expirationTtl: 3600,
 		});
 
-		// Increment pre-computed stats counter (background, non-blocking)
 		ctx?.waitUntil(
 			incrementStatsOnUserRegister(env).catch((e) =>
 				console.warn("[auth:register] stats counter increment failed", e),
@@ -663,7 +607,6 @@ export async function register(
 	}
 }
 
-/** GET /api/v1/auth/check-username - Check username availability */
 export async function checkUsername(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const url = new URL(request.url);
@@ -674,7 +617,6 @@ export async function checkUsername(request: Request, env: Env): Promise<Respons
 		return jsonResponse({ available: false, reason: "invalid" }, origin);
 	}
 
-	// ── IP rate limiting: max 30 checks per minute ──
 	const ip = extractTrustedClientIp(request, env);
 	if (!ip) {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Missing client IP" }, origin);
@@ -688,7 +630,6 @@ export async function checkUsername(request: Request, env: Env): Promise<Respons
 		return errorResponse("RATE_LIMITED", 429, undefined, origin);
 	}
 
-	// Censor + DB uniqueness check are independent — fire in parallel.
 	const [censorResult, existing] = await Promise.all([
 		checkCensorWords(username, env),
 		env.DB.prepare("SELECT 1 FROM users WHERE username = ?").bind(username).first(),

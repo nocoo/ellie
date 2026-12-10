@@ -1,5 +1,3 @@
-// Ref: 04f §10 — Digest page: hero + tabs filter + card list + pagination
-
 import { getThreadBadges } from "@ellie/types";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import type { Metadata } from "next";
@@ -17,7 +15,6 @@ import { fetchPublicSettings, getStr } from "@/viewmodels/forum/settings.server"
 
 export const metadata: Metadata = { title: "精华帖" };
 
-/** Filter tab link component mimicking shadcn tabs visual style */
 function FilterTab({
 	href,
 	active,
@@ -58,15 +55,12 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 	const settings = await fetchPublicSettings();
 	const homeLabel = getStr(settings, "general.site.home_label", "同济网论坛");
 
-	// Parse level filter (0 = all, 1/2/3 = specific level)
 	const level = sp.level ? Number.parseInt(sp.level, 10) : 0;
 	const validLevel = level >= 1 && level <= 3 ? level : undefined;
 
-	// Parse year filter
 	const year = sp.year ? Number.parseInt(sp.year, 10) : undefined;
 	const validYear = year && !Number.isNaN(year) ? year : undefined;
 
-	// Parse forum filter
 	const forumId = sp.forum ? Number.parseInt(sp.forum, 10) : undefined;
 	const validForumId = forumId && !Number.isNaN(forumId) ? forumId : undefined;
 
@@ -108,7 +102,6 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 		{ label: "精华帖", href: "/digest" },
 	];
 
-	// Build pagination URLs with all filters preserved
 	const buildUrl = (cursor: string, direction?: string) => {
 		const params = new URLSearchParams();
 		params.set("cursor", cursor);
@@ -119,7 +112,6 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 		return `/digest?${params.toString()}`;
 	};
 
-	// Build level tab URLs with year/forum preserved
 	const buildLevelUrl = (lvl?: number) => {
 		const params = new URLSearchParams();
 		if (lvl) params.set("level", String(lvl));
@@ -129,7 +121,6 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 		return qs ? `/digest?${qs}` : "/digest";
 	};
 
-	// Find current forum name for display
 	const currentForumName = validForumId
 		? data.filters.forums.find((f) => f.id === validForumId)?.name
 		: undefined;
@@ -140,10 +131,8 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 				<Breadcrumbs items={breadcrumbs} />
 			</div>
 
-			{/* Hero section */}
 			<DigestHero stats={data.stats} />
 
-			{/* Tabs filter + thread list */}
 			<LayerCard padding="none">
 				<div className="flex flex-row items-center gap-2 border-b">
 					<DigestIcon level={1} />
@@ -151,7 +140,6 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 				</div>
 
 				<div className="pt-3">
-					{/* Filter tabs (server-rendered links) */}
 					<div className="flex items-center gap-1 mb-4 overflow-x-auto rounded-xl bg-basalt-muted/50 p-1">
 						<FilterTab href={buildLevelUrl()} active={!validLevel}>
 							全部 ({data.stats.total})
@@ -167,7 +155,6 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 						</FilterTab>
 					</div>
 
-					{/* Year and Forum filters */}
 					<DigestFiltersClient
 						years={data.filters.years}
 						forums={data.filters.forums}
@@ -177,7 +164,6 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 						currentLevel={validLevel}
 					/>
 
-					{/* Thread list */}
 					{data.results.items.length === 0 ? (
 						<div className="py-8 text-center text-sm text-basalt-muted-foreground">暂无精华帖</div>
 					) : (

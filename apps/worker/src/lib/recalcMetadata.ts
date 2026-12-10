@@ -11,11 +11,6 @@ import { confirmedRun } from "./d1-write";
 import type { Env } from "./env";
 import { POST_VISIBLE, postVisible, THREAD_VISIBLE, threadVisible } from "./visibility";
 
-/**
- * Repair counters and latest-content metadata inside the deletion transaction.
- * At most two statements / two bindings, even for thousands of affected rows.
- * Call after posts/threads are deleted, with the pre-deletion affected ID snapshot.
- */
 export function buildContentRecalcStatements(
 	env: Env,
 	threadIds: number[],
@@ -78,7 +73,6 @@ export function buildContentRecalcStatements(
  * SECURITY: Only considers visible threads (sticky >= 0) to prevent metadata leakage.
  */
 export async function recalcForumMetadata(env: Env, forumId: number): Promise<void> {
-	// Find the most recently active VISIBLE thread in this forum
 	const lastThread = await env.DB.prepare(
 		`SELECT id, subject, last_post_at, last_poster, last_poster_id
 		 FROM threads
@@ -116,7 +110,6 @@ export async function recalcForumMetadata(env: Env, forumId: number): Promise<vo
  * SECURITY: Only considers visible posts (invisible = 0) to prevent metadata leakage.
  */
 export async function recalcThreadMetadata(env: Env, threadId: number): Promise<void> {
-	// Find the most recent VISIBLE post in this thread
 	const lastPost = await env.DB.prepare(
 		`SELECT created_at, author_name, author_id, anonymous
 		 FROM posts
@@ -144,9 +137,6 @@ export async function recalcThreadMetadata(env: Env, threadId: number): Promise<
 			),
 		);
 	} else {
-		// No visible posts remain — fall back to thread's own creation info.
-		// `anonymous_author` already reflects the original first-post flag, so
-		// reuse it for the last-poster denorm too.
 		const thread = await env.DB.prepare(
 			"SELECT created_at, author_name, author_id, anonymous_author FROM threads WHERE id = ?",
 		)

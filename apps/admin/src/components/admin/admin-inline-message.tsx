@@ -1,9 +1,3 @@
-// admin-inline-message.tsx — Lightweight feedback banner for admin pages and dialogs.
-//
-// A single component handles both the "settings form" page-top banner and the
-// in-dialog error/success slot — variant + density controlled by props. We keep
-// this purely presentational; state lives in viewmodels/pages.
-
 "use client";
 
 import { Banner } from "@nocoo/basalt/components/banner";
@@ -14,7 +8,6 @@ export type AdminInlineMessageVariant = "success" | "error" | "info";
 export interface AdminInlineMessageProps {
 	variant: AdminInlineMessageVariant;
 	text: string;
-	/** Tighter padding + icon for use inside a dialog header strip. */
 	dense?: boolean;
 	className?: string;
 }

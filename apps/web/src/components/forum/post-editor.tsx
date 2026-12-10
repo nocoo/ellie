@@ -142,7 +142,6 @@ export const PostEditor = forwardRef<PostEditorRef, PostEditorProps>(function Po
 				"aria-describedby": statusId,
 				class: "forum-content",
 			},
-			// Consume submission before ProseMirror's Mod-Enter hard-break command.
 			handleKeyDown: (_view, event) => handleSubmitShortcut(event, () => submitRef.current()),
 			handlePaste: (_view, event) => {
 				const files = Array.from(event.clipboardData?.files ?? []);

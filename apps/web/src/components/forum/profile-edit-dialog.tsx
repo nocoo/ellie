@@ -1,9 +1,5 @@
 "use client";
 
-// Profile edit dialog for users to update their own profile (View layer)
-// Opens as a modal overlay with form fields
-// MVVM: This is the View layer. State and logic are in useProfileEdit hook.
-
 import { Button } from "@nocoo/basalt/components/button";
 import { Dialog, DialogContent } from "@nocoo/basalt/components/dialog";
 import { Input } from "@nocoo/basalt/components/input";
@@ -26,10 +22,6 @@ import { AvatarUpload } from "./avatar-upload";
 import { DialogErrorBanner } from "./dialog-error-banner";
 import { DialogHeroHeader } from "./dialog-hero-header";
 
-// ---------------------------------------------------------------------------
-// Section heading — keep all section titles visually identical (small dot + label)
-// ---------------------------------------------------------------------------
-
 function SectionHeading({ children }: { children: React.ReactNode }) {
 	return (
 		<h3 className="text-sm font-medium text-basalt-foreground flex items-center gap-2">
@@ -38,10 +30,6 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 		</h3>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export interface ProfileEditDialogProps {
 	open: boolean;
@@ -65,31 +53,23 @@ export interface ProfileEditDialogProps {
 	};
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialogProps) {
 	const router = useRouter();
 	const { updateAvatar } = useAvatarContext();
 	const avatarUrl = useAvatarUrl(user.id, user.avatarPath);
 	const [avatarUploading, setAvatarUploading] = useState(false);
 
-	// Use ViewModel hook for profile editing
 	const { state, actions } = useProfileEdit({
 		initialData: user,
 		open,
 		onSuccess: () => onOpenChange(false),
 	});
 
-	// Handle avatar upload completion — update saved avatar URL to propagate to all avatar instances
 	const handleAvatarUploadComplete = (newUrl: string) => {
 		updateAvatar(user.id, newUrl);
-		// Also refresh page data for server-rendered content
 		router.refresh();
 	};
 
-	// Reset error when dialog closes
 	const handleOpenChange = (open: boolean) => {
 		if (state.submitting || avatarUploading) return;
 		if (!open) {
@@ -101,7 +81,6 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogContent className="max-h-[min(90dvh,var(--dialog-max-height))] flex flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
-				{/* Header */}
 				<DialogHeroHeader
 					icon={<UserIcon className="h-5 w-5 text-basalt-primary" />}
 					title="编辑个人资料"
@@ -110,12 +89,9 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 					closeDisabled={state.submitting || avatarUploading}
 				/>
 
-				{/* Error display */}
 				{state.error && <DialogErrorBanner message={state.error} />}
 
-				{/* Form */}
 				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 space-y-6">
-					{/* Avatar Section */}
 					<div className="space-y-4">
 						<SectionHeading>头像</SectionHeading>
 						<AvatarUpload
@@ -126,7 +102,6 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 						/>
 					</div>
 
-					{/* Basic Info Section */}
 					<div className="space-y-4">
 						<SectionHeading>基本信息</SectionHeading>
 
@@ -201,7 +176,6 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 						</div>
 					</div>
 
-					{/* Location Section */}
 					<div className="space-y-4">
 						<SectionHeading>居住地</SectionHeading>
 
@@ -231,7 +205,6 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 						</div>
 					</div>
 
-					{/* Education Section */}
 					<div className="space-y-4">
 						<SectionHeading>教育经历</SectionHeading>
 
@@ -301,7 +274,6 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 						</div>
 					</div>
 
-					{/* Contact Section */}
 					<div className="space-y-4">
 						<SectionHeading>联系方式</SectionHeading>
 
@@ -331,7 +303,6 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 						</div>
 					</div>
 
-					{/* Bio Section */}
 					<div className="space-y-4">
 						<SectionHeading>个人简介</SectionHeading>
 
@@ -379,7 +350,6 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 					</div>
 				</div>
 
-				{/* Footer */}
 				<div className="shrink-0 px-5 py-4 border-t border-basalt-border bg-basalt-muted/20">
 					<div className="flex items-center justify-end gap-2">
 						<Button

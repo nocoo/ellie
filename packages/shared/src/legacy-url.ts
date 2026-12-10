@@ -10,17 +10,11 @@
  */
 
 export interface LegacyDiscuzTarget {
-	/** Destination path + optional query. Always starts with single `/`. */
 	destination: string;
-	/** Omitted for permanent 301 redirects; 302 for dynamic post/lastpost resolution. */
 	status?: 302;
 }
 
 export interface ResolveLegacyDiscuzOptions {
-	/**
-	 * When true (render-time href rewriting), also inspect `#pidNNN` / `#post-NNN`
-	 * fragments so links jump straight to `/posts/:pid` for exact page resolution.
-	 */
 	allowFragmentPid?: boolean;
 }
 

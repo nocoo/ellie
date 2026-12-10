@@ -147,6 +147,5 @@ export function selectRecentCandidates(
 	topics: HomeRecentCandidate[],
 	allowed: ReadonlySet<number>,
 ): HomeRecentCandidate[] {
-	// Keep replacements available when fresh topic gates reject a cached candidate.
 	return topics.filter((topic) => allowed.has(topic.forumId)).slice(0, CANDIDATE_LIMIT);
 }

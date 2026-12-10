@@ -1,5 +1,3 @@
-/** Thread detail context transport. Worker owns authority; Web caches display only. */
-
 import type { HomeStats, HomeUser } from "./home";
 import type {
 	Attachment,
@@ -43,7 +41,6 @@ const REQUEST_KEYS = [
 	"includeStats",
 ] as const;
 
-/** Matches `ForumContext` in apps/web/src/lib/forum-data.ts. `forum` is null when an ancestor is hidden. */
 export interface ThreadForumContext {
 	id: number;
 	parentId: number;
@@ -56,7 +53,6 @@ export interface ThreadForumContext {
 	moderatorList: ModeratorInfo[];
 }
 
-/** Matches `AncestorItem` in apps/web/src/lib/forum-data.ts. */
 export interface ThreadAncestor {
 	id: number;
 	parentId: number;
@@ -103,7 +99,6 @@ export type ThreadDetailParseResult =
 	| { ok: true; value: ThreadDetailContextRequest }
 	| { ok: false; message: string };
 
-/** Canonical snapshot selection. Last-page mode ignores cursor position. */
 export function threadDetailSelection(
 	threadId: number,
 	limit: number,
@@ -114,7 +109,6 @@ export function threadDetailSelection(
 	return `thread:${threadId}:limit:${limit}:cursor:${cursor}:mode:${last ? "last" : "forward"}`;
 }
 
-/** Strict `{ position }` cursor. Rejects extra keys, non-integers, and negatives. */
 export function decodeThreadDetailCursor(cursor: string): number | null {
 	try {
 		const parsed: unknown = JSON.parse(atob(cursor));

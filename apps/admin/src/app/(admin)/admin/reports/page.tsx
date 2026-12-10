@@ -57,10 +57,6 @@ import {
 } from "@/viewmodels/admin/reports";
 import { useAdminConfirm, useAdminList } from "@/viewmodels/admin/use-admin-crud";
 
-// ---------------------------------------------------------------------------
-// Filter definitions
-// ---------------------------------------------------------------------------
-
 const FILTERS: FilterDef[] = [
 	{
 		key: "status",
@@ -77,10 +73,6 @@ const FILTERS: FilterDef[] = [
 ];
 
 const BATCH_ACTIONS: BatchAction[] = [{ key: "delete", label: "批量删除", variant: "destructive" }];
-
-// ---------------------------------------------------------------------------
-// Page component
-// ---------------------------------------------------------------------------
 
 export default function ReportsPage() {
 	const [filters, setFilters] = useState<Record<string, string>>({ status: "", type: "" });
@@ -157,10 +149,6 @@ export default function ReportsPage() {
 		[confirm, refresh, mutationLoading],
 	);
 
-	// ---------------------------------------------------------------------------
-	// Batch actions
-	// ---------------------------------------------------------------------------
-
 	const handleBatchAction = useCallback(
 		(key: string) => {
 			if (key === "delete") {
@@ -175,17 +163,9 @@ export default function ReportsPage() {
 		setDetailReport(report);
 	};
 
-	// ---------------------------------------------------------------------------
-	// Helpers
-	// ---------------------------------------------------------------------------
-
 	const formatDateTime = (timestamp: number) => {
 		return new Date(timestamp * 1000).toLocaleString("zh-CN");
 	};
-
-	// ---------------------------------------------------------------------------
-	// Column definitions
-	// ---------------------------------------------------------------------------
 
 	const columns: ColumnDef<Report>[] = [
 		{
@@ -356,10 +336,6 @@ export default function ReportsPage() {
 		},
 	];
 
-	// ---------------------------------------------------------------------------
-	// Render
-	// ---------------------------------------------------------------------------
-
 	return (
 		<div className="space-y-4">
 			<PageHeader
@@ -441,7 +417,6 @@ export default function ReportsPage() {
 
 			<AdminConfirmDialog {...confirm.dialogProps} loading={mutationLoading} />
 
-			{/* Detail dialog */}
 			<Dialog
 				open={detailReport !== null}
 				onOpenChange={(open) => !open && !mutationLoading && setDetailReport(null)}

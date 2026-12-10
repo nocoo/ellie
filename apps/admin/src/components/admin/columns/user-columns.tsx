@@ -1,24 +1,5 @@
 "use client";
 
-// user-columns — shared admin table column preset for `User` rows.
-//
-// Consumed by:
-//   - /admin/users/page.tsx (variant: "full") — the main user management
-//     surface. Passes onOpenDetail so the user cell opens the detail
-//     dialog; passes writeGateSettings+nowSeconds so the 写权限 column
-//     renders.
-//   - /admin/recent/page.tsx UsersTab (variant: "compact") — the incremental
-//     view. Omits writeGate opts entirely; the user cell falls back to a
-//     plain <Link> to /admin/users/{id}.
-//
-// Extraction contract (哥 2026-07-09 review):
-//   - Column *presence* differs between variants; column *rendering* logic
-//     lives in exactly one place so a future change to any cell propagates
-//     to both surfaces automatically.
-//   - The "actions" column is NOT emitted here — dialog wiring differs
-//     enough per caller that pages splice their own tail column after
-//     calling buildUserColumns.
-
 import { formatNumber } from "@ellie/shared";
 import { Badge, Button } from "@nocoo/basalt";
 import Link from "next/link";
@@ -34,12 +15,6 @@ export type UserColumnVariant = "full" | "compact";
 
 export interface BuildUserColumnsOpts {
 	variant: UserColumnVariant;
-	/**
-	 * When provided, the user cell renders a <button> that triggers this
-	 * callback (opening a detail dialog); when omitted, the cell falls back
-	 * to a plain <Link href="/admin/users/{id}"> — the pre-v1.7 behaviour of
-	 * /admin/recent's UsersTab.
-	 */
 	onOpenDetail?: (userId: number) => void;
 	/**
 	 * Both writeGateSettings AND nowSeconds must be provided to render the
@@ -52,20 +27,6 @@ export interface BuildUserColumnsOpts {
 	nowSeconds?: number;
 }
 
-/**
- * Build the shared `ColumnDef<User>[]` for admin user tables.
- *
- * Full variant column keys:
- *   user, email, role, status, writeGate?, threads, posts,
- *   messages, attachments, credits, registered
- * Compact variant column keys:
- *   user, email, role, registered, regIp
- *
- * The `email` column renders a destructive `未验证` badge next to the
- * address on `status === 0 && !emailVerifiedAt` rows in BOTH variants —
- * this deliberately backfills the badge to /admin/recent (previous
- * behaviour: only /admin/users had it).
- */
 export function buildUserColumns(opts: BuildUserColumnsOpts): ColumnDef<User>[] {
 	const { variant, onOpenDetail, writeGateSettings, nowSeconds } = opts;
 
@@ -212,6 +173,5 @@ export function buildUserColumns(opts: BuildUserColumnsOpts): ColumnDef<User>[] 
 			registeredCell,
 		];
 	}
-	// compact
 	return [userCell, emailCell, roleCell, registeredCell, regIpCell];
 }

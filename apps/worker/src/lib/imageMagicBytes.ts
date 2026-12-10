@@ -1,8 +1,3 @@
-// Magic-byte sniffing for image uploads.
-// Browsers/users can lie about Content-Type, so cross-check the first
-// bytes of the file against the well-known signatures for the formats
-// we accept. Pure function, no I/O — easy to unit-test.
-
 export type SniffedImageType = "image/jpeg" | "image/png" | "image/webp" | "image/gif" | null;
 
 /**
@@ -21,12 +16,10 @@ export type SniffedImageType = "image/jpeg" | "image/png" | "image/webp" | "imag
 export function sniffImageType(buffer: ArrayBuffer): SniffedImageType {
 	const view = new Uint8Array(buffer);
 
-	// JPEG — at least 3 bytes
 	if (view.length >= 3 && view[0] === 0xff && view[1] === 0xd8 && view[2] === 0xff) {
 		return "image/jpeg";
 	}
 
-	// PNG — 8-byte signature
 	if (
 		view.length >= 8 &&
 		view[0] === 0x89 &&
@@ -41,7 +34,6 @@ export function sniffImageType(buffer: ArrayBuffer): SniffedImageType {
 		return "image/png";
 	}
 
-	// GIF — "GIF87a" or "GIF89a"
 	if (
 		view.length >= 6 &&
 		view[0] === 0x47 &&
@@ -54,7 +46,6 @@ export function sniffImageType(buffer: ArrayBuffer): SniffedImageType {
 		return "image/gif";
 	}
 
-	// WebP — "RIFF" + 4 size bytes + "WEBP"
 	if (
 		view.length >= 12 &&
 		view[0] === 0x52 &&

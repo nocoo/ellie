@@ -36,9 +36,7 @@ export function getAttachmentUrl(filePath: string): string {
 			if (url.host === cdnUrl.host) {
 				return filePath;
 			}
-		} catch {
-			// Invalid URL falls back to CDN root.
-		}
+		} catch {}
 		return `${CDN_BASE}/`;
 	}
 

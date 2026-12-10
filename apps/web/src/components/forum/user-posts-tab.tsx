@@ -1,5 +1,3 @@
-// components/forum/user-posts-tab.tsx — Posts (reply history) tab for user profile page
-
 import { ForumEmptyState } from "@/components/forum/empty-state";
 import {
 	UserProfileListHeader,
@@ -17,13 +15,6 @@ export function UserPostsTab({
 	postsShape: UserProfileData["postsShape"];
 	forumsById: UserProfileData["forumsById"];
 }) {
-	// Partially-deployed environment ERROR state: the deployed Worker still
-	// returns the old `Post[]` shape (without joined thread columns), so we
-	// can't render the forum-list row at all. Show a clear error — not a
-	// fake empty/"暂不可用" — so it's obvious this is a deployment problem,
-	// not a "user has no replies" outcome. Pagination is suppressed upstream
-	// in this state. Scoped to THIS tab only so the rest of the profile page
-	// (hero/stats/主题/精华) stays usable while Worker catches up.
 	if (postsShape === "legacy") {
 		return (
 			<div

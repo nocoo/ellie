@@ -11,7 +11,6 @@ export type ViewerBucket = "public" | "staff";
 const SCHEMA = "v2";
 const hashing = new Map<string, Promise<string>>();
 
-/** Complete canonical dimensions, including audience and captured resource versions. */
 export async function dataCacheKey(
 	family: string,
 	params: CacheParams,
@@ -61,8 +60,6 @@ export function recommendedGenKey(forumId: number): string {
 	return `recommended:gen:${forumId}`;
 }
 
-// ─── Forum domain ──────────────────────────────────────────────────
-
 export function forumTreeKey(bucket: VisibilityBucket, gen: string): string {
 	return `forum:tree:${SCHEMA}:${bucket}:g${gen}`;
 }
@@ -70,11 +67,6 @@ export function forumTreeKey(bucket: VisibilityBucket, gen: string): string {
 export function userPublicKey(id: number, viewerBucket: ViewerBucket): string {
 	return `user:public:v3:${id}:${viewerBucket}`;
 }
-
-// ─── Generation key inventory ──────────────────────────────────────
-//
-// Generation keys live in their own short namespace. They store an opaque
-// token string produced by `bumpGen` (see `epoch.ts`). Pure builders only.
 
 export function forumTreeGenKey(): string {
 	return "forum:tree:gen";
@@ -84,11 +76,6 @@ export function threadListGenKey(forumId: number): string {
 	return `thread:list:gen:${forumId}`;
 }
 
-/**
- * Global thread-list generation for global-announcement changes and
- * explicit group invalidation. Known forum changes use their scoped
- * generation instead (docs/20 §5).
- */
 export function threadListGenAllKey(): string {
 	return "thread:list:gen:all";
 }

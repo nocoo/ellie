@@ -1,6 +1,3 @@
-// components/forum/messages-page.tsx — 站内信 (private messaging) page layout
-// Two-column layout: sidebar (left) + message list (right).
-
 "use client";
 
 import { Button } from "@nocoo/basalt/components/button";
@@ -27,20 +24,11 @@ import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
 import { useForumToast } from "./forum-toast";
 import { ForumAvatar } from "./user-avatar";
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
 interface MessagesPageClientProps {
 	breadcrumbs: BreadcrumbItem[];
 	initialBox?: "inbox" | "outbox";
-	/** Pre-filled recipient for compose dialog (from ?to=N URL parameter) */
 	initialRecipient?: { id: number; username: string };
 }
-
-// ---------------------------------------------------------------------------
-// Icon resolver for sidebar items
-// ---------------------------------------------------------------------------
 
 const SIDEBAR_ICONS: Record<SidebarItem["icon"], React.ElementType> = {
 	mail: Mail,
@@ -127,10 +115,6 @@ function MessagesHeader({
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Format date
-// ---------------------------------------------------------------------------
-
 function formatMessageDate(timestamp: number): string {
 	const date = new Date(timestamp * 1000);
 	return date.toLocaleString("zh-CN", {
@@ -141,10 +125,6 @@ function formatMessageDate(timestamp: number): string {
 		minute: "2-digit",
 	});
 }
-
-// ---------------------------------------------------------------------------
-// Single message row
-// ---------------------------------------------------------------------------
 
 function MessageRow({
 	message,
@@ -253,10 +233,6 @@ function MessageRow({
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Message list
-// ---------------------------------------------------------------------------
-
 function MessageList({
 	messages,
 	box,
@@ -320,10 +296,6 @@ function MessageList({
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Main export: MessagesPageClient
-// ---------------------------------------------------------------------------
-
 export function MessagesPageClient({
 	breadcrumbs,
 	initialBox = "inbox",
@@ -332,7 +304,6 @@ export function MessagesPageClient({
 	const router = useRouter();
 	const toast = useForumToast();
 
-	// State
 	const [activeBox, setActiveBox] = useState<"inbox" | "outbox">(initialBox);
 	const activeBoxRef = useRef(initialBox);
 	const [messages, setMessages] = useState<MessageListItem[]>([]);
@@ -350,13 +321,11 @@ export function MessagesPageClient({
 	const composeGateRef = useRef(false);
 	const [isComposing, setIsComposing] = useState(false);
 
-	// Compose dialog state
 	const [isComposeOpen, setIsComposeOpen] = useState(false);
 	const [composeRecipient, setComposeRecipient] = useState<
 		{ id: number; username: string } | undefined
 	>(undefined);
 
-	// Fetch messages
 	const loadMessages = useCallback(
 		async (box: "inbox" | "outbox", nextCursor?: string) => {
 			const generation = ++loadGeneration.current;
@@ -393,13 +362,11 @@ export function MessagesPageClient({
 		[toast],
 	);
 
-	// Fetch unread count separately (for outbox view)
 	const loadUnreadCount = useCallback(async () => {
 		const count = await fetchUnreadCount();
 		setUnreadCount(count);
 	}, []);
 
-	// Initial load
 	useEffect(() => {
 		loadMessages(activeBox);
 		return () => {
@@ -407,25 +374,21 @@ export function MessagesPageClient({
 		};
 	}, [activeBox, loadMessages]);
 
-	// Load unread count when viewing outbox
 	useEffect(() => {
 		if (activeBox === "outbox") {
 			loadUnreadCount();
 		}
 	}, [activeBox, loadUnreadCount]);
 
-	// Handle box change
 	const handleBoxChange = (box: "inbox" | "outbox") => {
 		if (box === activeBox) return;
 		activeBoxRef.current = box;
 		setActiveBox(box);
 		setMessages([]);
 		setCursor(null);
-		// Update URL without navigation
 		router.replace(box === "inbox" ? "/messages" : "/messages?box=outbox", { scroll: false });
 	};
 
-	// Handle compose
 	const handleCompose = useCallback(async () => {
 		if (composeGateRef.current) return;
 		composeGateRef.current = true;
@@ -440,15 +403,12 @@ export function MessagesPageClient({
 		}
 	}, []);
 
-	// Handle message sent success
 	const handleMessageSent = useCallback(() => {
-		// Refresh message list if in outbox
 		if (activeBox === "outbox") {
 			loadMessages("outbox");
 		}
 	}, [activeBox, loadMessages]);
 
-	// Auto-open compose dialog with pre-filled recipient from ?to=N parameter
 	useEffect(() => {
 		if (!initialRecipient) return;
 		let cancelled = false;
@@ -467,7 +427,6 @@ export function MessagesPageClient({
 		};
 	}, [initialRecipient, router]);
 
-	// Handle delete
 	const handleDelete = async () => {
 		if (pendingDeleteId === null || deleteInFlight.current) return;
 		const id = pendingDeleteId;
@@ -477,7 +436,6 @@ export function MessagesPageClient({
 			await deleteMessage(id);
 			setPendingDeleteId(null);
 			setMessages((prev) => prev.filter((m) => m.id !== id));
-			// Refresh unread count
 			loadUnreadCount();
 			toast.success("站内信已删除");
 		} catch (err) {
@@ -489,14 +447,12 @@ export function MessagesPageClient({
 		}
 	};
 
-	// Handle load more
 	const handleLoadMore = () => {
 		if (cursor && !loadingRef.current) {
 			void loadMessages(activeBox, cursor);
 		}
 	};
 
-	// Handle mark all read
 	const handleMarkAllRead = async () => {
 		if (markingAllReadRef.current) return;
 		markingAllReadRef.current = true;
@@ -519,10 +475,8 @@ export function MessagesPageClient({
 
 	return (
 		<div className="space-y-4">
-			{/* Breadcrumbs */}
 			<BreadcrumbBar items={breadcrumbs} />
 
-			{/* Header section with title and compose button */}
 			<MessagesHeaderSection
 				activeBox={activeBox}
 				unreadCount={unreadCount}
@@ -587,7 +541,6 @@ export function MessagesPageClient({
 				onConfirm={handleDelete}
 			/>
 
-			{/* Compose message dialog */}
 			<ComposeMessageDialog
 				open={isComposeOpen}
 				onOpenChange={setIsComposeOpen}

@@ -53,10 +53,6 @@ import {
 } from "@/viewmodels/admin/forums";
 import { useAdminConfirm, useDialogMutation } from "@/viewmodels/admin/use-admin-crud";
 
-// ---------------------------------------------------------------------------
-// Filter definitions
-// ---------------------------------------------------------------------------
-
 const FILTERS: FilterDef[] = [
 	{ key: "search", label: "搜索版块...", type: "search" },
 	{
@@ -80,10 +76,6 @@ const FILTERS: FilterDef[] = [
 	},
 ];
 
-// ---------------------------------------------------------------------------
-// Helper components
-// ---------------------------------------------------------------------------
-
 function StatusBadge({ status }: { status: number }) {
 	return <Badge tone={forumStatusVariant(status)}>{statusLabel(status)}</Badge>;
 }
@@ -100,10 +92,6 @@ function TypeIcon({ type }: { type: string }) {
 			return <SquareStack className="h-4 w-4 text-basalt-muted-foreground" />;
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Page component
-// ---------------------------------------------------------------------------
 
 export default function ForumsPage() {
 	const [rawData, setRawData] = useState<Forum[]>([]);
@@ -126,10 +114,6 @@ export default function ForumsPage() {
 		text: string;
 	} | null>(null);
 
-	// -----------------------------------------------------------------------
-	// Data fetching
-	// -----------------------------------------------------------------------
-
 	const fetchData = useCallback(async () => {
 		setLoading(true);
 		try {
@@ -145,10 +129,6 @@ export default function ForumsPage() {
 	useEffect(() => {
 		fetchData();
 	}, [fetchData]);
-
-	// -----------------------------------------------------------------------
-	// Filtered & tree data
-	// -----------------------------------------------------------------------
 
 	const filteredData = rawData.filter((f) => {
 		if (filters.search) {
@@ -168,10 +148,6 @@ export default function ForumsPage() {
 
 	const tree = buildForumTree(filteredData);
 	const flatList = flattenForumTree(tree);
-
-	// -----------------------------------------------------------------------
-	// Handlers
-	// -----------------------------------------------------------------------
 
 	const handleFilterChange = useCallback((key: string, value: string) => {
 		setFilters((prev) => ({ ...prev, [key]: value }));
@@ -386,11 +362,6 @@ export default function ForumsPage() {
 		},
 	];
 
-	// -----------------------------------------------------------------------
-	// Render
-	// -----------------------------------------------------------------------
-
-	// Stats
 	const stats = {
 		groups: rawData.filter((f) => f.type === "group").length,
 		forums: rawData.filter((f) => f.type === "forum").length,
@@ -430,7 +401,6 @@ export default function ForumsPage() {
 					},
 				]}
 			/>
-			{/* Filters */}
 			<AdminFilters
 				filters={FILTERS}
 				values={filters}
@@ -438,7 +408,6 @@ export default function ForumsPage() {
 				onClearAll={handleClearFilters}
 			/>
 
-			{/* Page-level feedback (visibility toggle / merge) */}
 			{pageMessage && <AdminInlineMessage variant={pageMessage.type} text={pageMessage.text} />}
 
 			<LayerCard padding="none" className="overflow-hidden">
@@ -458,7 +427,6 @@ export default function ForumsPage() {
 				</LayerCard.Footer>
 			</LayerCard>
 
-			{/* Legend */}
 			<div className="flex flex-wrap items-center gap-4 text-xs text-basalt-muted-foreground">
 				<div className="flex items-center gap-1.5">
 					<TypeIcon type="group" />

@@ -44,10 +44,6 @@ import { StatCard } from "@/components/admin/stat-card";
 import { apiClient } from "@/lib/api-client";
 import { type AnalyticsOverview, parseOverview } from "@/viewmodels/admin/analytics";
 
-// ---------------------------------------------------------------------------
-// Tab identity — single source of truth for the tab keys and labels.
-// ---------------------------------------------------------------------------
-
 const ANALYTICS_TABS = ["trend", "login"] as const;
 type AnalyticsTab = (typeof ANALYTICS_TABS)[number];
 const DEFAULT_TAB: AnalyticsTab = "trend";
@@ -69,10 +65,6 @@ function parseTab(raw: string | null): AnalyticsTab {
 	return DEFAULT_TAB;
 }
 
-// ---------------------------------------------------------------------------
-// Page
-// ---------------------------------------------------------------------------
-
 function AnalyticsPageInner(): React.JSX.Element {
 	const searchParams = useSearchParams();
 	const pathname = usePathname();
@@ -80,8 +72,6 @@ function AnalyticsPageInner(): React.JSX.Element {
 	const initialTab = useMemo(() => parseTab(searchParams.get("tab")), [searchParams]);
 	const [activeTab, setActiveTab] = useState<AnalyticsTab>(initialTab);
 
-	// Keep local state in sync if the URL changes externally (back/forward,
-	// direct address-bar edit, or programmatic navigation).
 	useEffect(() => {
 		setActiveTab(initialTab);
 	}, [initialTab]);
@@ -191,7 +181,6 @@ function AnalyticsPageInner(): React.JSX.Element {
 }
 
 export default function AnalyticsPage(): React.JSX.Element {
-	// `useSearchParams` requires a Suspense boundary in the Next.js App Router.
 	return (
 		<Suspense fallback={<div className="text-sm text-basalt-muted-foreground">加载中...</div>}>
 			<AnalyticsPageInner />

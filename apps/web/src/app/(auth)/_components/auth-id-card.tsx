@@ -122,16 +122,11 @@ export function AuthDivider({ label = "或" }: { label?: string }) {
 // disabled, in which case the hint stays hidden).
 // ---------------------------------------------------------------------------
 
-// Character codes for the help mailbox. Stored as a TypedArray so SWC has
-// no reason to fold this into a string literal at build time.
 const HELP_EMAIL_CODES = new Uint8Array([
 	104, 101, 108, 112, 64, 116, 111, 110, 103, 106, 105, 46, 110, 101, 116,
 ]);
 
 function buildHelpEmail(): string {
-	// Spread keeps SWC from seeing a constant array whose contents it
-	// could pre-compute; the final string is built on the client at call
-	// time.
 	return String.fromCharCode(...HELP_EMAIL_CODES);
 }
 

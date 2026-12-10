@@ -1,9 +1,5 @@
 "use client";
 
-// Reply dialog (View layer)
-// Opens as a modal overlay, contains a simplified PostEditor for replies
-// MVVM: This is the View layer. State and logic are in useReplySubmit hook.
-
 import { Button } from "@nocoo/basalt/components/button";
 import { DialogDescription, DialogTitle } from "@nocoo/basalt/components/dialog";
 import { MessageSquare, Send, XCircle } from "@nocoo/basalt/icons";
@@ -20,7 +16,6 @@ interface ReplyDialogProps {
 	onOpenChange: (open: boolean) => void;
 	threadId: number;
 	threadSubject: string;
-	/** Quoted content from another post */
 	quotedContent?: string;
 	quotedAuthor?: string;
 	quotedTime?: string;
@@ -39,7 +34,6 @@ export function ReplyDialog({
 	const editorRef = useRef<PostEditorRef>(null);
 	const [uploading, setUploading] = useState(false);
 
-	// Use ViewModel hook for reply submission
 	const { state, actions } = useReplySubmit({
 		threadId,
 		onClose: () => onOpenChange(false),
@@ -57,7 +51,6 @@ export function ReplyDialog({
 		onOpenChange(open);
 	};
 
-	// Feature disabled state
 	if (!canReply) {
 		return (
 			<EditorDialogFrame open={open} onOpenChange={handleOpenChange}>
@@ -97,7 +90,6 @@ export function ReplyDialog({
 
 					{state.error && <DialogErrorBanner message={state.error} />}
 
-					{/* Quote preview */}
 					{quotedContent && quotedAuthor && (
 						<div className="mx-5 mt-4 rounded-lg border border-basalt-border/60 bg-basalt-muted/30 p-3">
 							<p className="text-xs text-basalt-muted-foreground mb-1">

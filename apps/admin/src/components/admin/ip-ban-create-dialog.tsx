@@ -16,14 +16,9 @@ import { AdminDialogContent } from "@/components/admin/admin-dialog-content";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import type { IpBan, IpBanCreate, IpBanUpdate } from "@/viewmodels/admin/ip-bans";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface IpBanCreateDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** When provided, the dialog is in edit mode. */
 	ipBan?: IpBan | null;
 	loading?: boolean;
 	error?: string | null;
@@ -31,22 +26,12 @@ export interface IpBanCreateDialogProps {
 	onUpdate?: (id: number, data: IpBanUpdate) => void;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Convert a Unix timestamp (seconds) to the `datetime-local` input value format. */
 function toDatetimeLocal(ts: number | null): string {
 	if (!ts) return "";
 	const d = new Date(ts * 1000);
-	// yyyy-MM-ddTHH:mm
 	const pad = (n: number) => String(n).padStart(2, "0");
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function IpBanCreateDialog({
 	open,
@@ -63,7 +48,6 @@ export function IpBanCreateDialog({
 	const [reason, setReason] = useState("");
 	const [expiresAt, setExpiresAt] = useState("");
 
-	// Sync form when ipBan changes (edit mode)
 	useEffect(() => {
 		if (!open) return;
 		if (ipBan) {

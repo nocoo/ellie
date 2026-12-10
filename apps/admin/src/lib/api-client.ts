@@ -6,17 +6,9 @@
  * the proxy handles auth + API key injection.
  */
 
-// ---------------------------------------------------------------------------
-// Error type (imported from shared module, re-exported for backward compatibility)
-// ---------------------------------------------------------------------------
-
 import { ApiError } from "@ellie/shared";
 
 export { ApiError };
-
-// ---------------------------------------------------------------------------
-// Response types
-// ---------------------------------------------------------------------------
 
 export interface PaginationMeta {
 	total: number;
@@ -39,10 +31,6 @@ export interface PaginatedResponse<T> {
 	data: T[];
 	meta: ApiMeta & PaginationMeta;
 }
-
-// ---------------------------------------------------------------------------
-// Core request
-// ---------------------------------------------------------------------------
 
 function getBaseUrl(): string {
 	if (typeof window !== "undefined") return window.location.origin;
@@ -111,10 +99,6 @@ async function request<T>(
 		meta: (json.meta ?? {}) as ApiMeta & Partial<PaginationMeta>,
 	};
 }
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
 
 export const apiClient = {
 	async get<T>(

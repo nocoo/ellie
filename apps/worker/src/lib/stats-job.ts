@@ -41,35 +41,17 @@
 
 import type { Env } from "./env";
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-/** Per-kind singleton KV key. */
 export function statsJobKey(kind: StatsJobKind): string {
 	return `stats:recalc-job:${kind}`;
 }
 
-/** 24h — keeps the post-run snapshot around for the UI card. */
 export const JOB_KV_TTL_SECONDS = 24 * 60 * 60;
 
-/** Default rows per batch; callers may override per-kind via `params.batchSize`. */
 export const DEFAULT_BATCH_SIZE = 1000;
 
-/**
- * Lease horizon for an active tick — a stranded job whose `leaseUntil` has
- * passed is reclaimable by the next POST. 60s comfortably covers a single
- * D1 batch even on the slowest module (recalcThreads) without leaving a
- * crash-killed job blocking the kind for 24h.
- */
 export const JOB_LEASE_SECONDS = 60;
 
-/** Schema version embedded in every payload; bump on shape changes. */
 export const STATS_JOB_PAYLOAD_VERSION = 1;
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export type StatsJobKind = "forums" | "threads" | "users" | "post-forums";
 export const STATS_JOB_KINDS: readonly StatsJobKind[] = [
@@ -81,27 +63,6 @@ export const STATS_JOB_KINDS: readonly StatsJobKind[] = [
 
 export type StatsJobStatus = "running" | "done" | "failed";
 
-/**
- * KV-persisted payload. `cursor` and `params` are opaque to this layer —
- * each per-kind ticker owns the shape, this file just stores/forwards them.
- *
- * Field meanings:
- *   - `processed` — rows the cursor has advanced past (scan progress).
- *   - `total`     — best-effort denominator for the % bar; may be null when
- *                   a kind can't cheaply estimate it (the UI then shows
- *                   "processed / —" instead of a percent).
- *   - `updated`   — rows actually mutated (recalc-post-forums only mutates
- *                   mismatched rows, so this diverges from `processed`).
- *   - `lastBatchUpdated` — rows mutated in the most recent tick. Useful for
- *                   the card's per-batch readout.
- *   - `leaseUntil` — unix ms; non-null ONLY while a single `advance`
- *                   call is executing. A concurrent POST that sees a
- *                   non-null lease past `now` returns `code:"locked"`
- *                   (→ 409). An idle running job between batches has
- *                   `leaseUntil: null`. A stranded lease (worker died
- *                   mid-`advance`) is reclaimable once `now` is past
- *                   the staked value.
- */
 export interface StatsJobPayload {
 	v: number;
 	kind: StatsJobKind;
@@ -120,32 +81,12 @@ export interface StatsJobPayload {
 	params: Record<string, unknown>;
 }
 
-/**
- * Per-kind ticker contract. The framing in `tickJob` calls these in order:
- *   1. `initialize` — first POST when no payload exists (or `reset:true`).
- *      Returns the initial payload (cursor 0, processed 0, total estimate).
- *      Receives the parsed request body so kind-specific params (e.g.
- *      recalc-threads `forumId`, recalc-users `ids`) land in `params`.
- *   2. `advance`   — every subsequent POST. Mutates D1 for one batch and
- *      returns the next payload. MUST set status to `done` or update
- *      cursor/processed; framing handles `failed` on throw.
- *   3. `finalize`  — invoked once when status transitions to `done`.
- *      Hosts cache invalidation; runs OUTSIDE the lease so a slow KV/cache
- *      bump can't strand the lease.
- *
- * `processed` / `updated` are monotonic non-decreasing — framing trusts
- * the ticker to honour that.
- */
 export interface StatsJobTicker {
 	kind: StatsJobKind;
 	initialize: (env: Env, body: Record<string, unknown>) => Promise<StatsJobPayload>;
 	advance: (env: Env, prev: StatsJobPayload) => Promise<StatsJobPayload>;
 	finalize?: (env: Env, payload: StatsJobPayload) => Promise<void>;
 }
-
-// ---------------------------------------------------------------------------
-// KV CRUD
-// ---------------------------------------------------------------------------
 
 /**
  * Read the current snapshot for a kind. Returns `null` when KV has nothing
@@ -183,17 +124,6 @@ export async function writeJob(env: Env, payload: StatsJobPayload): Promise<void
 	});
 }
 
-/**
- * Helper for `initialize` implementations — bundles the boilerplate so
- * tickers can focus on cursor/total estimation.
- *
- * Reviewer pin (msg=92086575, A.1): an idle-running job MUST persist
- * with `leaseUntil: null`. The lease window only represents an
- * in-flight `advance` call; pre-stamping a 60s lease at initialization
- * was wrong — it locked out the very next POST and broke the
- * "one POST = one batch" UI driver. The framing in `tickJob` re-stamps
- * the lease just before invoking `advance` and clears it after.
- */
 export function makeInitialPayload(args: {
 	kind: StatsJobKind;
 	total: number | null;
@@ -222,26 +152,6 @@ export function makeInitialPayload(args: {
 	};
 }
 
-// ---------------------------------------------------------------------------
-// Framing: start-or-tick
-// ---------------------------------------------------------------------------
-
-/**
- * Outcome reported back to the HTTP handler. The route layer turns this
- * into `jsonNoStoreResponse(payload, ...)` on `ok`, a 409
- * `errorResponse("RUNNING_JOB_EXISTS"|"CONCURRENT_TICK", ...)` on
- * `running` / `locked`, and a 500/JSON-payload error response on `error`.
- *
- * The four codes have distinct meanings (msg=92086575):
- *   - `ok`        — normal initialize OR advance OR terminal-snapshot read.
- *   - `locked`    — another in-flight `advance` is holding the lease right
- *                   now; caller should retry shortly (409).
- *   - `running`   — operator tried `reset:true` while the job is still
- *                   running; we refuse rather than tear down a live
- *                   tick (409). `reset` is for `done` / `failed` only.
- *   - `error`     — `advance` or `writeJob` threw. Payload reflects the
- *                   failed state (status=failed, error=...).
- */
 export type TickResult =
 	| { code: "ok"; payload: StatsJobPayload; advanced: boolean }
 	| { code: "locked"; payload: StatsJobPayload }
@@ -293,13 +203,9 @@ export async function tickJob(
 	const reset = body.reset === true;
 	const current = await readJob(env, ticker.kind);
 
-	// (1) No payload at all → first POST opens a fresh job.
 	if (!current) {
 		const initial = await ticker.initialize(env, body);
 		await writeJob(env, initial);
-		// initialize does not advance — it only commits the initial
-		// payload so the UI sees status=running on the first card render.
-		// The next POST starts the first batch.
 		return { code: "ok", payload: initial, advanced: false };
 	}
 
@@ -320,11 +226,6 @@ export async function tickJob(
 		return { code: "running", payload: current };
 	}
 
-	// (4) Concurrent in-flight advance — another POST is mid-tick and
-	//     holds the lease. Return `locked` (route → 409). Note this is
-	//     NOT "running job exists" — it's "another tick is executing
-	//     right now"; the same POST will succeed once the holder
-	//     finishes (advance) or the lease expires (crash takeover).
 	if (current.leaseUntil !== null && current.leaseUntil > now) {
 		return { code: "locked", payload: current };
 	}
@@ -360,9 +261,6 @@ export async function tickJob(
 		return { code: "error", payload: failed, error: failed.error ?? "unknown" };
 	}
 
-	// Framework — not the ticker — is responsible for clearing the
-	// lease after advance. An idle running job between batches has
-	// leaseUntil=null so the very next POST can advance immediately.
 	const checkpointed: StatsJobPayload = {
 		...next,
 		leaseUntil: null,
@@ -373,19 +271,12 @@ export async function tickJob(
 		try {
 			await ticker.finalize(env, checkpointed);
 		} catch (err) {
-			// Finalize failure shouldn't roll the job back to failed —
-			// the data is correct, only the cache bump went wrong. Log
-			// and let the caller see `done`.
 			console.warn(`[stats-job] finalize failed kind=${checkpointed.kind}`, err);
 		}
 	}
 
 	return { code: "ok", payload: checkpointed, advanced: true };
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function errMessage(err: unknown): string {
 	if (err instanceof Error) return err.message;
@@ -397,11 +288,6 @@ function errMessage(err: unknown): string {
 	}
 }
 
-/**
- * Narrow `unknown` from `KV.get(..., "json")` to `StatsJobPayload` by
- * structural shape. Conservative — anything not exactly matching the v1
- * shape is rejected and treated as "no payload" by `readJob`.
- */
 function isJobPayload(value: unknown): value is StatsJobPayload {
 	if (!value || typeof value !== "object") return false;
 	const v = value as Record<string, unknown>;
@@ -427,7 +313,6 @@ function isJobPayload(value: unknown): value is StatsJobPayload {
 	);
 }
 
-/** Test/maintenance utility — explicitly clear the per-kind snapshot. */
 export async function deleteJob(env: Env, kind: StatsJobKind): Promise<void> {
 	try {
 		await env.KV.delete(statsJobKey(kind));

@@ -12,7 +12,6 @@
  * the `.mock.calls` introspection — the runtime behavior is identical.
  */
 
-/** Minimal subset of KVNamespace used by Ellie handlers. */
 export function createMockKV(initialData: Record<string, string> = {}): KVNamespace {
 	const store = new Map<string, string>(Object.entries(initialData));
 
@@ -71,7 +70,6 @@ export function createMockKV(initialData: Record<string, string> = {}): KVNamesp
 	return { get, put, delete: del, getWithMetadata, list } as unknown as KVNamespace;
 }
 
-/** Minimal subset of R2Bucket used by Ellie handlers (put/get/delete only). */
 export function createMockR2(config?: {
 	putError?: Error;
 	objects?: Map<string, ArrayBuffer>;

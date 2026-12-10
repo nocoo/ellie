@@ -1,12 +1,3 @@
-// EmailVerificationBanner — passive server-rendered prompt for unverified
-// users. Mounted by the forum layout above page content. See
-// `viewmodels/forum/email-verification-banner.ts` for the render decision.
-//
-// Server component (no "use client"): the gating is server-side and the
-// banner is just a static notice + link, so we keep it out of the client
-// bundle. The §5.4 dialog and the backend 403 fallback are the
-// interactive paths — this component does NOT replace them.
-
 import { buttonVariants } from "@nocoo/basalt/components/button";
 import Link from "next/link";
 import type { SelfForumUser } from "@/lib/forum-self";

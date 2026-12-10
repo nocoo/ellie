@@ -36,16 +36,8 @@
 const DEFAULT_KEY = "__default";
 
 export interface TtlCacheOptions<T, K> {
-	/** Time-to-live in milliseconds. */
 	expirationMs: number;
 	maxEntries?: number;
-	/**
-	 * Loader. Called when the cache misses or expires. Reject → cache
-	 * untouched, the next `get` retries.
-	 *
-	 * @param key   The lookup key (or `undefined` for void-keyed caches).
-	 * @param opts  Forwarded from `get()` (typically `{ signal }`).
-	 */
 	load: (key: K | undefined, opts?: { signal?: AbortSignal }) => Promise<T>;
 	/**
 	 * Optional clock injection for tests. Defaults to `Date.now`.

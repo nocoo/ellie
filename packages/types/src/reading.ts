@@ -1,5 +1,3 @@
-/** Offset-page and forum-summary HTTP contract for migrated statistics. */
-
 export const FORUM_SUMMARIES_PATH = "/api/v1/forums/summaries";
 export const FORUM_SUMMARY_GATES_PATH = "/api/v1/forums/summary-gates";
 
@@ -29,18 +27,12 @@ export interface ThreadCountData {
 	total: number;
 }
 
-/** Present only when includeTotal=false and the read is an offset page. */
 export interface ThreadOffsetPageMeta {
 	page: number;
 	limit: number;
 	hasNext: boolean;
 }
 
-/**
- * Latest visible non-anonymous topic in one forum, by created_at then id.
- * Existing forum list fields lastThread* / lastPoster* / lastPostAt carry these
- * values: author and creation time, not the latest reply.
- */
 export interface ForumSummaryTopic {
 	forumId: number;
 	threads: number;
@@ -54,7 +46,6 @@ export interface ForumSummaryTopic {
 	authorAvatarPath: string;
 }
 
-/** Authorization row. Omitted ids are hidden or absent; the two are not distinguished. */
 export interface ForumSummaryGate {
 	topicId: number;
 	forumId: number;
@@ -95,7 +86,6 @@ export function parseThreadCountQuery(
 	return { ok: true, value: typeId === undefined ? { forumId } : { forumId, typeId } };
 }
 
-/** `false` only when the parameter is exactly false. Any other explicit value fails. */
 export function parseIncludeTotal(raw: string | null): ReadingParseResult<boolean> {
 	if (raw === null || raw === "true") return { ok: true, value: true };
 	if (raw === "false") return { ok: true, value: false };

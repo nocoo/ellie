@@ -74,10 +74,8 @@ const RAW_DROP_TAGS: ReadonlySet<string> = new Set([
 	"title",
 ]);
 
-// Per-tag attribute allowlist. Keys are lowercase tag, values are sets
-// of lowercase attribute names.
 const ATTR_ALLOWLIST: Record<string, ReadonlySet<string>> = {
-	a: new Set(["href", "title"]), // target/rel forced; class/style dropped
+	a: new Set(["href", "title"]),
 	img: new Set(["src", "alt", "width", "height"]),
 	font: new Set(["color"]),
 };
@@ -144,9 +142,6 @@ function decodeEntities(s: string): string {
 	});
 }
 
-// Strip C0 control chars (0x00–0x1f) and DEL (0x7f). Done char-by-char
-// instead of via a control-char regex so biome's
-// `noControlCharactersInRegex` lint stays happy without inline ignores.
 function stripControlCharsForUrl(s: string): string {
 	let out = "";
 	for (let i = 0; i < s.length; i++) {
@@ -164,18 +159,13 @@ function isSafeUrl(rawValue: string): boolean {
 	const decoded = stripControlCharsForUrl(decodeEntities(rawValue));
 	const trimmed = decoded.trim();
 	if (trimmed === "") return false;
-	// Site-relative
 	if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
-	// Protocol-relative not allowed — would inherit the host's scheme
-	// and we want explicit https.
 	if (trimmed.startsWith("//")) return false;
 	// Fragment-only / query-only — disallow; legacy content shouldn't
 	// rely on host-relative fragments and the value is rarely safe.
 	if (trimmed.startsWith("#") || trimmed.startsWith("?")) return false;
 	const colon = trimmed.indexOf(":");
 	if (colon === -1) {
-		// No scheme, not site-relative → could be `foo.html`; reject so
-		// the announcement field stays unambiguous.
 		return false;
 	}
 	const scheme = trimmed.slice(0, colon).toLowerCase();
@@ -217,7 +207,7 @@ function readQuotedValue(
 	let i = start;
 	while (i < inside.length && inside[i] !== quote) i++;
 	const value = inside.slice(start, i);
-	if (i < inside.length) i++; // consume closing quote
+	if (i < inside.length) i++;
 	return { value, next: i };
 }
 
@@ -238,9 +228,6 @@ function readAttrValue(inside: string, start: number): { value: string; next: nu
 	return readUnquotedValue(inside, i);
 }
 
-// Parse `name="..."` / `name='...'` / `name=value` / `name` attribute
-// list out of the raw inside-the-tag string. Quotes are required to
-// contain embedded `>` and `=`; unquoted values stop at whitespace.
 function parseAttrs(inside: string): Attr[] {
 	const out: Attr[] = [];
 	let i = 0;
@@ -378,10 +365,6 @@ interface TokenizerState {
 	stats: SanitizeStats;
 }
 
-// Quote-aware scan for the closing `>` of a tag. A bare `>` inside a
-// quoted attribute value (e.g. `title="a>b"`) does NOT terminate the
-// tag — browsers consume the quoted value first and only treat the
-// next unquoted `>` as the end. Returns -1 if no terminator exists.
 function findTagEnd(input: string, from: number): number {
 	let quote: '"' | "'" | null = null;
 	for (let i = from; i < input.length; i++) {
@@ -468,8 +451,6 @@ function emitOpenTag(
 	}
 }
 
-// Anchor / img special-case requirements: `<a>` requires href; `<img>`
-// requires src. Either missing → drop the entire tag.
 function finalizeAnchorOrImg(name: string, safeAttrs: Attr[], stats: SanitizeStats): Attr[] | null {
 	if (name === "a") {
 		if (!safeAttrs.some((a) => a.name === "href")) {
@@ -515,10 +496,6 @@ function consumeStartTag(st: TokenizerState, tagBody: string): void {
 	emitOpenTag(st, name, finalized, isVoid, selfClosing);
 }
 
-/**
- * Sanitize a forum-announcement HTML string into the safe subset
- * documented at the top of this file. Pure / deterministic / no IO.
- */
 export function sanitizeRichHtmlWithStats(raw: string): SanitizeResult {
 	const stats: SanitizeStats = {
 		droppedTags: {},

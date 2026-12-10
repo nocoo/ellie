@@ -1,19 +1,5 @@
-// viewmodels/admin/stats-recalc.ts — pure helpers for the job-mode
-// statistics recalc UI (Phase E of task #19). Owns the type contract
-// shared with worker `StatsJobPayload`, plus pure functions for status
-// → badge variant, percent formatting, and concurrent-tick payload
-// extraction. The hook (`use-stats-recalc.ts`) layers React state on
-// top — keeping these helpers pure lets the admin vitest coverage
-// gate (95/90, src/lib + src/viewmodels only) reach 100% on the
-// formatting branches without dragging in the act/renderHook plumbing.
-
 import type { AdminBadgeVariant } from "@/viewmodels/admin/badges";
 
-// ---------------------------------------------------------------------------
-// Type contract — mirrors worker `apps/worker/src/lib/stats-job.ts`
-// ---------------------------------------------------------------------------
-
-/** Per-kind singleton. Worker payload uses dash form "post-forums". */
 export type StatsJobKind = "forums" | "threads" | "users" | "post-forums";
 
 export const STATS_JOB_KINDS: readonly StatsJobKind[] = [
@@ -50,17 +36,6 @@ export interface StatsJobSnapshot {
 	params: Record<string, unknown>;
 }
 
-// ---------------------------------------------------------------------------
-// Error envelope helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Wrapped worker error body (see `apps/worker/src/middleware/error.ts`).
- * The 409 `CONCURRENT_TICK` and `RUNNING_JOB_EXISTS` responses carry
- * `details.payload` so the UI can keep the card in sync without an
- * extra GET. 500 `RECALC_FAILED` also carries `payload` (the failed
- * state) plus an error message.
- */
 export interface WorkerErrorBody {
 	error: {
 		code: string;
@@ -125,24 +100,10 @@ export function extractSnapshotFromError(body: unknown): StatsJobSnapshot | null
 	return isSnapshot(payload) ? payload : null;
 }
 
-/**
- * The two non-fatal 409 codes we treat as "keep polling, just update
- * the card payload" — per reviewer msg=8b855b38: a concurrent tick
- * (CONCURRENT_TICK) or a running-job refused-reset (RUNNING_JOB_EXISTS)
- * is NOT a red badge.
- */
 export function isSoftConflictCode(code: string): boolean {
 	return code === "CONCURRENT_TICK" || code === "RUNNING_JOB_EXISTS";
 }
 
-// ---------------------------------------------------------------------------
-// Display helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Map snapshot status to a Badge variant for the status pill. Uses
- * the same variant tokens as other admin pages (see badges.ts).
- */
 export function snapshotStatusVariant(status: StatsJobStatus): AdminBadgeVariant {
 	switch (status) {
 		case "running":
@@ -154,7 +115,6 @@ export function snapshotStatusVariant(status: StatsJobStatus): AdminBadgeVariant
 	}
 }
 
-/** Localised status label used inside the status badge. */
 export function snapshotStatusLabel(status: StatsJobStatus): string {
 	switch (status) {
 		case "running":
@@ -187,11 +147,6 @@ export function formatPercent(processed: number, total: number | null): string {
 	return `${Math.floor(clamped)}%`;
 }
 
-/**
- * Numeric percent in [0, 100] for the progress bar width. Same edge
- * cases as `formatPercent`. Returns 0 when total is null so the bar
- * stays empty rather than guessing (the UI shows "—" alongside).
- */
 export function percentValue(processed: number, total: number | null): number {
 	if (total === null) return 0;
 	if (total <= 0) return 100;
@@ -210,23 +165,16 @@ export function formatProcessedTotal(processed: number, total: number | null): s
 	return `${left} / ${right}`;
 }
 
-/** Localised relative-or-absolute time. Used for `lastTickAt` row. */
 export function formatTickTime(epochMs: number): string {
 	if (!Number.isFinite(epochMs) || epochMs <= 0) return "—";
 	const d = new Date(epochMs);
 	return d.toLocaleString("zh-CN", { hour12: false });
 }
 
-// ---------------------------------------------------------------------------
-// Endpoint helpers
-// ---------------------------------------------------------------------------
-
-/** POST URL for the recalc-<kind> endpoint (initialize or advance tick). */
 export function recalcEndpoint(kind: StatsJobKind): string {
 	return `/api/admin/statistics/recalc-${kind}`;
 }
 
-/** GET URL for the read-only job snapshot. */
 export function jobEndpoint(kind: StatsJobKind): string {
 	return `/api/admin/statistics/job/${kind}`;
 }

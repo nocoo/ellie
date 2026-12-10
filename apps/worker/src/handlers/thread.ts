@@ -1,6 +1,3 @@
-import { recordRecentActivity } from "../lib/recent-activity";
-// Thread handlers for Cloudflare Worker
-
 import type { ForumVisibility, VisibilityContext } from "@ellie/types";
 import {
 	canViewForumVisibility,
@@ -33,6 +30,7 @@ import { clampLimit } from "../lib/pagination";
 import { parseIdFromPath } from "../lib/parseId";
 import { checkPostingPermission } from "../lib/postingPermission";
 import { getQueryParam } from "../lib/queryString";
+import { recordRecentActivity } from "../lib/recent-activity";
 import { jsonListResponse, jsonResponse, paginatedResponse } from "../lib/response";
 import { withVerifiedEmail } from "../lib/routeHelpers";
 import { incrementStatsOnThreadCreate } from "../lib/stats-counter";
@@ -47,8 +45,6 @@ import {
 import { optionalAuthVerified } from "../middleware/auth";
 import { errorResponse } from "../middleware/error";
 
-/** Map an `AuthUser | null` (the optionalAuth shape) onto the
- * `ViewerContext | null` used by the toThread/mapThreadRows masking. */
 function toViewer(user: { userId: number; role: number } | null): {
 	userId: number;
 	role: number;
@@ -56,20 +52,10 @@ function toViewer(user: { userId: number; role: number } | null): {
 	return user ? { userId: user.userId, role: user.role } : null;
 }
 
-/** Map D1 rows to Thread objects with optional avatar enrichment.
- *
- * `viewer` gates anonymous masking: rows with `anonymous_author = 1` have
- * authorId/authorName replaced unless viewer is staff or the author; same
- * for `anonymous_last_poster = 1` on lastPoster*. Exported for unit tests;
- * production callers stay within this module. */
 export function mapThreadRows(
 	results: unknown[],
 	viewer: { userId: number; role: number } | null,
 ): Thread[] {
-	// Inline toThread + avatar fan-out into one allocation per row — avoids
-	// a function call and a 4-field post-creation mutation when JOIN data is
-	// present. Property order matches toThread() so V8 can keep a single
-	// hidden class for both call sites.
 	const isStaff = viewer !== null && (viewer.role === 1 || viewer.role === 2 || viewer.role === 3);
 	const viewerId = viewer?.userId ?? 0;
 	const n = results.length;
@@ -80,9 +66,6 @@ export function mapThreadRows(
 	return out;
 }
 
-/** Per-row mapper extracted so {@link mapThreadRows} stays under the
- * cognitive-complexity ceiling. Inlined call site keeps the V8 hidden-class
- * shape stable. */
 function mapOneThreadRow(r: D1ThreadRowLike, isStaff: boolean, viewerId: number): Thread {
 	const anonAuthor = r.anonymous_author === 1 ? 1 : 0;
 	const anonLast = r.anonymous_last_poster === 1 ? 1 : 0;
@@ -90,8 +73,6 @@ function mapOneThreadRow(r: D1ThreadRowLike, isStaff: boolean, viewerId: number)
 	const lastPosterId = r.last_poster_id ?? 0;
 	const showLast = anonLast === 0 || isStaff || viewerId === lastPosterId;
 
-	// Avatar resolution diverges between fast paths but the masked-author
-	// branch always blanks them out. Resolve both pairs once.
 	const authorAvatarPath = !showAuthor ? "" : ((r.author_avatar_path as string | undefined) ?? "");
 	const lastPosterAvatarPath = !showLast
 		? ""
@@ -120,7 +101,7 @@ function mapOneThreadRow(r: D1ThreadRowLike, isStaff: boolean, viewerId: number)
 		typeName: r.type_name,
 		anonymousAuthor: anonAuthor,
 		anonymousLastPoster: anonLast,
-		isAuthorFirstThread: false, // Retired display flag; retained for API compatibility.
+		isAuthorFirstThread: false,
 		// List views do not surface the recommended-card flag — it is only
 		// read by the thread-detail mod menu. Default false so the Thread
 		// type stays uniform without paying for a per-row EXISTS probe in
@@ -197,13 +178,11 @@ function openThreadList(request: Request):
 	return { origin, rawUrl, forumId, cursorStr, pageParam, limit, page, typeInput };
 }
 
-/** GET /api/v1/threads - All legal keyset/offset pages share reusable entities. */
 export async function list(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 	const opened = openThreadList(request);
 	if (opened instanceof Response) return opened;
 	const { origin, rawUrl, forumId, cursorStr, pageParam, limit, page, typeInput } = opened;
 
-	// The gate is current even when forum or membership snapshots are warm.
 	const [user, forum] = await Promise.all([
 		optionalAuthVerified(request, env),
 		env.DB.prepare("SELECT status, visibility, thread_types_enabled FROM forums WHERE id = ?")
@@ -268,7 +247,6 @@ export async function list(request: Request, env: Env, ctx: ExecutionContext): P
 		const current = access.get(id);
 		return row && current ? [projectCurrentThread(row, current)] : [];
 	});
-	// Generic list projection masks anonymous authors and last posters for every viewer.
 	const items = await enrichThreadsWithUserCacheFromList(mapThreadRows(projected, null), env, ctx);
 	if (includeTotal) {
 		if (pageData.total === null) throw new Error("Missing page total");
@@ -278,7 +256,6 @@ export async function list(request: Request, env: Env, ctx: ExecutionContext): P
 	return jsonListResponse(items, origin, pageData.nextCursor);
 }
 
-/** GET /api/v1/threads/count — same composition as the offset page total. */
 export async function count(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const parsed = parseThreadCountQuery(new URL(request.url).searchParams);
@@ -360,13 +337,11 @@ async function eligibleGlobalAnnouncements(
 	});
 }
 
-/** Helper to enrich threads with user cache (only used when KV cache is enabled) */
 async function enrichThreadsWithUserCacheFromList(
 	threads: Thread[],
 	env: Env,
 	ctx: ExecutionContext,
 ): Promise<Thread[]> {
-	// Collect all user IDs (authors and last posters)
 	const userIds = new Set<number>();
 	for (const thread of threads) {
 		if (thread.authorId > 0) userIds.add(thread.authorId);
@@ -378,7 +353,6 @@ async function enrichThreadsWithUserCacheFromList(
 	return enrichThreadsWithUserCache(threads, userCache);
 }
 
-/** GET /api/v1/threads/:id - Pure data loads plus one explicit reading event. */
 export async function getById(
 	request: Request,
 	env: Env,
@@ -408,11 +382,9 @@ export async function getById(
 	return jsonResponse(thread, origin);
 }
 
-/** POST /api/v1/threads - Create a new thread (requires auth) */
 export const create = withVerifiedEmail(async (request, env, user) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
-	// Check posting permission (banned, muted, registration days, avatar, content switch)
 	const permissionResult = await checkPostingPermission(env, user, origin, "thread");
 	if (!permissionResult.allowed) {
 		return permissionResult.error;
@@ -457,7 +429,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	}
 	const typeIdInput = typeIdParse.kind === "ok" ? typeIdParse.value : null;
 
-	// Censor word check — subject + content (independent, run in parallel)
 	const [subjectCheck, contentCheck] = await Promise.all([
 		applyCensorFilter(subject.trim(), env),
 		applyCensorFilter(content.trim(), env),
@@ -468,11 +439,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	const filteredSubject = subjectCheck.content;
 	content = contentCheck.content;
 
-	// Forum visibility query + author-name lookup are independent of each
-	// other and of the censor checks above — fire both in parallel.
-	// SELECT widened with `thread_types_enabled` / `thread_types_required`
-	// so we can validate `body.typeId` without an extra D1 hit (the create
-	// path doesn't go through the cached forum:meta:v2 reader).
 	const [forum, authorRow] = await Promise.all([
 		env.DB.prepare(
 			"SELECT id, name, status, visibility, thread_types_enabled, thread_types_required FROM forums WHERE id = ?",
@@ -495,7 +461,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
 	}
 
-	// Check if user can post to this forum (visibility check)
 	const visCtx: VisibilityContext = {
 		isLoggedIn: true,
 		role: user.role,
@@ -542,7 +507,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 
 	const now = Math.floor(Date.now() / 1000);
 
-	// Step 1: Insert thread (with last_poster_id for user cache)
 	const threadResult = await confirmedRun(
 		env.DB.prepare(
 			"INSERT INTO threads (forum_id, author_id, author_name, subject, created_at, last_post_at, last_poster, last_poster_id, replies, views, closed, sticky, digest, type_id, type_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)",
@@ -561,10 +525,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	);
 	const threadId = threadResult.meta.last_row_id;
 
-	// Step 2: batch the post insert + count updates, while concurrently
-	// fetching the just-inserted thread row. The thread row was already
-	// committed by Step 1, so the SELECT can run alongside the batch —
-	// shaving one D1 round-trip off the create-thread response time.
 	const [, createdThread] = await Promise.all([
 		confirmedBatch(env, [
 			env.DB.prepare(
@@ -579,8 +539,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		]),
 		env.DB.prepare("SELECT * FROM threads WHERE id = ?").bind(threadId).first(),
 	]);
-	// Ordinary creation leaves SHORT list/summary snapshots alive. The
-	// submitter receives the committed entity directly below.
 	await incrementStatsOnThreadCreate(env, forumId, insertTypeId).catch((error) =>
 		console.warn("[thread:create] stats counter increment failed", error),
 	);

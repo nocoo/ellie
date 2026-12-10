@@ -53,9 +53,6 @@ export async function generateMetadata({ params }: ThreadDetailPageProps): Promi
 	}
 }
 
-/** Thread-detail header author label — three-way branching kept out of the
- * page component itself so the page stays under the cognitive-complexity
- * ceiling. Same contract as post-card / thread-item / digest-card. */
 function ThreadHeaderAuthor({
 	thread,
 }: {
@@ -181,7 +178,6 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 	const threadPages = getThreadPageCount(thread.replies, postsPerPage);
 	const basePath = `/threads/${threadId}`;
 
-	// Derive current page from search params (priority: cursor > last > page > 1)
 	const location = parseThreadLocation((await headers()).get(THREAD_LOCATION_HEADER));
 	const currentPage = resolveCurrentPage(location ?? {}, postsPerPage, threadPages);
 
@@ -189,7 +185,6 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 	// Invalid returnTo is silently dropped so the next pagination click cleans it out.
 	const validReturnTo = validateReturnTo(sp.returnTo, thread.forumId);
 
-	// Page-based prev/next hrefs — bypass Worker cursor backward limitation
 	const prevHref =
 		currentPage > 1
 			? getThreadPageUrl(threadId, currentPage - 1, validReturnTo ?? undefined)
@@ -199,10 +194,8 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 			? getThreadPageUrl(threadId, currentPage + 1, validReturnTo ?? undefined)
 			: null;
 
-	// Back button / ESC target — validated returnTo or fallback to forum root
 	const backHref = validReturnTo ?? `/forums/${thread.forumId}`;
 
-	// Extra query params for pagination links (preserves returnTo across page navigation)
 	const paginationExtra = validReturnTo ? { returnTo: validReturnTo } : undefined;
 
 	const paginationNode =
@@ -218,9 +211,6 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 
 	return (
 		<div className="space-y-3">
-			{/* Breadcrumbs — mobile collapses intermediate forum-ancestor links
-			    (首页 → 分区A → 分区B → 版块 → 主题  becomes  首页 → 版块 → 主题)
-			    per reviewer freeze msg=5a91dfd3. Desktop unchanged. */}
 			<BreadcrumbBar items={data.breadcrumbs} mobileCompact="hide-intermediate" />
 
 			<ForumPageHeader
@@ -273,7 +263,6 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 				</div>
 			</ForumPageHeader>
 
-			{/* Posts & unified Plan B top/bottom bars - wrapped in ModProvider */}
 			<ModProvider
 				canModerate={data.canModerateForum}
 				forumId={thread.forumId}

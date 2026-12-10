@@ -1,6 +1,3 @@
-// components/forum/page-pagination.tsx — Unified h-8 page-number pagination
-// Server-renderable Link-based page buttons + client JumpToPage Popover island.
-
 import { formatNumber, generatePageNumbers } from "@ellie/shared";
 import { ChevronLeft, ChevronRight } from "@nocoo/basalt/icons";
 import Link from "next/link";
@@ -12,13 +9,10 @@ export interface PagePaginationProps {
 	pages: number;
 	total?: number;
 	basePath: string;
-	/** Unit label appended after the total count, e.g. "个主题" → "共 1,234 个主题" */
 	totalLabel?: string;
-	/** Show compact total count summary beside JumpToPage (used on forum thread list). Default: false. */
 	showTotal?: boolean;
 	/** Use compact (~7-slot) page window instead of wide Discuz window. Default: false. */
 	compact?: boolean;
-	/** Extra query params to append to pagination links (e.g. returnTo, typeId). */
 	extraParams?: Record<string, string>;
 	className?: string;
 }

@@ -64,7 +64,6 @@ function positive(value: unknown): value is number {
 }
 const record = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
-/** Validate reusable fields and the original audience before trusting a KV value. */
 export function isUserCacheData(d: CacheDescriptor, value: unknown): boolean {
 	if (value === null) return ["user:public:v3", "user:stats"].includes(d.family);
 	if (d.family === "user:search")
@@ -305,7 +304,6 @@ export async function loadUserStatsFromDb(env: Env, id: number): Promise<UserSta
 	return (await loadStatsUsers(env, [id])).get(id) ?? null;
 }
 
-/** Each family reads KV in bulk and shares one lazy SQL batch for its missing IDs. */
 async function getUserParts<T>(
 	env: Env,
 	ctx: ExecutionContext | undefined,

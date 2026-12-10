@@ -57,22 +57,11 @@ export async function bumpRecommendedGen(env: Env, forumId: number): Promise<str
 	return generation;
 }
 
-// ─── Single-key delete helpers ─────────────────────────────────────
-
-/**
- * Delete the `user:mini:<id>` cache entry. Safe even when no value
- * exists.
- */
 export async function deleteUserMini(env: Env, userId: number): Promise<void> {
 	const key = userMiniCacheKey(userId);
 	await cacheDelete(env, key, "user:mini:v3");
 }
 
-/**
- * Delete BOTH viewer-bucket variants of `user:public:v3:<id>` in parallel.
- * KV has no wildcard delete, so we enumerate the two known buckets every
- * time.
- */
 export async function deleteUserPublicVariants(env: Env, userId: number): Promise<void> {
 	await Promise.all(
 		["public", "staff"].map((bucket) =>
@@ -81,13 +70,6 @@ export async function deleteUserPublicVariants(env: Env, userId: number): Promis
 	);
 }
 
-/**
- * Convenience: delete every per-user cache entry that depends on the given
- * userId (mini, public, self, counters and posting previews). Use for admin user CRUD / nuke /
- * purge / ban / batch-status / batch-role / batch-recalc-counters / single
- * recalcCounters / `me.updateProfile` (avatar) / email verify / admin
- * statistics recalc-users.
- */
 export async function invalidateUserCaches(env: Env, userId: number): Promise<void> {
 	await Promise.all([
 		deleteUserMini(env, userId),
@@ -105,8 +87,6 @@ export async function invalidateUserCaches(env: Env, userId: number): Promise<vo
 	]);
 }
 
-// ─── Generation bump helpers (per docs/20 §5) ──────────────────────
-
 export async function bumpForumTreeGen(env: Env): Promise<string> {
 	const [generation] = await Promise.all([
 		bumpResource(env, forumTreeGenKey(), "forum:tree:v2"),
@@ -123,27 +103,10 @@ export async function bumpThreadListGen(env: Env, forumId: number): Promise<stri
 	return generation;
 }
 
-/**
- * Bump the global thread-list generation `thread:list:gen:all`. Embedded
- * in every `thread:list` descriptor key, so a single
- * write here invalidates EVERY per-forum thread-list cache without
- * scanning per-forum gens.
- *
- * Used for global-announcement changes and explicit group invalidation.
- *
- * Per-forum mutations MUST use `bumpThreadListGen(env, forumId)` instead.
- * See docs/20 §5 for the mutation matrix.
- */
 export async function bumpThreadListGenAll(env: Env): Promise<string> {
 	return bumpResource(env, threadListGenAllKey(), "thread:list");
 }
 
-/**
- * Bump per-forum `thread:list:gen` for a set of forumIds in parallel.
- * Used by admin write paths that touch multiple forums in one operation
- * (batch move, nuke, batch delete) so the matrix is enforced in one call.
- * Empty input is a no-op.
- */
 export async function invalidateThreadListForForums(
 	env: Env,
 	forumIds: readonly number[],
@@ -163,7 +126,6 @@ export async function bumpPostListGen(env: Env, threadId: number): Promise<strin
 	return bumpResource(env, postListGenKey(threadId), "post:page");
 }
 
-/** Bound KV concurrency for bulk delete, restore, merge and user-content cleanup. */
 export async function invalidateThreadReading(
 	env: Env,
 	threadIds: readonly number[],
@@ -184,13 +146,6 @@ export async function bumpDigestGen(env: Env): Promise<string> {
 	return bumpResource(env, digestGenKey(), "digest:list");
 }
 
-// ─── Composite domain helpers ──────────────────────────────────────
-//
-// These bundle the bumps documented in docs/20 §5 for the most common
-// write categories. Handlers call a single helper instead of re-listing
-// the gen keys, so the matrix is enforced in code rather than per-call.
-
-/** Bump the per-forum thread-list generation after a confirmed edit or delete. */
 export async function invalidateForumVolatileV2(env: Env, forumId: number): Promise<void> {
 	await bumpThreadListGen(env, forumId);
 }
@@ -224,16 +179,6 @@ export async function invalidateForumUpdateV2(
 	await Promise.all(ops);
 }
 
-/**
- * Snake-case `forums` columns whose change affects digest filter
- * visibility. Single source of truth shared by:
- *   - `admin/forum.ts` afterUpdate (deciding whether to bump digest gen)
- *   - any future caller that needs to know which forum updates flip
- *     digest visibility.
- *
- * Other columns (description, icon, moderators, display_order…) are
- * deliberately excluded — see docs/20 §5 for the mutation matrix.
- */
 export const FORUM_DIGEST_AFFECTING_COLUMNS = [
 	"name",
 	"status",
@@ -242,11 +187,6 @@ export const FORUM_DIGEST_AFFECTING_COLUMNS = [
 	"type",
 ] as const;
 
-/**
- * Returns true when at least one of `FORUM_DIGEST_AFFECTING_COLUMNS` is
- * present in the update payload (snake-case, as collected by
- * `validateAndCollectFields`).
- */
 export function affectsForumDigest(data: Record<string, unknown>): boolean {
 	for (const col of FORUM_DIGEST_AFFECTING_COLUMNS) {
 		if (data[col] !== undefined) return true;

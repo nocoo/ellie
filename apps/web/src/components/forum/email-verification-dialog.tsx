@@ -38,19 +38,11 @@ import {
 	normalizeCtaVariant,
 } from "@/viewmodels/forum/email-not-verified-dispatch";
 
-/**
- * Map the (already-normalized) §5.4 CTA variant to the Button's variant.
- * Today only `"primary"` is shipped; the project's Button uses `"default"`
- * for its primary style. Centralizing the map here means any future
- * variant added to `EmailNotVerifiedCtaVariant` only needs one new branch.
- */
 function mapCtaVariantToButton(variant: EmailNotVerifiedCtaVariant): "default" {
 	switch (variant) {
 		case "primary":
 			return "default";
 		default: {
-			// Exhaustiveness — TS will complain if a new variant is added
-			// without a renderer mapping.
 			const _exhaustive: never = variant;
 			void _exhaustive;
 			return "default";
@@ -58,10 +50,6 @@ function mapCtaVariantToButton(variant: EmailNotVerifiedCtaVariant): "default" {
 	}
 }
 
-/**
- * Props the underlying dialog UI cares about. Split from the mount so the
- * presentation can be tested in isolation without the global event glue.
- */
 export interface EmailVerificationDialogViewProps {
 	open: boolean;
 	detail: EmailNotVerifiedEventDetail | null;
@@ -87,8 +75,6 @@ export function EmailVerificationDialogView({
 	onCtaClick,
 }: EmailVerificationDialogViewProps) {
 	if (detail == null) return null;
-	// Normalize first (so missing/unknown wire variants fall back to
-	// "primary"), then map to a Button variant the renderer ships.
 	const buttonVariant = mapCtaVariantToButton(normalizeCtaVariant(detail.dialog.cta_variant));
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -146,9 +132,6 @@ export function EmailVerificationDialogMount() {
 	}, []);
 
 	const onCtaClick = useCallback(() => {
-		// Navigate to the wire-provided redirect_to. We close the dialog
-		// optimistically so the user doesn't see it briefly remain open
-		// during the route transition.
 		const target = detail?.redirect_to;
 		setOpen(false);
 		if (target) router.push(target);

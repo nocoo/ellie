@@ -1,6 +1,3 @@
-// ComposeMessageDialog — Dialog for composing and sending private messages
-// Features user search autocomplete for recipient selection
-
 "use client";
 
 import { Combobox } from "@base-ui/react/combobox";
@@ -31,22 +28,12 @@ import {
 import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
 import { useForumToast } from "./forum-toast";
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
 export interface ComposeMessageDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** Pre-selected recipient (from URL ?to=123 or profile link) */
 	initialRecipient?: { id: number; username: string };
-	/** Callback when message is sent successfully */
 	onSuccess?: () => void;
 }
-
-// ---------------------------------------------------------------------------
-// User Search Autocomplete
-// ---------------------------------------------------------------------------
 
 interface UserAutocompleteProps {
 	value: string;
@@ -204,10 +191,6 @@ function UserAutocomplete({
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Main Dialog
-// ---------------------------------------------------------------------------
-
 export function ComposeMessageDialog({
 	open,
 	onOpenChange,
@@ -217,19 +200,16 @@ export function ComposeMessageDialog({
 	const toast = useForumToast();
 	const formErrorId = useId();
 
-	// Form state
 	const [recipientQuery, setRecipientQuery] = useState("");
 	const [selectedRecipient, setSelectedRecipient] = useState<UserSearchResult | null>(null);
 	const [subject, setSubject] = useState("");
 	const [content, setContent] = useState("");
 
-	// UI state
 	const [isSending, setIsSending] = useState(false);
 	const sendingRef = useRef(false);
 	const dialogRef = useRef<HTMLDivElement>(null);
 	const [error, setError] = useState<string | null>(null);
 
-	// Initialize with pre-selected recipient
 	useEffect(() => {
 		if (open && initialRecipient) {
 			setRecipientQuery(initialRecipient.username);
@@ -240,7 +220,6 @@ export function ComposeMessageDialog({
 		}
 	}, [open, initialRecipient]);
 
-	// Write-gate check when dialog opens — block compose if user can't write
 	useEffect(() => {
 		if (!open) return;
 		let cancelled = false;
@@ -252,7 +231,6 @@ export function ComposeMessageDialog({
 		};
 	}, [open, onOpenChange]);
 
-	// Reset form when dialog closes
 	useEffect(() => {
 		if (!open) {
 			setRecipientQuery("");
@@ -351,7 +329,6 @@ export function ComposeMessageDialog({
 						/>
 					</div>
 
-					{/* Subject */}
 					<div className="grid gap-2">
 						<Label htmlFor="subject">
 							主题 <span className="text-basalt-muted-foreground">(可选)</span>
@@ -367,7 +344,6 @@ export function ComposeMessageDialog({
 						/>
 					</div>
 
-					{/* Content */}
 					<div className="grid gap-2">
 						<Label htmlFor="content">内容</Label>
 						<Textarea

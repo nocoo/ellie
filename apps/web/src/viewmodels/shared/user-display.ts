@@ -1,24 +1,11 @@
-// viewmodels/shared/user-display.ts — User display utilities
-//
-// Pure functions for rendering user role badges and activity timestamps.
-// Extracted from components/forum/user-popover.tsx for independent testability.
-
 import { formatLocaleDate } from "@ellie/shared";
 import type { UserRole } from "@ellie/types";
-
-// ---------------------------------------------------------------------------
-// Role badge
-// ---------------------------------------------------------------------------
 
 export interface RoleBadge {
 	label: string;
 	tone: "info" | "neutral";
 }
 
-/**
- * Map a UserRole to a display badge configuration.
- * Returns null for regular users (role = 0) who get no badge.
- */
 export function getRoleBadge(role: UserRole): RoleBadge | null {
 	switch (role) {
 		case 1:
@@ -31,10 +18,6 @@ export function getRoleBadge(role: UserRole): RoleBadge | null {
 			return null;
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Last active formatting
-// ---------------------------------------------------------------------------
 
 /**
  * Format a "last active" timestamp as relative time if recent, absolute date otherwise.

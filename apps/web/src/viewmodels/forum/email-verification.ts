@@ -19,19 +19,9 @@
 import type { EmailRequestCodeBody, EmailVerifyCodeBody } from "@ellie/types";
 import { DEFAULT_CAP_API_ENDPOINT } from "@/lib/cap-endpoint";
 
-// ---------------------------------------------------------------------------
-// Initial-user shape (subset of `User` the page passes in as a prop)
-// ---------------------------------------------------------------------------
-
-/**
- * The narrow slice of the authenticated User the card needs to render. This
- * avoids leaking unrelated User fields into the component prop type and makes
- * tests easier to seed.
- */
 export interface EmailVerificationUserView {
 	/** Current persisted email (may be empty if user has never set one). */
 	email: string;
-	/** Unix seconds when the current email was verified. 0 means unverified. */
 	emailVerifiedAt: number;
 	/**
 	 * Unix seconds of the most recent pre-verification email correction.
@@ -43,14 +33,6 @@ export interface EmailVerificationUserView {
 	emailChangedAt?: number;
 }
 
-// ---------------------------------------------------------------------------
-// Card rendering modes — high-level "what is the user looking at"
-// ---------------------------------------------------------------------------
-
-/**
- * Top-level UI mode. The component picks one of these based on the user prop
- * and machine state — the card has three visually distinct stacks.
- */
 export type CardMode =
 	/**
 	 * Already verified → show badge + verified email + "change email" affordance.
@@ -61,22 +43,9 @@ export type CardMode =
 	 * over the unbound stack so the badge is preserved.
 	 */
 	| { kind: "verified"; email: string; verifiedAt: number }
-	/** No email on file yet → "你尚未绑定邮箱" + email input + Cap + send button. */
 	| { kind: "unbound" }
-	/** Email on file but not verified → "邮箱未验证" + same form (email pre-filled). */
 	| { kind: "unverified"; email: string };
 
-/**
- * Pick the rendering mode based purely on the user's current persisted
- * email + emailVerifiedAt. Pure function — no fallback logic baked into the
- * component.
- *
- * Precedence: verified beats every other mode. If `emailVerifiedAt > 0` the
- * card always shows the verified badge, even when `email` is an empty string
- * (the component shows a fallback label in that case). Only when
- * `emailVerifiedAt === 0` do we fall back to unbound / unverified based on
- * whether an email is on file.
- */
 export function pickCardMode(user: EmailVerificationUserView): CardMode {
 	const trimmed = user.email.trim();
 	if (user.emailVerifiedAt > 0) {
@@ -88,21 +57,6 @@ export function pickCardMode(user: EmailVerificationUserView): CardMode {
 	return { kind: "unverified", email: trimmed };
 }
 
-// ---------------------------------------------------------------------------
-// State machine — what is the form doing right now
-// ---------------------------------------------------------------------------
-
-/**
- * The interactive form state. `idle` is the resting state where the user
- * can edit the email and solve the captcha; `sending` and `verifying` are
- * mid-flight network states that disable inputs.
- *
- * `verifying` carries the same `sentTo` / `nextResendAllowedAt` payload as
- * `code-sent` so a `verify_error` can return to the prior code-sent state
- * without requiring the caller to re-burn a captcha. This is the reviewer's
- * required behaviour (msg dcdbfacc): wrong code → stay in code-sent and let
- * the user re-enter the code.
- */
 export type FormState =
 	| { kind: "idle"; error: string | null }
 	| { kind: "sending" }
@@ -117,13 +71,8 @@ export type FormState =
 	| { kind: "verified" }
 	| { kind: "config-error"; reason: string };
 
-/** Initial state — assumes config has been validated upstream. */
 export const initialFormState: FormState = { kind: "idle", error: null };
 
-/**
- * Card-level events the component dispatches. A reducer-style transition
- * function keeps the state machine testable and the UI dumb.
- */
 export type FormEvent =
 	| { type: "config_invalid"; reason: string }
 	| { type: "send_start" }
@@ -140,14 +89,10 @@ export type FormEvent =
  * unchanged so the UI can emit events defensively.
  */
 export function nextState(prev: FormState, event: FormEvent): FormState {
-	// `config_invalid` is terminal from any state — config errors must lock
-	// the form regardless of what was happening before.
 	if (event.type === "config_invalid") {
 		return { kind: "config-error", reason: event.reason };
 	}
 	if (prev.kind === "config-error") {
-		// Once locked into config-error, only a fresh page load (unmount) clears
-		// it; ignore any other event.
 		return prev;
 	}
 
@@ -178,8 +123,6 @@ export function nextState(prev: FormState, event: FormEvent): FormState {
 
 		case "verify_start":
 			if (prev.kind === "code-sent") {
-				// Carry the code-sent payload into `verifying` so verify_error can
-				// recover without a second captcha round-trip.
 				return {
 					kind: "verifying",
 					sentTo: prev.sentTo,
@@ -221,11 +164,6 @@ export function nextState(prev: FormState, event: FormEvent): FormState {
 // Request body builders (project, never spread)
 // ---------------------------------------------------------------------------
 
-/**
- * Build the `EmailRequestCodeBody`. The card component MUST call this — it
- * keeps the wire shape consistent with the proxy's projection guard so the
- * Worker contract stays the single source of truth.
- */
 export function makeRequestCodeBody(email: string, capToken: string): EmailRequestCodeBody {
 	return {
 		email: email.trim(),
@@ -244,14 +182,8 @@ export function makeVerifyBody(email: string, code: string): EmailVerifyCodeBody
 	};
 }
 
-// ---------------------------------------------------------------------------
-// Client-side input validation (cheap pre-flight)
-// ---------------------------------------------------------------------------
-
-/** Loose email regex — same fence the Worker uses (apps/worker/src/lib/email.ts). */
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Six ASCII digits exactly. */
 const CODE_REGEX = /^\d{6}$/;
 
 export function isValidEmailFormat(email: string): boolean {
@@ -264,10 +196,6 @@ export function isValidCodeFormat(code: string): boolean {
 	return CODE_REGEX.test(code.trim());
 }
 
-// ---------------------------------------------------------------------------
-// Error code → Chinese copy (locked to docs/17 §6 wording)
-// ---------------------------------------------------------------------------
-
 /**
  * Map a Worker / proxy error code to user-facing Chinese copy. Unknown codes
  * fall back to a generic message so the card never shows a raw machine code.
@@ -276,13 +204,11 @@ export function isValidCodeFormat(code: string): boolean {
  */
 export function mapErrorCode(code: string, fallback?: string): string {
 	switch (code) {
-		// ── Captcha ──
 		case "CAPTCHA_REQUIRED":
 			return "请先完成人机验证。";
 		case "CAPTCHA_INVALID":
 			return "人机验证未通过，请刷新后重试。";
 
-		// ── Email ──
 		case "EMAIL_INVALID":
 			return "邮箱格式无效，请检查后重试。";
 		case "EMAIL_ALREADY_IN_USE":
@@ -296,11 +222,9 @@ export function mapErrorCode(code: string, fallback?: string): string {
 		case "EMAIL_UNCHANGED":
 			return "新邮箱与当前邮箱相同，无需纠错。";
 
-		// ── Code (request-code resend throttle) ──
 		case "CODE_RESEND_THROTTLED":
 			return "发送过于频繁，请稍后再试。";
 
-		// ── Code (verify) ──
 		case "CODE_FORMAT_INVALID":
 			return "验证码格式不正确，请输入 6 位数字。";
 		case "CODE_NOT_FOUND":
@@ -312,7 +236,6 @@ export function mapErrorCode(code: string, fallback?: string): string {
 		case "EMAIL_CODE_EMAIL_MISMATCH":
 			return "验证码与邮箱不匹配，请确认后重试。";
 
-		// ── Provider / system ──
 		case "EMAIL_PROVIDER_FAILED":
 			return "邮件发送失败，请稍后重试。";
 		case "USER_NOT_FOUND":
@@ -320,7 +243,6 @@ export function mapErrorCode(code: string, fallback?: string): string {
 		case "INVALID_BODY":
 			return "请求格式错误，请刷新页面重试。";
 
-		// ── Proxy fences ──
 		case "NOT_AUTHENTICATED":
 			return "登录已过期，请重新登录。";
 		case "CSRF_REJECTED":
@@ -333,16 +255,6 @@ export function mapErrorCode(code: string, fallback?: string): string {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Wrapped error envelope parsing
-// ---------------------------------------------------------------------------
-
-/**
- * Parse a `{ error: { code, message } }` JSON body the proxy returns for
- * non-§5.4 errors. Robust to missing/wrong-typed fields. Returns `null` if
- * the body is not in the wrapped shape (caller can then fall through to
- * a default message).
- */
 export function parseWrappedError(
 	body: unknown,
 ): { code: string; message: string | undefined } | null {
@@ -357,7 +269,6 @@ export function parseWrappedError(
 	};
 }
 
-/** Convenience: parseWrappedError + mapErrorCode in one call. */
 export function describeWrappedError(body: unknown, status: number): string {
 	const parsed = parseWrappedError(body);
 	if (parsed) return mapErrorCode(parsed.code, parsed.message);
@@ -370,23 +281,12 @@ export function describeWrappedError(body: unknown, status: number): string {
 // Captcha config validation (fail-closed)
 // ---------------------------------------------------------------------------
 
-/**
- * Cap challenges are always the same-origin Worker proxy.
- */
 export function validateCaptchaConfig(
 	_apiEndpoint?: string,
 ): { ok: true; apiEndpoint: string } | { ok: false; reason: string } {
 	return { ok: true, apiEndpoint: DEFAULT_CAP_API_ENDPOINT };
 }
 
-/**
- * Combined pre-flight check: the form is OK to call request-code only when
- *   - Cap config is valid AND
- *   - the user has solved the widget (token is non-empty) AND
- *   - the email has a syntactically valid format.
- *
- * Returns `null` when ready, or a user-facing error message when blocked.
- */
 export function requestCodePreflight(args: {
 	apiEndpoint: string | undefined;
 	capToken: string | null;

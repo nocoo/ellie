@@ -24,12 +24,6 @@ import {
 } from "@/viewmodels/admin/admin-logs";
 import { useAdminList } from "@/viewmodels/admin/use-admin-crud";
 
-// ---------------------------------------------------------------------------
-// Filter definitions — search/select use the shared AdminFilters helper.
-// adminId/targetId/date range live as inline inputs below to keep the table
-// of filter types in AdminFilters small (one consumer).
-// ---------------------------------------------------------------------------
-
 const TARGET_TYPE_OPTIONS = [
 	{ value: "user", label: "用户" },
 	{ value: "thread", label: "主题" },
@@ -46,10 +40,6 @@ const TARGET_TYPE_OPTIONS = [
 const FILTERS: FilterDef[] = [
 	{ key: "targetType", label: "目标类型", type: "select", options: TARGET_TYPE_OPTIONS },
 ];
-
-// ---------------------------------------------------------------------------
-// Page
-// ---------------------------------------------------------------------------
 
 export default function AdminLogsPage() {
 	const [filters, setFilters] = useState<Record<string, string>>({
@@ -120,10 +110,6 @@ export default function AdminLogsPage() {
 		setActionInput("");
 		setActionFilter("");
 	}, []);
-
-	// -----------------------------------------------------------------------
-	// Columns — read-only; click row opens detail dialog.
-	// -----------------------------------------------------------------------
 
 	const columns: ColumnDef<AdminLog>[] = [
 		{
@@ -210,10 +196,6 @@ export default function AdminLogsPage() {
 			},
 		},
 	];
-
-	// -----------------------------------------------------------------------
-	// Render
-	// -----------------------------------------------------------------------
 
 	return (
 		<div className="space-y-4">

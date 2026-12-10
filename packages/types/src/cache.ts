@@ -1,4 +1,3 @@
-/** Business cache lifetimes. Runtime state (sessions, locks, counters) is separate. */
 export const CACHE_TTL_SECONDS = {
 	SHORT: 60,
 	MEDIUM: 1800,

@@ -12,13 +12,9 @@ interface UserTimeMetaProps {
 	userName: string;
 	avatarPath: string;
 	timestamp: number;
-	/** "link" navigates to /users/:id; "popover" opens UserPopover on click. */
 	interaction?: "link" | "popover";
-	/** Elevate interactive trigger and time tooltip above stretched card links (after:inset-0). */
 	elevated?: boolean;
-	/** Optional leading icon/label (e.g. Reply icon for last-post metadata). */
 	prefix?: ReactNode;
-	/** Width cap for the avatar+username segment so long names truncate cleanly. */
 	nameMaxWidthClass?: string;
 	className?: string;
 	testId?: string;
@@ -26,10 +22,6 @@ interface UserTimeMetaProps {
 	dateTestId?: string;
 }
 
-/**
- * Unified inline author/time metadata matching RecentShowcase:
- * [16px Avatar] [Username] [RelativeTime (exact datetime on hover)]
- */
 export function UserTimeMeta({
 	userId,
 	userName,

@@ -1,7 +1,3 @@
-// post-sidebar-message-button.tsx — "发站内信" button with write-gate preflight
-// Opens ComposeMessageDialog in-place instead of navigating away,
-// so the user stays on the current thread page.
-
 "use client";
 
 import { Mail } from "@nocoo/basalt/icons";

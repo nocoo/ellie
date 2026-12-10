@@ -12,7 +12,6 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 interface DialogHeroHeaderProps {
-	/** Pre-sized lucide icon (typically `h-5 w-5 text-basalt-primary`) */
 	icon: ReactNode;
 	title: string;
 	description?: ReactNode;

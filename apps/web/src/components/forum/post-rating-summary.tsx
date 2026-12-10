@@ -1,15 +1,5 @@
 "use client";
 
-// components/forum/post-rating-summary.tsx — Per-post rating aggregate row +
-// click-trigger popover with full detail list.
-//
-// Mounting (docs/22 §7.3): between content & action-bar; rendered only when
-// `aggregate.total > 0`. Caller (PostCard) handles the zero-state check.
-//
-// Reviewer guidance (msg=3d726d71): the detail list must be reachable via
-// keyboard/focus, not mouse-hover only. We use base-ui `Popover` (radix-style
-// click+keyboard trigger) instead of a CSS hover popover.
-
 import { formatRelativeTime } from "@ellie/shared";
 import type { PostRatingAggregate, PostRatingRow, PostRatingsResponse } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
@@ -23,7 +13,6 @@ import { fetchPostRatings, revokePostRating } from "@/viewmodels/forum/rating-re
 
 interface PostRatingSummaryProps {
 	postId: number;
-	/** Initial aggregate from SSR enrichment (always present, may be zero). */
 	aggregate: PostRatingAggregate;
 }
 
@@ -31,10 +20,6 @@ interface DetailState {
 	loading: boolean;
 	error: string | null;
 	items: PostRatingRow[];
-	/**
-	 * Aggregate fetched from the detail endpoint — replaces SSR aggregate so
-	 * revoke updates reflect immediately without a full page reload.
-	 */
 	freshAggregate: PostRatingAggregate | null;
 }
 
@@ -53,10 +38,6 @@ function isApiErrorLike(err: unknown): err is { code?: string; message: string; 
 	);
 }
 
-/**
- * Map ApiError code for revoke calls. Worker returns 404 when the row was
- * already revoked; everything else falls through to the default copy.
- */
 function mapRevokeError(err: unknown): string {
 	if (!isApiErrorLike(err)) return "网络错误，请重试";
 	switch (err.code) {
@@ -108,9 +89,6 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 		}
 	}, [postId, toast]);
 
-	// Trigger lazy-fetch the first time the popover opens. Re-opens reuse the
-	// cached list unless the user explicitly clicks 刷新 (not yet wired —
-	// revoke handles its own optimistic update path).
 	const handleOpenChange = useCallback(
 		(next: boolean) => {
 			if (!next && revokingRef.current !== null) return;
@@ -131,9 +109,6 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 			try {
 				await revokePostRating(postId, row.id);
 				toast.success("评分已撤销");
-				// Optimistic remove + aggregate adjustment; a follow-up fetch
-				// from the popover would also work but the local update is
-				// cheap and keeps the row count consistent without a flicker.
 				setDetail((prev) => {
 					const items = prev.items.filter((r) => r.id !== row.id);
 					const base = prev.freshAggregate ?? aggregate;

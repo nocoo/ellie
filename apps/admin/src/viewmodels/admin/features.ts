@@ -1,33 +1,17 @@
-/**
- * Feature Settings ViewModel — types, constants, and pure functions.
- * Client-safe — no server-only imports.
- */
-
 import { apiClient } from "@/lib/api-client";
 import type { SettingEntry, SettingsDetailMap, SettingsUpdatePayload } from "./settings";
 
 export type { SettingEntry, SettingsDetailMap, SettingsUpdatePayload };
 
-// ---------------------------------------------------------------------------
-// Field definition types
-// ---------------------------------------------------------------------------
-
 export type FeatureFieldInputType = "switch" | "number" | "checkbox-group" | "text";
 
 export interface FeatureFieldDef {
-	/** DB settings.key, e.g. "features.access.require_login" */
 	key: string;
-	/** Chinese display label */
 	label: string;
-	/** UI input control type */
 	inputType: FeatureFieldInputType;
-	/** Hint text below the field */
 	hint?: string;
-	/** For number inputs: minimum value */
 	min?: number;
-	/** For number inputs: suffix text (e.g., "天") */
 	suffix?: string;
-	/** Placeholder for number inputs */
 	placeholder?: string;
 }
 
@@ -38,10 +22,6 @@ export interface FeatureGroupDef {
 	prefix: string;
 	fields: FeatureFieldDef[];
 }
-
-// ---------------------------------------------------------------------------
-// FEATURE_GROUPS — feature settings definitions
-// ---------------------------------------------------------------------------
 
 export const FEATURE_GROUPS: FeatureGroupDef[] = [
 	{
@@ -149,31 +129,19 @@ export const FEATURE_GROUPS: FeatureGroupDef[] = [
 // ---------------------------------------------------------------------------
 
 export const FEATURE_DEFAULTS: Record<string, string> = {
-	// Access control - default: allow anonymous, maintenance off, admin bypass off
 	"features.access.require_login": "false",
 	"features.access.maintenance_mode": "false",
 	"features.access.maintenance_admin_bypass": "false",
 	"features.access.maintenance_message": "系统维护中，请稍后再试...",
-	// Registration - default: allow new users
 	"features.registration.allow_new_user": "true",
-	// Content features - default: all enabled
 	"features.content.allow_new_thread": "true",
 	"features.content.allow_reply": "true",
-	// Posting restrictions - default: enabled with basic restrictions
 	"features.posting.enabled": "true",
 	"features.posting.min_registration_days": "1",
 	// Note: require_email_verified is reserved for future use, not exposed in UI
 	"features.posting.require_avatar": "true",
 };
 
-// ---------------------------------------------------------------------------
-// Pure functions
-// ---------------------------------------------------------------------------
-
-/**
- * Convert SettingsDetailMap to flat form values (all strings for form inputs).
- * Applies defaults for missing keys.
- */
 export function toFormValues(settings: SettingsDetailMap): Record<string, string> {
 	const values: Record<string, string> = { ...FEATURE_DEFAULTS };
 	for (const [key, entry] of Object.entries(settings)) {

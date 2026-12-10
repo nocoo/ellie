@@ -24,10 +24,6 @@
  * ApiError(rawBody) semantics never diverge between method variants.
  */
 
-// ---------------------------------------------------------------------------
-// Error type (imported from shared module, re-exported for backward compatibility)
-// ---------------------------------------------------------------------------
-
 import { ApiError } from "@ellie/shared";
 import {
 	dispatchEmailNotVerified,
@@ -36,10 +32,6 @@ import {
 } from "@/viewmodels/forum/email-not-verified-dispatch";
 
 export { ApiError };
-
-// ---------------------------------------------------------------------------
-// Response types
-// ---------------------------------------------------------------------------
 
 export interface PaginationMeta {
 	total: number;
@@ -68,10 +60,6 @@ export interface RequestOptions {
 }
 
 type SearchParams = Record<string, string | number | boolean | undefined | null>;
-
-// ---------------------------------------------------------------------------
-// Core request
-// ---------------------------------------------------------------------------
 
 function getBaseUrl(): string {
 	if (typeof window !== "undefined") return window.location.origin;
@@ -107,12 +95,6 @@ async function readJson(res: Response): Promise<Record<string, unknown>> {
 	}
 }
 
-/**
- * Throw ApiError for non-2xx responses, with §5.4 EMAIL_NOT_VERIFIED
- * dispatch sequenced before the wrapped-error fallback. Centralised so
- * every method (JSON envelope, raw JSON, multipart upload) shares the
- * same error semantics.
- */
 function throwForErrorBody(status: number, json: Record<string, unknown>): never {
 	// docs/17 §5.4 — Worker write-route gates emit a flat
 	// `{ error: "EMAIL_NOT_VERIFIED", message, dialog, redirect_to }` body.
@@ -211,10 +193,6 @@ async function requestUpload<T>(
 		meta: (json.meta ?? {}) as ApiMeta & Partial<PaginationMeta>,
 	};
 }
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
 
 export const apiClient = {
 	async get<T>(

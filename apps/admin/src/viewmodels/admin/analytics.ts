@@ -49,10 +49,6 @@ export interface AnalyticsCheckinTrend {
 	series: AnalyticsTrendPoint[];
 }
 
-// ---------------------------------------------------------------------------
-// Parsers (defensive — tolerate missing fields)
-// ---------------------------------------------------------------------------
-
 function asNumber(v: unknown, fallback = 0): number {
 	return typeof v === "number" && Number.isFinite(v) ? v : fallback;
 }
@@ -128,10 +124,6 @@ export function parseCheckinTrend(raw: unknown, range: AnalyticsRange): Analytic
 	};
 }
 
-// ---------------------------------------------------------------------------
-// Display helpers
-// ---------------------------------------------------------------------------
-
 export const METRIC_LABELS: Record<AnalyticsTrendMetric, string> = {
 	users: "新注册",
 	threads: "新主题",
@@ -164,15 +156,6 @@ export function summarizeTrend(series: AnalyticsTrendPoint[]) {
 	};
 }
 
-// ---------------------------------------------------------------------------
-// Login-history (P4) — types + parsers
-// ---------------------------------------------------------------------------
-
-/**
- * KPI card payload from GET /api/admin/analytics/today/logins.
- * Aggregate-only — the response body is KV-cached on the worker (60s)
- * with NO ip / ua / username. Field shapes mirror the worker handler.
- */
 export interface TodayLoginsKpi {
 	now: number;
 	dayStart: number;
@@ -200,7 +183,6 @@ export function parseTodayLoginsKpi(raw: unknown): TodayLoginsKpi {
 	};
 }
 
-/** Single row from GET /api/admin/analytics/today/logins/list. */
 export interface LoginAttemptListRow {
 	id: number;
 	userId: number | null;

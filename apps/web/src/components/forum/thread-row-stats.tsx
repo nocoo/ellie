@@ -1,7 +1,3 @@
-// components/forum/thread-row-stats.tsx — Shared stats display for thread rows
-// "column": desktop 2-row right-aligned replies/views cell (H1)
-// "inline": mobile compact single-row replies/views/recommends strip
-
 import { formatCompactNumber, formatNumber } from "@ellie/shared";
 import { Eye, Heart, MessageSquare } from "@nocoo/basalt/icons";
 import { cn } from "@/lib/utils";

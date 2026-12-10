@@ -1,6 +1,3 @@
-// hooks/use-theme.ts — Three-state theme toggle (light → dark → system)
-// Ref: 04b §暗黑模式 — localStorage("theme") + prefers-color-scheme listener
-
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
@@ -9,8 +6,6 @@ import { syncBrowserTheme } from "@/lib/theme-init";
 export type Theme = "light" | "dark" | "system";
 
 const STORAGE_KEY = "theme";
-
-// ─── External store for SSR-safe theme state ──────────────────
 
 const listeners: Set<() => void> = new Set();
 
@@ -32,8 +27,6 @@ function getServerSnapshot(): Theme {
 	return "system";
 }
 
-// ─── Resolved theme (what's actually applied) ─────────────────
-
 function getSystemTheme(): "light" | "dark" {
 	if (typeof window === "undefined") return "light";
 	return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -49,8 +42,6 @@ function applyTheme(resolved: "light" | "dark") {
 	root.style.colorScheme = resolved;
 	syncBrowserTheme();
 }
-
-// ─── Hook ──────────────────────────────────────────────────────
 
 export function useTheme() {
 	const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
@@ -73,7 +64,6 @@ export function useTheme() {
 		setTheme(order[(idx + 1) % order.length]);
 	}, [setTheme]);
 
-	// Sync class on mount + system preference changes
 	useEffect(() => {
 		applyTheme(resolveTheme(getSnapshot()));
 

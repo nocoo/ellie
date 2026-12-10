@@ -10,12 +10,6 @@ export interface ForumAnnouncementUpdate {
 	announcement: string;
 }
 
-/**
- * PATCH the forum announcement. `raw` is the moderator's textarea
- * content, sent unmodified — the Worker is the authoritative sanitizer
- * and returns the cleaned HTML which is what the UI should render
- * after a successful save.
- */
 export async function setForumAnnouncement(
 	forumId: number,
 	raw: string,

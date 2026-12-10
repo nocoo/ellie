@@ -1,5 +1,3 @@
-// Attachment handlers for Cloudflare Worker (public)
-
 import {
 	getPostAttachments,
 	loadPostAccess,
@@ -15,7 +13,6 @@ import { jsonResponse } from "../lib/response";
 import { type AuthUser, optionalAuthVerified } from "../middleware/auth";
 import { errorResponse } from "../middleware/error";
 
-/** Max post IDs per batch request */
 const MAX_BATCH_POST_IDS = 100;
 
 /**
@@ -59,17 +56,6 @@ function maskAttachmentOwner(anonymous: number, authorId: number, user: AuthUser
 	return anonymous === 1 && !shouldUnmaskAnonymous(authorId, viewer);
 }
 
-/**
- * POST /api/v1/posts/attachments/batch - Batch attachment fetch for multiple posts
- *
- * Body: { postIds: number[], threadId: number }
- * - Validates all postIds belong to the specified thread and are visible
- * - Single thread→forum visibility check (not per-post)
- * - Returns all attachments for the specified posts in one query
- * - Caps at 100 post IDs
- *
- * Designed to eliminate N+1 per-post attachment fetches in thread detail pages.
- */
 export async function batchByPostIds(
 	request: Request,
 	env: Env,
@@ -102,7 +88,6 @@ export async function batchByPostIds(
 		return jsonResponse([], origin);
 	}
 
-	// Deduplicate
 	const uniquePostIds = [...new Set(postIds)];
 
 	if (uniquePostIds.length > MAX_BATCH_POST_IDS) {
@@ -132,7 +117,6 @@ export async function batchByPostIds(
 	return jsonResponse(attachments, origin);
 }
 
-/** GET /api/v1/posts/:id/attachments - List attachments for a post */
 export async function listByPost(
 	request: Request,
 	env: Env,

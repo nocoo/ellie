@@ -1,8 +1,5 @@
-import { invalidateAdminEntityCache, readAdminEntity } from "../../lib/cache/admin-entity-read";
-// Admin settings handler — #62 GET, #63 PUT /api/admin/settings
-// Custom handler (not CRUD factory) — settings use "get all + bulk update" pattern
-
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
+import { invalidateAdminEntityCache, readAdminEntity } from "../../lib/cache/admin-entity-read";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
 import {
@@ -13,11 +10,6 @@ import {
 } from "../../lib/settings";
 import { errorResponse } from "../../middleware/error";
 
-// ─── Config (for withEntityAuth pattern consistency) ─────────
-
-/**
- * Validate that a value is a JSON array of { label: string, url: string } objects.
- */
 function isValidNavLinksJson(value: string): boolean {
 	try {
 		const parsed = JSON.parse(value);
@@ -34,14 +26,11 @@ function isValidNavLinksJson(value: string): boolean {
 	}
 }
 
-// ─── Validation helpers ─────────────────────────────────────
-
 type ValidationResult =
 	| { valid: true }
 	| { valid: false; error: string; details?: Record<string, unknown> };
 
 function validateEntries(entries: [string, unknown][]): ValidationResult {
-	// Validate keys against whitelist
 	const unknownKeys = entries
 		.filter(([key]) => !Object.hasOwn(EDITABLE_SETTING_TYPES, key))
 		.map(([key]) => key);
@@ -49,7 +38,6 @@ function validateEntries(entries: [string, unknown][]): ValidationResult {
 		return { valid: false, error: "UNKNOWN_KEYS", details: { keys: unknownKeys } };
 	}
 
-	// Validate all entry values
 	for (const [key, value] of entries) {
 		if (typeof value !== "string") {
 			return { valid: false, error: "INVALID_BODY", details: { key } };
@@ -71,14 +59,12 @@ function validateEntryValue(key: string, value: string): ValidationResult {
 		}
 	}
 
-	// Validate boolean keys
 	if (type === "boolean") {
 		if (value !== "true" && value !== "false") {
 			return { valid: false, error: "INVALID_BOOLEAN", details: { key, value } };
 		}
 	}
 
-	// Validate JSON keys
 	if (type === "json") {
 		if (!isValidNavLinksJson(value)) {
 			return { valid: false, error: "INVALID_JSON_VALUE", details: { key } };
@@ -88,13 +74,6 @@ function validateEntryValue(key: string, value: string): ValidationResult {
 	return { valid: true };
 }
 
-// ─── Handlers ───────────────────────────────────────────────
-
-/**
- * #62 GET /api/admin/settings
- * Returns SettingsDetailMap with type/updatedAt metadata.
- * Supports ?prefix= to filter by namespace.
- */
 export const loadAdminSettings = getSettingsDetailed;
 
 async function listSettings(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
@@ -121,11 +100,6 @@ async function listSettings(request: Request, env: Env, ctx?: ExecutionContext):
 	return jsonNoStoreResponse(all, origin);
 }
 
-/**
- * #63 PUT /api/admin/settings
- * Accepts { "key": "value", ... } and bulk updates.
- * Validates against the editable settings definitions and value constraints.
- */
 async function bulkUpdateSettings(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 
@@ -145,13 +119,11 @@ async function bulkUpdateSettings(request: Request, env: Env): Promise<Response>
 		return errorResponse("EMPTY_PAYLOAD", 400, undefined, origin);
 	}
 
-	// Validate all entries
 	const validation = validateEntries(entries);
 	if (!validation.valid) {
 		return errorResponse(validation.error, 400, validation.details, origin);
 	}
 
-	// Convert entries to Record<string, string>
 	const updateMap: Record<string, string> = {};
 	for (const [key, value] of entries) {
 		updateMap[key] = String(value);
@@ -163,9 +135,7 @@ async function bulkUpdateSettings(request: Request, env: Env): Promise<Response>
 	let priorMap: SettingsDetailMap = {};
 	try {
 		priorMap = await getSettingsDetailed(env);
-	} catch {
-		// fall through with {}
-	}
+	} catch {}
 
 	await upsertSettings(env, updateMap);
 
@@ -180,7 +150,6 @@ async function bulkUpdateSettings(request: Request, env: Env): Promise<Response>
 	for (const [key, value] of entries) {
 		const prior = priorMap[key]?.value ?? null;
 		const next = String(value);
-		// A historical type repair also changes the parsed value and cached metadata.
 		if (prior === next && priorMap[key]?.type === EDITABLE_SETTING_TYPES[key]) continue;
 		changedKeys.push(key);
 		if (isSensitiveSettingsKey(key)) {
@@ -211,14 +180,6 @@ async function bulkUpdateSettings(request: Request, env: Env): Promise<Response>
 
 	return jsonNoStoreResponse({ updated: entries.length }, origin);
 }
-
-// ─── Audit helpers ──────────────────────────────────────────
-// Substring-based sensitive key detector. Setting keys are dotted (e.g.
-// `general.smtp.password`, `general.oauth.client_secret`) so the exact-match
-// denylist in `sanitizeAdminLogDetails` would not catch them — we apply our
-// own classification here before details ever reach the sanitizer. False
-// positives (e.g. `general.smtp.username` doesn't trigger) are preferred to
-// false negatives.
 
 const SENSITIVE_KEY_SUBSTRINGS = [
 	"password",

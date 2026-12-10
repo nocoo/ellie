@@ -23,9 +23,6 @@
 const DANGEROUS_SCHEMES = new Set(["javascript", "data", "vbscript", "file"]);
 const ALLOWED_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
 
-// Strip ASCII control characters. Browsers will happily ignore tab,
-// newline, etc. inside a scheme prefix when matching `javascript:`,
-// so we have to remove them before scheme detection.
 function stripControl(input: string): string {
 	let out = "";
 	for (const ch of input) {
@@ -36,7 +33,6 @@ function stripControl(input: string): string {
 }
 
 export interface SanitizeUrlResult {
-	/** Cleaned URL safe to write into `<a href>`, or `null` if rejected. */
 	url: string | null;
 }
 
@@ -53,13 +49,10 @@ export function sanitizeUrl(raw: unknown): SanitizeUrlResult {
 	const trimmed = stripControl(raw).trim();
 	if (trimmed.length === 0) return { url: null };
 
-	// Same-page anchor — safe.
 	if (trimmed.startsWith("#")) return { url: trimmed };
 
-	// Protocol-relative — treat as same scheme as page; safe.
 	if (trimmed.startsWith("//")) return { url: trimmed };
 
-	// Look for a scheme prefix `name:` — case-insensitive.
 	const colonIdx = trimmed.indexOf(":");
 	if (colonIdx > 0) {
 		const scheme = trimmed.slice(0, colonIdx).toLowerCase();

@@ -1,6 +1,3 @@
-// components/forum/thread-badge.tsx — Thread badge display
-// Ref: 04d §ThreadBadge — sticky/digest/closed/special labels
-
 import type { ThreadBadge } from "@ellie/types";
 import { Badge } from "@nocoo/basalt/components/badge";
 import type { ComponentProps } from "react";

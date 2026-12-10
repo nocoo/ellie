@@ -1,5 +1,3 @@
-// components/forum/user-digest-tab.tsx — Digest threads tab for user profile page
-
 import { ForumEmptyState } from "@/components/forum/empty-state";
 import {
 	UserProfileListHeader,

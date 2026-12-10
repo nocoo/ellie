@@ -1,9 +1,5 @@
 import { apiClient, type PaginatedResponse } from "@/lib/api-client";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface Post {
 	id: number;
 	threadId: number;
@@ -40,10 +36,6 @@ export interface BatchResult {
 	skipped: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
 export function buildPostSearchParams(
 	filters: PostFilters,
 ): Record<string, string | number | boolean | undefined | null> {
@@ -57,10 +49,6 @@ export function buildPostSearchParams(
 		sort: filters.sort || undefined,
 	};
 }
-
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
 
 export async function fetchPosts(filters: PostFilters): Promise<PaginatedResponse<Post>> {
 	return apiClient.getList<Post>("/api/admin/posts", buildPostSearchParams(filters));

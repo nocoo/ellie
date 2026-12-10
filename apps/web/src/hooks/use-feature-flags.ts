@@ -1,16 +1,9 @@
 "use client";
 
-// useFeatureFlags — access feature flags from settings API
-// Used by components to check posting permissions and maintenance mode
-//
-// Phase B: in-process caching now goes through `lib/ttl-cache`. Tests
-// reset state via the exported `featureFlagsCache.clear()`.
-
 import { useEffect, useState } from "react";
 import { fetchFeatureFlags } from "@/lib/forum-browser-api";
 import { createTtlCache } from "@/lib/ttl-cache";
 
-// Feature defaults for forum (subset of all feature flags)
 const FEATURE_DEFAULTS: Record<string, string> = {
 	"features.content.allow_new_thread": "true",
 	"features.content.allow_reply": "true",
@@ -30,19 +23,12 @@ interface FeatureFlags {
 
 type FeatureFlagData = Record<string, string | number | boolean>;
 
-/**
- * In-memory feature-flag cache (1 minute TTL with concurrency dedupe).
- * Exported so tests can call `featureFlagsCache.clear()` between cases.
- */
 export const featureFlagsCache = createTtlCache<FeatureFlagData>({
 	expirationMs: 60_000,
 	load: (_key, opts) => fetchFeatureFlags({ signal: opts?.signal }),
 });
 
 export function useFeatureFlags(): FeatureFlags {
-	// Seed from the synchronous TTL peek so a cache hit doesn't show a
-	// loading frame on second mount. Falls through to the effect below
-	// when the cache is cold or expired.
 	const initial = featureFlagsCache.peek();
 	const [data, setData] = useState<FeatureFlagData | null>(initial ?? null);
 	const [isLoading, setIsLoading] = useState(initial === undefined);
@@ -50,8 +36,6 @@ export function useFeatureFlags(): FeatureFlags {
 	useEffect(() => {
 		let cancelled = false;
 
-		// Other mounted consumers share this request; leaving one view must
-		// not abort the load used by the remaining subscribers.
 		featureFlagsCache
 			.get()
 			.then((result) => {

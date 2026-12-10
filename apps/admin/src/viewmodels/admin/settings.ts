@@ -1,14 +1,5 @@
-/**
- * Settings ViewModel — types, constants, and pure functions.
- * Client-safe — no server-only imports.
- */
-
 import { FORUM_LOGOS, SITE_ART } from "@ellie/shared";
 import { apiClient } from "@/lib/api-client";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export interface SettingEntry {
 	value: string;
@@ -19,19 +10,11 @@ export interface SettingEntry {
 export type SettingsDetailMap = Record<string, SettingEntry>;
 export type SettingsUpdatePayload = Record<string, string>;
 
-// ---------------------------------------------------------------------------
-// Field definition types
-// ---------------------------------------------------------------------------
-
 export interface SettingFieldDef {
-	/** DB settings.key, e.g. "general.site.name" */
 	key: string;
-	/** Chinese display label */
 	label: string;
 	placeholder?: string;
-	/** UI input control type (independent from DB type column) */
 	inputType?: "text" | "number" | "url" | "textarea" | "switch";
-	/** Hint text below the field */
 	hint?: string;
 }
 
@@ -42,15 +25,10 @@ export interface SettingGroupDef {
 	fields: SettingFieldDef[];
 }
 
-/** A single navigation link item stored in the header_links JSON array */
 export interface NavLinkItem {
 	label: string;
 	url: string;
 }
-
-// ---------------------------------------------------------------------------
-// SETTING_GROUPS — 4 groups of form field definitions
-// ---------------------------------------------------------------------------
 
 export const SETTING_GROUPS: SettingGroupDef[] = [
 	{
@@ -177,13 +155,6 @@ export const SETTING_GROUPS: SettingGroupDef[] = [
 	},
 ];
 
-// ---------------------------------------------------------------------------
-// Pure functions
-// ---------------------------------------------------------------------------
-
-/**
- * Convert SettingsDetailMap to flat form values (all strings for form inputs).
- */
 export function toFormValues(settings: SettingsDetailMap): Record<string, string> {
 	const values: Record<string, string> = {};
 	for (const [key, entry] of Object.entries(settings)) {
@@ -192,10 +163,6 @@ export function toFormValues(settings: SettingsDetailMap): Record<string, string
 	return values;
 }
 
-/**
- * Compute diff between current form values and saved values.
- * Returns only changed key-value pairs.
- */
 export function getChangedSettings(
 	current: Record<string, string>,
 	saved: Record<string, string>,
@@ -209,13 +176,6 @@ export function getChangedSettings(
 	return changed;
 }
 
-// ---------------------------------------------------------------------------
-// Client-side API
-// ---------------------------------------------------------------------------
-
-/**
- * Update settings via BFF proxy (client-side only).
- */
 export async function updateSettings(payload: SettingsUpdatePayload): Promise<{ updated: number }> {
 	const res = await apiClient.put<{ updated: number }>("/api/admin/settings", payload);
 	if (res.data?.updated !== Object.keys(payload).length) {

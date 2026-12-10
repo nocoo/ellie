@@ -8,42 +8,28 @@ import { FORUM_LOGOS } from "@ellie/shared";
 import type { SettingsMap } from "./settings.server";
 import { getArr, getStr } from "./settings.server";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/** Current user info displayed in the top bar */
 export interface HeaderUserInfo {
 	username: string;
 	avatarPath: string;
 	uid: number;
-	/** User group display name, e.g. "管理员" */
 	groupTitle: string;
-	/** Credit/point score */
 	credits: number;
-	/** Secondary currency (同钱) */
 	coins: number;
-	/** Unread reminder/notification count */
 	reminderCount: number;
-	/** User role (0=user, 1=admin, 2=supermod, 3=mod) */
 	role: number;
 }
 
-/** A single navigation tab in the blue category bar */
 export interface HeaderNavTab {
 	label: string;
 	href: string;
-	/** Whether this tab is currently active */
 	active?: boolean;
 }
 
-/** A hot search keyword shown next to the search bar */
 export interface HotKeyword {
 	label: string;
 	href: string;
 }
 
-/** Site statistics shown at the bottom of the header */
 export interface HeaderStats {
 	todayPosts: number | null;
 	yesterdayPosts: number | null;
@@ -52,7 +38,6 @@ export interface HeaderStats {
 	totalMembers: number | null;
 }
 
-/** Aggregated header data consumed by header components */
 export interface HeaderViewModel {
 	user: HeaderUserInfo | null;
 	navTabs: HeaderNavTab[];
@@ -63,10 +48,6 @@ export interface HeaderViewModel {
 	logoAlt: string;
 	homeLabel: string;
 }
-
-// ---------------------------------------------------------------------------
-// Navigation tabs — fallback default when settings unavailable
-// ---------------------------------------------------------------------------
 
 const DEFAULT_NAV_TABS_TAIL: HeaderNavTab[] = [
 	{ label: "就业实习", href: "/forums/2" },
@@ -80,10 +61,6 @@ const DEFAULT_NAV_TABS_TAIL: HeaderNavTab[] = [
 	{ label: "签到", href: "/checkin" },
 	{ label: "道具", href: "/forums/10" },
 ];
-
-// ---------------------------------------------------------------------------
-// Hot search keywords (static placeholder list)
-// ---------------------------------------------------------------------------
 
 export const HOT_KEYWORDS: HotKeyword[] = [
 	{ label: "空调", href: "/search?q=空调" },
@@ -101,10 +78,6 @@ export const HOT_KEYWORDS: HotKeyword[] = [
 	{ label: "健身房", href: "/search?q=健身房" },
 ];
 
-// ---------------------------------------------------------------------------
-// Default stats (shown when API data is unavailable)
-// ---------------------------------------------------------------------------
-
 export const DEFAULT_STATS: HeaderStats = {
 	todayPosts: null,
 	yesterdayPosts: null,
@@ -112,10 +85,6 @@ export const DEFAULT_STATS: HeaderStats = {
 	totalPosts: null,
 	totalMembers: null,
 };
-
-// ---------------------------------------------------------------------------
-// Build the full view model
-// ---------------------------------------------------------------------------
 
 export function buildHeaderViewModel(
 	settings: SettingsMap,

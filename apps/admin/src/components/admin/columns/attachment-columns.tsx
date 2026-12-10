@@ -1,9 +1,5 @@
 "use client";
 
-// attachment-columns — shared admin table column preset for `Attachment` rows.
-//
-// Shared by the attachment library list view and recent attachments.
-
 import { formatDate, getAttachmentThumbUrl, getAttachmentUrl } from "@ellie/shared";
 import { Button } from "@nocoo/basalt";
 import { FileIcon } from "@nocoo/basalt/icons";
@@ -15,20 +11,9 @@ export type AttachmentColumnVariant = "default";
 
 export interface BuildAttachmentColumnsOpts {
 	variant?: AttachmentColumnVariant;
-	/**
-	 * When provided, an image preview becomes a <button> that fires the
-	 * callback with the attachment (typically opening a Lightbox). When
-	 * omitted, the preview renders as a plain <img>. Non-image rows always
-	 * render a static <FileIcon>.
-	 */
 	onPreview?: (attachment: Attachment) => void;
 }
 
-/**
- * Build the shared `ColumnDef<Attachment>[]` for admin attachment tables.
- *
- * Default variant column keys: preview, filename, size, downloads, author, thread, createdAt.
- */
 export function buildAttachmentColumns(
 	opts: BuildAttachmentColumnsOpts = {},
 ): ColumnDef<Attachment>[] {

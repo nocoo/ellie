@@ -44,27 +44,11 @@ interface PostCardProps {
 	onReply?: () => void;
 	canModerate: boolean;
 	currentUserId: number | null;
-	/**
-	 * Real session role of the current viewer (server-projected via NextAuth
-	 * cookie). `null` for anonymous or when the loader couldn't resolve it.
-	 * Drives the `same钱 / 积分` action-bar entries — Worker still enforces
-	 * the gate, this only decides which entry to render and what default
-	 * dimension the dialog opens with.
-	 */
 	currentUserRole: UserRole | null;
-	/**
-	 * Server-projected `emailVerifiedAt` of the current viewer. `0` means
-	 * unverified (write-gate blocks), positive means verified, `null` means
-	 * anonymous or fail-soft. Passed through to `writeGatePreflight` for
-	 * the rating entry (same semantics as reply/thread).
-	 */
 	selfEmailVerifiedAt: number | null;
-	/** Original thread starter's user id (for楼主 icon resolution). */
 	threadAuthorId: number;
 }
 
-/** Mobile-header avatar slot with three-way author rendering — extracted so
- * `PostCard` itself stays under the cognitive-complexity ceiling. */
 function MobileHeaderAvatar({ post }: { post: EnrichedPost }) {
 	if (post.authorId === 0 && post.anonymous === 1) {
 		return (
@@ -99,7 +83,6 @@ function MobileHeaderAvatar({ post }: { post: EnrichedPost }) {
 	);
 }
 
-/** Mobile-header author label (text/link only, avatar handled separately). */
 function MobileHeaderAuthorLabel({ post }: { post: EnrichedPost }) {
 	if (post.authorId === 0 && post.anonymous === 1) {
 		return (
@@ -147,38 +130,25 @@ export function PostCard({
 	const isFirst = post.isFirst || post.position === 1;
 	const isOwnPost = currentUserId !== null && post.authorId === currentUserId;
 
-	// Can edit: author or moderator
 	const canEdit = post.canEdit;
-	// Can delete: author or SuperMod/Admin (per permission model)
 	const canDelete = post.canDelete;
 
-	// Use ViewModel hook for post actions
 	const { state, actions } = usePostActions({
 		postId: post.id,
 		isOwnPost,
 		canModerate,
 	});
 
-	// Report dialog state
 	const [reportDialogOpen, setReportDialogOpen] = useState(false);
-	// Comment dialog state
 	const [commentDialogOpen, setCommentDialogOpen] = useState(false);
-	// Rating dialog state — `dimension` stages which tab opens (action-bar
-	// entry pre-selects 同钱/积分); the dialog locks the toggle if the
-	// viewer can't rate the other dimension.
 	const [ratingDialogOpen, setRatingDialogOpen] = useState(false);
 	const [ratingDialogDimension, setRatingDialogDimension] = useState<RatingDimension>(
 		RatingDimension.Coins,
 	);
-	// Rating aggregate state — seeded from SSR enrichment, refreshed
-	// optimistically on successful create. The detail popover owns its own
-	// fresh aggregate from `GET /:id/ratings` to keep revoke math consistent.
 	const [ratingAggregate, setRatingAggregate] = useState<PostRatingAggregate>(
 		post.ratingAggregate ?? EMPTY_RATING_AGGREGATE,
 	);
-	// Can report: logged in and not own post
 	const canReport = currentUserId !== null && !isOwnPost;
-	// Can comment: logged in and thread not closed
 	const canComment = currentUserId !== null && !threadClosed;
 
 	// Rating entry visibility (docs/22 §7.1):
@@ -204,9 +174,6 @@ export function PostCard({
 		canRateDimension(currentUserRole, RatingDimension.Credits);
 
 	const openRatingDialog = async (dimension: RatingDimension) => {
-		// Write-gate preflight — handles email verification + posting
-		// restrictions. The dispatched dialog matches reply/comment/report so
-		// users get the same §5.4 / posting-restriction copy across surfaces.
 		if (await writeGatePreflight(selfEmailVerifiedAt, "rating")) return;
 		setRatingDialogDimension(dimension);
 		setRatingDialogOpen(true);
@@ -256,9 +223,6 @@ export function PostCard({
 		/>
 	);
 
-	// Rating summary — only rendered when at least one un-revoked rating
-	// exists. Detail popover lazy-fetches its own up-to-date aggregate to
-	// keep revoke math in sync even after multiple optimistic updates.
 	const ratingSummary =
 		ratingAggregate.total > 0 ? (
 			<PostRatingSummary postId={post.id} aggregate={ratingAggregate} />
@@ -292,7 +256,6 @@ export function PostCard({
 					/>
 				</div>
 				<div className="flex min-w-0 flex-1 flex-col">
-					{/* Compact header row */}
 					<div className="flex items-center gap-2 px-3 pt-3 pb-2 border-b border-basalt-border md:hidden">
 						<MobileHeaderAvatar post={post} />
 						<div className="flex flex-col min-w-0">
@@ -331,7 +294,6 @@ export function PostCard({
 					/>
 				</div>
 			</div>
-			{/* Edit dialog */}
 			<PostEditDialog
 				open={state.editDialogOpen}
 				onOpenChange={actions.handleEditClose}
@@ -340,7 +302,6 @@ export function PostCard({
 				isOwnPost={isOwnPost}
 				canModerate={canModerate}
 			/>
-			{/* Delete confirmation dialog */}
 			<ConfirmDialog
 				open={state.deleteDialogOpen}
 				onOpenChange={actions.handleDeleteClose}
@@ -352,20 +313,12 @@ export function PostCard({
 				loading={state.deleting}
 				onConfirm={actions.handleDeleteConfirm}
 			/>
-			{/* Report dialog */}
 			<ReportDialog
 				open={reportDialogOpen}
 				onOpenChange={setReportDialogOpen}
 				targetType="post"
 				targetId={post.id}
 			/>
-			{/*
-			 * PostRatingDialog — coins/credits entry from the action-bar.
-			 * Permission only decides the entry visibility + default
-			 * dimension; Worker is the final 403/EMAIL_NOT_VERIFIED gate.
-			 * Phase 4.4 will mount PostRatingSummary alongside so the
-			 * aggregate refreshes after `onSuccess` fires.
-			 */}
 			{isRateableTarget && (
 				<PostRatingDialog
 					open={ratingDialogOpen}

@@ -1,6 +1,3 @@
-// viewmodels/forum/user-profile.server.ts — Server-only data loader for user profile
-// Calls Worker API (GET /api/v1/users/:id, /users/:id/threads, /users/:id/posts, /users/:id/digest).
-
 import "server-only";
 
 import { emptyPage, type PaginatedResult } from "@ellie/shared";
@@ -15,12 +12,6 @@ import { forumApi, publicUserToUser } from "@/lib/forum-api";
 import { getCachedForumNames, getCachedPageSize } from "@/lib/forum-cache";
 import { isUserPostHistoryItem, type ProfileTab, resolveTab } from "./user-profile";
 
-/**
- * Lookup map from forumId → forum display name, built once at load time so
- * each profile-tab row component can resolve the board chip without firing
- * its own request. The forum name list is itself cached upstream by
- * `getCachedForumNames()`, so this adds a single in-render reduce.
- */
 export type ForumNameMap = Readonly<Record<number, string>>;
 
 /**
@@ -48,7 +39,6 @@ export interface UserProfileData {
 	 * suppressed regardless of the user's actual reply count.
 	 */
 	postsShape: PostsShape;
-	/** forumId → name, scoped to whichever forums show up in this page's items. */
 	forumsById: ForumNameMap;
 }
 
@@ -61,9 +51,6 @@ export async function loadUserProfile(params: {
 }): Promise<UserProfileData> {
 	const tab = resolveTab(params.tab);
 
-	// Parallel fetch: user profile + (page size → tab data) + forum-name map.
-	// All three are independent — forum list is cached so this is effectively
-	// free on warm renders and one extra request on cold renders.
 	const [{ data: publicUser }, tabResult, forumsById] = await Promise.all([
 		forumApi.get<PublicUser>(`/api/v1/users/${params.userId}`),
 		fetchTabData(params, tab),
@@ -72,8 +59,6 @@ export async function loadUserProfile(params: {
 
 	const user = publicUserToUser(publicUser);
 
-	// Merge tab results with user-derived totals (only when fetch succeeded
-	// AND the shape matches what the UI expects).
 	const totalMap: Record<ProfileTab, number> = {
 		threads: user.threads,
 		posts: user.posts,
@@ -106,7 +91,6 @@ export async function loadUserProfile(params: {
 	};
 }
 
-/** Build a `forumId → name` map from the cached forum list. */
 async function loadForumNameMap(): Promise<ForumNameMap> {
 	const forums = await getCachedForumNames();
 	const map: Record<number, string> = {};
@@ -118,11 +102,9 @@ async function loadForumNameMap(): Promise<ForumNameMap> {
 
 type TabFetchResult<T> = PaginatedResult<T> & {
 	ok: boolean;
-	/** Only set when fetching the posts tab. */
 	postsShape?: PostsShape;
 };
 
-/** Fetch page size then tab-specific data. Runs in parallel with user fetch. */
 async function fetchTabData(
 	params: { userId: number; cursor?: string; limit?: number },
 	tab: ProfileTab,
@@ -136,8 +118,6 @@ async function fetchTabData(
 		digest: `/api/v1/users/${params.userId}/digest`,
 	};
 
-	// Only digest has graceful fallback — threads/posts failures should propagate
-	// (matching pre-refactor behavior where only digest had try/catch)
 	if (tab === "digest") {
 		try {
 			const res = await forumApi.getCursor<Thread>(endpointMap[tab], {
@@ -185,8 +165,6 @@ async function fetchTabData(
 	const allHistoryShape =
 		rawItems.length === 0 || rawItems.every((it) => isUserPostHistoryItem(it));
 	if (!allHistoryShape) {
-		// Suppress items, cursors and total — UserPostsTab will render a
-		// "backend upgrade pending" notice in this branch.
 		return {
 			...emptyPage(),
 			ok: true,

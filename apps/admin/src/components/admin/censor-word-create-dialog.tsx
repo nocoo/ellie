@@ -26,24 +26,15 @@ import type {
 	CensorWordUpdate,
 } from "@/viewmodels/admin/censor-words";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface CensorWordCreateDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** When non-null the dialog is in "edit" mode. */
 	censorWord: CensorWord | null;
 	loading?: boolean;
 	error?: string | null;
 	onSave: (data: CensorWordCreate) => void;
 	onUpdate: (id: number, data: CensorWordUpdate) => void;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function CensorWordCreateDialog({
 	open,

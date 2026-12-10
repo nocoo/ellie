@@ -12,27 +12,12 @@ import {
 import { Search, X } from "@nocoo/basalt/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface FilterDef {
 	key: string;
 	label: string;
 	type: "search" | "select" | "toggle" | "numrange" | "daterange";
 	options?: { value: string; label: string }[];
-	/**
-	 * Optional placeholder shown as the empty (clear-selection) option for
-	 * select filters. Falls back to `全部${label}` when omitted. Use this when
-	 * `label` is itself one of the option values (e.g. "已锁定") and the
-	 * default placeholder would imply a selection has been made.
-	 */
 	placeholder?: string;
-	/**
-	 * Range filter (numrange / daterange) only — placeholder text for the
-	 * lower / upper bound inputs. Defaults to `最小` / `最大` for numrange
-	 * and `开始日期` / `结束日期` for daterange.
-	 */
 	minPlaceholder?: string;
 	maxPlaceholder?: string;
 }
@@ -44,10 +29,6 @@ export interface AdminFiltersProps {
 	onClearAll?: () => void;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
 /**
  * Resolve the placeholder text shown as the empty (clear-selection) option
  * for a select filter. Defaults to `全部${label}` when not specified, so the
@@ -57,14 +38,6 @@ export function resolveSelectPlaceholder(filter: Pick<FilterDef, "label" | "plac
 	return filter.placeholder ?? `全部${filter.label}`;
 }
 
-/**
- * Build the option list for a select filter, with the empty-value option
- * (used to clear the filter) prepended.
- *
- * Defensively strips any existing empty-value entries from `filter.options`
- * so the caller can pass option lists that already include an "all" entry
- * (e.g. `REPORT_STATUS_OPTIONS`) without producing duplicate React keys.
- */
 export function buildSelectOptions(
 	filter: Pick<FilterDef, "label" | "placeholder" | "options">,
 ): { value: string; label: string }[] {
@@ -72,11 +45,6 @@ export function buildSelectOptions(
 	return [{ value: "", label: resolveSelectPlaceholder(filter) }, ...filtered];
 }
 
-/**
- * Range filters store their two bounds in the `values` map under the keys
- * `${key}Min` and `${key}Max`. Centralise the suffix so the component, the
- * viewmodels, and the worker query-param naming all agree.
- */
 export function rangeMinKey(key: string): string {
 	return `${key}Min`;
 }
@@ -105,7 +73,6 @@ function parseDateInput(yyyymmdd: string): { y: number; m: number; d: number } |
 
 function buildDate(y: number, m: number, d: number, h: number, mi: number, s: number): Date | null {
 	const date = new Date(y, m - 1, d, h, mi, s, 0);
-	// Reject invalid calendar dates (e.g. Feb 30 → Mar 2 rollover).
 	if (
 		date.getFullYear() !== y ||
 		date.getMonth() !== m - 1 ||
@@ -131,11 +98,6 @@ export function dateInputToUnixSecondsEnd(yyyymmdd: string): number | null {
 	return date ? Math.floor(date.getTime() / 1000) : null;
 }
 
-/**
- * Normalise a numeric range bound from a raw input string. Returns the
- * numeric string for safe URL-param use, or `null` if empty / not finite.
- * `0` is a valid bound — explicit `Number.isFinite` guard, not truthy.
- */
 export function normalizeNumRangeBound(raw: string): string | null {
 	const trimmed = raw.trim();
 	if (trimmed === "") return null;
@@ -143,25 +105,7 @@ export function normalizeNumRangeBound(raw: string): string | null {
 	return Number.isFinite(n) ? String(n) : null;
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 export function AdminFilters({ filters, values, onFilterChange, onClearAll }: AdminFiltersProps) {
-	// H.2.1 — search inputs are per-filter-key, not a single shared slot.
-	// The previous implementation kept one `searchInput` state and hard-coded
-	// `onFilterChange("search", …)` in both submit and clear, so any page
-	// that defined more than one `type: "search"` filter would have both
-	// boxes share a single buffer AND every submit overwrite `values.search`
-	// regardless of which box was used — making the "secondary" search
-	// box completely non-functional.
-	//
-	// Local input state holds the pending (un-submitted) text per filter
-	// key. It mirrors `values[key]` on mount and stays in sync when the
-	// parent clears the filter (e.g. "清除筛选" → values=empty); local
-	// keystrokes are NOT pushed up until the user presses Enter or clicks
-	// the inline `<X>` clear button. This preserves the existing "search
-	// triggers on submit, not per-keystroke" UX.
 	const [searchInputs, setSearchInputs] = useState<Record<string, string>>(() => {
 		const initial: Record<string, string> = {};
 		for (const f of filters) if (f.type === "search") initial[f.key] = values[f.key] ?? "";
@@ -192,14 +136,11 @@ export function AdminFilters({ filters, values, onFilterChange, onClearAll }: Ad
 			let changed = false;
 			for (const f of filters) {
 				if (f.type !== "search") continue;
-				// Seed any newly-introduced search key with the current
-				// parent value (filter list may grow at runtime).
 				if (!(f.key in next)) {
 					next[f.key] = cur[f.key] ?? "";
 					changed = true;
 					continue;
 				}
-				// Treat only an actual prev→cur clear as a parent reset.
 				const prevVal = prev[f.key] ?? "";
 				const curVal = cur[f.key] ?? "";
 				if (prevVal !== "" && curVal === "" && next[f.key] !== "") {

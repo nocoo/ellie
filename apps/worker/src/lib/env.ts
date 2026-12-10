@@ -1,4 +1,3 @@
-// Worker environment types
 export interface Env {
 	API_KEY: string;
 	ADMIN_API_KEY: string;
@@ -7,15 +6,11 @@ export interface Env {
 	DEPLOYMENT_FREEZE?: string;
 	JWT_SECRET: string;
 	KV: KVNamespace;
-	/** R2 bucket for avatar and attachment uploads */
 	R2: R2Bucket;
-	/** Comma-separated CORS allowed origins (wrangler [vars]) */
 	ALLOWED_ORIGINS?: string;
 	/** Legacy binding, ignored; use CACHE_DISABLED_FAMILIES for a scoped fallback. */
 	USE_KV_USER_CACHE?: string;
-	/** Comma-separated business families temporarily routed to their original loaders. */
 	CACHE_DISABLED_FAMILIES?: string;
-	/** Temporary diagnostic switch for redundant cache-op rows; off by default. */
 	/**
 	 * HMAC key for email-verification codes (docs/17 §6.2).
 	 * 6-digit codes are too small to resist offline brute-force after KV
@@ -26,17 +21,9 @@ export interface Env {
 	 * email-verification handlers; other handlers continue to ignore it.
 	 */
 	EMAIL_VERIFY_HMAC_KEY?: string;
-	/** Dove email-relay base URL, e.g. `https://dove.example.com` (docs/17 §8). */
 	DOVE_BASE_URL?: string;
-	/** Dove project id whose webhook is used to send verification mail. */
 	DOVE_PROJECT_ID?: string;
-	/** Dove webhook bearer token (set via `wrangler secret put DOVE_WEBHOOK_TOKEN`). */
 	DOVE_WEBHOOK_TOKEN?: string;
-	/**
-	 * Dove template slug used for verification emails (docs/17 §8). Plain var
-	 * so ops can swap templates without a code deploy. The template MUST accept
-	 * a single `code` string variable.
-	 */
 	DOVE_TEMPLATE_SLUG?: string;
 	/**
 	 * API key for the IP-lookup upstream at `https://echo.nocoo.cloud/api/ip`

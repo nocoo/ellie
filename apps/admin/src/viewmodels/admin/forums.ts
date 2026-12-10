@@ -1,10 +1,5 @@
 import { apiClient, type PaginatedResponse } from "@/lib/api-client";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/** Forum type — group (分区), forum (版块), sub (子版块) */
 export type ForumType = "group" | "forum" | "sub";
 
 export interface Forum {
@@ -25,7 +20,6 @@ export interface Forum {
 	lastThreadSubject: string;
 }
 
-/** Tree node extends Forum with computed children */
 export interface ForumTreeNode extends Forum {
 	children: ForumTreeNode[];
 	depth: number;
@@ -70,11 +64,6 @@ export interface DeleteResult {
 	deleted: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
-/** Map forum status number to display label. Worker uses 0=hidden, 1=active. */
 export function statusLabel(status: number): string {
 	switch (status) {
 		case 0:
@@ -86,7 +75,6 @@ export function statusLabel(status: number): string {
 	}
 }
 
-/** Map forum type to display label */
 export function typeLabel(type: ForumType): string {
 	switch (type) {
 		case "group":
@@ -100,17 +88,14 @@ export function typeLabel(type: ForumType): string {
 	}
 }
 
-/** Build a tree structure from flat forum list */
 export function buildForumTree(forums: Forum[]): ForumTreeNode[] {
 	const nodeMap = new Map<number, ForumTreeNode>();
 	const roots: ForumTreeNode[] = [];
 
-	// Create nodes
 	for (const forum of forums) {
 		nodeMap.set(forum.id, { ...forum, children: [], depth: 0 });
 	}
 
-	// Build tree
 	for (const forum of forums) {
 		const node = nodeMap.get(forum.id);
 		if (!node) continue;
@@ -124,14 +109,12 @@ export function buildForumTree(forums: Forum[]): ForumTreeNode[] {
 				node.depth = parent.depth + 1;
 				parent.children.push(node);
 			} else {
-				// Orphan node, treat as root
 				node.depth = 0;
 				roots.push(node);
 			}
 		}
 	}
 
-	// Sort children by displayOrder
 	const sortNodes = (nodes: ForumTreeNode[]) => {
 		nodes.sort((a, b) => a.displayOrder - b.displayOrder);
 		for (const node of nodes) {
@@ -183,7 +166,6 @@ export function buildForumBreadcrumb(
 	return chain;
 }
 
-/** Flatten tree to list with depth info for rendering */
 export function flattenForumTree(nodes: ForumTreeNode[]): ForumTreeNode[] {
 	const result: ForumTreeNode[] = [];
 	const traverse = (list: ForumTreeNode[]) => {
@@ -195,10 +177,6 @@ export function flattenForumTree(nodes: ForumTreeNode[]): ForumTreeNode[] {
 	traverse(nodes);
 	return result;
 }
-
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
 
 export async function fetchForums(): Promise<PaginatedResponse<Forum>> {
 	return apiClient.getList<Forum>("/api/admin/forums");

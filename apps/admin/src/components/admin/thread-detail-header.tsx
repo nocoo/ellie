@@ -30,10 +30,6 @@ import {
 import { buildForumBreadcrumb, type Forum } from "@/viewmodels/admin/forums";
 import { digestLabel, stickyLabel, type Thread } from "@/viewmodels/admin/threads";
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
 export interface ThreadDetailHeaderProps {
 	thread: Thread;
 	forums: Forum[];
@@ -41,16 +37,9 @@ export interface ThreadDetailHeaderProps {
 	onDelete: () => void;
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 export function ThreadDetailHeader({ thread, forums, onEdit, onDelete }: ThreadDetailHeaderProps) {
 	const breadcrumb = buildForumBreadcrumb(forums, thread.forumId);
 
-	// Group the structural-meta chips so the row isn't a single long string.
-	// Each chip is independent — render only when its underlying value
-	// implies "set"; the empty-state header should be free of noise.
 	const metaChips: { key: string; label: string }[] = [];
 	if (thread.typeName) metaChips.push({ key: "type", label: thread.typeName });
 	if (thread.special > 0) metaChips.push({ key: "special", label: `special=${thread.special}` });
@@ -130,10 +119,6 @@ export function ThreadDetailHeader({ thread, forums, onEdit, onDelete }: ThreadD
 							<span>{new Date(thread.createdAt * 1000).toLocaleString()}</span>
 						</div>
 
-						{/* Last-poster line — only render when there IS a last reply
-					    (lastPostAt > 0). lastPosterId may still be 0 (worker
-					    couldn't join the user row); in that case render the
-					    name as plain text rather than a dead link. */}
 						{thread.lastPostAt > 0 && thread.lastPoster && (
 							<div className="text-xs text-basalt-muted-foreground">
 								最后回复:{" "}
@@ -151,10 +136,6 @@ export function ThreadDetailHeader({ thread, forums, onEdit, onDelete }: ThreadD
 							</div>
 						)}
 
-						{/* Status badges — sticky / closed / digest / highlight.
-					    Highlight is new in H.3 to match list-row parity; the
-					    encoded RGB bitmask is treated as "set vs unset" via
-					    `threadHighlightVariant`. */}
 						<div className="flex flex-wrap gap-1.5">
 							{thread.sticky > 0 && (
 								<Badge tone={threadStickyVariant(thread.sticky)}>
@@ -172,9 +153,6 @@ export function ThreadDetailHeader({ thread, forums, onEdit, onDelete }: ThreadD
 							)}
 						</div>
 
-						{/* Structural meta chips — typeName / special / recommends. Reviewer asked these be GROUPED
-					    rather than concatenated into one long string so each
-					    one is independently scannable / hideable. */}
 						{metaChips.length > 0 && (
 							<div className="flex flex-wrap gap-1.5">
 								{metaChips.map((chip) => (

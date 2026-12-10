@@ -1,14 +1,3 @@
-// viewmodels/admin/use-users-admin.ts — ViewModel for Admin Users page
-// MVVM Pattern: Encapsulates all user management state and logic.
-//
-// Scope after D4-d:
-//   The list page now exposes only 查看详情 + 编辑 in the per-row menu
-//   plus 批量封禁 / 批量激活 in the batch bar. All single-user destructive
-//   actions (ban / unban / purge) live on /admin/users/[id]; their state
-//   and handlers are inlined in the detail page next to the destructive
-//   UI. So this hook only owns: list fetch + filters + selection + edit
-//   dialog + batch actions.
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -28,13 +17,6 @@ import {
 	updateUser,
 } from "@/viewmodels/admin/users";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/**
- * Pagination info for data tables
- */
 export interface PaginationInfo {
 	page: number;
 	pages: number;
@@ -42,31 +24,12 @@ export interface PaginationInfo {
 	limit: number;
 }
 
-/**
- * Filter values for user search.
- *
- * Range filters (advanced filters section, Batch F of task #15) live under
- * the canonical `${key}Min` / `${key}Max` suffix keys produced by
- * `rangeMinKey` / `rangeMaxKey`. The keys are pre-declared here (instead
- * of relying on the index signature alone) so `DEFAULT_FILTERS` resets
- * them on 清除筛选 and so `Object.entries(filters)` enumerates them on
- * fresh state.
- *
- * UI semantics for date range fields: the value entered into the
- * `<input type="date">` is `YYYY-MM-DD` local-day; conversion to unix
- * seconds (00:00:00 / 23:59:59) is centralised in
- * `buildUserSearchParams` so the worker only ever sees integer seconds
- * with the `range` filter type registered in Batch E.
- */
 export interface UserFilters {
 	search: string;
 	status: string;
 	role: string;
 	regIp: string;
 	lastIp: string;
-	// Advanced range filters (Batch F). Stored as raw input strings:
-	// numranges hold numeric strings ("0", "100"); dateranges hold
-	// `YYYY-MM-DD`. Empty string = unset.
 	regDateMin: string;
 	regDateMax: string;
 	lastLoginMin: string;
@@ -79,7 +42,7 @@ export interface UserFilters {
 	creditsMax: string;
 	emailVerified: string;
 	hasAvatar: string;
-	[key: string]: string; // Index signature for compatibility with AdminFilters
+	[key: string]: string;
 }
 
 /**
@@ -92,90 +55,41 @@ export interface PurgeBatchOutcome {
 	failed: { id: number; error: string }[];
 }
 
-/**
- * State returned by useUsersAdmin
- */
 export interface UsersAdminState {
-	/** User data array */
 	data: User[];
-	/** Pagination info */
 	pagination: PaginationInfo;
-	/** Loading state */
 	loading: boolean;
-	/** Filter values */
 	filters: UserFilters;
-	/** Selected user IDs */
 	selectedIds: Set<string | number>;
-	/** User being edited (null if none) */
 	editUser: User | null;
-	/** Edit dialog loading state */
 	editLoading: boolean;
-	/** Edit dialog inline error message (null if none) */
 	editError: string | null;
 	statusBatch: { ids: number[]; status: -1 | 0 } | null;
 	statusBatchLoading: boolean;
 	statusBatchError: string | null;
-	/** Batch purge confirm dialog open */
 	purgeBatchOpen: boolean;
-	/** Batch purge in-progress flag — disables confirm button + dialog close */
 	purgeBatchLoading: boolean;
-	/**
-	 * Inline error shown inside the batch purge dialog (for setup-time
-	 * issues, e.g. empty selection on confirm). Per-id failures are
-	 * surfaced through `purgeBatchSummary` after the run completes.
-	 */
 	purgeBatchError: string | null;
-	/** Last completed batch outcome — null until the first run resolves. */
 	purgeBatchSummary: PurgeBatchOutcome | null;
-	/**
-	 * Currently-open user detail dialog target. `null` = dialog closed.
-	 * The list page reads this to drive `<UserDetailDialog>` open/close
-	 * without disturbing pagination/filter/selection (task #9 Phase C).
-	 */
 	detailUserId: number | null;
 }
 
-/**
- * Actions returned by useUsersAdmin
- */
 export interface UsersAdminActions {
-	/** Fetch data for a specific page */
 	fetchData: (page?: number) => Promise<void>;
-	/** Handle page change */
 	handlePageChange: (page: number) => void;
-	/** Handle filter change */
 	handleFilterChange: (key: string, value: string) => void;
-	/** Clear all filters */
 	handleClearFilters: () => void;
-	/** Open edit dialog for a user */
 	openEditDialog: (user: User) => void;
-	/** Close edit dialog */
 	closeEditDialog: () => void;
-	/** Save user edits */
 	handleEditSave: (id: number, update: UserUpdate) => Promise<void>;
-	/** Handle batch action on selected users */
 	handleBatchAction: (key: string) => Promise<void>;
 	closeStatusBatchDialog: () => void;
 	handleStatusBatchConfirm: () => Promise<void>;
-	/** Update selected IDs */
 	setSelectedIds: (ids: Set<string | number>) => void;
-	/** Close the batch purge dialog (also clears its inline error). */
 	closePurgeBatchDialog: () => void;
-	/** Dismiss the post-run summary banner. */
 	clearPurgeBatchSummary: () => void;
-	/**
-	 * Confirm-handler for the batch purge dialog. Iterates the current
-	 * selection serially (no concurrency, mirrors per-user purge flow on
-	 * the detail page), records per-id success/failure, refreshes the
-	 * list and clears the selection only when at least one purge ran.
-	 */
 	handlePurgeBatchConfirm: () => Promise<void>;
-	/**
-	 * Open the user-detail dialog for a single user (task #9 Phase C).
-	 * Does NOT touch filters / pagination / selection — purely UI state.
-	 */
 	openDetail: (userId: number) => void;
-	/** Close the detail dialog without touching other state. */
 	closeDetail: () => void;
 	/**
 	 * Re-fetch the current page using the current filters and limit.
@@ -190,27 +104,15 @@ export interface UsersAdminActions {
 	reloadCurrentPage: () => Promise<void>;
 }
 
-/**
- * Combined return type for useUsersAdmin
- */
 export interface UseUsersAdminReturn {
 	state: UsersAdminState;
 	actions: UsersAdminActions;
 }
 
-/**
- * Options for useUsersAdmin hook
- */
 export interface UseUsersAdminOptions {
-	/** Initial page size (default: 20) */
 	initialPageSize?: number;
-	/** Initial filter values (default: all empty) */
 	initialFilters?: Partial<UserFilters>;
 }
-
-// ---------------------------------------------------------------------------
-// Default states
-// ---------------------------------------------------------------------------
 
 const DEFAULT_FILTERS: UserFilters = {
 	search: "",
@@ -239,20 +141,6 @@ const DEFAULT_PAGINATION: PaginationInfo = {
 	limit: 100,
 };
 
-// ---------------------------------------------------------------------------
-// Pure helper functions
-// ---------------------------------------------------------------------------
-
-/**
- * Build URL search params from filters.
- * Pure function for testability.
- *
- * Range filter param naming aligns with worker `userConfig.filters`
- * registered in Batch E (regDate/lastLogin/threads/posts/credits).
- * Date inputs convert to inclusive unix-seconds bounds (Batch B
- * helpers); numeric inputs go through `normalizeNumRangeBound` so `0`
- * survives as a real bound. Invalid / empty values are omitted.
- */
 export function buildUserSearchParams(
 	page: number,
 	limit: number,
@@ -272,9 +160,6 @@ export function buildUserSearchParams(
 	if (filters.emailVerified) params.set("emailVerified", filters.emailVerified);
 	if (filters.hasAvatar) params.set("hasAvatar", filters.hasAvatar);
 
-	// --- Advanced range filters (Batch F) ---
-	// Date range → unix seconds (start = 00:00:00, end = 23:59:59 of the
-	// local day). Worker `range` filter is inclusive on both sides.
 	const regDateMin = dateInputToUnixSecondsStart(filters.regDateMin);
 	if (regDateMin !== null) params.set(rangeMinKey("regDate"), String(regDateMin));
 	const regDateMax = dateInputToUnixSecondsEnd(filters.regDateMax);
@@ -285,8 +170,6 @@ export function buildUserSearchParams(
 	const lastLoginMax = dateInputToUnixSecondsEnd(filters.lastLoginMax);
 	if (lastLoginMax !== null) params.set(rangeMaxKey("lastLogin"), String(lastLoginMax));
 
-	// Numeric ranges. `normalizeNumRangeBound` keeps "0" as a valid bound
-	// (Number.isFinite, not truthy) so a user can filter "credits = 0".
 	const numRanges: Array<[keyof UserFilters & string, keyof UserFilters & string, string]> = [
 		["threadsMin", "threadsMax", "threads"],
 		["postsMin", "postsMax", "posts"],
@@ -302,10 +185,6 @@ export function buildUserSearchParams(
 	return params;
 }
 
-/**
- * Parse API response to extract data and pagination.
- * Pure function for testability.
- */
 export function parseUsersResponse(
 	json: { data?: User[]; meta?: Partial<PaginationInfo> },
 	fallbackPage: number,
@@ -353,12 +232,6 @@ export async function runPurgeBatchSerial(
 	return { succeeded, failed };
 }
 
-/**
- * Build a human-readable banner string from a `PurgeBatchOutcome`.
- * Always reports both counts; appends up to 3 failed-id details so
- * the operator sees concrete reasons without overflowing the banner.
- * Returns `null` for an empty outcome (caller suppresses banner).
- */
 export function formatPurgeBatchSummary(outcome: PurgeBatchOutcome): string | null {
 	const { succeeded, failed } = outcome;
 	if (succeeded.length === 0 && failed.length === 0) return null;
@@ -372,31 +245,9 @@ export function formatPurgeBatchSummary(outcome: PurgeBatchOutcome): string | nu
 	return `${head}（${sample}${more}）`;
 }
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
-
-/**
- * ViewModel hook for Admin Users page.
- * Encapsulates all data fetching, state management, and user actions.
- *
- * @example
- * ```tsx
- * const { state, actions } = useUsersAdmin();
- *
- * return (
- *   <AdminDataTable
- *     data={state.data}
- *     loading={state.loading}
- *     onSelectionChange={actions.setSelectedIds}
- *   />
- * );
- * ```
- */
 export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdminReturn {
 	const { initialPageSize = 20, initialFilters } = options;
 
-	// Data state
 	const [data, setData] = useState<User[]>([]);
 	const [pagination, setPagination] = useState<PaginationInfo>({
 		...DEFAULT_PAGINATION,
@@ -404,7 +255,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 	});
 	const [loading, setLoading] = useState(true);
 	const [filters, setFilters] = useState<UserFilters>(() => {
-		// Merge initial filters, filtering out undefined values
 		if (!initialFilters) return DEFAULT_FILTERS;
 		const merged = { ...DEFAULT_FILTERS };
 		for (const [key, value] of Object.entries(initialFilters)) {
@@ -416,7 +266,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 	});
 	const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
 
-	// Edit dialog state
 	const [editUser, setEditUser] = useState<User | null>(null);
 	const [editLoading, setEditLoading] = useState(false);
 	const [editError, setEditError] = useState<string | null>(null);
@@ -424,7 +273,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 	const [statusBatchLoading, setStatusBatchLoading] = useState(false);
 	const [statusBatchError, setStatusBatchError] = useState<string | null>(null);
 
-	// Batch purge dialog state (Batch G).
 	const [purgeBatchOpen, setPurgeBatchOpen] = useState(false);
 	const [purgeBatchLoading, setPurgeBatchLoading] = useState(false);
 	const [purgeBatchError, setPurgeBatchError] = useState<string | null>(null);
@@ -433,10 +281,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 	// Detail dialog state (task #9 Phase C). Lives next to filters/
 	// selection so closing the dialog never resets either.
 	const [detailUserId, setDetailUserId] = useState<number | null>(null);
-
-	// -------------------------------------------------------------------------
-	// Data fetching
-	// -------------------------------------------------------------------------
 
 	const fetchData = useCallback(
 		async (page = 1) => {
@@ -461,10 +305,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 		fetchData(1);
 	}, [fetchData]);
 
-	// -------------------------------------------------------------------------
-	// Filter handlers
-	// -------------------------------------------------------------------------
-
 	const handlePageChange = useCallback(
 		(page: number) => {
 			fetchData(page);
@@ -479,10 +319,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 	const handleClearFilters = useCallback(() => {
 		setFilters(DEFAULT_FILTERS);
 	}, []);
-
-	// -------------------------------------------------------------------------
-	// Edit handlers
-	// -------------------------------------------------------------------------
 
 	const openEditDialog = useCallback((user: User) => {
 		setEditUser(user);
@@ -511,10 +347,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 		[fetchData, pagination.page],
 	);
 
-	// -------------------------------------------------------------------------
-	// Batch handlers
-	// -------------------------------------------------------------------------
-
 	const handleBatchAction = useCallback(
 		async (key: string) => {
 			if (statusBatchLoading || purgeBatchLoading) return;
@@ -525,10 +357,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 				setStatusBatchError(null);
 				setStatusBatch({ ids, status: key === "ban" ? -1 : 0 });
 			} else if (key === "purge") {
-				// Defer the actual purges until the operator types `ok` in
-				// the confirm dialog. The dialog reads selectedIds at
-				// confirm-time so any selection change between open + click
-				// is honoured.
 				setPurgeBatchError(null);
 				setPurgeBatchSummary(null);
 				setPurgeBatchOpen(true);
@@ -591,10 +419,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 		}
 	}, [selectedIds, fetchData, pagination.page]);
 
-	// -------------------------------------------------------------------------
-	// Detail dialog (Phase C of task #9)
-	// -------------------------------------------------------------------------
-
 	const openDetail = useCallback((id: number) => {
 		setDetailUserId(id);
 	}, []);
@@ -606,10 +430,6 @@ export function useUsersAdmin(options: UseUsersAdminOptions = {}): UseUsersAdmin
 	const reloadCurrentPage = useCallback(async () => {
 		await fetchData(pagination.page);
 	}, [fetchData, pagination.page]);
-
-	// -------------------------------------------------------------------------
-	// Return
-	// -------------------------------------------------------------------------
 
 	return {
 		state: {

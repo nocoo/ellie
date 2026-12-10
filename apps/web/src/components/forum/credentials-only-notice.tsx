@@ -1,22 +1,11 @@
-// CredentialsOnlyNotice — Shown to Google OAuth users when they access
-// features that require a forum (credentials) account.
-
 import { buttonVariants } from "@nocoo/basalt/components/button";
 import { AlertCircle } from "@nocoo/basalt/icons";
 import Link from "next/link";
 
 interface CredentialsOnlyNoticeProps {
-	/** Feature name to display (e.g., "站内信") */
 	feature: string;
 }
 
-/**
- * Notice component shown to Google OAuth users when they access
- * features that require a forum (credentials) account.
- *
- * These features need Worker JWT authentication which is only available
- * for users who logged in with credentials provider.
- */
 export function CredentialsOnlyNotice({ feature }: CredentialsOnlyNoticeProps) {
 	return (
 		<div className="flex min-h-[400px] flex-col items-center justify-center px-4 py-12">

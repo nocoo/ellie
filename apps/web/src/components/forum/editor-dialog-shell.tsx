@@ -1,29 +1,9 @@
 "use client";
 
-/**
- * EditorDialogShell — shared shell for editor-type dialogs
- * (new-thread, reply, post-edit).
- *
- * Owns: Dialog wrapper, bounded editor layout,
- *, editor area with flex-1/min-h-0 layout
- * and footer bar with hint text
- * and cancel/submit buttons.
- *
- * Callers provide: header content (hero header, error banner,
- * subject input, quote preview), PostEditor children, submit
- * handler, button labels, and disabled/submitting state.
- */
-
 import { Button } from "@nocoo/basalt/components/button";
 import { Dialog, DialogContent } from "@nocoo/basalt/components/dialog";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-
-// ---------------------------------------------------------------------------
-// EditorDialogFrame — thin wrapper for Dialog + DialogContent styling.
-// Used directly by callers that need the dialog frame without the editor
-// area and footer (e.g. feature-disabled states).
-// ---------------------------------------------------------------------------
 
 export function EditorDialogFrame({
 	open,
@@ -49,33 +29,19 @@ export function EditorDialogFrame({
 	);
 }
 
-// ---------------------------------------------------------------------------
-// EditorDialogShell — full editor shell: frame + editor area + footer.
-// ---------------------------------------------------------------------------
-
 interface EditorDialogShellProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** Content above the editor: hero header, error banner, subject input, quote preview, etc. */
 	header: ReactNode;
-	/** The PostEditor instance */
 	children: ReactNode;
-	/** Handler invoked by submit button and Ctrl+Enter shortcut */
 	onSubmit: () => void;
-	/** Whether submission is allowed (enables button + Ctrl+Enter) */
 	canSubmit: boolean;
-	/** Whether a submission is in progress (disables cancel button) */
 	submitting: boolean;
 	busy?: boolean;
-	/** Cancel button handler */
 	onCancel: () => void;
-	/** Footer hint text (e.g. "按 Ctrl+Enter 快速发布") */
 	footerHint: string;
-	/** Submit button label */
 	submitLabel: string;
-	/** Submit button label during submission */
 	submittingLabel: string;
-	/** Submit button icon */
 	submitIcon: ReactNode;
 }
 
@@ -101,14 +67,12 @@ export function EditorDialogShell({
 				if (!busy) onOpenChange(next);
 			}}
 		>
-			{/* Scroll the form when a keyboard or landscape viewport leaves little height. */}
 			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
 				<div className="shrink-0">{header}</div>
 
 				<div className="flex min-h-96 flex-1 flex-col px-5 py-4">{children}</div>
 			</div>
 
-			{/* Footer — stacks vertically on narrow screens, row at sm+ */}
 			<div className="shrink-0 border-t border-basalt-border bg-basalt-muted/20 px-5 py-3">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<p className="hidden text-xs text-basalt-muted-foreground sm:block">{footerHint}</p>

@@ -1,9 +1,5 @@
 "use client";
 
-// Profile hero section with edit button for own profile
-// Displays user identity and optional edit functionality
-// Includes mod actions for Admin/SuperMod users
-
 import { formatRelativeTime } from "@ellie/shared";
 import { Badge } from "@nocoo/basalt/components/badge";
 import { Button } from "@nocoo/basalt/components/button";
@@ -47,9 +43,7 @@ export function ProfileHero({ user }: ProfileHeroProps) {
 	const router = useRouter();
 	const [editOpen, setEditOpen] = useState(false);
 
-	// Check if viewing own profile
 	const isOwnProfile = session?.user?.id === String(user.id);
-	// Viewer's role (from session)
 	const viewerRole = session?.user?.role ?? 0;
 
 	return (
@@ -86,7 +80,6 @@ export function ProfileHero({ user }: ProfileHeroProps) {
 							</div>
 						</div>
 						<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-							{/* Edit profile button (own profile only) */}
 							{isOwnProfile && (
 								<Button
 									variant="outline"
@@ -114,13 +107,11 @@ export function ProfileHero({ user }: ProfileHeroProps) {
 									</Link>
 								</Button>
 							)}
-							{/* Report button (any logged-in non-owner). Worker still guards self-report. */}
 							<UserReportButton
 								userId={user.id}
 								isOwnProfile={isOwnProfile}
 								isLoggedIn={Boolean(session?.user)}
 							/>
-							{/* Mod actions (Admin/SuperMod only, not own profile) */}
 							<UserModActions
 								userId={user.id}
 								username={user.username}

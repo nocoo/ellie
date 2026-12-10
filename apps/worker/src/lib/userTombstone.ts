@@ -38,43 +38,29 @@ export function tombstoneUsername(userId: number): string {
 	return `[已删除#${userId}]`;
 }
 
-/**
- * Build the column → value map a tombstone UPDATE should set on `users`.
- *
- * @param userId    target user id (used to mint the marker username)
- * @param actorId   admin user id issuing the purge (recorded in purged_by)
- * @param nowSec    unix seconds at the moment of purge (recorded in purged_at)
- *
- * Pure function — no env / DB dependency, easy to assert in unit tests.
- */
 export function buildTombstoneFields(
 	userId: number,
 	actorId: number,
 	nowSec: number,
 ): Record<string, string | number> {
 	return {
-		// Identity / display
 		username: tombstoneUsername(userId),
 		email: "",
 		password_hash: "",
 		password_salt: "",
 		avatar_path: "",
 
-		// Status / role / tombstone columns
 		status: TOMBSTONE_STATUS,
 		role: 0,
 		purged_at: nowSec,
 		purged_by: actorId,
 
-		// Counters (target tombstone is the canonical zero — collateral
-		// counters are fixed up by D4-b's content-deletion path).
 		threads: 0,
 		posts: 0,
 		credits: 0,
 		coins: 0,
 		digest_posts: 0,
 
-		// Profile / display fields (cleared so PII does not leak via admin views)
 		signature: "",
 		group_title: "",
 		group_color: "",
@@ -94,15 +80,12 @@ export function buildTombstoneFields(
 		site: "",
 		last_activity: 0,
 
-		// Auxiliary profile
 		campus: "",
 
-		// Email verification snapshot
 		email_verified_at: 0,
 		email_normalized: "",
 		email_changed_at: 0,
 
-		// IP audit trail
 		reg_ip: "",
 		last_ip: "",
 
@@ -111,11 +94,6 @@ export function buildTombstoneFields(
 	};
 }
 
-/**
- * Build a single `UPDATE users SET ... WHERE id = ?` D1PreparedStatement
- * from the field map above. Caller is responsible for placing this into a
- * D1 batch (or running it standalone). NOT executed by D4-a's purge handler.
- */
 export function buildTombstoneStatement(
 	env: Env,
 	userId: number,

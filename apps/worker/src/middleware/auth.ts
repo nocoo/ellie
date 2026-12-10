@@ -1,4 +1,3 @@
-// JWT authentication middleware for Cloudflare Worker
 import { UserRole } from "@ellie/types";
 import type { Env } from "../lib/env";
 import { isTokenExpired, verifyJwt } from "../lib/jwt";
@@ -62,7 +61,6 @@ async function verifyDbAuth(
 	const dbUser = await loadDbAuthUser(env, userId, includeEmail);
 
 	if (!dbUser) return errorResponse("USER_NOT_FOUND", 404);
-	// Precedence: banned > role > email gate (docs/17 §5.4).
 	if (dbUser.status !== 0) return errorResponse("USER_BANNED", 403);
 	if (options.requireMod && dbUser.role === UserRole.User) {
 		return errorResponse("FORBIDDEN_MOD_ONLY", 403);

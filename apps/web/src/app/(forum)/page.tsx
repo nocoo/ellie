@@ -75,7 +75,6 @@ export default async function ForumHomePage() {
 				</div>
 			)}
 
-			{/* Homepage-only footer: online stats + friend links */}
 			<HomeFooter vm={buildHomeFooterViewModel(settings, onlineStats)} />
 		</div>
 	);

@@ -18,19 +18,11 @@ import { FIRST_POST_VARIANT, userRoleVariant, userStatusVariant } from "@/viewmo
 import type { EnrichedPost } from "@/viewmodels/admin/thread-detail";
 import { roleLabel } from "@/viewmodels/admin/users";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 interface PostFloorProps {
 	post: EnrichedPost;
 	onEdit: (post: EnrichedPost) => void;
 	onDelete: (post: EnrichedPost) => void;
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function formatDate(ts: number): string {
 	return new Date(ts * 1000).toLocaleString();
@@ -49,16 +41,11 @@ function statusIndicator(status: number): string | null {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 	const { author } = post;
 
 	return (
 		<LayerCard padding="none" className="overflow-hidden">
-			{/* Floor header */}
 			<div className="flex items-center justify-between border-b border-basalt-border/50 px-4 py-2">
 				<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-basalt-muted-foreground">
 					<span className="font-mono font-medium text-basalt-foreground">#{post.position}</span>
@@ -94,7 +81,6 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 			</div>
 
 			<div className="flex flex-col md:flex-row">
-				{/* Author sidebar */}
 				<div className="flex md:flex-col items-center md:items-center gap-3 md:gap-2 border-b md:border-b-0 md:border-r p-3 md:w-40 md:shrink-0">
 					<UserAvatar
 						username={author?.username ?? post.authorName}
@@ -103,7 +89,6 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 					/>
 
 					<div className="flex flex-col items-start md:items-center gap-1 min-w-0">
-						{/* Username — link to user detail when we have a usable id */}
 						{(() => {
 							const linkId = author?.id ?? post.authorId;
 							const displayName = author?.username ?? post.authorName;
@@ -119,7 +104,6 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 							);
 						})()}
 
-						{/* Role badge */}
 						{author && (
 							<Badge tone={userRoleVariant(author.role)} className="text-xs">
 								{author.role > 0 && <Shield className="mr-1 h-3 w-3" />}
@@ -127,14 +111,12 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 							</Badge>
 						)}
 
-						{/* User status (if banned/archived) */}
 						{author && statusIndicator(author.status) && (
 							<Badge tone={userStatusVariant(author.status)} className="text-xs">
 								{statusIndicator(author.status)}
 							</Badge>
 						)}
 
-						{/* Stats */}
 						{author && (
 							<div className="flex flex-wrap md:flex-col gap-2 md:gap-0.5 text-xs text-basalt-muted-foreground mt-1">
 								<span>帖子: {formatNumber(author.posts)}</span>
@@ -143,14 +125,12 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 							</div>
 						)}
 
-						{/* Fallback when no author data */}
 						{!author && (
 							<span className="text-xs text-basalt-muted-foreground">ID: {post.authorId}</span>
 						)}
 					</div>
 				</div>
 
-				{/* Post content */}
 				<div className="min-w-0 flex-1 p-4">
 					<div
 						className="forum-content prose prose-sm dark:prose-invert max-w-none text-[15px] leading-7 whitespace-pre-line min-h-[80px] break-words [overflow-wrap:anywhere] [&_img]:max-w-full [&_img]:h-auto [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&>*:first-child]:mt-0"

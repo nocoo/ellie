@@ -1,5 +1,3 @@
-/** Homepage context transport. Worker owns authority; Web caches display only. */
-
 import { canViewForum, type VisibilityContext } from "./forum";
 import type { ForumSummaryGate, ForumSummaryTopic } from "./reading";
 import { isReadingBucket, type ReadingBucket } from "./reading";
@@ -58,7 +56,6 @@ export interface HomeUser {
 	emailChangedAt: number;
 }
 
-/** Structural fields homepage cards render. Counters and topic lines live in summaries. */
 export interface HomeForum {
 	id: number;
 	parentId: number;
@@ -158,7 +155,6 @@ export function homeForumVisible(visibility: ForumVisibility, bucket: ReadingBuc
 	return canViewForum(visibility, homeVisibilityContext(bucket));
 }
 
-/** Caller-independent. Anonymous digest authors are always masked, including staff and the owner. */
 export function maskHomeDigestAuthor(
 	anonymousAuthor: number,
 	authorId: number,

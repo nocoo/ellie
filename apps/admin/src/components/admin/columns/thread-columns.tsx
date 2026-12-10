@@ -1,16 +1,5 @@
 "use client";
 
-// thread-columns — shared admin table column preset for `Thread` rows.
-//
-// Consumed by:
-//   - /admin/threads/page.tsx (variant: "full") — main thread management.
-//   - /admin/recent/page.tsx ThreadsTab (variant: "compact") — the
-//     incremental view. Omits forum, status Badge stack, lastPost;
-//     matches recent's pre-extraction column count.
-//
-// See user-columns.tsx for the extraction contract; actions column is not
-// emitted here (each caller splices its own).
-
 import { formatDate, formatNumber } from "@ellie/shared";
 import { contentToText } from "@ellie/shared/content";
 import { Badge } from "@nocoo/basalt";
@@ -28,23 +17,9 @@ export type ThreadColumnVariant = "full" | "compact";
 
 export interface BuildThreadColumnsOpts {
 	variant: ThreadColumnVariant;
-	/**
-	 * Full-variant-only. Given a forum id, return its display name. When
-	 * omitted, the forum column falls back to `#<id>`. Kept as a function
-	 * (not a Forum[] array) so callers control caching of their forum
-	 * lookup — see /admin/threads/page.tsx's `useMemo(() => (id) => ...)`.
-	 */
 	forumNameById?: (id: number) => string;
 }
 
-/**
- * Build the shared `ColumnDef<Thread>[]` for admin thread tables.
- *
- * Full variant column keys:
- *   subject, forum, author, replies, views, status, createdAt, lastPost
- * Compact variant column keys:
- *   subject, author, createdAt, replies, views
- */
 export function buildThreadColumns(opts: BuildThreadColumnsOpts): ColumnDef<Thread>[] {
 	const { variant, forumNameById } = opts;
 
@@ -97,12 +72,6 @@ export function buildThreadColumns(opts: BuildThreadColumnsOpts): ColumnDef<Thre
 	const repliesCell: ColumnDef<Thread> = {
 		key: "replies",
 		header: "回复",
-		// `?? 0` guards against payloads where the worker omitted counters —
-		// /admin/recent (which uses the same /api/admin/threads endpoint
-		// with a different time window) can land rows whose replies/views
-		// are transiently undefined; the pre-extraction inline version in
-		// recent already had this fallback. Kept defensive here so any
-		// caller (main threads page or recent) survives sparse rows.
 		cell: (row) => formatNumber(row.replies ?? 0),
 		className: "text-right tabular-nums",
 	};
@@ -181,6 +150,5 @@ export function buildThreadColumns(opts: BuildThreadColumnsOpts): ColumnDef<Thre
 			lastPostCell,
 		];
 	}
-	// compact
 	return [subjectCell, authorCell, createdAtCell, repliesCell, viewsCell];
 }

@@ -1,6 +1,3 @@
-// viewmodels/forum/forum-list.ts — Forum list ViewModel
-// Ref: 04d §论坛首页 — Group → Forum → Sub tree, visibility filter
-
 import { contentToText } from "@ellie/shared/content";
 import {
 	buildForumTree,
@@ -10,25 +7,12 @@ import {
 	type VisibilityContext,
 } from "@ellie/types";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface ForumListState {
 	tree: ForumTreeNode[];
 	loading: boolean;
 	error: string | null;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
-/**
- * Build the visible forum tree from a flat forum list.
- * - Filters out invisible forums (status<=0, status=3) and their descendants.
- * - Filters based on user role and visibility settings.
- */
 export function buildVisibleTree(forums: Forum[], ctx?: VisibilityContext): ForumTreeNode[] {
 	const tree = buildForumTree(forums);
 	return tree
@@ -36,17 +20,10 @@ export function buildVisibleTree(forums: Forum[], ctx?: VisibilityContext): Foru
 		.filter((n): n is ForumTreeNode => n !== null);
 }
 
-/**
- * Format a large number for display (e.g. 1200 → "1,200", 8500 → "8,500").
- */
 export function formatCount(n: number): string {
 	return n.toLocaleString("zh-CN");
 }
 
-/**
- * Parse comma-separated moderator names into an array.
- * Trims whitespace and filters out empty strings.
- */
 export function parseModerators(moderators: string): string[] {
 	if (!moderators) return [];
 	return moderators
@@ -55,15 +32,8 @@ export function parseModerators(moderators: string): string[] {
 		.filter(Boolean);
 }
 
-/**
- * Threshold for switching between wide (row) and grid layout.
- * Groups with more children than this use 2-col grid layout.
- */
 export const GRID_THRESHOLD = 10;
 
-/**
- * Compute total stats for a forum node (self + children).
- */
 export function totalStats(node: ForumTreeNode): { threads: number; posts: number } {
 	let threads = node.threads;
 	let posts = node.posts;
@@ -98,7 +68,6 @@ export function sliceInlineModerators<T>(
 	return { visible: mods.slice(0, cap), overflow: mods.length - cap };
 }
 
-/** True when a 2-column grid has an odd item count and needs a quiet trailing cell to keep the center rule. */
 export function needsGridTailSpacer(count: number): boolean {
 	return count > 0 && count % 2 === 1;
 }

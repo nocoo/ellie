@@ -26,15 +26,8 @@ import { type UserDetailChangeKind, UserDetailPanel } from "@/components/admin/u
 import { ADMIN_WIDE_DIALOG_BODY_CLASS, ADMIN_WIDE_DIALOG_CONTENT_CLASS } from "./dialog-presets";
 
 export interface UserDetailDialogProps {
-	/**
-	 * The user id to view. When `null` the dialog stays closed regardless
-	 * of any other prop — the list page uses this single field to drive
-	 * open/close instead of a separate boolean so opening a different
-	 * user from the row click is just `setDetailUserId(id)`.
-	 */
 	userId: number | null;
 
-	/** Close explicitly; successful mutations leave their receipt visible. */
 	onClose: () => void;
 
 	/**

@@ -1,4 +1,3 @@
-// Admin forum handlers — CRUD framework + custom merge/reorder endpoints
 import { ForumType } from "@ellie/types";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
@@ -31,8 +30,6 @@ import { STICKY_GLOBAL } from "../../lib/visibility";
 import { errorResponse } from "../../middleware/error";
 import { invalidateRecommendedCache } from "../recommended";
 
-// ─── Validation helpers ──────────────────────────────────────────
-
 const VALID_FORUM_TYPES = new Set(Object.values(ForumType));
 const MAX_REORDER_ITEMS = 200;
 
@@ -55,8 +52,6 @@ function validateStatus(value: unknown): string | null {
 	}
 	return null;
 }
-
-// ─── Entity config ───────────────────────────────────────────────
 
 // Display maintained metadata. Full recounts belong to explicit maintenance;
 // opening the forum list must not scan every thread and post in the site.
@@ -203,7 +198,6 @@ const forumConfig: EntityConfig = {
 			column: "moderator_ids",
 			validate: (v) => {
 				if (typeof v !== "string") return "moderatorIds must be a string";
-				// Format: comma-separated IDs like "1,2,3"
 				if (v !== "" && !/^\d+(,\d+)*$/.test(v)) {
 					return "moderatorIds must be comma-separated IDs";
 				}
@@ -224,8 +218,6 @@ const forumConfig: EntityConfig = {
 	],
 	canDelete: true,
 
-	// ─── Lifecycle hooks ─────────────────────────────────────
-
 	async beforeCreate(data, env, origin) {
 		const parentId = (data.parent_id as number) ?? 0;
 		if (parentId !== 0) {
@@ -236,7 +228,6 @@ const forumConfig: EntityConfig = {
 				return errorResponse("INVALID_BODY", 400, { message: "Parent forum not found" }, origin);
 			}
 		}
-		// Initialize counter columns for new forums
 		data.threads = 0;
 		data.posts = 0;
 		data.last_thread_id = 0;
@@ -338,21 +329,15 @@ const forumConfig: EntityConfig = {
 	},
 };
 
-// ─── CRUD handlers (factory-generated) ───────────────────────────
-
 export const list = createListHandler(forumConfig);
 export const getById = createGetByIdHandler(forumConfig);
 export const create = createCreateHandler(forumConfig);
 export const update = createUpdateHandler(forumConfig);
 export const remove = createRemoveHandler(forumConfig);
 
-// ─── Custom endpoints ────────────────────────────────────────────
-
-/** #23 POST /api/admin/forums/:id/merge — Merge source forum into target */
 export const merge = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
-	// Parse source forum ID from path: /api/admin/forums/:id/merge
 	const sourceId = parsePathSegment(request, 1);
 	if (sourceId === null) {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
@@ -383,8 +368,6 @@ export const merge = async (request: Request, env: Env): Promise<Response> => {
 		);
 	}
 
-	// Snapshot moved IDs with the count so all child cache generations can
-	// change after the move without another per-thread lookup.
 	const [source, target, threads, postCount] = await Promise.all([
 		env.DB.prepare("SELECT * FROM forums WHERE id = ?").bind(sourceId).first(),
 		env.DB.prepare("SELECT id FROM forums WHERE id = ?").bind(targetForumId).first(),
@@ -410,7 +393,6 @@ export const merge = async (request: Request, env: Env): Promise<Response> => {
 	const threadsMoved = movedThreadIds.length;
 	const postsMoved = postCount?.cnt ?? 0;
 
-	// Batch: move threads, move posts, update target counts, delete source
 	const statements: D1PreparedStatement[] = [
 		env.DB.prepare(
 			"DELETE FROM forum_recommended_threads WHERE forum_id = ? OR thread_id IN (SELECT value FROM json_each(?))",
@@ -432,7 +414,6 @@ export const merge = async (request: Request, env: Env): Promise<Response> => {
 
 	await confirmedBatch(env, statements);
 
-	// A reader of the new generation must see repaired metadata.
 	await recalcForumMetadata(env, targetForumId);
 	const invalidations: Promise<unknown>[] = [
 		...["forums", "threads", "posts", "forum_thread_types"].map((resource) =>
@@ -471,7 +452,6 @@ export const merge = async (request: Request, env: Env): Promise<Response> => {
 	);
 };
 
-/** #24 POST /api/admin/forums/reorder — Batch reorder forums */
 export const reorder = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
@@ -501,7 +481,6 @@ export const reorder = async (request: Request, env: Env): Promise<Response> => 
 		);
 	}
 
-	// Validate each order entry
 	for (const item of orders) {
 		if (
 			typeof item !== "object" ||
@@ -552,8 +531,6 @@ export const reorder = async (request: Request, env: Env): Promise<Response> => 
 
 	const written = await confirmedBatch(env, statements);
 
-	// Invalidate forum tree cache + write audit row (when there are
-	// actual changes) in parallel — they're independent.
 	await Promise.all([
 		invalidateForumReorderV2(env),
 		changedRows.length > 0 ? invalidateAdminEntityCache(env, "forums") : Promise.resolve(),

@@ -1,6 +1,3 @@
-// components/forum/digest-card.tsx — Classic 4-column digest thread row (H1 refinement)
-// Matches ThreadItem's exact column geometry while keeping the digest level left accent bar.
-
 import { formatCompactNumber, formatNumber } from "@ellie/shared";
 import type { Thread, ThreadBadge } from "@ellie/types";
 import { decodeHighlight } from "@ellie/types";
@@ -73,7 +70,6 @@ export function DigestCard({ thread, badges }: DigestCardProps) {
 			)}
 			data-testid="digest-card"
 		>
-			{/* Desktop 4-column layout (H1) */}
 			<div className="hidden sm:flex items-center">
 				<div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5 py-2.5 pl-4 pr-2.5 leading-5">
 					{badges.length > 0 && (
@@ -128,7 +124,6 @@ export function DigestCard({ thread, badges }: DigestCardProps) {
 				/>
 			</div>
 
-			{/* Mobile 2-row compact layout */}
 			<div className="sm:hidden px-3 py-3 space-y-1.5">
 				<div className="flex flex-wrap items-center gap-1.5 leading-5">
 					{badges.length > 0 && (

@@ -1,6 +1,3 @@
-// viewmodels/forum/digest.server.ts — Server-only data loader for digest page
-// Calls Worker API: GET /api/v1/digest, GET /api/v1/digest/stats, GET /api/v1/digest/filters
-
 import "server-only";
 
 import type { PaginatedResult } from "@ellie/shared";
@@ -37,14 +34,12 @@ export async function loadDigestList(params: {
 	direction?: "forward" | "backward";
 	limit?: number;
 	forumId?: number;
-	level?: number; // Filter by digest level (1, 2, or 3)
-	year?: number; // Filter by year
+	level?: number;
+	year?: number;
 }): Promise<DigestData> {
-	// Get page size from settings
 	const defaultLimit = await getCachedPageSize();
 	const limit = params.limit ?? defaultLimit;
 
-	// Build query params
 	const queryParams: Record<string, string | number | boolean | null | undefined> = {
 		limit,
 		cursor: params.cursor,
@@ -57,7 +52,6 @@ export async function loadDigestList(params: {
 		queryParams.year = params.year;
 	}
 
-	// Fetch digest threads, stats, and filters in parallel
 	const [threadsRes, statsRes, filtersRes] = await Promise.all([
 		forumApi.getCursor<Thread>("/api/v1/digest", queryParams),
 		forumApi.get<DigestStats>("/api/v1/digest/stats"),

@@ -1,8 +1,5 @@
 "use client";
 
-// Avatar upload component with drag-and-drop support
-// Validates client-side then uploads to /api/v1/upload with purpose=avatar
-
 import { Loader2, Upload } from "@nocoo/basalt/icons";
 import { type DragEvent, useCallback, useRef, useState } from "react";
 import { useForumToast } from "@/components/forum/forum-toast";
@@ -45,7 +42,6 @@ export function AvatarUpload({
 	const uploadFile = useCallback(
 		async (file: File) => {
 			if (disabled || uploadingRef.current) return;
-			// Client-side validation
 			const validationError = validateFile(file);
 			if (validationError) {
 				setError(validationError);
@@ -113,7 +109,6 @@ export function AvatarUpload({
 	const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
 		if (file) uploadFile(file);
-		// Reset input so same file can be selected again
 		e.target.value = "";
 	};
 
@@ -135,7 +130,6 @@ export function AvatarUpload({
 				)}
 			>
 				<div className="flex flex-col items-center gap-3">
-					{/* Preview */}
 					<div className="relative">
 						<UserAvatar
 							src={previewUrl}
@@ -149,7 +143,6 @@ export function AvatarUpload({
 						)}
 					</div>
 
-					{/* Instructions */}
 					<div className="text-center">
 						<div className="flex items-center justify-center gap-1.5 text-sm text-basalt-muted-foreground">
 							<Upload className="h-4 w-4" />
@@ -161,7 +154,6 @@ export function AvatarUpload({
 					</div>
 				</div>
 
-				{/* Invisible file input */}
 				<input
 					type="file"
 					accept={AVATAR_ALLOWED_TYPES.join(",")}
@@ -172,7 +164,6 @@ export function AvatarUpload({
 				/>
 			</section>
 
-			{/* Error message */}
 			{error && <p className="text-sm text-basalt-destructive text-center">{error}</p>}
 		</div>
 	);

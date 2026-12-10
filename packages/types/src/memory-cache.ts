@@ -1,5 +1,3 @@
-/** Process-local Next.js memory cache management contract. */
-
 import { isPlainObject } from "./validate";
 
 export const MEMORY_CACHE_WEB_PATH = "/api/internal/memory-cache";
@@ -144,7 +142,6 @@ export interface MemoryCacheHistorySample {
 	pendingViews: number;
 }
 
-/** Counters are since process start. `family` filters entries only. */
 export interface MemoryCacheOverview {
 	instance: MemoryCacheInstance;
 	memory: MemoryCacheMemory;

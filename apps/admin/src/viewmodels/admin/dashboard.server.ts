@@ -1,8 +1,3 @@
-/**
- * Dashboard server-only API functions.
- * Only used from Server Components.
- */
-
 import { adminApi } from "@/lib/admin-api";
 import type { AnalyticsForumDist, AnalyticsTrend, TodayLoginsKpi } from "./analytics";
 import type { DashboardActivity, DashboardStats } from "./dashboard";

@@ -50,15 +50,7 @@ import {
 } from "@/viewmodels/admin/attachments";
 import { useAdminConfirm, useAdminList } from "@/viewmodels/admin/use-admin-crud";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 type ViewMode = "grid" | "list";
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
 
 const FILTERS: FilterDef[] = [
 	{ key: "search", label: "搜索本页文件名...", type: "search" },
@@ -74,10 +66,6 @@ const FILTERS: FilterDef[] = [
 ];
 
 const BATCH_ACTIONS: BatchAction[] = [{ key: "delete", label: "批量删除", variant: "destructive" }];
-
-// ---------------------------------------------------------------------------
-// Grid item component
-// ---------------------------------------------------------------------------
 
 interface AttachmentGridItemProps {
 	attachment: Attachment;
@@ -108,7 +96,6 @@ function AttachmentGridItem({
 				selected && "ring-2 ring-basalt-primary",
 			)}
 		>
-			{/* Selection checkbox */}
 			<div className="absolute top-2 left-2 z-10">
 				<Checkbox
 					checked={selected}
@@ -140,7 +127,6 @@ function AttachmentGridItem({
 				</div>
 			)}
 
-			{/* Info */}
 			<div className="p-2.5 space-y-1.5">
 				<p className="text-sm font-medium truncate" title={attachment.filename}>
 					{attachment.filename}
@@ -164,7 +150,6 @@ function AttachmentGridItem({
 				</div>
 			</div>
 
-			{/* Actions */}
 			<div className="absolute top-2 right-2 z-10 opacity-100 sm:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
@@ -205,10 +190,6 @@ function AttachmentGridItem({
 		</LayerCard>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Page component
-// ---------------------------------------------------------------------------
 
 export default function AttachmentsPage() {
 	const [viewMode, setViewMode] = useState<ViewMode>("grid");
@@ -316,7 +297,6 @@ export default function AttachmentsPage() {
 
 	const handlePreview = useCallback(
 		(attachment: Attachment) => {
-			// Find index among image attachments
 			const imageAttachments = data.filter((a) => a.isImage);
 			const index = imageAttachments.findIndex((a) => a.id === attachment.id);
 			if (index >= 0) {
@@ -327,10 +307,6 @@ export default function AttachmentsPage() {
 		[data],
 	);
 
-	// -----------------------------------------------------------------------
-	// Lightbox images
-	// -----------------------------------------------------------------------
-
 	const lightboxImages: AttachmentPreviewImage[] = data
 		.filter((a) => a.isImage)
 		.map((a) => ({
@@ -338,10 +314,6 @@ export default function AttachmentsPage() {
 			alt: a.filename,
 			title: a.filename,
 		}));
-
-	// -----------------------------------------------------------------------
-	// Stats
-	// -----------------------------------------------------------------------
 
 	const stats = {
 		total: pagination.total,
@@ -397,10 +369,6 @@ export default function AttachmentsPage() {
 			),
 		},
 	];
-
-	// -----------------------------------------------------------------------
-	// Render
-	// -----------------------------------------------------------------------
 
 	return (
 		<div className="space-y-4">
@@ -471,7 +439,6 @@ export default function AttachmentsPage() {
 				]}
 			/>
 			{loadError && <AdminInlineMessage variant="error" text={loadError} />}
-			{/* Filters */}
 			<AdminFilters
 				filters={FILTERS}
 				values={filters}
@@ -479,9 +446,7 @@ export default function AttachmentsPage() {
 				onClearAll={handleClearFilters}
 			/>
 
-			{/* Content */}
 			<LayerCard padding="none" className="overflow-hidden">
-				{/* Select all header */}
 				{!loading && viewMode === "grid" && data.length > 0 && (
 					<LayerCard.Header className="items-center justify-start gap-3">
 						<Checkbox
@@ -501,7 +466,6 @@ export default function AttachmentsPage() {
 					</LayerCard.Header>
 				)}
 				<LayerCard.Well className="overflow-x-auto p-0">
-					{/* Loading */}
 					{loading && (
 						<div role="status" className="flex items-center justify-center gap-2 py-12">
 							<Loader size={16} showLabel={false} showElapsed={false} />
@@ -509,12 +473,10 @@ export default function AttachmentsPage() {
 						</div>
 					)}
 
-					{/* Empty state */}
 					{!loading && data.length === 0 && (
 						<Empty title="暂无附件" icon={<ImageIcon aria-hidden="true" />} className="py-12" />
 					)}
 
-					{/* Grid view */}
 					{!loading && data.length > 0 && viewMode === "grid" && (
 						<div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
 							{data.map((attachment) => (
@@ -530,7 +492,6 @@ export default function AttachmentsPage() {
 						</div>
 					)}
 
-					{/* List view */}
 					{!loading && data.length > 0 && viewMode === "list" && (
 						<AdminDataTable
 							label="附件列表"
@@ -542,8 +503,6 @@ export default function AttachmentsPage() {
 							onSelectionChange={setSelectedIds}
 						/>
 					)}
-
-					{/* Pagination */}
 				</LayerCard.Well>
 				<LayerCard.Footer>
 					<AdminPagination pagination={pagination} onPageChange={handlePageChange} />

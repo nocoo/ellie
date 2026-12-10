@@ -34,7 +34,6 @@ function ForumIcon({ lastPostAt }: { lastPostAt: number }) {
 	);
 }
 
-/** Today's new thread count badge. Returns null when count <= 0. */
 function TodayThreadBadge({
 	count,
 	variant,
@@ -50,7 +49,6 @@ function TodayThreadBadge({
 	);
 }
 
-/** Compact inline moderator chip on Row 1 — 11px floor, preserves UserPopover without extra rows. */
 function InlineModeratorChip({
 	mods,
 	maxVisible,
@@ -86,7 +84,6 @@ function InlineModeratorChip({
 	);
 }
 
-/** Inline compact sub-forum pills rendered alongside Row 2 description (11px). */
 function CompactSubForumChips({ forums }: { forums: { id: number; name: string }[] }) {
 	if (forums.length === 0) return null;
 	return (
@@ -180,11 +177,6 @@ function MobileLastPostLine({ forum }: { forum: ForumTreeNode }) {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Wide layout — locked 2-row rhythm, separate right-aligned thread/post cols,
-// heritage ForumIcon, stretched whole-card hit area, plain-text description
-// ---------------------------------------------------------------------------
-
 function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 	const description = formatForumCardDescription(forum.description);
 	const hasSecondary = Boolean(description) || forum.children.length > 0;
@@ -275,10 +267,6 @@ function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 		</div>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Grid layout — locked 2-row equal-height cell for 2-col panel (>10 children)
-// ---------------------------------------------------------------------------
 
 function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 	const description = formatForumCardDescription(forum.description);
@@ -381,10 +369,6 @@ function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 		</div>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Export
-// ---------------------------------------------------------------------------
 
 export function ForumCard({ forum, layout = "wide" }: ForumCardProps) {
 	return layout === "grid" ? <ForumCardGrid forum={forum} /> : <ForumCardWide forum={forum} />;

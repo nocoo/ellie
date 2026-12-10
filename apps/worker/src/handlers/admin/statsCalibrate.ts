@@ -6,17 +6,11 @@ import { jsonNoStoreResponse } from "../../lib/response";
 import { shanghaiDateLocal } from "../../lib/shanghaiTime";
 import { errorResponse } from "../../middleware/error";
 
-// Admin stats calibration handler — GET/POST /api/admin/stats/calibrate
-// Allows admin to view stored counter values, run COUNT(*) + persistent offset
-// queries, and apply offsets or calibrated real values to the stored counters.
-
-// ─── Types ───────────────────────────────────────────────────
-
 interface CounterRow {
 	key: string;
 	stored: number;
 	offset: number;
-	real: number | null; // null until "Run Statistics" is clicked
+	real: number | null;
 }
 
 interface CalibrateGetResponse {
@@ -29,10 +23,6 @@ interface CalibratePostResponse {
 	success: boolean;
 	counters?: CounterRow[];
 }
-
-// ─── Entity config ───────────────────────────────────────────
-
-// ─── Counter keys ────────────────────────────────────────────
 
 const COUNTER_KEYS = [
 	"stats.total_threads",
@@ -50,8 +40,6 @@ const OFFSET_KEYS: Partial<Record<CounterKey, string>> = {
 };
 
 const ALL_SETTING_KEYS = [...COUNTER_KEYS, ...(Object.values(OFFSET_KEYS) as string[])];
-
-// ─── Action handlers ─────────────────────────────────────────
 
 async function loadCounterSettings(env: Env): Promise<{
 	stored: Map<string, number>;
@@ -182,8 +170,6 @@ async function handleApplyOffsets(env: Env, offsets: unknown, origin?: string): 
 	return jsonNoStoreResponse({ success: true } satisfies CalibratePostResponse, origin);
 }
 
-// ─── Main handlers ───────────────────────────────────────────
-
 async function handleGet(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const { stored, offsets } = await loadCounterSettings(env);
@@ -231,8 +217,6 @@ async function handlePost(request: Request, env: Env): Promise<Response> {
 			return errorResponse("INVALID_BODY", 400, { message: "Unknown action" }, origin);
 	}
 }
-
-// ─── Exports ─────────────────────────────────────────────────
 
 export const handleCalibrateGet = handleGet;
 export const handleCalibratePost = handlePost;

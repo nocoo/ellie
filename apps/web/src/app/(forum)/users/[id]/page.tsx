@@ -1,5 +1,3 @@
-// Ref: 04f §8 — Modern profile layout: hero + stats + tabbed content
-
 import { formatCompactNumber, parseIntParam } from "@ellie/shared";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import { Award, Coins, MessageCircle, MessageSquare, Sparkles } from "@nocoo/basalt/icons";
@@ -119,12 +117,10 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 
 	return (
 		<div className="space-y-4">
-			{/* Breadcrumbs */}
 			<div className="py-2">
 				<Breadcrumbs items={breadcrumbs} />
 			</div>
 
-			{/* Hero: avatar + identity + edit button */}
 			<ProfileHero user={data.user} />
 
 			<div className="grid grid-cols-5 divide-x divide-basalt-border overflow-hidden rounded-2xl border border-basalt-border bg-basalt-card">
@@ -156,17 +152,13 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 				})}
 			</div>
 
-			{/* Personal Info Card — only if any fields are non-empty */}
 			<UserInfoCard user={data.user} />
 
-			{/* Tabs + content */}
 			<LayerCard padding="none" className="rounded-2xl">
-				{/* Tabs (Link-based for RSC) */}
 				<div className="border-b">
 					<nav aria-label="用户内容分类" className="flex flex-wrap items-center gap-1">
 						{PROFILE_TABS.map((t) => {
 							const active = data.tab === t.key;
-							// Show digest count in tab label if user has digest posts
 							const label =
 								t.key === "digest" && data.user.digestPosts > 0
 									? `${t.label} (${data.user.digestPosts})`
@@ -198,7 +190,6 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 					</nav>
 				</div>
 
-				{/* Tab content */}
 				<div>
 					{data.tab === "threads" ? (
 						<UserThreadsTab threads={data.threads} forumsById={data.forumsById} />
@@ -212,7 +203,6 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 						<UserDigestTab digest={data.digest} forumsById={data.forumsById} />
 					)}
 
-					{/* Pagination */}
 					<KeysetPagination
 						total={activeData.total}
 						prevHref={

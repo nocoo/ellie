@@ -18,13 +18,7 @@
 
 import { type ApiResponse, apiClient } from "@/lib/api-client";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/** Single thread-type row (admin DTO from Worker). */
 export interface ForumThreadType {
-	/** Synthetic D1 PK. */
 	id: number;
 	forumId: number;
 	/** Discuz local typeid, read-only debug field. */
@@ -36,7 +30,6 @@ export interface ForumThreadType {
 	moderatorOnly: boolean;
 }
 
-/** 4-switch config block — owned by `forums` row, not by individual types. */
 export interface ForumThreadTypesConfig {
 	enabled: boolean;
 	required: boolean;
@@ -44,19 +37,12 @@ export interface ForumThreadTypesConfig {
 	prefix: boolean;
 }
 
-/**
- * Aggregate response from
- * `GET /api/admin/forums/:forumId/thread-types`. Wraps both the 4-switch
- * block (forum-scoped) and the per-row list (already sorted by
- * display_order asc, id asc on the Worker side).
- */
 export interface ForumThreadTypeListResponse {
 	forumId: number;
 	config: ForumThreadTypesConfig;
 	types: ForumThreadType[];
 }
 
-/** Body for `POST /api/admin/forums/:forumId/thread-types`. */
 export interface ForumThreadTypeCreate {
 	name: string;
 	displayOrder?: number;
@@ -82,13 +68,8 @@ export interface ForumThreadTypeUpdate {
 	enabled?: boolean;
 }
 
-/** Body for `PATCH /api/admin/forums/:forumId/thread-types-config`. */
 export type ForumThreadTypesConfigUpdate = Partial<ForumThreadTypesConfig>;
 
-/**
- * Result envelope for delete. Worker returns either a hard-delete or a
- * soft-disable depending on whether any threads still reference the row.
- */
 export interface ForumThreadTypeDeleteResult {
 	deleted: boolean;
 	softDisabled: boolean;
@@ -101,13 +82,8 @@ export interface ForumThreadTypeReorderResult {
 	count: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing / re-use)
-// ---------------------------------------------------------------------------
-
 const CONFIG_KEYS: (keyof ForumThreadTypesConfig)[] = ["enabled", "required", "listable", "prefix"];
 
-/** Stable display label per switch key. */
 export function configFlagLabel(key: keyof ForumThreadTypesConfig): string {
 	switch (key) {
 		case "enabled":
@@ -121,11 +97,6 @@ export function configFlagLabel(key: keyof ForumThreadTypesConfig): string {
 	}
 }
 
-/**
- * Compute a diff from the current config to the next state — UI only
- * sends the fields that actually changed so the Worker audit log doesn't
- * record no-op flips.
- */
 export function diffConfig(
 	before: ForumThreadTypesConfig,
 	next: ForumThreadTypesConfig,
@@ -148,10 +119,6 @@ export function validateConfig(cfg: ForumThreadTypesConfig): string | null {
 	}
 	return null;
 }
-
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
 
 export async function fetchForumThreadTypes(forumId: number): Promise<ForumThreadTypeListResponse> {
 	const res = await apiClient.get<ForumThreadTypeListResponse>(

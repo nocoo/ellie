@@ -1,16 +1,5 @@
 import { apiClient, type PaginatedResponse } from "@/lib/api-client";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-// Mirror of the worker `toThread` mapper output
-// (`apps/worker/src/lib/mappers.ts`). The worker admin list/detail endpoints
-// return `columns: "*"` and pass each row through `toThread`, so dropping
-// fields here only loses information in the UI — the bytes are already on
-// the wire. The fields below were previously absent from the admin viewmodel
-// and re-added in Phase H.1 so list / detail pages can render parity with
-// the user-facing forum (forum link, last poster, type chip, etc.).
 export interface Thread {
 	id: number;
 	subject: string;
@@ -24,21 +13,14 @@ export interface Thread {
 	closed: number;
 	digest: number;
 	highlight: number;
-	/** Last reply timestamp (unix seconds). 0 when the thread has no replies. */
 	lastPostAt: number;
-	/** Username of the most recent poster; "" when no reply yet. */
 	lastPoster: string;
-	/** User id of the most recent poster; 0 when no reply yet. */
 	lastPosterId: number;
 	lastPosterAvatarPath: string;
 	createdAt: number;
-	/** Thread type chip (e.g. "公告", "投票"); "" when unset. */
 	typeName: string;
-	/** Forum-specific special flag (1=announcement, 2=poll, …); 0 default. */
 	special: number;
-	/** Editorial recommendations counter. */
 	recommends: number;
-	/** True when this thread is the author's first thread in any forum. */
 	isAuthorFirstThread: boolean;
 }
 
@@ -55,12 +37,6 @@ export interface ThreadFilters {
 	 * from the UI (real values are 24-bit RGB packs); prefer `highlighted`.
 	 */
 	highlight?: number;
-	/**
-	 * Boolean-style filter on `highlight`: `1`/`true` → `highlight > 0`,
-	 * `0`/`false` → `highlight = 0`. Wired through the worker `positive`
-	 * filter type so the UI can offer "已高亮 / 未高亮" without leaking the
-	 * bitmask encoding.
-	 */
 	highlighted?: 0 | 1 | boolean;
 	page?: number;
 	limit?: number;
@@ -98,16 +74,9 @@ export interface BatchMoveResult {
 	forumId: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
 export function buildThreadSearchParams(
 	filters: ThreadFilters,
 ): Record<string, string | number | boolean | undefined | null> {
-	// `highlighted` accepts boolean or 0/1; normalise to the "1"/"0" strings the
-	// worker `positive` filter expects (so a bare `false` doesn't get dropped
-	// by api-client's truthy filter).
 	let highlighted: string | undefined;
 	if (filters.highlighted === true || filters.highlighted === 1) highlighted = "1";
 	else if (filters.highlighted === false || filters.highlighted === 0) highlighted = "0";
@@ -215,13 +184,6 @@ export function emptyThreadsListFilters(): ThreadsListFilters {
 	};
 }
 
-/**
- * Read the admin threads list filter state from a `URLSearchParams`-like
- * object. Accepts `URLSearchParams`, Next's `ReadonlyURLSearchParams`, or
- * anything else with a `get(key) => string | null` method. Unknown keys
- * and `null`s are mapped to `""` so the caller's filter state shape stays
- * stable.
- */
 export function parseThreadsListQuery(searchParams: {
 	get: (key: string) => string | null;
 }): ThreadsListFilters {
@@ -233,12 +195,6 @@ export function parseThreadsListQuery(searchParams: {
 	return out;
 }
 
-/**
- * Emit only non-empty filter entries as a flat `Record<string, string>`
- * suitable for `new URLSearchParams(...)` or Next router `replace`. Empty
- * filters are omitted so the URL stays minimal and back-button history
- * doesn't accumulate "same query, different key=" entries.
- */
 export function buildThreadsListQuery(
 	filters: Partial<ThreadsListFilters>,
 ): Record<string, string> {
@@ -249,10 +205,6 @@ export function buildThreadsListQuery(
 	}
 	return out;
 }
-
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
 
 export async function fetchThreads(filters: ThreadFilters): Promise<PaginatedResponse<Thread>> {
 	return apiClient.getList<Thread>("/api/admin/threads", buildThreadSearchParams(filters));

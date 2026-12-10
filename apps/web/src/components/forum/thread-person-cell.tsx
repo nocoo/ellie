@@ -1,9 +1,5 @@
 "use client";
 
-// components/forum/thread-person-cell.tsx — Desktop 2-row left-aligned person cell (H1)
-// Row 1: [16px Avatar] [Username]
-// Row 2: [RelativeTime (exact datetime on hover)], indented 22px under username
-
 import { cn } from "@/lib/utils";
 import { RelativeTime } from "./relative-time";
 import { ForumAvatar } from "./user-avatar";
@@ -18,7 +14,6 @@ interface ThreadPersonCellProps {
 	userName: string;
 	avatarPath: string;
 	timestamp: number;
-	/** Shown when there is no activity (e.g. 0-reply last-post column). */
 	emptyText?: string;
 	className?: string;
 	testId?: string;

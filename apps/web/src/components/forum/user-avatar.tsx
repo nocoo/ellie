@@ -1,17 +1,9 @@
 "use client";
 
-// components/forum/user-avatar.tsx — Avatar components
-// UserAvatar: Simple avatar with src/alt (for general use)
-// TrackedUserAvatar: Uses AvatarContext for automatic version tracking (for current user's profile)
-
 import { Avatar, AvatarFallback, AvatarImage } from "@nocoo/basalt/components/avatar";
 import { useAvatarUrl } from "@/contexts/avatar-context";
 import { FALLBACK_URL } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
-
-// ---------------------------------------------------------------------------
-// Simple UserAvatar — basic img component, used in most places
-// ---------------------------------------------------------------------------
 
 interface UserAvatarProps {
 	src: string;
@@ -34,11 +26,6 @@ export function UserAvatar({ src, alt, className }: UserAvatarProps) {
 		/>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// TrackedUserAvatar — Uses context for automatic version updates
-// Use this when the avatar needs to update immediately after upload (e.g., profile page)
-// ---------------------------------------------------------------------------
 
 interface TrackedUserAvatarProps {
 	uid: number;
@@ -79,21 +66,13 @@ export function TrackedUserAvatar({
 	);
 }
 
-// ---------------------------------------------------------------------------
-// ForumAvatar — Forum thread/comment avatar with rounded-sm + tavatar fallback
-// Encapsulates the repeated Avatar+Image+Fallback pattern from thread-item,
-// digest-card, post-comments, etc.
-// ---------------------------------------------------------------------------
-
 interface ForumAvatarProps {
 	userId: number;
 	userName: string;
 	avatarPath: string;
-	/** Avatar size. "xs" (20px) for comments; "sm" (24px) for thread rows; "md" (32px) for post cards; "lg" (48px) for messages. */
 	size?: "xs" | "sm" | "md" | "lg";
 	/** Show subtle drop shadow (used in desktop thread rows). */
 	shadow?: boolean;
-	/** Additional className on the root Avatar element. */
 	className?: string;
 }
 

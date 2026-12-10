@@ -40,8 +40,6 @@ export default async function ThreadDetailPagedPage({ params, searchParams }: Pa
 		permanentRedirect(`/threads/${id}${qs}`);
 	}
 
-	// Reuse the canonical view; `:page` is authoritative, so only carry
-	// `returnTo` through (cursor / direction / last are dropped).
 	return ThreadDetailPage({
 		params: Promise.resolve({ id }),
 		searchParams: Promise.resolve({ ...pickThreadSp(sp), page: String(n) }),
@@ -57,9 +55,6 @@ function pickThreadSp(sp: Record<string, string | string[] | undefined>): {
 }
 
 function buildPassthroughQuery(sp: Record<string, string | string[] | undefined>): string {
-	// On the page=1 → bare-path redirect, only carry `returnTo` through.
-	// Cursor / last / direction are internal pagination plumbing that we
-	// drop so the user lands on the canonical first page cleanly.
 	const returnTo = sp.returnTo;
 	if (typeof returnTo !== "string" || returnTo === "") return "";
 	const params = new URLSearchParams();

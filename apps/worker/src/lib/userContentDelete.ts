@@ -5,7 +5,6 @@ import { buildContentRecalcStatements } from "./recalcMetadata";
 import { buildUserCounterDecrementStatements } from "./userCounters";
 import { STICKY_GLOBAL } from "./visibility";
 
-/** Related ownership reads must see the same committed threads and first posts. */
 export async function readUserContentSnapshot(env: Env, userId: number) {
 	const [threadResult, postResult] = await confirmedBatch(env, [
 		env.DB.prepare("SELECT id, forum_id, digest, sticky FROM threads WHERE author_id = ?").bind(
@@ -33,7 +32,6 @@ export async function readUserContentSnapshot(env: Env, userId: number) {
 	};
 }
 
-/** Shared by admin ban/nuke and forum moderation. All D1 writes commit together. */
 export async function deleteUserContent(
 	env: Env,
 	userId: number,

@@ -1,13 +1,7 @@
-// Post-image storage and retrieval helpers.
-// Owns the R2 key shape (`post-images/{uuid}.{ext}`) and the strict
-// path validation used by the public GET endpoint. See B1 of the
-// new-thread/reply UX batch.
-
 import { errorResponse } from "../middleware/error";
 import type { Env } from "./env";
 import { jsonResponse } from "./response";
 
-/** Canonical MIME → file extension for post-image uploads. */
 const MIME_TO_EXT: Record<string, string> = {
 	"image/jpeg": "jpg",
 	"image/png": "png",
@@ -15,7 +9,6 @@ const MIME_TO_EXT: Record<string, string> = {
 	"image/gif": "gif",
 };
 
-/** Canonical extension → MIME for post-image GET responses. */
 const EXT_TO_MIME: Record<string, string> = {
 	jpg: "image/jpeg",
 	jpeg: "image/jpeg",
@@ -24,10 +17,8 @@ const EXT_TO_MIME: Record<string, string> = {
 	gif: "image/gif",
 };
 
-/** R2 key prefix for post images. */
 export const POST_IMAGE_PREFIX = "post-images/";
 
-/** RFC 4122 lowercase UUID, e.g. `550e8400-e29b-41d4-a716-446655440000`. */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
@@ -41,19 +32,7 @@ export function generatePostImagePath(mimeType: string): string {
 	return `${POST_IMAGE_PREFIX}${crypto.randomUUID()}.${ext}`;
 }
 
-/**
- * Validate a path-suffix as a legitimate post-image R2 key.
- *
- * Accepts only `{uuid}.{whitelisted-ext}` (no leading prefix). Returns the
- * full R2 key (`post-images/{uuid}.{ext}`) and the canonical MIME on
- * success, `null` on any deviation. Rejects:
- *   - traversal segments (`.`, `..`)
- *   - empty segments / multiple slashes
- *   - any extension outside the whitelist
- *   - non-UUID basenames
- */
 export function validatePostImageKey(pathSuffix: string): { key: string; mime: string } | null {
-	// No traversal, no extra slashes, no empty pieces
 	if (
 		pathSuffix.length === 0 ||
 		pathSuffix.includes("..") ||
@@ -65,7 +44,6 @@ export function validatePostImageKey(pathSuffix: string): { key: string; mime: s
 		return null;
 	}
 
-	// Must look exactly like `{uuid}.{ext}` — single segment
 	if (pathSuffix.includes("/")) return null;
 
 	const dot = pathSuffix.lastIndexOf(".");
@@ -81,11 +59,6 @@ export function validatePostImageKey(pathSuffix: string): { key: string; mime: s
 	return { key: `${POST_IMAGE_PREFIX}${basename}.${ext}`, mime };
 }
 
-/**
- * Handle a successful post-image upload: store in R2 and return the
- * canonical public URL the editor should embed. Does NOT touch the user
- * record (unlike avatar upload — post images are not per-user state).
- */
 export async function handlePostImageUpload(
 	env: Env,
 	imageData: ArrayBuffer,
@@ -107,9 +80,6 @@ export async function handlePostImageUpload(
 		);
 	}
 
-	// `path` matches the suffix the GET route validates and reads from R2,
-	// so the editor can call `/api/v1/post-images/{path}` (via the Next
-	// proxy added in B2).
 	const path = key.slice(POST_IMAGE_PREFIX.length);
 	return jsonResponse(
 		{

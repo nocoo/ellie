@@ -1,5 +1,3 @@
-// Pure helpers for the Admin KV cache controls UI.
-
 import type { CacheTier } from "@ellie/types";
 
 export type { CacheTier };

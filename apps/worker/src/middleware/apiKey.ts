@@ -1,6 +1,3 @@
-// API Key validation middleware for Cloudflare Worker
-// Dual-key routing: Key A (API_KEY) → /api/v1/*, Key B (ADMIN_API_KEY) → /api/admin/*
-
 import type { Env } from "../lib/env";
 import { errorResponse } from "./error";
 

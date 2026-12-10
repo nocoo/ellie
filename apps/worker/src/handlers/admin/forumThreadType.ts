@@ -1,5 +1,3 @@
-// Admin handlers for `forum_thread_types` (list, create, update, delete, reorder, 4-switch config).
-
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { invalidateAdminEntityCache, readAdminEntity } from "../../lib/cache/admin-entity-read";
 import { bumpForumTreeGen, bumpThreadListGen } from "../../lib/cache/invalidate";
@@ -56,8 +54,6 @@ function rowToDto(r: ThreadTypeRow): AdminThreadTypeDto {
 		moderatorOnly: r.moderator_only === 1,
 	};
 }
-
-// ─── Shared Helpers ──────────────────────────────────────────────
 
 function isNonNegInt(v: unknown): v is number {
 	return typeof v === "number" && Number.isInteger(v) && v >= 0;
@@ -156,8 +152,6 @@ function gateToConfig(gate: Omit<ForumGateRow, "id">) {
 	};
 }
 
-// ─── List ─────────────────────────────────────────────────────────
-
 export async function loadAdminThreadTypes(env: Env, forumId: number) {
 	const forum = await loadForumGate(env, forumId);
 	if (!forum) return null;
@@ -191,8 +185,6 @@ export const list = async (
 	if (!data) return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
 	return jsonNoStoreResponse(data, origin);
 };
-
-// ─── Create ───────────────────────────────────────────────────────
 
 const ALLOWED_CREATE_KEYS = new Set([
 	"name",
@@ -265,7 +257,6 @@ export const create = async (request: Request, env: Env): Promise<Response> => {
 		}
 	}
 
-	// (forum_id, source_typeid) is UNIQUE: default-create inserts placeholder 0 then rewrites to newId.
 	const insertRes = await confirmedRun(
 		env.DB.prepare(
 			`INSERT INTO forum_thread_types
@@ -322,8 +313,6 @@ export const create = async (request: Request, env: Env): Promise<Response> => {
 
 	return jsonNoStoreResponse(rowToDto(created), origin, undefined, 201);
 };
-
-// ─── Update ───────────────────────────────────────────────────────
 
 const ALLOWED_UPDATE_KEYS = new Set(["name", "displayOrder", "icon", "moderatorOnly", "enabled"]);
 
@@ -457,8 +446,6 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 	return jsonNoStoreResponse(rowToDto(finalRow), origin);
 };
 
-// ─── Delete ───────────────────────────────────────────────────────
-
 export const remove = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const id = parsePositiveId(request, 0, "Invalid id", origin);
@@ -521,8 +508,6 @@ export const remove = async (request: Request, env: Env): Promise<Response> => {
 
 	return jsonNoStoreResponse({ deleted: true, softDisabled: false, id }, origin);
 };
-
-// ─── Reorder ──────────────────────────────────────────────────────
 
 export const reorder = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
@@ -610,8 +595,6 @@ export const reorder = async (request: Request, env: Env): Promise<Response> => 
 
 	return jsonNoStoreResponse({ updated: true, count: orderedIds.length }, origin);
 };
-
-// ─── 4-switch config ──────────────────────────────────────────────
 
 const CONFIG_FLAG_FIELDS = [
 	["enabled", "thread_types_enabled"],

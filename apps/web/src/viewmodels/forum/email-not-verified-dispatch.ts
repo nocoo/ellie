@@ -39,17 +39,8 @@ import {
 	type EmailNotVerifiedPayload,
 } from "@ellie/types";
 
-/**
- * Custom event name for "the global dialog should open with this payload".
- * Listeners (the dialog mount) attach via
- * `window.addEventListener(EMAIL_NOT_VERIFIED_EVENT, ...)`.
- */
 export const EMAIL_NOT_VERIFIED_EVENT = "ellie:email-not-verified" as const;
 
-/**
- * Detail shape of the dispatched event. The dialog mount reads it to render
- * the payload's `dialog` body and the `redirect_to` CTA target.
- */
 export interface EmailNotVerifiedEventDetail {
 	dialog: EmailNotVerifiedDialog;
 	redirect_to: string;
@@ -128,11 +119,6 @@ export function dispatchEmailNotVerified(detail: EmailNotVerifiedEventDetail): b
  */
 const ALLOWED_CTA_VARIANTS: ReadonlySet<EmailNotVerifiedCtaVariant> = new Set(["primary"]);
 
-/**
- * Normalize the wire dialog's `cta_variant` to a value the renderer can
- * trust. Pure helper kept next to the dispatcher so tests can pin the
- * fallback contract without round-tripping through the React component.
- */
 export function normalizeCtaVariant(
 	variant: EmailNotVerifiedDialog["cta_variant"] | undefined,
 ): EmailNotVerifiedCtaVariant {

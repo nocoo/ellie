@@ -1,8 +1,3 @@
-// user.ts — User status helper functions
-//
-// Pure domain checks based on UserStatus enum values.
-// These are used by both server (worker) and client (web) code.
-
 import { UserStatus } from "./types";
 
 /**

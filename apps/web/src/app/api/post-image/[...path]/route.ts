@@ -56,10 +56,6 @@ export async function GET(
 ): Promise<NextResponse | Response> {
 	const { path: segments } = await params;
 
-	// Catch-all gives us a string[]; we only accept a single segment so
-	// that nothing here can be tricked into hitting a different upstream
-	// path. `[...path]` rejects an empty match at the routing layer, but
-	// be defensive anyway.
 	if (!Array.isArray(segments) || segments.length !== 1) {
 		return notFound();
 	}

@@ -1,21 +1,5 @@
 "use client";
 
-// AnnouncementCard — read-only display surface for a forum's
-// announcement, with an inline edit affordance for moderators.
-//
-// Visibility matrix:
-//   announcement | canEdit | rendered output
-//   ------------ | ------- | ----------------------------------------
-//   empty        | false   | nothing (anonymous / regular user, empty)
-//   empty        | true    | nothing here — edit entry lives in the
-//                          | header (see forum-header-client). Card
-//                          | only owns the populated-state surface.
-//   non-empty    | false   | content card without edit button
-//   non-empty    | true    | content card with small edit icon button
-//
-// The edit button opens `AnnouncementEditDialog`. State for the dialog
-// is owned here so the header doesn't have to thread it through.
-
 import { Button } from "@nocoo/basalt/components/button";
 import { Megaphone, PenLine } from "@nocoo/basalt/icons";
 import { useState } from "react";

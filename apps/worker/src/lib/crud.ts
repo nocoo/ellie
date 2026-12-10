@@ -1,7 +1,3 @@
-// Admin CRUD framework — reusable factory functions for admin endpoints
-// All admin entities use EntityConfig to declare their CRUD behavior.
-// Admin auth = Key B only (validated at router level). No user identity available.
-
 import { errorResponse } from "../middleware/error";
 import {
 	adminCountQuery,
@@ -16,53 +12,18 @@ import { parseBatchIds, parseIdFromPath } from "./parseId";
 import { jsonNoStoreResponse, paginatedNoStoreResponse } from "./response";
 import { loadUserMiniProfilesFromDb } from "./user-cache";
 
-// ─── Types ────────────────────────────────────────────────────────
-
-/** Lower bound (2024-01-01T00:00:00Z) for partial time-trend indexes (migrations 0062/0063). */
 export const RECENT_TIME_INDEX_FLOOR = 1_704_067_200;
 
-/** Filter definition for admin list endpoints */
 export interface FilterDef {
-	/**
-	 * Query param name. For `range` filters this is the *base* name; the
-	 * actual min/max query params default to `${param}Min` / `${param}Max`
-	 * unless explicitly overridden by `minParam` / `maxParam`.
-	 */
 	param: string;
-	/** D1 column name */
 	column: string;
-	/**
-	 * Match type.
-	 * - `exact` — `column = ?` (raw string or parsed value)
-	 * - `like` — `column LIKE %raw%`
-	 * - `positive` — boolean-style filter for encoded numeric columns: raw
-	 *   `1`/`true` → `column > 0`, raw `0`/`false` → `column = 0`. Used when
-	 *   the underlying column is a bitmask/RGB pack (e.g. `threads.highlight`)
-	 *   and the UI just wants "set" vs "unset".
-	 * - `range` — inclusive numeric range `column >= ?Min AND column <= ?Max`,
-	 *   each side independent. Reads two query params (see `minParam`/`maxParam`).
-	 *   Defaults to integer parsing; floats via `parse: "float"`. Invalid /
-	 *   non-finite values are ignored. `0` is a valid bound.
-	 * - `expr` — boolean-style filter with two hand-written WHERE fragments
-	 *   (`trueExpr` / `falseExpr`). Used when a single column can't express
-	 *   the intent — e.g. combined predicates
-	 *   which spans two columns. Column is ignored for this type; put the
-	 *   full parenthesised fragment in trueExpr/falseExpr.
-	 */
 	type: "exact" | "prefix" | "email" | "username" | "like" | "positive" | "range" | "expr";
-	/** Contains search requires one of these indexed scopes or a bounded date range. */
 	scopeParams?: string[];
-	/** Match the nonempty partial index predicate. */
 	nonempty?: boolean;
-	/** Value parser — defaults to string passthrough (or `int` for `range`) */
 	parse?: "int" | "boolean" | "float";
-	/** Range only: query param for the lower bound (default `${param}Min`). */
 	minParam?: string;
-	/** Range only: query param for the upper bound (default `${param}Max`). */
 	maxParam?: string;
-	/** Existing time index for bounded recent-date list scans. */
 	rangeIndex?: string;
-	/** Partial-index lower bound required in SQL when `INDEXED BY rangeIndex` is used. */
 	rangeIndexMin?: number;
 	/**
 	 * `expr` only — SQL fragment emitted verbatim when raw is `true`/`1`.
@@ -71,57 +32,34 @@ export interface FilterDef {
 	 * static SQL here.
 	 */
 	trueExpr?: string;
-	/** `expr` only — SQL fragment emitted verbatim when raw is `false`/`0`. */
 	falseExpr?: string;
 }
 
-/** Field definition for create/update */
 export interface FieldDef {
-	/** Body field name (camelCase) */
 	name: string;
-	/** D1 column name (snake_case) */
 	column: string;
-	/** Required for create? */
 	required?: boolean;
-	/** Default value for create */
 	default?: unknown;
-	/** Validation function — return error string or null */
 	validate?: (value: unknown) => string | null;
 }
 
-/** Hook result — return error Response to abort, or undefined to continue */
 type HookResult = Response | undefined;
 
 export interface EntityConfig {
-	/** D1 table name */
 	table: string;
-	/** Singular entity name for error codes (e.g., "FORUM") */
 	entityName: string;
-	/** Auth level (kept for documentation; enforcement is Key B at router level) */
 	auth: "admin" | "moderator";
-	/** Column list for SELECT (prevents leaking sensitive data) */
 	columns: string;
-	/** Mapper function: D1 row → API response object */
 	mapper: (row: Record<string, unknown>) => unknown;
-	/** Filters for list endpoint */
 	filters?: FilterDef[];
-	/** Sort order for list (default: "id DESC") */
 	listSort?: string;
-	/** Allowed client-requested sort orders: param value → SQL ORDER BY clause */
 	allowedSorts?: Record<string, string>;
-	/** Whether list uses pagination (default: true) */
 	listPaginated?: boolean;
-	/** Fields for create */
 	createFields?: FieldDef[];
-	/** Fields for update (partial) */
 	updateFields?: FieldDef[];
-	/** Whether entity can be deleted */
 	canDelete?: boolean;
-	/** Whether batch delete is enabled */
 	batchDelete?: boolean;
-	/** Batch delete limit (default: 100) */
 	batchLimit?: number;
-	/** 404 error code (default: NOT_FOUND) */
 	notFoundCode?: string;
 
 	/**
@@ -149,7 +87,6 @@ export interface EntityConfig {
 		env: Env,
 	) => Promise<Record<string, unknown>[]>;
 
-	// ─── Lifecycle hooks (no user identity — admin auth is Key B only) ───
 	beforeCreate?: (
 		data: Record<string, unknown>,
 		env: Env,
@@ -237,8 +174,6 @@ export function diffUpdateFields(
 	}
 	return details;
 }
-
-// ─── Internal helpers ─────────────────────────────────────────────
 
 function getOrigin(request: Request): string | undefined {
 	return request.headers.get("Origin") ?? undefined;
@@ -438,8 +373,6 @@ function parseAndValidateId(
 	return id;
 }
 
-// ─── Pure administrative read loaders ─────────────────────────────
-
 export interface AdminEntityList {
 	items: unknown[];
 	total: number;
@@ -457,8 +390,6 @@ function entityListSql(config: EntityConfig, query: string) {
 		sortParam && config.allowedSorts?.[sortParam]
 			? config.allowedSorts[sortParam]
 			: (config.listSort ?? "id DESC");
-	// Narrow date filters must seek by time before sorting by ID. Let the
-	// planner choose for broad/history-only filters, where an ID scan can win.
 	const indexedRange = config.filters?.find((filter) => {
 		if (!filter.rangeIndex || filter.type !== "range") return false;
 		const rawMin = url.searchParams.get(filter.minParam ?? `${filter.param}Min`);
@@ -618,8 +549,6 @@ export function createGetByIdHandler(config: EntityConfig) {
 	};
 }
 
-// ─── Factory: Create ──────────────────────────────────────────────
-
 export function createCreateHandler(config: EntityConfig) {
 	return async (request: Request, env: Env): Promise<Response> => {
 		const origin = getOrigin(request);
@@ -690,8 +619,6 @@ async function applyEntityUpdate(
 	}
 }
 
-// ─── Factory: Update ──────────────────────────────────────────────
-
 export function createUpdateHandler(config: EntityConfig) {
 	return async (request: Request, env: Env): Promise<Response> => {
 		const origin = getOrigin(request);
@@ -737,8 +664,6 @@ export function createUpdateHandler(config: EntityConfig) {
 	};
 }
 
-// ─── Factory: Remove ──────────────────────────────────────────────
-
 export function createRemoveHandler(config: EntityConfig) {
 	return async (request: Request, env: Env): Promise<Response> => {
 		const origin = getOrigin(request);
@@ -779,8 +704,6 @@ export function createRemoveHandler(config: EntityConfig) {
 		return jsonNoStoreResponse({ deleted: changes > 0, id }, origin);
 	};
 }
-
-// ─── Factory: Batch Delete ────────────────────────────────────────
 
 export function createBatchDeleteHandler(config: EntityConfig) {
 	const maxBatch = config.batchLimit ?? 100;

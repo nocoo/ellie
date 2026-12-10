@@ -19,7 +19,6 @@ interface JwtClaims {
 	exp: number;
 }
 
-/** POST /api/v1/home/context — read-only Key A, optional verified forum JWT. */
 export async function homeContext(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	if (new URL(request.url).searchParams.size > 0) {

@@ -1,17 +1,3 @@
-/**
- * Admin authorization helpers.
- *
- * Admin status is determined by the ADMIN_EMAILS environment variable,
- * a comma-separated list of email addresses (following pew convention).
- */
-
-// ---------------------------------------------------------------------------
-// Admin check
-// ---------------------------------------------------------------------------
-
-/**
- * Parse the ADMIN_EMAILS env var into a Set of lowercase emails.
- */
 function getAdminEmails(): Set<string> {
 	const raw = process.env.ADMIN_EMAILS ?? "";
 	return new Set(
@@ -22,17 +8,10 @@ function getAdminEmails(): Set<string> {
 	);
 }
 
-/**
- * Check if the given email is an admin.
- */
 export function isAdmin(email: string | undefined | null): boolean {
 	if (!email) return false;
 	return getAdminEmails().has(email.toLowerCase());
 }
-
-// ---------------------------------------------------------------------------
-// Resolve admin from session
-// ---------------------------------------------------------------------------
 
 export interface AdminInfo {
 	sub: string;
@@ -41,10 +20,6 @@ export interface AdminInfo {
 	image?: string;
 }
 
-/**
- * Resolve admin info from a session.
- * Returns null if the session user's email is not in ADMIN_EMAILS.
- */
 export function resolveAdmin(
 	session: {
 		user?: { id?: string; email?: string | null; name?: string | null; image?: string | null };

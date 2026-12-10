@@ -23,15 +23,10 @@
 import type { SelfForumUser } from "@/lib/forum-self";
 
 export interface EmailVerificationBannerVm {
-	/** Whether to render the banner at all. */
 	visible: boolean;
-	/** Heading line above the body. */
 	title: string;
-	/** Body line; one short paragraph. */
 	body: string;
-	/** Label for the only CTA. */
 	ctaLabel: string;
-	/** Same-site relative URL. */
 	ctaHref: string;
 }
 

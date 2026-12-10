@@ -1,18 +1,3 @@
-// Helpers for tearing down rows that REFERENCE posts/threads via FK columns
-// without ON DELETE CASCADE. Both `attachments` and `post_comments` carry
-// `post_id` + `thread_id` FK columns into `posts` / `threads`. Without an
-// explicit DELETE before the parent row goes away, D1 raises FOREIGN KEY
-// constraint failed (500). These helpers build the prefix statements that
-// every post/thread teardown path must include before its own
-// `DELETE FROM posts` / `DELETE FROM threads`.
-//
-// Empty input is a no-op: returns `[]` so callers can spread unconditionally.
-//
-// Snapshot parent IDs before the batch. Child cleanup may look up the posts
-// belonging to those threads while the parents still exist; it must run before
-// deleting posts/threads. Later statements use the saved IDs, not a lookup of
-// rows that have already been deleted.
-
 import type { Env } from "./env";
 import { buildContentRecalcStatements } from "./recalcMetadata";
 import { buildUserCounterDecrementStatements } from "./userCounters";
@@ -24,7 +9,6 @@ interface DeletedPost {
 	author_id: number;
 }
 
-/** Caller checks first-post permissions; all dependent writes share this batch. */
 export function buildDeletePostStatements(env: Env, posts: DeletedPost[]): D1PreparedStatement[] {
 	if (posts.length === 0) return [];
 	const ids = posts.map((p) => p.id);

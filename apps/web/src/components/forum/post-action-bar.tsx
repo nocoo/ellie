@@ -1,16 +1,3 @@
-// components/forum/post-action-bar.tsx — Simplified post-level action footer
-// Layout: User actions (left) | Mod/Author actions (right)
-// Per doc 11-frontend-moderation.md §2.1; rating entries per docs/22 §7.1.
-//
-// Rating entry buttons live with the other user actions (回复 / 点评):
-//   - 同钱 (coins, lucide Coins) — visible whenever the orchestrator says
-//     the viewer is non-self, logged in, and the post is rateable.
-//   - 积分 (credits, lucide Award) — additionally requires the viewer's
-//     role ∈ {Mod, SuperMod, Admin} (per docs/22 §3 permission matrix).
-//
-// Permission gating is purely UX (decides default dimension + which entry
-// to render). Worker still enforces verified-email / `PERMISSION_DENIED`
-// / `SELF_RATING` etc. — the dialog must surface those errors verbatim.
 "use client";
 
 import { Award, Coins, Flag, MessageCircle, Pencil, Reply, Trash2 } from "@nocoo/basalt/icons";

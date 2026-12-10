@@ -14,7 +14,6 @@ interface MessagesRouteProps {
 	searchParams: Promise<{ box?: string; to?: string }>;
 }
 
-/** Fetch username by ID for pre-filling compose dialog */
 async function getRecipientInfo(
 	userId: number,
 ): Promise<{ id: number; username: string } | undefined> {
@@ -34,7 +33,6 @@ export default async function MessagesRoute({ searchParams }: MessagesRouteProps
 	const initialBox = params.box === "outbox" ? "outbox" : "inbox";
 	const toId = params.to ? Number.parseInt(params.to, 10) : undefined;
 
-	// Fetch recipient info if ?to=N is provided
 	const initialRecipient = toId && !Number.isNaN(toId) ? await getRecipientInfo(toId) : undefined;
 
 	return (

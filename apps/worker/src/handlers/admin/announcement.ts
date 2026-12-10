@@ -1,7 +1,3 @@
-// Admin announcement handlers — §9 Announcements
-// Uses CRUD framework for full CRUD operations.
-// Supports scheduling (start_at/end_at), forum targeting, and sticky sorting.
-
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { adminListQuery, readAdminEntity } from "../../lib/cache/admin-entity-read";
 import type { AdminEntityList, EntityConfig, FieldDef } from "../../lib/crud";
@@ -18,16 +14,12 @@ import { paginatedNoStoreResponse } from "../../lib/response";
 
 import { errorResponse } from "../../middleware/error";
 
-// ─── Column list ──────────────────────────────────────────────────
-
 const ANNOUNCEMENT_COLUMNS = `
 	id, title, content, forum_ids, sticky, start_at, end_at,
 	status, author_id, author_name, created_at, updated_at
 `
 	.replace(/\s+/g, " ")
 	.trim();
-
-// ─── Mapper ───────────────────────────────────────────────────────
 
 function toAnnouncement(row: Record<string, unknown>) {
 	return {
@@ -45,8 +37,6 @@ function toAnnouncement(row: Record<string, unknown>) {
 		updatedAt: row.updated_at as number,
 	};
 }
-
-// ─── Entity Config ────────────────────────────────────────────────
 
 const ANNOUNCEMENT_MUTABLE_FIELDS: FieldDef[] = [
 	{
@@ -205,15 +195,11 @@ const announcementConfig: EntityConfig = {
 	},
 };
 
-// ─── GET /api/admin/announcements ─────────────────────────────────
-// Custom list handler: supports status filter, active-only filter.
-
 export async function loadAdminAnnouncements(env: Env, query: string): Promise<AdminEntityList> {
 	const searchParams = new URLSearchParams(query);
 	const conditions: string[] = [];
 	const params: unknown[] = [];
 
-	// Filter: status
 	const statusFilter = searchParams.get("status");
 	if (statusFilter !== null) {
 		const status = Number.parseInt(statusFilter, 10);
@@ -223,7 +209,6 @@ export async function loadAdminAnnouncements(env: Env, query: string): Promise<A
 		}
 	}
 
-	// Filter: active (currently within start_at/end_at window)
 	const activeOnly = searchParams.get("active") === "1";
 	if (activeOnly) {
 		const now = Math.floor(Date.now() / 1000);
@@ -233,25 +218,16 @@ export async function loadAdminAnnouncements(env: Env, query: string): Promise<A
 		params.push(now, now);
 	}
 
-	// Filter: forumId (check if forum_ids contains this ID)
 	const forumIdFilter = searchParams.get("forumId");
 	if (forumIdFilter) {
-		// forum_ids is stored as comma-separated string like "1,2,3" or empty for all
-		// Empty forum_ids means announcement applies to all forums
 		conditions.push(
 			"(forum_ids = '' OR forum_ids LIKE ? OR forum_ids LIKE ? OR forum_ids LIKE ? OR forum_ids = ?)",
 		);
-		params.push(
-			`${forumIdFilter},%`, // starts with ID
-			`%,${forumIdFilter},%`, // contains ID in middle
-			`%,${forumIdFilter}`, // ends with ID
-			forumIdFilter, // exact single ID
-		);
+		params.push(`${forumIdFilter},%`, `%,${forumIdFilter},%`, `%,${forumIdFilter}`, forumIdFilter);
 	}
 
 	const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-	// Pagination
 	const page = Number(searchParams.get("page"));
 	const limit = Number(searchParams.get("limit"));
 
@@ -302,8 +278,6 @@ export const list = async (
 
 	return paginatedNoStoreResponse(data.items, data.total, data.page, data.limit, origin);
 };
-
-// ─── GET /api/admin/announcements/:id ────────────────────────────
 
 export const getById = createGetByIdHandler(announcementConfig);
 export const create = createCreateHandler(announcementConfig);

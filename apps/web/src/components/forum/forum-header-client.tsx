@@ -1,10 +1,5 @@
 "use client";
 
-// Client wrapper for forum page header with new thread button
-// Manages new thread dialog state. Phase 7-4: optionally short-circuits
-// the dialog open with a §5.4 preflight when the parent server page can
-// reliably tell us the user is unverified — see `selfEmailVerifiedAt`.
-
 import { formatNumber } from "@ellie/shared";
 import type { Forum } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
@@ -22,22 +17,8 @@ import { ForumPageHeader } from "./forum-page-header";
 interface ForumHeaderClientProps {
 	forum: Forum;
 	isGroup: boolean;
-	/**
-	 * Server-side projected `emailVerifiedAt` for the current user.
-	 * `null` means anonymous OR the loader fail-soft pathed (server
-	 * couldn't tell). Per Phase 7-4 reviewer guidance (msg 58c38e78),
-	 * we only block when this is exactly `0`; null falls through to the
-	 * api-client interceptor backstop.
-	 */
 	selfEmailVerifiedAt: number | null;
-	/** Server-injected 主题分类 payload (null when feature off / load failed). */
 	threadTypes?: ForumThreadTypesPublic | null;
-	/**
-	 * Server-computed permission flag — true when the current user has
-	 * Mod-or-higher rights on this specific forum (Admin / SuperMod
-	 * unconditional; Mod must appear in `forum.moderators`). UX-only;
-	 * the Worker enforces the real boundary.
-	 */
 	canEditAnnouncement?: boolean;
 }
 
@@ -52,11 +33,6 @@ export function ForumHeaderClient({
 	const [announcementDialogOpen, setAnnouncementDialogOpen] = useState(false);
 
 	const handleNewThreadClick = async () => {
-		// Unified write-gate preflight: checks email verification AND posting
-		// restrictions (registration days, avatar, etc.) before opening the editor.
-		// This avoids a confusing flow where the user fills out a thread and only
-		// learns at submit time that they can't post. The server-side guards
-		// (withVerifiedEmail + checkPostingPermission) still backstop at write time.
 		if (await writeGatePreflight(selfEmailVerifiedAt, "thread")) return;
 		setDialogOpen(true);
 	};
@@ -128,7 +104,6 @@ export function ForumHeaderClient({
 				/>
 			</ForumPageHeader>
 
-			{/* New Thread Dialog */}
 			<NewThreadDialog
 				open={dialogOpen}
 				onOpenChange={setDialogOpen}

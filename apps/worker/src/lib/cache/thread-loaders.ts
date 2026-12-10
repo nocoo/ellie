@@ -1,5 +1,3 @@
-// Reusable reading data. Authorization and view/read side effects belong to
-// handlers; management rebuilds only call the authoritative functions here.
 import type {
 	CacheDescriptor,
 	CacheTier,
@@ -90,7 +88,6 @@ async function selectIds(
 	return rows;
 }
 
-/** Batch only missing entities; core owns I/O, time validation and coalescing. */
 async function readEntities<T>(
 	env: Env,
 	ctx: ExecutionContext | undefined,
@@ -137,8 +134,6 @@ async function readEntities<T>(
 			(key) => byKey.get(key) as (typeof entries)[number]["options"],
 		);
 		const missing = entries.filter((entry) => !cached.has(entry.key));
-		// Lazy: 100 concurrent callers share the core's per-key tasks; only a
-		// winning task starts this batch, including during a slow KV refill.
 		let loading: Promise<Map<number, T>> | undefined;
 		await Promise.all(
 			entries.map(async (entry) => {
@@ -263,7 +258,6 @@ export async function getPostRows(
 	return rows;
 }
 
-/** Cross-thread pages share body keys while loading only missing post IDs. */
 export async function getPostRowsBatch(
 	env: Env,
 	ctx: ExecutionContext | undefined,
@@ -391,8 +385,6 @@ export async function loadPostComments(
 	ids: number[],
 	limit: number | null,
 ): Promise<Map<number, ReadingRow[]>> {
-	// Numeric limit was validated before construction. Windowing keeps one
-	// query per batch while matching each post's individual LIMIT semantics.
 	const rows = await selectIds(env, ids, (p) =>
 		limit === null
 			? `SELECT ${COMMENT_COLUMNS} FROM post_comments WHERE post_id IN (${p}) ORDER BY post_id, created_at, id`
@@ -613,7 +605,6 @@ export function threadAccessStatus(
 	return canRead ? null : 403;
 }
 
-/** No cached author identity may bypass a changed anonymous/ownership flag. */
 export function projectCurrentThread(row: ReadingRow, access: ThreadAccess): ReadingRow {
 	return {
 		...row,
@@ -651,7 +642,6 @@ export async function loadPostAccessBatch(
 ): Promise<Map<number, PostAccess>> {
 	const unique = uniqueIds(ids);
 	const rows = new Map<number, PostAccess>();
-	// Reserve one of D1's 100 bindings for thread_id.
 	for (let start = 0; start < unique.length; start += 99) {
 		const batch = unique.slice(start, start + 99);
 		const result =
@@ -731,7 +721,6 @@ export function validateThreadCacheDescriptor(descriptor: CacheDescriptor): void
 	}
 }
 
-/** Side-effect-free value validation, including descriptor/resource association. */
 export function isThreadCacheData(descriptor: CacheDescriptor, value: unknown): boolean {
 	try {
 		validateThreadCacheDescriptor(descriptor);
@@ -810,7 +799,6 @@ export function isThreadCacheData(descriptor: CacheDescriptor, value: unknown): 
 	}
 }
 
-/** Same KV-only key derivation for live reads and management version checks. */
 export async function readingCacheKey(env: Env, descriptor: CacheDescriptor): Promise<string> {
 	validateThreadCacheDescriptor(descriptor);
 	if (descriptor.family === "thread:list") return threadListCacheKey(env, descriptor);

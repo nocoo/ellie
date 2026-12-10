@@ -1,5 +1,3 @@
-// Post comment (点评) handlers for Cloudflare Worker
-
 import type { ForumVisibility, VisibilityContext } from "@ellie/types";
 import { canViewForumVisibility } from "@ellie/types";
 import {
@@ -20,10 +18,8 @@ import { isForumActive } from "../lib/visibility";
 import { optionalAuthVerified } from "../middleware/auth";
 import { errorResponse } from "../middleware/error";
 
-/** Max post IDs per batch request */
 const MAX_BATCH_POST_IDS = 100;
 
-/** Map D1 row to API response format */
 function toPostComment(row: Record<string, unknown>) {
 	return {
 		id: row.id as number,
@@ -39,7 +35,6 @@ function toPostComment(row: Record<string, unknown>) {
 	};
 }
 
-/** GET /api/v1/post-comments - List comments for a post */
 export async function list(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const url = new URL(request.url);
@@ -55,11 +50,8 @@ export async function list(request: Request, env: Env, ctx?: ExecutionContext): 
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid postId" }, origin);
 	}
 
-	// Auth lookup is independent of the post visibility chain — fire eagerly
-	// so it overlaps in production. We need it before the visibility check.
 	const userPromise = optionalAuthVerified(request, env);
 
-	// Single JOIN query: post → thread → forum (replaces 3 serial queries)
 	const row = await env.DB.prepare(
 		`SELECT t.forum_id, t.sticky, t.author_id, f.status, f.visibility, f.moderator_ids
 		 FROM posts p
@@ -90,7 +82,6 @@ export async function list(request: Request, env: Env, ctx?: ExecutionContext): 
 		);
 	}
 
-	// Deferred single-post reads need the same complete collection as batch reads.
 	const clampedLimit =
 		limitParam === "all" ? null : clampLimit(limitParam, { defaultLimit: 50, maxLimit: 100 });
 
@@ -112,17 +103,6 @@ export async function list(request: Request, env: Env, ctx?: ExecutionContext): 
 	return jsonResponse(comments, origin);
 }
 
-/**
- * POST /api/v1/post-comments/batch - Batch comment fetch for multiple posts
- *
- * Body: { threadId: number, postIds: number[] }
- * - Validates all postIds belong to the specified thread and are visible
- * - Single thread→forum visibility check (not per-post)
- * - Returns all comments for the specified posts in one query
- * - Caps at 100 post IDs
- *
- * Designed to eliminate N+1 per-post comment fetches in thread detail pages.
- */
 export async function batchByPostIds(
 	request: Request,
 	env: Env,
@@ -155,7 +135,6 @@ export async function batchByPostIds(
 		return jsonResponse([], origin);
 	}
 
-	// Deduplicate
 	const uniquePostIds = [...new Set(postIds)];
 
 	if (uniquePostIds.length > MAX_BATCH_POST_IDS) {
@@ -167,8 +146,6 @@ export async function batchByPostIds(
 		);
 	}
 
-	// Authorize before reading cached comments; the post gate below also
-	// validates current ownership and deletion with at most 100 bindings.
 	const [user, visRow] = await Promise.all([
 		optionalAuthVerified(request, env),
 		env.DB.prepare(
@@ -226,11 +203,9 @@ export async function batchByPostIds(
 	return jsonResponse(comments, origin);
 }
 
-/** POST /api/v1/post-comments - Create a comment on a post (requires auth) */
 export const create = withVerifiedEmail(async (request, env, user) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
-	// Check posting permission (banned, muted, registration days, avatar, content switch)
 	const permissionResult = await checkPostingPermission(env, user, origin, "reply");
 	if (!permissionResult.allowed) {
 		return permissionResult.error;
@@ -253,7 +228,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		return errorResponse("INVALID_BODY", 400, { message: "content is required" }, origin);
 	}
 
-	// Limit content length (点评 is short)
 	const MAX_COMMENT_LENGTH = 255;
 	if (content.length > MAX_COMMENT_LENGTH) {
 		return errorResponse(
@@ -264,14 +238,12 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		);
 	}
 
-	// Censor word check
 	const censorResult = await applyCensorFilter(content.trim(), env);
 	if (censorResult.banned) {
 		return errorResponse("CONTENT_BANNED", 403, undefined, origin);
 	}
 	content = censorResult.content;
 
-	// Visibility JOIN + author-name lookup are independent — fire in parallel.
 	const [row, authorRow] = await Promise.all([
 		env.DB.prepare(
 			`SELECT p.thread_id, t.closed, t.sticky, t.forum_id, f.status, f.visibility
@@ -306,7 +278,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		return errorResponse("POST_NOT_FOUND", 404, undefined, origin);
 	}
 
-	// Check forum visibility - user must have access to comment in this forum
 	const visCtx: VisibilityContext = {
 		isLoggedIn: true,
 		role: user.role,
@@ -330,7 +301,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	// Empty string remains acceptable when no trusted source is present.
 	const ip = extractTrustedClientIp(request, env) ?? "";
 
-	// Insert comment
 	const insertResult = await env.DB.prepare(
 		`INSERT INTO post_comments (thread_id, post_id, author_id, author_name, content, score, reply_post_id, ip, created_at)
 		 VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?)`,
@@ -341,7 +311,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	if (!insertResult.success) throw new Error("Comment creation was not confirmed");
 	const commentId = insertResult.meta.last_row_id;
 
-	// Fetch created comment
 	const createdComment = await env.DB.prepare("SELECT * FROM post_comments WHERE id = ?")
 		.bind(commentId)
 		.first();

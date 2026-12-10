@@ -1,14 +1,8 @@
 import { dataCacheKey } from "./cache/keys";
-// apps/worker/src/lib/settings.ts
-// Settings KV cache helper — read-through cache with write-invalidation
-// Single KV key "settings:all" holds all settings as JSON (< 2KB)
-// Conforms to docs/20-worker-kv-reference.md: unified envelope caching with LONG tier.
 
 import { cacheDelete, cacheGetOrSet } from "./cache/wrap";
 import { confirmedBatch } from "./d1-write";
 import type { Env } from "./env";
-
-// ─── Types ────────────────────────────────────────────────────
 
 export type SettingsMap = Record<string, string | number | boolean | object>;
 
@@ -20,13 +14,10 @@ export interface SettingEntry {
 
 export type SettingsDetailMap = Record<string, SettingEntry>;
 
-// ─── Constants ────────────────────────────────────────────────
-
 export const SETTINGS_KEY = "settings:all";
 export const SETTINGS_FAMILY = "settings:all";
 export const SETTINGS_TIER = "LONG" as const;
 
-/** One definition for admin validation and the type of newly saved settings. */
 export const EDITABLE_SETTING_TYPES: Readonly<Record<string, SettingEntry["type"]>> = {
 	"general.site.name": "string",
 	"general.site.subtitle": "string",
@@ -64,8 +55,6 @@ export const EDITABLE_SETTING_TYPES: Readonly<Record<string, SettingEntry["type"
 	"features.posting.require_avatar": "boolean",
 };
 
-// ─── Internal helpers ─────────────────────────────────────────
-
 interface SettingsRow {
 	key: string;
 	value: string;
@@ -73,7 +62,6 @@ interface SettingsRow {
 	updated_at: number;
 }
 
-/** Parse a raw string value according to its declared type */
 function parseValue(value: string, type: string): string | number | boolean | object {
 	switch (type) {
 		case "number": {
@@ -93,7 +81,6 @@ function parseValue(value: string, type: string): string | number | boolean | ob
 	}
 }
 
-/** Fetch all settings rows from D1 (authoritative DB read) */
 export async function fetchAllSettingsFromDb(env: Env): Promise<SettingsMap> {
 	const result = await env.DB.prepare("SELECT key, value, type FROM settings").all<{
 		key: string;
@@ -112,12 +99,6 @@ export function isValidSettingsMap(value: unknown): value is SettingsMap {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// ─── Exported functions ───────────────────────────────────────
-
-/**
- * Get all settings as a typed map (number/boolean/json values already parsed).
- * Uses core cacheGetOrSet with LONG tier (86400s), envelope schema, and parameters.
- */
 export async function getSettings(env: Env, ctx?: ExecutionContext): Promise<SettingsMap> {
 	return cacheGetOrSet<SettingsMap>(env, ctx, SETTINGS_KEY, () => fetchAllSettingsFromDb(env), {
 		family: SETTINGS_FAMILY,
@@ -128,10 +109,6 @@ export async function getSettings(env: Env, ctx?: ExecutionContext): Promise<Set
 	});
 }
 
-/**
- * Get a single setting value with a typed default.
- * Display reads use the cached getSettings map.
- */
 export async function getSetting<T extends string | number | boolean | object>(
 	env: Env,
 	key: string,
@@ -145,7 +122,6 @@ export async function getSetting<T extends string | number | boolean | object>(
 	return defaultValue;
 }
 
-/** Batch the current policy keys needed by one authorization decision. */
 export async function getSettingsFresh(env: Env, keys: readonly string[]): Promise<SettingsMap> {
 	if (!keys.length) return {};
 	const rows = await env.DB.prepare(
@@ -157,10 +133,6 @@ export async function getSettingsFresh(env: Env, keys: readonly string[]): Promi
 	return Object.fromEntries(rows.results.map((row) => [row.key, parseValue(row.value, row.type)]));
 }
 
-/**
- * Get all settings with full metadata (value + type + updatedAt).
- * Always reads from D1 (admin UI needs fresh data).
- */
 export async function getSettingsDetailed(env: Env): Promise<SettingsDetailMap> {
 	const result = await env.DB.prepare(
 		"SELECT key, value, type, updated_at FROM settings",
@@ -200,7 +172,6 @@ export async function upsertSettings(env: Env, entries: Record<string, string>):
 	if (written.some((row) => row.meta?.changes !== 1))
 		throw new Error("Settings writes were not confirmed");
 
-	// Invalidate KV cache entry via core cacheDelete
 	await Promise.all([
 		cacheDelete(env, SETTINGS_KEY, SETTINGS_FAMILY),
 		cacheDelete(env, await dataCacheKey("admin:settings", {}, "admin"), "admin:settings"),

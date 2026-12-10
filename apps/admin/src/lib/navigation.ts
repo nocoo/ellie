@@ -1,18 +1,6 @@
-/**
- * Navigation configuration for the admin console.
- *
- * Pure data — no React dependency.
- * Imported by sidebar.tsx (adds icons) and tests.
- */
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface NavItemDef {
 	href: string;
 	label: string;
-	/** Lucide icon name for lookup in sidebar.tsx */
 	icon: string;
 }
 
@@ -21,10 +9,6 @@ export interface NavGroupDef {
 	items: NavItemDef[];
 	defaultOpen?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Navigation groups
-// ---------------------------------------------------------------------------
 
 export const NAV_GROUPS: NavGroupDef[] = [
 	{
@@ -47,14 +31,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
 		label: "数据统计",
 		defaultOpen: true,
 		items: [
-			// Admin analytics dashboard (P2). Query-only against business
-			// tables, KV-cached at 60s / 5min; see worker
-			// `handlers/admin/analytics.ts`.
 			{ href: "/admin/analytics", label: "数据分析", icon: "BarChart3" },
-			// `/admin/statistics/recalc` (was `/admin/statistics`). Moved out of
-			// the grouping segment so the sidebar prefix match (`/admin/statistics`)
-			// no longer double-highlights when the user is on the KV monitor page.
-			// Old path keeps a redirect for bookmarks (see app/.../statistics/page.tsx).
 			{ href: "/admin/statistics/recalc", label: "统计计算", icon: "Calculator" },
 			{ href: "/admin/statistics/kv", label: "KV 缓存监控", icon: "Database" },
 			{ href: "/admin/statistics/memory", label: "内存缓存监控", icon: "MemoryStick" },
@@ -85,10 +62,6 @@ export const NAV_GROUPS: NavGroupDef[] = [
 		],
 	},
 ];
-
-// ---------------------------------------------------------------------------
-// Route labels (used for breadcrumbs in app-shell)
-// ---------------------------------------------------------------------------
 
 export const ROUTE_LABELS: Record<string, string> = {
 	admin: "仪表盘",

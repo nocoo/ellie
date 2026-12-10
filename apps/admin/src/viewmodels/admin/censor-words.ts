@@ -1,9 +1,5 @@
 import { apiClient } from "@/lib/api-client";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface CensorWord {
 	id: number;
 	find: string;
@@ -43,11 +39,6 @@ export interface TestContentResult {
 	matches: string[];
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
-/** Build search params from CensorWordFilters, omitting empty values. */
 export function buildCensorWordSearchParams(
 	filters: CensorWordFilters,
 ): Record<string, string | number | boolean | undefined | null> {
@@ -59,19 +50,13 @@ export function buildCensorWordSearchParams(
 	};
 }
 
-/** Return a display-friendly replacement string. */
 export function replacementDisplay(replacement: string): string {
 	return replacement === "" ? "删除匹配内容" : replacement;
 }
 
-/** Return a display label for censor word action. */
 export function actionLabel(action: "ban" | "replace"): string {
 	return action === "ban" ? "禁止发布" : "替换";
 }
-
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
 
 export async function createCensorWord(data: CensorWordCreate): Promise<CensorWord> {
 	const res = await apiClient.post<CensorWord>("/api/admin/censor-words", data);

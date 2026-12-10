@@ -58,7 +58,6 @@ export async function loadHomeForumRows(env: Env): Promise<ForumGateRow[]> {
 		memory.set(env.DB, stored.data);
 		return stored.data.rows;
 	}
-	// D1 batch keeps the revision and rows in one transaction, even during admin changes.
 	const [version, forums] = await env.DB.batch([
 		env.DB.prepare(REVISION_SQL),
 		env.DB.prepare(ROWS_SQL),

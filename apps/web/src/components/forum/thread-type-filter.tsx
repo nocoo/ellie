@@ -13,7 +13,6 @@ import { buildForumListUrl } from "@/viewmodels/forum/thread-types";
 interface ThreadTypeFilterProps {
 	forumId: number;
 	types: ForumThreadType[];
-	/** Currently selected typeId (already normalized by the page). */
 	activeTypeId: number | null;
 }
 

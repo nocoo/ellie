@@ -1,8 +1,3 @@
-// Route: /checkin — Daily check-in (签到) page.
-//
-// Server component that loads checkin status, then renders the
-// interactive CheckinPanel client component.
-
 import type { CheckinLevel, UserCheckin } from "@ellie/types";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import type { Metadata } from "next";
@@ -28,7 +23,6 @@ export default async function CheckinPage() {
 	const homeLabel = getStr(settings, "general.site.home_label", "同济网论坛");
 
 	if (!jwt) {
-		// Not logged in — show a message with login link
 		return (
 			<div className="flex flex-col gap-4">
 				<Breadcrumbs
@@ -61,7 +55,6 @@ export default async function CheckinPage() {
 		const result = await forumApi.getAuth<CheckinStatusResponse>("/api/v1/checkin/status", jwt);
 		initial = result.data;
 	} catch {
-		// API unreachable — show error card instead of a misleading "ready" state
 		const breadcrumbs = [
 			{ label: homeLabel, href: "/", icon: "home" as const },
 			{ label: "每日签到" },

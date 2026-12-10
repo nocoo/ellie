@@ -21,12 +21,12 @@ import { getSettings, type SettingsMap } from "../lib/settings";
  */
 const PUBLIC_SAFE_PREFIXES = [
 	"general.site.", // Site name, subtitle, copyright
-	"general.og.", // Open Graph metadata
-	"general.pagination.", // Pagination settings
-	"general.navigation.", // Header/footer links
-	"general.search.", // Search feature toggle (enabled/disabled)
-	"features.access.", // Access control (require_login, maintenance_mode, etc.)
-	"features.content.", // Content creation toggles (allow_new_thread, allow_reply)
+	"general.og.",
+	"general.pagination.",
+	"general.navigation.",
+	"general.search.",
+	"features.access.",
+	"features.content.",
 ];
 
 /**
@@ -45,13 +45,11 @@ export async function list(request: Request, env: Env, ctx?: ExecutionContext): 
 	const filtered: SettingsMap = {};
 
 	for (const [key, value] of Object.entries(all)) {
-		// Only include keys that start with a safe public prefix
 		const isSafePrefix = PUBLIC_SAFE_PREFIXES.some((safe) => key.startsWith(safe));
 		if (!isSafePrefix) {
 			continue;
 		}
 
-		// If a specific prefix was requested, also filter by that
 		if (requestedPrefix && !key.startsWith(requestedPrefix)) {
 			continue;
 		}

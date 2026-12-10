@@ -1,22 +1,3 @@
-// components/forum/forum-recommended-card.tsx — per-forum "推荐主题" card
-//
-// Rendered between `ForumHeaderClient` and the thread list on the forum
-// page. Data comes from `GET /api/v1/forums/:id/recommended-threads`
-// which already applies visibility gating, the (≤6) display cap, and
-// `thread_id DESC` ordering — see `apps/worker/src/handlers/recommended.ts`
-// and migration 0045.
-//
-// Visibility:
-//   threads empty  → nothing rendered (no empty-state placeholder; the
-//                    card disappears entirely so non-moderator forums
-//                    without recommendations look unchanged from before
-//                    this feature shipped).
-//   threads >= 1   → titled card listing 1..6 threads.
-//
-// This is a server component — no interactive state. Recommend/unrecommend
-// is driven from the thread-detail mod menu; the card refreshes via
-// `router.refresh()` after the toggle.
-
 import type { ForumListRecommended } from "@ellie/types";
 import { ThumbsUp } from "@nocoo/basalt/icons";
 import Link from "next/link";
@@ -52,8 +33,6 @@ export function ForumRecommendedCard({ threads }: ForumRecommendedCardProps) {
 						>
 							{t.subject}
 						</Link>
-						{/* Author + reply meta — hidden on mobile per reviewer freeze
-						    msg=5a91dfd3. Desktop unchanged. */}
 						<span
 							className="ml-auto shrink-0 text-xs text-basalt-muted-foreground hidden sm:inline"
 							data-testid="forum-recommended-meta"

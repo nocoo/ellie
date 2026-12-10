@@ -414,14 +414,6 @@ export class MemoryRuntime {
 		}
 	}
 
-	/**
-	 * Invalidate every cached entry whose key starts with `prefix` inside the
-	 * given family. Bumps the family epoch first so in-flight loads started
-	 * before this call fail their epoch check at admission; other families
-	 * and unrelated keys are untouched. The epoch bump happens even when no
-	 * entry currently matches, so coordinators can rely on it to fence fills
-	 * for keys that have not yet been admitted.
-	 */
 	clearPrefix(id: MemoryCacheFamilyId, prefix: string): void {
 		const family = this.families.get(id);
 		if (!family) return;

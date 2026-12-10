@@ -1,6 +1,3 @@
-// components/theme-toggle.tsx — Three-state theme toggle button
-// Ref: 04b §ThemeToggle — cycles light → dark → system
-
 "use client";
 
 import { Button } from "@nocoo/basalt/components/button";

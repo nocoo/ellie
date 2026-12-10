@@ -1,9 +1,3 @@
-import { invalidateMessageUsers } from "../lib/cache/invalidate";
-// Post rating (评分) handlers for Cloudflare Worker.
-//
-// Phase 2 (docs/22-post-rating.md §6.2): create-rating endpoint.
-// Phase 3 (docs/22-post-rating.md §6.3 / §6.4): listByPost + revoke + posts list/get aggregate.
-
 import type { ForumVisibility } from "@ellie/types";
 import {
 	type CreatePostRatingResponse,
@@ -24,6 +18,7 @@ import {
 	ratingKeyToDimension,
 	type UserRole,
 } from "@ellie/types";
+import { invalidateMessageUsers } from "../lib/cache/invalidate";
 import {
 	getRatingAggregates,
 	getRatingRows,
@@ -39,30 +34,15 @@ import { buildVisibilityContext, isForumActive } from "../lib/visibility";
 import { optionalAuthVerified } from "../middleware/auth";
 import { errorResponse } from "../middleware/error";
 
-// ─── Constants ──────────────────────────────────────────────
-
-/** Subject line of the auto-generated PM when notifyAuthor=true. */
 const RATING_PM_SUBJECT = "您收到一条评分";
 
-/**
- * D1 unique-constraint error pattern. SQLite surfaces partial-unique-index
- * violations through this substring; matches `SqliteError: UNIQUE
- * constraint failed: ...` and `Error: D1_ERROR: UNIQUE constraint failed`.
- */
 const UNIQUE_ERROR_RE = /UNIQUE\s+constraint\s+failed/i;
 
-// ─── Helpers ────────────────────────────────────────────────
-
-/**
- * Strip BBCode-style tags `[b]...[/b]` and HTML tags so the reason becomes
- * plain text. Used by both the public list (post_ratings.reason column)
- * and the PM body so the rater can't smuggle markup through the bridge.
- */
 function stripMarkup(input: string): string {
 	return input
-		.replace(/\[\/?[a-zA-Z][a-zA-Z0-9]*(?:=[^\]]*)?\]/g, "") // BBCode-ish tags
-		.replace(/<[^>]+>/g, "") // HTML tags
-		.replace(/[\r\n\t]+/g, " "); // collapse whitespace to a space
+		.replace(/\[\/?[a-zA-Z][a-zA-Z0-9]*(?:=[^\]]*)?\]/g, "")
+		.replace(/<[^>]+>/g, "")
+		.replace(/[\r\n\t]+/g, " ");
 }
 
 /**
@@ -127,18 +107,10 @@ function buildRatingPmBody(opts: {
 	].join("\n");
 }
 
-/**
- * Build the public URL fragment that appears in the PM body. The web
- * app serves threads at `/threads/[id]` (plural — see
- * apps/web/src/app/(forum)/threads/[id]/page.tsx); we keep it as a
- * relative path here since the Worker doesn't know the deployed web
- * origin.
- */
 function buildPostUrl(threadId: number, postId: number): string {
 	return `/threads/${threadId}#post-${postId}`;
 }
 
-/** Compute the per-dimension aggregate for a single post (active rows only). */
 async function loadAggregate(env: Env, postId: number): Promise<PostRatingAggregate> {
 	const row = await env.DB.prepare(
 		`SELECT
@@ -167,7 +139,6 @@ async function loadAggregate(env: Env, postId: number): Promise<PostRatingAggreg
 	};
 }
 
-/** Map an inserted D1 row back to the JSON wire shape. */
 function toPostRatingRow(
 	row: {
 		id: number;
@@ -199,8 +170,6 @@ function toPostRatingRow(
 	};
 }
 
-// ─── POST /api/v1/posts/:postId/rate ────────────────────────
-
 interface ParsedRateBody {
 	dimension: RatingDimension;
 	dimensionKey: RatingDimensionKey;
@@ -209,12 +178,6 @@ interface ParsedRateBody {
 	notifyAuthor: boolean;
 }
 
-/**
- * Parse + validate the request payload (path postId + JSON body fields).
- * Returns the parsed shape or an early error response. Pulled out of
- * {@link createRating} so the main handler stays under the cognitive
- * complexity threshold.
- */
 function parseRateBodyAndPath(
 	request: Request,
 	body: Record<string, unknown>,
@@ -330,11 +293,6 @@ function rejectPostChain(
 	return null;
 }
 
-/**
- * Build the (insert, update, optional PM) batch statements. Kept separate
- * from the orchestrator so the SQL stays close to the spec and the main
- * handler doesn't carry the cognitive load.
- */
 function buildBatchStatements(
 	env: Env,
 	args: {
@@ -352,7 +310,7 @@ function buildBatchStatements(
 	const { postId, postRow, user, raterName, parsed, reasonPlain, now, windowStart, perDayCap } =
 		args;
 	const dimensionInt = parsed.dimension;
-	const userColumn = parsed.dimensionKey; // users.credits | users.coins
+	const userColumn = parsed.dimensionKey;
 
 	const insertRating = env.DB.prepare(
 		`INSERT INTO post_ratings
@@ -435,21 +393,6 @@ function buildBatchStatements(
 	return statements;
 }
 
-/**
- * Create a rating event. Implements the guarded-D1-batch flow from
- * docs/22 §6.2:
- *   1. Permission + score-range guards (app layer).
- *   2. Conditional INSERT — rolling-24h quota check lives inside the
- *      SQL so a concurrent submit can't double-spend the cap.
- *   3. Author credits/coins UPDATE guarded by `WHERE EXISTS (... revoked_at=0)`
- *      pointed at the row we just tried to insert (matched on rater + post +
- *      dim + created_at).
- *   4. Optional PM INSERT guarded by the same EXISTS subquery so the
- *      author isn't pinged when the quota guard caused the rating insert
- *      to no-op.
- *   5. After batch returns, inspect `meta.changes` on the rating insert
- *      to decide 200 vs 429. UNIQUE-index violation → 409.
- */
 export const create = withVerifiedEmail((request, env, user) => createRating(request, env, user));
 
 async function createRating(
@@ -470,7 +413,6 @@ async function createRating(
 	if (parseResult instanceof Response) return parseResult;
 	const { postId, parsed } = parseResult;
 
-	// Reason pipeline (trim → censor → strip → length).
 	const reasonResult = await processReason(body.reason, env, origin);
 	if (!reasonResult.ok) return reasonResult.response;
 	const reasonPlain = reasonResult.reason;
@@ -522,10 +464,6 @@ async function createRating(
 	const windowStart = now - RATING_QUOTA_WINDOW_SECONDS;
 	const perDayCap = getRatingPerDayCap(user.role as UserRole, parsed.dimension);
 
-	// Defensive: getRatingPerDayCap returns 0 for roles without permission,
-	// which canRateDimension above should already have caught — but if a
-	// future role gets added that's permitted-but-uncapped we want a clear
-	// 429 instead of an unbounded write.
 	if (perDayCap <= 0) {
 		return errorResponse(
 			"RATING_DAILY_LIMIT",
@@ -603,9 +541,6 @@ async function createRating(
 	return jsonResponse(payload, origin, undefined, 201);
 }
 
-// ─── GET /api/v1/posts/:postId/ratings ──────────────────────
-
-/** SQL block for the post → thread → forum join used by all rating endpoints. */
 const POST_CHAIN_SQL = `SELECT
 	p.id            AS post_id,
 	p.thread_id     AS thread_id,
@@ -687,14 +622,12 @@ export async function listByPost(
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid postId" }, origin);
 	}
 
-	// Auth (DB-verified) runs in parallel with the post-chain JOIN.
 	const userPromise = optionalAuthVerified(request, env);
 	const postRow = await env.DB.prepare(POST_CHAIN_SQL).bind(postId).first<PostChainRow>();
 	const user = await userPromise;
 
 	const gate = rejectListVisibility(postRow, user, origin);
 	if (gate) return gate;
-	// Non-null after `rejectListVisibility` short-circuited.
 	const chain = postRow as PostChainRow;
 
 	const [rows, aggregates] = await Promise.all([
@@ -736,8 +669,6 @@ export async function listByPost(
 	};
 	return jsonResponse(payload, origin);
 }
-
-// ─── POST /api/v1/posts/:postId/ratings/:ratingId/revoke ────
 
 /**
  * Soft-revoke a rating and refund the author's credits/coins.
@@ -786,9 +717,6 @@ async function revokeRating(
 		return errorResponse("FORBIDDEN_MOD_ONLY", 403, undefined, origin);
 	}
 
-	// Load the rating row (active or not) joined with author_id so we know
-	// who to refund. We still trust step 1's `changes()` for the actual
-	// transition; this read just produces the refund parameters.
 	const row = await env.DB.prepare(
 		`SELECT r.id, r.post_id, r.rater_id, r.dimension, r.score, r.revoked_at, p.author_id
 		 FROM post_ratings r
@@ -841,7 +769,6 @@ async function revokeRating(
 		return errorResponse("NOT_FOUND", 404, undefined, origin);
 	}
 
-	// Structured log so future ops can grep without an audit_logs table.
 	console.warn(
 		"post_rating.revoke",
 		JSON.stringify({
@@ -859,13 +786,6 @@ async function revokeRating(
 	return new Response(null, { status: 204 });
 }
 
-// ─── Aggregate batch (for posts list / get) ─────────────────
-
-/**
- * Fetch active-row aggregates for a batch of post ids in a single SQL pass.
- * Returns a Map keyed by postId; posts with no ratings are absent — callers
- * should fall back to `EMPTY_RATING_AGGREGATE`.
- */
 export async function loadAggregatesForPosts(
 	env: Env,
 	postIds: number[],
@@ -875,7 +795,6 @@ export async function loadAggregatesForPosts(
 	return new Map([...aggregates].filter(([, aggregate]) => aggregate.total > 0));
 }
 
-/** Display-only single-post aggregate; write quotas still use current D1. */
 export async function loadAggregateForPost(
 	env: Env,
 	postId: number,
@@ -884,5 +803,4 @@ export async function loadAggregateForPost(
 	return (await getRatingAggregates(env, ctx, [postId])).get(postId) ?? EMPTY_RATING_AGGREGATE;
 }
 
-/** Re-export the zero-state so callers can use the same constant. */
 export { EMPTY_RATING_AGGREGATE };

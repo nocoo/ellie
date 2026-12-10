@@ -1,6 +1,3 @@
-// components/forum/forum-action-button.tsx — Shared inline action button
-// Used in post-action-bar (reply/edit/delete) and thread-mod-menu (sticky/move/etc.)
-
 import { Loader2, type LucideIcon } from "@nocoo/basalt/icons";
 
 interface ForumActionButtonProps {

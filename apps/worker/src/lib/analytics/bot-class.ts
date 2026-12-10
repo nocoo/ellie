@@ -30,7 +30,6 @@ const GENERIC_BOT_TOKENS = [
 	"phantomjs",
 ] as const;
 
-/** Login-audit bucket. Search signatures win over the generic bot tokens. */
 export function parseBotClass(userAgent: string | null | undefined): BotClass {
 	if (!userAgent) return "unknown";
 	const ua = userAgent.toLowerCase();

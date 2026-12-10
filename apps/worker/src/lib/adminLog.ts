@@ -19,8 +19,6 @@
 import { extractTrustedClientIp } from "./clientIp";
 import type { Env } from "./env";
 
-// ─── Constants ────────────────────────────────────────────────────
-
 export const SYSTEM_ACTOR_ID = 0;
 export const SYSTEM_ACTOR_NAME = "system";
 
@@ -48,12 +46,10 @@ const REDACT_KEY_DENYLIST = new Set<string>([
 	"api-key",
 	"cookie",
 	"authorization",
-	"email", // bare `email` — but `actorEmail`, `emailNormalized` etc. pass through
+	"email",
 ]);
 
 const REDACTED = "[REDACTED]";
-
-// ─── Actor resolution ────────────────────────────────────────────
 
 export interface AdminLogActor {
 	adminId: number;
@@ -99,8 +95,6 @@ export function resolveActor(request: Request, env: Env): AdminLogActor {
 	};
 }
 
-// ─── Details sanitization ────────────────────────────────────────
-
 function isPlainObject(v: unknown): v is Record<string, unknown> {
 	return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -109,11 +103,6 @@ function shouldRedact(key: string): boolean {
 	return REDACT_KEY_DENYLIST.has(key.toLowerCase());
 }
 
-/**
- * Walk the input and redact denylisted keys at every depth. Beyond
- * DETAILS_MAX_DEPTH the subtree is collapsed to the literal string
- * `"[DEPTH_LIMIT]"` so nothing surprising lands in the JSON.
- */
 function redactDeep(value: unknown, depth: number): unknown {
 	if (depth > DETAILS_MAX_DEPTH) return "[DEPTH_LIMIT]";
 	if (Array.isArray(value)) {
@@ -173,8 +162,6 @@ export function sanitizeAdminLogDetails(input: unknown): string {
 	}
 	return JSON.stringify({ truncated: true, head });
 }
-
-// ─── Insert helper ────────────────────────────────────────────────
 
 export interface WriteAdminLogParams {
 	action: string;

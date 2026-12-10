@@ -24,7 +24,6 @@ import { buildVisibilityContext, canViewForumVisibility } from "../lib/visibilit
 import { moderationMiddleware, optionalAuthVerified } from "../middleware/auth";
 import { errorResponse } from "../middleware/error";
 
-/** Exact deletion fences any active fill in this isolate. */
 export async function invalidateThreadTypesCache(env: Env, forumId: number): Promise<void> {
 	await Promise.all([
 		cacheDelete(env, `thread-types:${forumId}`, "thread-types"),
@@ -36,7 +35,6 @@ export async function invalidateThreadTypesCache(env: Env, forumId: number): Pro
 	]);
 }
 
-/** GET /api/v1/forums - List all forums (no pagination) */
 export async function list(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 
@@ -92,7 +90,6 @@ function structureForum(node: ForumTreeNodeV2): Forum {
 	};
 }
 
-/** GET /api/v1/forums/summaries — D1 numeric and latest-topic rows for the caller. */
 export async function summaries(
 	request: Request,
 	env: Env,
@@ -105,7 +102,6 @@ export async function summaries(
 	return jsonResponse(toForumSummaries(aggregates), origin, { bucket });
 }
 
-/** GET /api/v1/forums/summary-gates — current authorization rows, no titles. */
 export async function summaryGates(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const parsed = parseSummaryGateQuery(new URL(request.url).searchParams);
@@ -115,7 +111,6 @@ export async function summaryGates(request: Request, env: Env): Promise<Response
 	return jsonResponse(await loadSummaryGates(env, parsed.value.topicIds, bucket), origin);
 }
 
-/** GET /api/v1/forums/:id - Get forum by ID */
 export async function getById(
 	request: Request,
 	env: Env,
@@ -124,7 +119,6 @@ export async function getById(
 	const origin = request.headers.get("Origin") ?? undefined;
 	const id = parseIdFromPath(request) ?? Number.NaN;
 
-	// Current permissions precede structural/counter snapshot composition.
 	const user = await optionalAuthVerified(request, env);
 	const visCtx = buildVisibilityContext(user);
 	const bucket = computeVisibilityBucket(visCtx);
@@ -145,9 +139,6 @@ export async function getById(
 	return jsonResponse(result.forum, origin);
 }
 
-// ─── Ancestors endpoint ─────────────────────────────────────────────
-
-/** Forum context returned by ancestors endpoint (structural fields only). */
 interface ForumContext {
 	id: number;
 	parentId: number;
@@ -160,22 +151,12 @@ interface ForumContext {
 	moderatorList: ModeratorInfo[];
 }
 
-/** Breadcrumb item returned by ancestors endpoint. */
 interface AncestorItem {
 	id: number;
 	parentId: number;
 	name: string;
 }
 
-/**
- * GET /api/v1/forums/:id/ancestors
- *
- * Lightweight breadcrumb endpoint. Returns the target forum's context plus its
- * ancestor chain (root → parent), computed from the v2 KV-cached forum tree
- * which is already pre-filtered to active + visible nodes for the bucket.
- * Hidden parents are absent from the tree, so the ancestor chain naturally
- * terminates at the first hidden link.
- */
 export async function getAncestors(
 	request: Request,
 	env: Env,
@@ -183,13 +164,11 @@ export async function getAncestors(
 ): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 
-	// Parse forum ID from path: /api/v1/forums/:id/ancestors
 	const forumId = parsePathSegment(request, 1);
 	if (!forumId || forumId <= 0) {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
 	}
 
-	// Get optional user auth for visibility filtering
 	const user = await optionalAuthVerified(request, env);
 	const visCtx = buildVisibilityContext(user);
 	const bucket = computeVisibilityBucket(visCtx);
@@ -229,8 +208,6 @@ export async function getAncestors(
 	return jsonResponse({ forum: forumContext, ancestors }, origin);
 }
 
-// ─── Thread types endpoint ──────────────────────────────────────────
-
 /**
  * Public thread-types payload for one forum.
  *
@@ -251,7 +228,6 @@ export async function getAncestors(
  * shared shape and to give #9 / future moderator UI room without a DTO
  * change.
  */
-/** Read the current forum gate before serving the reusable picker snapshot. */
 export async function getThreadTypes(
 	request: Request,
 	env: Env,
@@ -334,9 +310,6 @@ export async function setAnnouncement(request: Request, env: Env): Promise<Respo
 		}
 	}
 
-	// `prepared.ok === true` from here on. Fetch user + forum for the
-	// per-forum permission check. Both queries are required and run in
-	// parallel — a Mod's scope is determined by `forum.moderators`.
 	const [user, forum] = await Promise.all([
 		getUserForPermission(env, authResult.user.userId),
 		getForumForPermission(env, forumId),

@@ -1,27 +1,15 @@
 "use client";
 
-// components/forum/thread-type-picker.tsx — 主题分类 picker for new-thread compose
-// Pill-style single-select. Rendered only when the host forum has thread-types
-// enabled AND at least one row (callers gate via `shouldShowPicker`). When the
-// forum marks 分类 required, the caller surfaces an inline error string — the
-// picker itself stays presentational so it can be reused by other compose
-// surfaces (quick reply / mobile sheet) later.
-
 import type { ForumThreadType } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
 import { cn } from "@/lib/utils";
 
 interface ThreadTypePickerProps {
 	types: ForumThreadType[];
-	/** Currently selected typeId. `null` = nothing selected. */
 	value: number | null;
-	/** Pass `null` to clear (only available when `required` is false). */
 	onChange: (typeId: number | null) => void;
-	/** If true, hide the "不选" pill — caller must pick a category. */
 	required?: boolean;
-	/** Inline error string from the submit pre-flight. */
 	error?: string | null;
-	/** Disable all pills (e.g. while a submit is in-flight). */
 	disabled?: boolean;
 }
 

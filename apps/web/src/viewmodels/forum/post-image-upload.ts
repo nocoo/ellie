@@ -27,16 +27,6 @@ export type PostImageUploadResult =
 
 const FALLBACK_ERROR_MESSAGE = "上传失败";
 
-/**
- * Parse the upload proxy response into a discriminated union.
- *
- * Detection order:
- *   1. §5.4 flat payload (must precede wrapped-error path)
- *   2. 2xx with `data.url` + `data.size` + `data.contentType` → success
- *   3. 2xx without a usable shape → fallback error
- *   4. Non-2xx with wrapped `error.message` → surface message
- *   5. Anything else → fallback
- */
 export function parsePostImageUploadResponse(status: number, body: unknown): PostImageUploadResult {
 	if (isEmailNotVerifiedPayloadClient(body)) {
 		return { kind: "email-not-verified", detail: pickDialogPayload(body) };
@@ -65,7 +55,6 @@ export function parsePostImageUploadResponse(status: number, body: unknown): Pos
 		if (typeof e.message === "string" && e.message.length > 0) {
 			return { kind: "error", message: e.message };
 		}
-		// Fall through to wrap details.message if present
 		const details = e.details;
 		if (details && typeof details === "object") {
 			const dm = (details as Record<string, unknown>).message;

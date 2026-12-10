@@ -99,7 +99,6 @@ export function evaluateWritePermission(
 }
 
 function evalStatus(user: User): CheckItem {
-	// Prefixed with "账号 " so it doesn't collide with the header <Badge> exact text "正常" in E2E.
 	if (user.status === 0) return check("L2", "pass", "STATUS_OK", "账号 正常");
 	if (user.status === -1) return check("L2", "fail", "STATUS_BANNED", "账号 已封禁");
 	if (user.status === -99) return check("L2", "fail", "STATUS_TOMBSTONE", "账号 已彻底清除");

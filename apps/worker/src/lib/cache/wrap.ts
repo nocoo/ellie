@@ -54,7 +54,6 @@ const mutationQueues = new WeakMap<
 >();
 const MAX_PENDING_MUTATIONS = 1024;
 
-/** Suppress fills started during an explicit write/delete, including late loaders. */
 export function holdCacheWrites(env: Env, key: string): () => void {
 	let holds = writeHolds.get(env.KV);
 	if (!holds) {
@@ -86,7 +85,6 @@ export class CacheLoadLimitError extends Error {
 	}
 }
 
-/** Business invalidation and Admin rebuilds must finish their KV writes in order. */
 export async function runCacheMutation<T>(
 	env: Env,
 	key: string,
@@ -126,7 +124,6 @@ export async function cacheGetOrSet<T>(
 	const taskKey = `${options.source ?? "business"}:${options.family}:${options.tier}:${options.scope ?? "public"}:${key}`;
 	const existing = pending.get(taskKey);
 	if (existing) {
-		// Keep the fill alive in every joining request as well as its origin.
 		if (ctx) ctx.waitUntil(existing.work.catch(() => undefined));
 		const value = await (ctx && !existing.cancelled ? existing.value : existing.promise);
 		return structuredClone(value) as T;
@@ -169,9 +166,7 @@ export async function cacheGetOrSet<T>(
 			if (acceptsCacheValue(value, options)) {
 				return value.data;
 			}
-		} catch {
-			// Cache errors fall back to the authoritative source.
-		}
+		} catch {}
 		admitOriginLoad(env);
 
 		const fresh = await loader();
@@ -212,7 +207,6 @@ export async function cacheGetOrSet<T>(
 	return structuredClone(await task.value) as T;
 }
 
-/** Fence local outstanding fills before an explicit management mutation. */
 export async function settleCacheLoads(env: Env, key: string): Promise<void> {
 	const tasks = [...pendingLoads(env)]
 		.filter(([taskKey]) => taskKey.endsWith(`:${key}`))

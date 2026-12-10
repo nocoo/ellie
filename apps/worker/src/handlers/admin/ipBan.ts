@@ -1,7 +1,3 @@
-// Admin IP ban handlers — endpoints #47-#53
-// Uses CRUD framework for getById, create, update, remove, batchDelete.
-// Custom handlers for list (expired filter) and check-ip (CIDR/wildcard matching).
-
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { extractTrustedClientIp } from "../../lib/clientIp";
 import type { EntityConfig } from "../../lib/crud";
@@ -19,11 +15,7 @@ import { jsonNoStoreResponse, paginatedNoStoreResponse } from "../../lib/respons
 
 import { errorResponse } from "../../middleware/error";
 
-// ─── Column list ──────────────────────────────────────────────────
-
 const IP_BAN_COLUMNS = "id, ip, admin_id, admin_name, reason, expires_at, created_at";
-
-// ─── Entity Config ────────────────────────────────────────────────
 
 const ipBanConfig: EntityConfig = {
 	table: "ip_bans",
@@ -33,11 +25,9 @@ const ipBanConfig: EntityConfig = {
 	mapper: toIpBan,
 	notFoundCode: "IP_BAN_NOT_FOUND",
 
-	// Filters defined for reference — list handler is custom
 	filters: [{ param: "ip", column: "ip", type: "like" }],
 	listSort: "id DESC",
 
-	// #49 create fields
 	createFields: [
 		{
 			name: "ip",
@@ -71,7 +61,6 @@ const ipBanConfig: EntityConfig = {
 		},
 	],
 
-	// #50 update fields
 	updateFields: [
 		{
 			name: "reason",
@@ -170,9 +159,6 @@ const ipBanConfig: EntityConfig = {
 	},
 };
 
-// ─── IP matching utilities ────────────────────────────────────────
-
-/** Parse an IPv4 address to a 32-bit number. Returns null on invalid input. */
 function ipv4ToNumber(ip: string): number | null {
 	const parts = ip.split(".");
 	if (parts.length !== 4) return null;
@@ -182,10 +168,9 @@ function ipv4ToNumber(ip: string): number | null {
 		if (Number.isNaN(octet) || octet < 0 || octet > 255) return null;
 		num = (num << 8) | octet;
 	}
-	return num >>> 0; // unsigned
+	return num >>> 0;
 }
 
-/** Check if an IP matches a CIDR range (e.g., 192.168.0.0/24). */
 function matchesCidr(ip: string, cidr: string): boolean {
 	const [base, prefixStr] = cidr.split("/");
 	if (!base || !prefixStr) return false;
@@ -200,7 +185,6 @@ function matchesCidr(ip: string, cidr: string): boolean {
 	return (ipNum & mask) === (baseNum & mask);
 }
 
-/** Check if an IP matches a wildcard pattern (e.g., 10.0.*.*). */
 function matchesWildcard(ip: string, pattern: string): boolean {
 	const ipParts = ip.split(".");
 	const patternParts = pattern.split(".");
@@ -213,45 +197,26 @@ function matchesWildcard(ip: string, pattern: string): boolean {
 	return true;
 }
 
-/** Check if a stored rule matches a given IP (exact, CIDR, or wildcard). */
 function ipMatchesRule(inputIp: string, ruleIp: string): boolean {
-	// Exact match
 	if (ruleIp === inputIp) return true;
-	// CIDR match
 	if (ruleIp.includes("/")) return matchesCidr(inputIp, ruleIp);
-	// Wildcard match
 	if (ruleIp.includes("*")) return matchesWildcard(inputIp, ruleIp);
 	return false;
 }
 
-/**
- * Classify a rule IP for specificity ranking.
- * Higher specificity = more specific rule = should take priority.
- * - exact: specificity 1000 (most specific)
- * - CIDR: specificity = prefix length (0–32, higher = more specific)
- * - wildcard: specificity = number of non-wildcard octets (0–3)
- */
 function ruleSpecificity(ruleIp: string): number {
-	// CIDR
 	if (ruleIp.includes("/")) {
 		const prefixStr = ruleIp.split("/")[1];
 		const prefix = Number.parseInt(prefixStr ?? "0", 10);
-		// CIDR /32 is effectively exact but still less than a true exact match
 		return Number.isNaN(prefix) ? 0 : prefix;
 	}
-	// Wildcard
 	if (ruleIp.includes("*")) {
 		const parts = ruleIp.split(".");
 		const nonWild = parts.filter((p) => p !== "*").length;
-		return nonWild; // 0–3, always less than CIDR /8 = 8
+		return nonWild;
 	}
-	// Exact match (no / or *)
 	return 1000;
 }
-
-// ─── #47 GET /api/admin/ip-bans ───────────────────────────────────
-// Custom list handler: supports ip (LIKE) filter + expired toggle.
-// By default only returns valid (non-expired) bans.
 
 export const list = async (
 	request: Request,
@@ -264,14 +229,12 @@ export const list = async (
 	const conditions: string[] = [];
 	const params: unknown[] = [];
 
-	// Filter: ip (LIKE)
 	const ipFilter = url.searchParams.get("ip");
 	if (ipFilter) {
 		conditions.push("ip LIKE ?");
 		params.push(`%${ipFilter}%`);
 	}
 
-	// Filter: expired — by default exclude expired bans
 	const includeExpired = url.searchParams.get("expired") === "true";
 	if (!includeExpired) {
 		conditions.push("(expires_at IS NULL OR expires_at > ?)");
@@ -280,7 +243,6 @@ export const list = async (
 
 	const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-	// Pagination
 	const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
 	const limit = Math.min(
 		Math.max(Number.parseInt(url.searchParams.get("limit") ?? "20", 10), 1),
@@ -310,15 +272,11 @@ export const list = async (
 	);
 };
 
-// ─── #48 GET /api/admin/ip-bans/:id ──────────────────────────────
-
 export const getById = createGetByIdHandler(ipBanConfig);
 export const create = createCreateHandler(ipBanConfig);
 export const update = createUpdateHandler(ipBanConfig);
 export const remove = createRemoveHandler(ipBanConfig);
 export const batchDelete = createBatchDeleteHandler(ipBanConfig);
-
-// ─── #53 GET /api/admin/ip-bans/check-ip ─────────────────────────
 
 export const checkIp = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
@@ -334,7 +292,6 @@ export const checkIp = async (request: Request, env: Env): Promise<Response> => 
 		);
 	}
 
-	// Fetch all valid (non-expired) bans
 	const now = Math.floor(Date.now() / 1000);
 	const result = await env.DB.prepare(
 		`SELECT ${IP_BAN_COLUMNS} FROM ip_bans WHERE expires_at IS NULL OR expires_at > ?`,
@@ -342,7 +299,6 @@ export const checkIp = async (request: Request, env: Env): Promise<Response> => 
 		.bind(now)
 		.all();
 
-	// Collect all matching rules
 	const matches: { ban: Record<string, unknown>; specificity: number }[] = [];
 	for (const row of result.results) {
 		const ban = row as Record<string, unknown>;
@@ -356,7 +312,6 @@ export const checkIp = async (request: Request, env: Env): Promise<Response> => 
 		return jsonNoStoreResponse({ banned: false }, origin);
 	}
 
-	// Sort by specificity descending — most specific rule first
 	matches.sort((a, b) => b.specificity - a.specificity);
 
 	return jsonNoStoreResponse({ banned: true, matchedRule: toIpBan(matches[0].ban) }, origin);

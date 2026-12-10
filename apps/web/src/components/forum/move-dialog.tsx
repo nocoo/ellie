@@ -1,7 +1,5 @@
 "use client";
 
-// components/forum/move-dialog.tsx — Move thread to another forum dialog
-
 import type { Forum } from "@ellie/types";
 import { buildForumTree, type ForumTreeNode } from "@ellie/types";
 import { Button } from "@nocoo/basalt/components/button";
@@ -70,7 +68,6 @@ export function MoveDialog({
 		}
 	};
 
-	// Render forum tree recursively
 	const renderTree = (nodes: ForumTreeNode[], depth = 0) => {
 		return nodes.map((node) => {
 			const isCurrent = node.id === currentForumId;

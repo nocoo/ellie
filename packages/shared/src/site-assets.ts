@@ -1,4 +1,3 @@
-/** Immutable, pre-optimized R2 assets. Manifests and source credits live in assets/site/. */
 export const SITE_ASSET_BASE = "https://t.no.mt/ellie/site/1.10.1";
 export const FORUM_ART_BASE = "https://t.no.mt/ellie/site/1.10.2";
 
@@ -52,7 +51,6 @@ const LEGACY_ASSETS = new Map([
 	),
 ]);
 
-/** Upgrade only the shipped assets; preserve custom URLs and deliberately empty settings. */
 export function resolveSiteAsset(src: string): string {
 	return LEGACY_ASSETS.get(src) ?? src;
 }

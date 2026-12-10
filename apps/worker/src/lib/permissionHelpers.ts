@@ -1,16 +1,9 @@
-// Permission helper functions for moderation handlers
-// Fetches user and forum data for permission checks using @ellie/types
-
 import type { Forum, User } from "@ellie/types";
 import type { Env } from "./env";
 
-// Columns needed for permission checks
 const USER_PERMISSION_COLUMNS = "id, username, role, status";
 const FORUM_PERMISSION_COLUMNS = "id, moderators, moderator_ids";
 
-/**
- * Fetch user data needed for permission checks
- */
 export async function getUserForPermission(
 	env: Env,
 	userId: number,
@@ -29,9 +22,6 @@ export async function getUserForPermission(
 	};
 }
 
-/**
- * Fetch forum data needed for permission checks (moderators field)
- */
 export async function getForumForPermission(
 	env: Env,
 	forumId: number,
@@ -48,9 +38,6 @@ export async function getForumForPermission(
 	};
 }
 
-/**
- * Fetch thread with forum_id and author_id for permission checks
- */
 export async function getThreadForPermission(
 	env: Env,
 	threadId: number,
@@ -68,9 +55,6 @@ export async function getThreadForPermission(
 	};
 }
 
-/**
- * Fetch post with author_id and forum_id for permission checks
- */
 export async function getPostForPermission(
 	env: Env,
 	postId: number,

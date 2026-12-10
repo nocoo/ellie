@@ -31,17 +31,11 @@ export interface ThreadDetailPageData {
 	prevCursor: string | null;
 	total: number;
 	breadcrumbs: BreadcrumbItem[];
-	/** Whether current user can moderate this forum */
 	canModerateForum: boolean;
-	/** Can manage thread (sticky/highlight/digest/close) */
 	canManageThread: boolean;
-	/** Can move thread to another forum (SuperMod/Admin only) */
 	canMoveThread: boolean;
-	/** Can delete thread (SuperMod/Admin or author) */
 	canDeleteThread: boolean;
-	/** Can edit thread subject (author on open thread, or moderator/admin) */
 	canEditSubject: boolean;
-	/** Current user info (for permission checks in client components) */
 	currentUser: User | null;
 }
 
@@ -69,14 +63,12 @@ export async function loadThreadDetail(params: {
 	if (thread.id !== params.threadId) throw new Error("Thread context mismatch");
 	const { forum, ancestors } = display;
 
-	// Build current user object for permission checks
 	let currentUser: User | null = null;
 	if (sessionUser) {
 		currentUser = {
 			id: sessionUser.id,
 			username: sessionUser.username,
 			role: sessionUser.role as UserRole,
-			// Fill in required User fields with defaults (not used for permission checks)
 			email: sessionUser.email,
 			avatarPath: sessionUser.avatarPath,
 			status: sessionUser.status,
@@ -115,15 +107,10 @@ export async function loadThreadDetail(params: {
 		};
 	}
 
-	// Check moderation permissions
 	const canModerateForum = forum ? canModerate(currentUser, forum) : false;
 	const canManage = forum ? canManageThread(currentUser, forum) : false;
 	const canMove = canMoveThread(currentUser);
-	// Thread delete UI: Admin/SuperMod only — author excluded per user request.
-	// Worker/API still accepts author deletes; this only hides the button.
 	const canDelete = canMove;
-	// Pencil pen entry next to <h1> — author (active + open) OR moderator/admin.
-	// Worker enforces the same predicate; this gate only controls visibility.
 	const canEditSubject = forum
 		? canEditThreadSubject(
 				currentUser,
@@ -146,7 +133,6 @@ export async function loadThreadDetail(params: {
 		context.commentError ?? null,
 	);
 
-	// Build breadcrumbs from forum ancestors
 	const homeLabel = getStr(settings, "general.site.home_label", "同济网论坛");
 	const breadcrumbs = buildThreadBreadcrumbsFromAncestors(
 		ancestors,
@@ -172,7 +158,7 @@ export async function loadThreadDetail(params: {
 		forum,
 		posts,
 		nextCursor: context.nextCursor,
-		prevCursor: null, // Worker v1 does not support backward pagination
+		prevCursor: null,
 		total: displayThread.replies,
 		breadcrumbs,
 		canModerateForum,

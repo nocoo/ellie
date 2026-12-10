@@ -459,7 +459,6 @@ export function UserEditDialog({
 
 	const handleSave = useCallback(() => {
 		if (!user || loading) return;
-		// Send full form so admins can deliberately clear strings; purgedAt/purgedBy are owned by purge endpoint.
 		onSave(user.id, { ...form });
 	}, [user, loading, onSave, form]);
 

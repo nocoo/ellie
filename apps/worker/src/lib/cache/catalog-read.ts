@@ -196,7 +196,6 @@ function isCatalogItemValid(
 				(row.digest === params.cursorDigest && beforeTime);
 }
 
-/** Shared online/management validation; no I/O and no requester identity. */
 export function isCatalogCacheData(d: CacheDescriptor, value: unknown): boolean {
 	try {
 		validateCatalogDescriptor(d);
@@ -209,7 +208,6 @@ export function isCatalogCacheData(d: CacheDescriptor, value: unknown): boolean 
 			value.every(
 				(row) =>
 					exactFields(row, ["forumId", "year", "digest", "count"]) &&
-					// Imports retain deleted forum 0; current forum gates still decide visibility.
 					nonnegative(row.forumId) &&
 					Number.isSafeInteger(row.year) &&
 					Number(row.year) >= 1 &&
@@ -353,7 +351,6 @@ export async function loadCatalogPage(env: Env, d: CacheDescriptor): Promise<Cat
 	};
 }
 
-/** Per-forum groups allow current ACL projection without re-running aggregates. */
 export async function loadDigestGroups(env: Env): Promise<DigestGroup[]> {
 	const result =
 		await env.DB.prepare(`SELECT t.forum_id AS forumId, CAST(strftime('%Y', t.created_at, 'unixepoch') AS INTEGER) AS year,
@@ -378,7 +375,6 @@ export async function getDigestGroups(
 	ctx: ExecutionContext | undefined,
 	_family: "digest:stats" | "digest:filters",
 ): Promise<DigestGroup[]> {
-	// Stats and filters share grouped data; current forum permissions apply on each read.
 	const d = { family: "digest:stats", params: {}, scope: "internal" };
 	return cacheGetOrSet(env, ctx, await catalogCacheKey(env, d), () => loadDigestGroups(env), {
 		...d,

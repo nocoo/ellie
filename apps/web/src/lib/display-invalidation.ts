@@ -9,8 +9,6 @@ export interface WriteInvalidation {
 	forumSummaries?: boolean;
 	homeDisplay?: boolean;
 	forumLists?: boolean;
-	/** Thread-detail family invalidation. threadId targets one `thread:<id>`
-	 * key; `all: true` clears the bounded ≤100-entry family. */
 	threadDetail?: { threadId?: number; all?: boolean };
 }
 
@@ -76,7 +74,6 @@ export function mutationThreadId(result: unknown): number | undefined {
 	return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
-/** Parse a route param id into a safe positive integer, or undefined. */
 export function parseRouteId(id: string | number | undefined): number | undefined {
 	if (typeof id === "number") return Number.isSafeInteger(id) && id > 0 ? id : undefined;
 	if (typeof id !== "string" || !/^\d+$/.test(id)) return undefined;

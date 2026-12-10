@@ -24,10 +24,6 @@ import {
 } from "@/viewmodels/admin/thread-detail";
 import { deleteThread, type ThreadUpdate, updateThread } from "@/viewmodels/admin/threads";
 
-// ---------------------------------------------------------------------------
-// Page component
-// ---------------------------------------------------------------------------
-
 export default function ThreadDetailPage() {
 	const params = useParams();
 	const router = useRouter();
@@ -42,7 +38,6 @@ export default function ThreadDetailPage() {
 	// while the fetch is in flight and on failure.
 	const [forums, setForums] = useState<Forum[]>([]);
 
-	// Dialog states
 	const [editThread, setEditThread] = useState(false);
 	const [editThreadLoading, setEditThreadLoading] = useState(false);
 	const [editPost, setEditPost] = useState<EnrichedPost | null>(null);
@@ -60,7 +55,6 @@ export default function ThreadDetailPage() {
 	const [editPostError, setEditPostError] = useState<string | null>(null);
 	const [confirmError, setConfirmError] = useState<string | null>(null);
 
-	// Dynamic breadcrumb
 	useBreadcrumbOverride(data ? contentToText(data.thread.subject) : null);
 
 	const fetchData = useCallback(
@@ -107,7 +101,6 @@ export default function ThreadDetailPage() {
 
 	const handlePageChange = useCallback((page: number) => fetchData(page), [fetchData]);
 
-	// Thread actions
 	const handleEditThreadSave = useCallback(
 		async (id: number, update: ThreadUpdate) => {
 			setEditThreadLoading(true);
@@ -149,7 +142,6 @@ export default function ThreadDetailPage() {
 		});
 	}, [data, threadId, router]);
 
-	// Post actions
 	const handleEditPostSave = useCallback(
 		async (id: number, update: PostUpdate) => {
 			setEditPostLoading(true);
@@ -194,7 +186,6 @@ export default function ThreadDetailPage() {
 		[fetchData, data?.pagination.page],
 	);
 
-	// Loading state
 	if (loading && !data) {
 		return (
 			<div className="flex items-center justify-center py-20">
@@ -207,7 +198,6 @@ export default function ThreadDetailPage() {
 		);
 	}
 
-	// Error state
 	if (error) {
 		return (
 			<div className="space-y-4">
@@ -237,14 +227,11 @@ export default function ThreadDetailPage() {
 
 	return (
 		<div className="space-y-4">
-			{/* Back button */}
 			<Button variant="ghost" size="sm" onClick={() => router.push("/admin/threads")}>
 				<ArrowLeft className="mr-2 h-4 w-4" />
 				返回主题列表
 			</Button>
 
-			{/* Thread header — H.3: forum breadcrumb + meta chips + highlight
-			    badge live in <ThreadDetailHeader>. */}
 			<ThreadDetailHeader
 				thread={thread}
 				forums={forums}
@@ -268,14 +255,12 @@ export default function ThreadDetailPage() {
 				))}
 			</div>
 
-			{/* Pagination */}
 			{pagination.pages > 1 && (
 				<LayerCard padding="none" className="p-1 overflow-x-auto">
 					<AdminPagination pagination={paginationInfo} onPageChange={handlePageChange} />
 				</LayerCard>
 			)}
 
-			{/* Dialogs */}
 			<ThreadEditDialog
 				open={editThread}
 				onOpenChange={(open) => {

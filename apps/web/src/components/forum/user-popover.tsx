@@ -1,11 +1,5 @@
 "use client";
 
-// components/forum/user-popover.tsx — Universal user info popover
-// Displays user profile card on avatar/name click throughout the forum.
-// - Public users see basic info (stats, group, registration)
-// - Admins see additional moderation controls and private info
-// - Includes "View Profile" link to full user page
-
 import { formatLocaleDate, formatNumber } from "@ellie/shared";
 import type { PublicUser } from "@ellie/types";
 import { isUserBanned, isUserMuted } from "@ellie/types";
@@ -36,33 +30,14 @@ import { formatLastActive, getRoleBadge, type RoleBadge } from "@/viewmodels/sha
 import { UserAvatar } from "./user-avatar";
 import { UserModActionDialog, UserModActionDropdown } from "./user-mod-action-controls";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 interface UserPopoverProps {
-	/** User ID to fetch data for */
 	userId: number;
-	/** Trigger element (avatar, username link, etc.) */
 	children: ReactNode;
-	/**
-	 * Current viewer's role (0=user, 1=admin, 2=supermod, 3=mod).
-	 * @deprecated Prefer letting the component read from session internally.
-	 * Kept for backward compatibility with existing call sites.
-	 */
 	viewerRole?: number;
-	/**
-	 * Current viewer's user ID (null if not logged in).
-	 * @deprecated Prefer letting the component read from session internally.
-	 */
 	viewerUserId?: number | null;
-	/** Side of the trigger to show popover */
 	side?: "top" | "bottom" | "left" | "right";
-	/** Alignment relative to trigger */
 	align?: "start" | "center" | "end";
-	/** Disable popover (just render children) */
 	disabled?: boolean;
-	/** Additional className applied to the PopoverTrigger element */
 	triggerClassName?: string;
 }
 
@@ -70,10 +45,6 @@ interface UserPopoverData {
 	user: PublicUser;
 	isOnline?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function UserPopover({
 	userId,
@@ -164,16 +135,12 @@ export function UserPopover({
 				align={align}
 				className="w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-basalt-border bg-basalt-card p-0 shadow-xl"
 			>
-				{/* Loading state */}
 				{loading && <PopoverLoading />}
 
-				{/* Error state */}
 				{error && !loading && <PopoverError error={error} onRetry={fetchUser} />}
 
-				{/* User data */}
 				{user && !loading && (
 					<>
-						{/* Header: Avatar + Name + Badges */}
 						<UserHeader
 							user={user}
 							roleBadge={roleBadge}
@@ -183,7 +150,6 @@ export function UserPopover({
 							onClose={() => setOpen(false)}
 						/>
 
-						{/* Stats grid */}
 						<div className="grid grid-cols-4 gap-px bg-basalt-border/50 mx-4 rounded-lg overflow-hidden">
 							<StatItem label="主题" value={formatNumber(user.threads)} />
 							<StatItem label="回复" value={formatNumber(user.posts)} />
@@ -191,7 +157,6 @@ export function UserPopover({
 							<StatItem label="精华" value={formatNumber(user.digestPosts)} />
 						</div>
 
-						{/* Detail rows */}
 						<div className="px-4 py-3 space-y-2">
 							<DetailRow
 								icon={<UserIcon className="h-3.5 w-3.5" />}
@@ -209,7 +174,6 @@ export function UserPopover({
 								value={formatLastActive(user.lastActivity)}
 							/>
 
-							{/* Bio preview */}
 							{user.bio && (
 								<div className="pt-1">
 									<p className="text-xs text-basalt-muted-foreground line-clamp-2">{user.bio}</p>
@@ -217,13 +181,10 @@ export function UserPopover({
 							)}
 						</div>
 
-						{/* Staff-only section (Admin, SuperMod, Mod) */}
 						{isStaff && <AdminInfoSection user={user} />}
 
-						{/* Actions */}
 						<div className="px-4 py-3 border-t border-basalt-border/50 flex items-center justify-between gap-2">
 							<div className="flex items-center gap-1">
-								{/* Send message */}
 								{!isSelf && (
 									<button
 										type="button"
@@ -299,10 +260,6 @@ export function UserPopover({
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
-
 function StatItem({ label, value }: { label: string; value: string }) {
 	return (
 		<div className="bg-basalt-card py-2.5 px-1 text-center tabular-nums">
@@ -326,7 +283,6 @@ function DetailRow({ icon, label, value }: { icon: ReactNode; label: string; val
 	);
 }
 
-/** Loading state for popover */
 function PopoverLoading() {
 	return (
 		<div className="flex items-center justify-center py-12">
@@ -335,7 +291,6 @@ function PopoverLoading() {
 	);
 }
 
-/** Error state for popover */
 function PopoverError({ error, onRetry }: { error: string; onRetry: () => void }) {
 	return (
 		<div className="flex flex-col items-center justify-center py-8 px-4 text-center">
@@ -348,7 +303,6 @@ function PopoverError({ error, onRetry }: { error: string; onRetry: () => void }
 	);
 }
 
-/** User header with avatar, name, badges */
 function UserHeader({
 	user,
 	roleBadge,
@@ -366,12 +320,10 @@ function UserHeader({
 }) {
 	return (
 		<div className="relative">
-			{/* Background gradient */}
 			<div className="absolute inset-0 h-20 bg-gradient-to-b from-basalt-primary/10 to-transparent" />
 
 			<div className="relative px-4 pt-4 pb-3">
 				<div className="flex items-start gap-3">
-					{/* Avatar */}
 					<Link prefetch={false} href={`/users/${user.id}`} onClick={onClose}>
 						<div className="bg-basalt-card p-1 rounded-lg shadow-md ring-1 ring-basalt-border/50">
 							<UserAvatar
@@ -382,7 +334,6 @@ function UserHeader({
 						</div>
 					</Link>
 
-					{/* Info */}
 					<div className="flex-1 min-w-0 pt-1">
 						<div className="flex items-center gap-2 flex-wrap">
 							<Link
@@ -405,7 +356,6 @@ function UserHeader({
 							)}
 						</div>
 
-						{/* Group title */}
 						{user.groupTitle && (
 							<div className="flex items-center gap-1.5 mt-1">
 								<span
@@ -422,14 +372,12 @@ function UserHeader({
 							</div>
 						)}
 
-						{/* Custom title */}
 						{user.customTitle && (
 							<p className="text-xs text-basalt-muted-foreground italic mt-0.5 truncate">
 								{user.customTitle}
 							</p>
 						)}
 
-						{/* User status badge */}
 						<UserStatusBadges userIsMuted={userIsMuted} userIsBanned={userIsBanned} />
 					</div>
 				</div>
@@ -438,7 +386,6 @@ function UserHeader({
 	);
 }
 
-/** User status badges (banned/muted) */
 function UserStatusBadges({
 	userIsMuted,
 	userIsBanned,
@@ -463,7 +410,6 @@ function UserStatusBadges({
 	);
 }
 
-/** Admin-only info section */
 function AdminInfoSection({ user }: { user: PublicUser }) {
 	return (
 		<div className="px-4 py-2 border-t border-basalt-border/50 bg-basalt-muted/30">

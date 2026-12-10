@@ -24,7 +24,6 @@ const JSON_HEADERS = {
 	"Cache-Control": STATISTICS_BATCH_NO_STORE,
 };
 
-/** Stop at `limit` bytes and cancel the rest. Does not buffer an unbounded stream. */
 export async function readBoundedBody(
 	request: Request,
 	limit: number,

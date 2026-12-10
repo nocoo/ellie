@@ -3,11 +3,6 @@ import { fetchPosts, type Post } from "./posts";
 import { fetchThread, type Thread } from "./threads";
 import { fetchUsersByIds, type User } from "./users";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/** Post enriched with full author profile. */
 export interface EnrichedPost extends Post {
 	author: User | null;
 }
@@ -18,11 +13,6 @@ export interface ThreadDetailData {
 	pagination: PaginationMeta;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
-/** Merge author profiles into posts. Posts with unknown authors get `author: null`. */
 export function enrichPosts(posts: Post[], authors: User[]): EnrichedPost[] {
 	const authorMap = new Map(authors.map((u) => [u.id, u]));
 	return posts.map((post) => ({
@@ -31,16 +21,10 @@ export function enrichPosts(posts: Post[], authors: User[]): EnrichedPost[] {
 	}));
 }
 
-/** Extract unique author IDs from a list of posts. */
 export function uniqueAuthorIds(posts: Post[]): number[] {
 	return [...new Set(posts.map((p) => p.authorId))];
 }
 
-// ---------------------------------------------------------------------------
-// API orchestration
-// ---------------------------------------------------------------------------
-
-/** Fetch posts for a thread in floor order (position ASC). */
 export async function fetchThreadPosts(
 	threadId: number,
 	page = 1,
@@ -54,7 +38,6 @@ export async function fetchThreadPosts(
 	});
 }
 
-/** Load thread + enriched posts in parallel. */
 export async function loadThreadDetail(
 	threadId: number,
 	page = 1,

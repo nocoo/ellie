@@ -1,4 +1,3 @@
-// Hourly display snapshots and gates; mutations still invalidate by generation.
 import {
 	CACHE_TTL_SECONDS,
 	type CacheDescriptor,
@@ -75,7 +74,6 @@ export async function loadForumStructure(env: Env): Promise<ForumSnapshotRow[]> 
 	return result.results.map((row) => snapshot({ ...row, threads: 0, posts: 0, last_thread_id: 0 }));
 }
 
-/** One indexed newest-thread lookup per forum within a single SQL statement. */
 const LAST_ID =
 	"(SELECT t.id FROM threads t INDEXED BY idx_threads_forum_visible_created WHERE t.forum_id = f.id AND t.sticky >= 0 AND t.anonymous_author = 0 ORDER BY t.created_at DESC, t.id DESC LIMIT 1)";
 const LAST_THREAD_COLUMNS = `t.id AS last_thread_id, t.subject AS last_thread_subject,
@@ -84,7 +82,6 @@ const LAST_THREAD_COLUMNS = `t.id AS last_thread_id, t.subject AS last_thread_su
 const LAST_THREAD_JOINS = `LEFT JOIN threads t ON t.id = ${LAST_ID}
  LEFT JOIN users u ON u.id = t.author_id AND t.anonymous_author = 0`;
 
-/** Display-only copies; current gates below still mask newly anonymous replies. */
 function lastThreadFields(row: Record<string, unknown>) {
 	if (row.anonymous_author === 1) return lastThreadFields({});
 	return {

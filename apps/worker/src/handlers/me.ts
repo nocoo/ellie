@@ -1,5 +1,3 @@
-// User self-service handlers for Cloudflare Worker
-
 import { invalidateUserCaches } from "../lib/cache/invalidate";
 import { toUser } from "../lib/mappers";
 import { hashPassword, verifyDiscuzPassword, verifyPassword } from "../lib/password";
@@ -11,7 +9,6 @@ import { errorResponse } from "../middleware/error";
 const USER_COLUMNS =
 	"id, username, email, avatar_path, status, role, reg_date, last_login, threads, posts, credits, coins, signature, group_title, group_stars, group_color, custom_title, digest_posts, ol_time, gender, birth_year, birth_month, birth_day, reside_province, reside_city, graduate_school, bio, interest, qq, site, campus, last_activity, email_verified_at, email_normalized, email_changed_at";
 
-/** Max lengths for text fields */
 export const MAX_LENGTHS: Record<string, number> = {
 	email: 255,
 	campus: 100,
@@ -25,7 +22,6 @@ export const MAX_LENGTHS: Record<string, number> = {
 	signature: 1000,
 };
 
-/** Field name to error message mapping */
 const LENGTH_ERRORS: Record<string, string> = {
 	campus: "Campus too long",
 	resideProvince: "Province name too long",
@@ -62,19 +58,16 @@ export const DB_COLUMNS: Record<string, string> = {
 	signature: "signature",
 };
 
-/** Extract string field from body */
 export function extractString(body: Record<string, unknown>, key: string): string | undefined {
 	const val = body[key];
 	return typeof val === "string" ? val.trim() : undefined;
 }
 
-/** Extract number field from body */
 export function extractNumber(body: Record<string, unknown>, key: string): number | undefined {
 	const val = body[key];
 	return typeof val === "number" ? val : undefined;
 }
 
-/** Validate string length */
 function validateLength(
 	value: string | undefined,
 	key: string,
@@ -87,12 +80,10 @@ function validateLength(
 	return null;
 }
 
-/** Validation result - either success with fields or error response */
 type ValidationResult =
 	| { success: true; fields: Record<string, unknown> }
 	| { success: false; error: Response };
 
-/** Validate birthday, QQ, and site fields. Returns error Response or null if valid. */
 function validateExtendedFields(
 	birthYear: number | undefined,
 	birthMonth: number | undefined,
@@ -101,7 +92,6 @@ function validateExtendedFields(
 	site: string | undefined,
 	origin: string | undefined,
 ): Response | null {
-	// Birthday: if any field provided, require all three
 	const hasBirthYear = birthYear !== undefined;
 	const hasBirthMonth = birthMonth !== undefined;
 	const hasBirthDay = birthDay !== undefined;
@@ -130,12 +120,10 @@ function validateExtendedFields(
 		}
 	}
 
-	// QQ: numeric only
 	if (qq !== undefined && qq.length > 0 && !/^\d+$/.test(qq)) {
 		return errorResponse("INVALID_BODY", 400, { message: "QQ must be numeric" }, origin);
 	}
 
-	// Site: http/https URL
 	if (site !== undefined && site.length > 0) {
 		try {
 			const url = new URL(site);
@@ -162,7 +150,6 @@ export function validateProfileFields(
 	origin: string | undefined,
 	skipEmptyCheck = false,
 ): ValidationResult {
-	// Extract fields
 	const email = extractString(body, "email");
 	const gender = extractNumber(body, "gender");
 	const birthYear = extractNumber(body, "birthYear");
@@ -195,7 +182,6 @@ export function validateProfileFields(
 		signature,
 	};
 
-	// Check at least one field provided (skipped for registration — all profile fields optional)
 	if (!skipEmptyCheck && !Object.values(fields).some((v) => v !== undefined)) {
 		return {
 			success: false,
@@ -203,7 +189,6 @@ export function validateProfileFields(
 		};
 	}
 
-	// Validate email format
 	if (email !== undefined) {
 		if (email.length === 0 || !email.includes("@") || email.length > MAX_LENGTHS.email) {
 			return {
@@ -213,7 +198,6 @@ export function validateProfileFields(
 		}
 	}
 
-	// Validate gender (0 = not set, 1 = male, 2 = female)
 	if (gender !== undefined && (gender < 0 || gender > 2)) {
 		return {
 			success: false,
@@ -221,11 +205,9 @@ export function validateProfileFields(
 		};
 	}
 
-	// Validate birthday, QQ, site via extracted helper
 	const extendedError = validateExtendedFields(birthYear, birthMonth, birthDay, qq, site, origin);
 	if (extendedError) return { success: false, error: extendedError };
 
-	// Validate string lengths
 	for (const key of Object.keys(LENGTH_ERRORS)) {
 		const err = validateLength(fields[key] as string | undefined, key, origin);
 		if (err) return { success: false, error: err };
@@ -250,8 +232,6 @@ export const updateProfile = withVerifiedEmail(async (request, env, user) => {
 		return errorResponse("INVALID_BODY", 400, undefined, origin);
 	}
 
-	// Reject any attempt to write `email` here — even an empty string. The
-	// only sanctioned email-edit path is the verification flow.
 	if (Object.hasOwn(body, "email")) {
 		return errorResponse(
 			"EMAIL_NOT_EDITABLE_HERE",
@@ -261,14 +241,12 @@ export const updateProfile = withVerifiedEmail(async (request, env, user) => {
 		);
 	}
 
-	// Validate all fields
 	const validation = validateProfileFields(body, origin);
 	if (!validation.success) {
 		return validation.error;
 	}
 	const { fields } = validation;
 
-	// Build dynamic SET clause
 	const setClauses: string[] = [];
 	const params: unknown[] = [];
 
@@ -285,8 +263,6 @@ export const updateProfile = withVerifiedEmail(async (request, env, user) => {
 		.bind(...params)
 		.run();
 
-	// Invalidate user cache (KV) and fetch updated row (D1) in parallel — the
-	// cache invalidation doesn't gate the fetch result.
 	const [, row] = await Promise.all([
 		invalidateUserCaches(env, user.userId),
 		env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).bind(user.userId).first(),
@@ -299,7 +275,6 @@ export const updateProfile = withVerifiedEmail(async (request, env, user) => {
 	return jsonResponse(toUser(row as Record<string, unknown>), origin);
 });
 
-/** POST /api/v1/users/me/password — Change own password */
 export const changePassword = withAuthVerified(async (request, env, user) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
@@ -331,7 +306,6 @@ export const changePassword = withAuthVerified(async (request, env, user) => {
 		);
 	}
 
-	// Fetch current password hash
 	const row = await env.DB.prepare("SELECT password_hash, password_salt FROM users WHERE id = ?")
 		.bind(user.userId)
 		.first<{ password_hash: string; password_salt: string }>();
@@ -340,11 +314,6 @@ export const changePassword = withAuthVerified(async (request, env, user) => {
 		return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
 	}
 
-	// Verify old password and pre-compute the new hash in parallel.
-	// hashPassword is the slow step (PBKDF2) and the new hash is needed on
-	// every success path; pre-computing it lets the verify and hash work
-	// overlap. On failure we discard the hash — acceptable cost since the
-	// failure case is also rate-limited at the IP layer.
 	const newHashPromise = hashPassword(newPassword);
 	let isValid = false;
 	if (row.password_salt) {

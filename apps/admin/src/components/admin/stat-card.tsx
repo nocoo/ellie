@@ -2,10 +2,6 @@ import { formatNumber } from "@ellie/shared";
 import { StatCard as BasaltStatCard } from "@nocoo/basalt/components/stat-card";
 import type { ElementType } from "react";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface StatCardSubItem {
 	label: string;
 	value: string | number;
@@ -19,10 +15,6 @@ export interface StatCardProps {
 	hint?: string;
 	tone?: "success" | "danger";
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function StatCard({ label, value, icon: Icon, subItems, hint, tone }: StatCardProps) {
 	const formattedValue = typeof value === "number" ? formatNumber(value) : value;

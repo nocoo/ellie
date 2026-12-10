@@ -24,13 +24,11 @@ export function getQueryParam(url: string, key: string): string | null {
 	let i = qIdx + 1;
 
 	while (i < len) {
-		// Match `key=` exactly at position i.
-		if (i + keyLen < len && url.charCodeAt(i + keyLen) === 61 /* '=' */ && url.startsWith(key, i)) {
+		if (i + keyLen < len && url.charCodeAt(i + keyLen) === 61 && url.startsWith(key, i)) {
 			const start = i + keyLen + 1;
 			let end = url.indexOf("&", start);
 			if (end < 0) end = len;
 			const slice = url.slice(start, end);
-			// Skip decodeURIComponent for the common no-percent path.
 			if (slice.indexOf("%") < 0 && slice.indexOf("+") < 0) return slice;
 			try {
 				return decodeURIComponent(slice.replace(/\+/g, " "));

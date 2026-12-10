@@ -1,8 +1,5 @@
 import { CACHE_TTL_SECONDS, type CacheTier } from "@ellie/types";
 
-// KV registry — data-only source of truth for every KV key family written by the Worker.
-// No `env`, no I/O, no runtime cache imports.
-
 export type KvCategory =
 	| "cache"
 	| "gen"

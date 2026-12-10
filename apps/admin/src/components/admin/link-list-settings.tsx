@@ -10,24 +10,12 @@ import { AdminSaveBar } from "@/components/admin/admin-save-bar";
 import { updateSettings } from "@/viewmodels/admin/settings";
 import { NavLinksEditor } from "./nav-links-editor";
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
 interface LinkListSettingsProps {
-	/** Page heading */
 	title: string;
-	/** Page description */
 	description: string;
-	/** DB settings key, e.g. "general.navigation.header_links" */
 	settingKey: string;
-	/** Initial JSON string from server (fetched via fetchSettingsDetailed) */
 	initialValue: string;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function LinkListSettings({
 	title,
@@ -99,10 +87,8 @@ export function LinkListSettings({
 				}
 			/>
 
-			{/* Feedback message */}
 			{message && <AdminInlineMessage variant={message.type} text={message.text} />}
 
-			{/* Link editor card */}
 			<LayerCard padding="none" className="p-4">
 				<NavLinksEditor settingKey={settingKey} value={currentValue} onChange={handleChange} />
 			</LayerCard>

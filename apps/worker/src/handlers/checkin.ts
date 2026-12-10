@@ -1,10 +1,3 @@
-import { getPrivateData } from "../lib/cache/private-read";
-import { cacheDelete } from "../lib/cache/wrap";
-// handlers/checkin.ts — Daily check-in (签到) endpoints
-//
-// GET  /api/v1/checkin/status  → current user's checkin state + level
-// POST /api/v1/checkin         → perform daily checkin (transactional)
-
 import {
 	CHECKIN_HOUR_END_EXCLUSIVE,
 	CHECKIN_HOUR_START,
@@ -15,6 +8,8 @@ import {
 	getCheckinLevel,
 	type UserCheckin,
 } from "@ellie/types";
+import { getPrivateData } from "../lib/cache/private-read";
+import { cacheDelete } from "../lib/cache/wrap";
 import { jsonResponse } from "../lib/response";
 import { withAuthVerified } from "../lib/routeHelpers";
 import {
@@ -24,8 +19,6 @@ import {
 	shanghaiTodayStartUnix,
 } from "../lib/shanghaiTime";
 import { errorResponse } from "../middleware/error";
-
-// ─── D1 Row Shape ───────────────────────────────────────────
 
 interface D1CheckinRow {
 	user_id: number;
@@ -46,15 +39,12 @@ interface D1CheckinRow {
 // one source of truth for the day boundary. Drift between the two would
 // break the per-day uniqueness contract on `checkin_history`.
 
-/** Random integer in [min, max] (inclusive). */
 function randInt(min: number, max: number): number {
 	return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
 const VALID_MOODS = new Set(Object.keys(CHECKIN_MOODS));
 const MAX_MESSAGE_LENGTH = 100;
-
-// ─── GET /api/v1/checkin/status ─────────────────────────────
 
 export const status = withAuthVerified(async (request, env, user, ctx) => {
 	const origin = request.headers.get("Origin") ?? undefined;
@@ -81,12 +71,9 @@ export const status = withAuthVerified(async (request, env, user, ctx) => {
 	);
 });
 
-// ─── POST /api/v1/checkin ───────────────────────────────────
-
 export const perform = withAuthVerified(async (request, env, user) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
-	// ── Parse + validate body ────────────────────────────────
 	let body: Record<string, unknown>;
 	try {
 		body = (await request.json()) as Record<string, unknown>;
@@ -111,7 +98,6 @@ export const perform = withAuthVerified(async (request, env, user) => {
 	const message =
 		rawMessage.length > MAX_MESSAGE_LENGTH ? rawMessage.slice(0, MAX_MESSAGE_LENGTH) : rawMessage;
 
-	// ── Time window check ────────────────────────────────────
 	if (!isWithinCheckinWindow()) {
 		return errorResponse(
 			"CHECKIN_OUTSIDE_WINDOW",
@@ -123,7 +109,6 @@ export const perform = withAuthVerified(async (request, env, user) => {
 		);
 	}
 
-	// ── Fetch existing checkin row ───────────────────────────
 	const existing = await env.DB.prepare("SELECT * FROM user_checkins WHERE user_id = ?")
 		.bind(user.userId)
 		.first<D1CheckinRow>();
@@ -131,7 +116,6 @@ export const perform = withAuthVerified(async (request, env, user) => {
 	const todayStart = shanghaiTodayStartUnix();
 	const nowUnix = Math.floor(Date.now() / 1000);
 
-	// ── Early duplicate check (fast path) ────────────────────
 	if (existing && existing.last_checkin_at >= todayStart) {
 		return errorResponse(
 			"CHECKIN_ALREADY_DONE",
@@ -141,10 +125,8 @@ export const perform = withAuthVerified(async (request, env, user) => {
 		);
 	}
 
-	// ── Compute reward ───────────────────────────────────────
 	const reward = randInt(CHECKIN_REWARD_MIN, CHECKIN_REWARD_MAX);
 
-	// ── Compute streak + month_days ──────────────────────────
 	const yesterdayStart = todayStart - 86400;
 	let newStreak: number;
 	let newMonthDays: number;
@@ -237,9 +219,6 @@ export const perform = withAuthVerified(async (request, env, user) => {
 		throw new Error("Check-in writes were not confirmed");
 	}
 
-	// ── Concurrent duplicate guard ──────────────────────────
-	// If the conditional write was a no-op (another request already
-	// updated last_checkin_at to >= todayStart), return duplicate error.
 	const checkinChanges = (results[0] as { meta?: { changes?: number } })?.meta?.changes;
 	if (checkinChanges === 0) {
 		return errorResponse(
@@ -256,7 +235,6 @@ export const perform = withAuthVerified(async (request, env, user) => {
 		cacheDelete(env, `user:self:v2:${user.userId}`, "user:self"),
 	]);
 
-	// ── Build response ───────────────────────────────────────
 	const checkin: UserCheckin = {
 		userId: user.userId,
 		totalDays: newTotalDays,

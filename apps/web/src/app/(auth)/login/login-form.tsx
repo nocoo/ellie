@@ -37,9 +37,6 @@ function LoginFormInner() {
 	const [password, setPassword] = useState("");
 	const [capToken, setCapToken] = useState("");
 	const [loading, setLoading] = useState(false);
-	// `redirecting` keeps the button disabled during the post-success window
-	// between `setLoading(false)` and the browser actually navigating away —
-	// without it, a fast double-click could fire a second signIn request.
 	const [redirecting, setRedirecting] = useState(false);
 	const [error, setError] = useState<string | null>(loginErrorMessage(errorFromUrl));
 	const [registerOpen, setRegisterOpen] = useState(false);
@@ -85,8 +82,6 @@ function LoginFormInner() {
 				setRedirecting(true);
 				window.location.href = callbackUrl;
 			} else {
-				// Defensive: neither ok nor error (shouldn't happen with
-				// redirect:false, but treat as a recoverable failure).
 				setError("登录失败");
 				setLoading(false);
 				submittingRef.current = false;
@@ -111,10 +106,8 @@ function LoginFormInner() {
 				</div>
 
 				<form onSubmit={handleSubmit} className="space-y-4">
-					{/* Error */}
 					{error && <AuthErrorBanner message={error} />}
 
-					{/* Username */}
 					<div className="space-y-2">
 						<Label htmlFor="username" className="flex items-center gap-2 text-sm">
 							<UserRound className="size-3.5 text-basalt-muted-foreground" aria-hidden="true" />
@@ -132,7 +125,6 @@ function LoginFormInner() {
 						/>
 					</div>
 
-					{/* Password */}
 					<div className="space-y-2">
 						<Label htmlFor="password" className="flex items-center gap-2 text-sm">
 							<KeyRound className="size-3.5 text-basalt-muted-foreground" aria-hidden="true" />
@@ -164,7 +156,6 @@ function LoginFormInner() {
 						<AuthErrorBanner message="人机验证服务未就绪，暂时无法登录，请稍后再试或联系管理员。" />
 					)}
 
-					{/* Submit */}
 					<Button
 						type="submit"
 						disabled={!canSubmit || busy}
@@ -178,7 +169,6 @@ function LoginFormInner() {
 
 				<AuthDivider />
 
-				{/* Register dialog trigger */}
 				<Dialog
 					open={registerOpen}
 					onOpenChange={(open) => {
@@ -206,8 +196,6 @@ function LoginFormInner() {
 					</DialogContent>
 				</Dialog>
 
-				{/* Contact-admin hint — rendered only after CAPTCHA solve to keep
-			    the email hidden from naive scrapers. */}
 				<AuthHelpHint visible={capConfigured && Boolean(capToken)} />
 			</div>
 		</AuthIdCard>

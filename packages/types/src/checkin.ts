@@ -3,9 +3,6 @@
 // Maps to D1 `user_checkins` table (migration 0033).
 // Source: Discuz dsu_paulsign plugin (pre_dsu_paulsign / pre_dsu_paulsign2).
 
-// ─── Entity ─────────────────────────────────────────────────
-
-/** One row per user in `user_checkins`. camelCase for frontend consumption. */
 export interface UserCheckin {
 	userId: number;
 	totalDays: number;
@@ -15,7 +12,7 @@ export interface UserCheckin {
 	lastReward: number;
 	mood: string;
 	message: string;
-	lastCheckinAt: number; // unix seconds
+	lastCheckinAt: number;
 }
 
 /**
@@ -50,16 +47,9 @@ export interface CheckinHistoryEntry {
 	mood: string;
 	message: string;
 	reward: number;
-	createdAt: number; // unix seconds
+	createdAt: number;
 }
 
-// ─── Moods ──────────────────────────────────────────────────
-
-/**
- * Emotion codes from dsu_paulsign (pre_dsu_paulsignemot).
- * Keys = DB `mood` column values; values = Chinese display labels.
- * GIF assets: `public/emot/<code>.gif`
- */
 export const CHECKIN_MOODS = {
 	kx: "开心",
 	ng: "难过",
@@ -74,12 +64,6 @@ export const CHECKIN_MOODS = {
 
 export type CheckinMood = keyof typeof CHECKIN_MOODS;
 
-// ─── Levels ─────────────────────────────────────────────────
-
-/**
- * Check-in level tiers — determined by cumulative `total_days`.
- * Ordered ascending; pick the last entry where `minDays <= total_days`.
- */
 export const CHECKIN_LEVELS = [
 	{ minDays: 1, level: 1, label: "初来乍到" },
 	{ minDays: 3, level: 2, label: "偶尔看看I" },
@@ -96,10 +80,6 @@ export const CHECKIN_LEVELS = [
 
 export type CheckinLevel = (typeof CHECKIN_LEVELS)[number];
 
-/**
- * Resolve the check-in level for a given total_days count.
- * Returns the highest matching tier, or `null` if totalDays < 1.
- */
 export function getCheckinLevel(totalDays: number): CheckinLevel | null {
 	let result: CheckinLevel | null = null;
 	for (const tier of CHECKIN_LEVELS) {
@@ -112,15 +92,12 @@ export function getCheckinLevel(totalDays: number): CheckinLevel | null {
 	return result;
 }
 
-// ─── Reward Config ──────────────────────────────────────────
-
-/** Reward range (coins) for a single check-in. */
 export const CHECKIN_REWARD_MIN = 20;
 export const CHECKIN_REWARD_MAX = 500;
 
 /** Check-in time window — Asia/Shanghai hours, half-open [START, END). */
-export const CHECKIN_HOUR_START = 4; // inclusive: 04:00 可签
-export const CHECKIN_HOUR_END_EXCLUSIVE = 23; // exclusive: 23:00 起不可签
+export const CHECKIN_HOUR_START = 4;
+export const CHECKIN_HOUR_END_EXCLUSIVE = 23;
 
 /** Timezone for the check-in window. */
 export const CHECKIN_TIMEZONE = "Asia/Shanghai";

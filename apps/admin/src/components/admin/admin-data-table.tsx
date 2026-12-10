@@ -14,44 +14,24 @@ import {
 import { useCallback, useMemo } from "react";
 import { twMerge } from "tailwind-merge";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface ColumnDef<T> {
-	/** Unique column key */
 	key: string;
-	/** Column header label */
 	header: string;
-	/** Render cell content */
 	cell: (row: T) => React.ReactNode;
-	/** Optional className for the cell */
 	className?: string;
 }
 
 export interface AdminDataTableProps<T> {
-	/** Column definitions */
 	columns: ColumnDef<T>[];
-	/** Data rows */
 	data: T[];
-	/** Extract unique ID from row */
 	getRowId: (row: T) => string | number;
-	/** Currently selected row IDs */
 	selectedIds?: Set<string | number>;
-	/** Selection change callback */
 	onSelectionChange?: (ids: Set<string | number>) => void;
-	/** Whether to show row selection checkboxes */
 	selectable?: boolean;
-	/** Loading state */
 	loading?: boolean;
-	/** Empty state message */
 	emptyMessage?: string;
 	label?: string;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function AdminDataTable<T>({
 	columns,
@@ -92,7 +72,6 @@ export function AdminDataTable<T>({
 		[selectedIds, onSelectionChange],
 	);
 
-	// Loading state
 	if (loading) {
 		return (
 			<div role="status" className="flex items-center justify-center gap-2 py-12">
@@ -102,7 +81,6 @@ export function AdminDataTable<T>({
 		);
 	}
 
-	// Empty state
 	if (data.length === 0) {
 		return <Empty title={emptyMessage} className="py-12" />;
 	}

@@ -50,9 +50,6 @@ const STATUS_ICON_CLASS: Record<CheckStatus, string> = {
 
 export function UserWritePermissionCard({ user }: UserWritePermissionCardProps) {
 	const { settings, loading, error } = useWritePermissionSettings();
-	// Snapshot "now" once per render so repeated re-renders during a single
-	// pass see the same day boundary; the value refreshes every mount, which
-	// is granular enough for the seconds-level worker rule.
 	const nowSeconds = Math.floor(Date.now() / 1000);
 
 	const result = useMemo(
@@ -90,12 +87,6 @@ export function UserWritePermissionCard({ user }: UserWritePermissionCardProps) 
 								<ChecklistRow key={item.id} item={item} />
 							))}
 						</ul>
-						{/*
-						 * Conclusion sits just under the checklist without a
-						 * border-t. Divider policy (哥 2026-07-09): only the
-						 * boundary between top-level modules gets a rule; a
-						 * card's internals stay clean.
-						 */}
 						<p
 							className={
 								error
@@ -119,10 +110,6 @@ function ChecklistRow({ item }: { item: CheckItem }) {
 	const Icon = STATUS_ICON[item.status];
 	return (
 		<li
-			// 5rem label column comfortably fits any 4-CJK-char layer label
-			// (账号状态 / 邮箱验证 / 写入权限 / 注册天数 / 用户头像) even at
-			// slightly larger user font sizes, so nothing wraps in the
-			// narrow 4-up card grid.
 			className="grid grid-cols-[1rem_4.5rem_minmax(0,1fr)] items-baseline gap-2"
 			data-item-id={item.id}
 			data-item-status={item.status}

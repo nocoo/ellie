@@ -1,4 +1,3 @@
-// Health check handler for Cloudflare Worker
 import { VERSION } from "@ellie/types";
 import type { Env } from "../lib/env";
 import { corsHeaders } from "../middleware/cors";
@@ -20,7 +19,6 @@ export async function live(request: Request, env: Env): Promise<Response> {
 	const uptime = Math.round((Date.now() - bootedAt) / 1000);
 	let database: { connected: boolean; error?: string } = { connected: false };
 
-	// Probe D1 connectivity with the lightest possible query
 	try {
 		await env.DB.prepare("SELECT 1 AS probe").first();
 		database = { connected: true };

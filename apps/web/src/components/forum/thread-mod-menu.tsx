@@ -1,8 +1,5 @@
 "use client";
 
-// components/forum/thread-mod-menu.tsx — Single grouped moderation dropdown menu
-// Placed once in the thread ForumPageHeader actions area (Plan B).
-
 import { Button } from "@nocoo/basalt/components/button";
 import { ConfirmDialog } from "@nocoo/basalt/components/confirm-dialog";
 import {
@@ -48,21 +45,13 @@ import { StickyDialog } from "./sticky-dialog";
 interface ThreadModMenuProps {
 	threadId: number;
 	forumId: number;
-	/** Current sticky level (0=none, 1=forum, 2=global) */
 	sticky: number;
-	/** Current digest level (0-3) */
 	digest: number;
-	/** Current highlight value */
 	highlight: number;
-	/** Is thread currently closed? */
 	closed: boolean;
-	/** Whether thread is currently in its forum's recommended allowlist */
 	isRecommended: boolean;
-	/** Can user manage thread (sticky/highlight/digest/close/recommend)? */
 	canManageThread: boolean;
-	/** Can user move thread? (SuperMod/Admin only) */
 	canMoveThread: boolean;
-	/** Can user delete thread? (SuperMod/Admin or author) */
 	canDeleteThread: boolean;
 }
 

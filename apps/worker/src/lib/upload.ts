@@ -1,8 +1,3 @@
-// Upload handler — handles file uploads (avatar, post-image, future: attachments)
-// All upload purposes share size/MIME validation, magic-byte sniffing, and the
-// same authenticated multipart request shape; per-purpose handlers diverge on
-// where the bytes are stored and what response shape the client gets.
-
 import { errorResponse } from "../middleware/error";
 import { invalidateUserCaches } from "./cache/invalidate";
 import type { Env } from "./env";
@@ -11,28 +6,12 @@ import { handlePostImageUpload } from "./postImage";
 import { jsonResponse } from "./response";
 import { UPLOAD_CONFIGS } from "./upload-config";
 
-/**
- * Generate a GUID-based avatar path.
- * Uses crypto.randomUUID() for unique filenames that bypass cache issues.
- *
- * @param mimeType - File MIME type to determine extension
- * @returns R2 key path like "avatars/550e8400-e29b-41d4-a716-446655440000.jpg"
- */
 export function generateAvatarPath(mimeType: string): string {
 	const uuid = crypto.randomUUID();
 	const ext = mimeType === "image/png" ? "png" : "jpg";
 	return `avatars/${uuid}.${ext}`;
 }
 
-/**
- * Handle file upload requests.
- *
- * @param request - Incoming request with multipart/form-data body
- * @param env - Worker environment
- * @param ctx - Execution context for waitUntil
- * @param userId - Authenticated user ID
- * @param origin - Request origin for CORS headers
- */
 export async function handleUpload(
 	request: Request,
 	env: Env,
@@ -40,7 +19,6 @@ export async function handleUpload(
 	userId: number,
 	origin?: string,
 ): Promise<Response> {
-	// Parse multipart form data
 	let formData: FormData;
 	try {
 		formData = await request.formData();
@@ -63,12 +41,10 @@ export async function handleUpload(
 
 	const config = UPLOAD_CONFIGS[purpose];
 
-	// Validate file exists
 	if (!file) {
 		return errorResponse("NO_FILE", 400, undefined, origin);
 	}
 
-	// Validate size
 	if (file.size > config.maxSize) {
 		return errorResponse(
 			"FILE_TOO_LARGE",
@@ -82,7 +58,6 @@ export async function handleUpload(
 		);
 	}
 
-	// Validate the client-claimed MIME type (cheap reject before reading body)
 	if (!config.allowedMimeTypes.includes(file.type)) {
 		return errorResponse(
 			"INVALID_FORMAT",
@@ -96,7 +71,6 @@ export async function handleUpload(
 		);
 	}
 
-	// Read file content
 	const arrayBuffer = await file.arrayBuffer();
 
 	// Magic-byte sniff — never trust the client-supplied Content-Type alone.
@@ -117,8 +91,6 @@ export async function handleUpload(
 		);
 	}
 
-	// Handle avatar upload — use the sniffed MIME so a mislabeled JPEG can't
-	// land in R2 with the wrong Content-Type.
 	if (purpose === "avatar") {
 		return handleAvatarUpload(env, ctx, userId, arrayBuffer, sniffed, origin);
 	}
@@ -144,11 +116,9 @@ async function handleAvatarUpload(
 	mimeType: string,
 	origin?: string,
 ): Promise<Response> {
-	// Generate unique GUID-based path
 	const key = generateAvatarPath(mimeType);
 
 	try {
-		// Upload to R2 with original MIME type
 		await env.R2.put(key, imageData, {
 			httpMetadata: {
 				contentType: mimeType,
@@ -164,7 +134,6 @@ async function handleAvatarUpload(
 		);
 	}
 
-	// Update user record — set avatar_path
 	const saved = await env.DB.prepare("UPDATE users SET avatar_path = ? WHERE id = ?")
 		.bind(key, userId)
 		.run();
@@ -172,7 +141,6 @@ async function handleAvatarUpload(
 	if (!saved.success || saved.meta.changes !== 1)
 		throw new Error("Avatar mapping could not be saved");
 
-	// Invalidate user display snapshots after the confirmed mapping write
 	ctx.waitUntil(invalidateUserCaches(env, userId));
 
 	return jsonResponse(

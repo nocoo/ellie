@@ -1,5 +1,3 @@
-// components/forum/user-threads-tab.tsx — Threads tab for user profile page
-
 import { ForumEmptyState } from "@/components/forum/empty-state";
 import {
 	UserProfileListHeader,

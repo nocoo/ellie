@@ -1,8 +1,5 @@
 "use client";
 
-// Cap.js CAPTCHA widget wrapper for React
-// https://github.com/tiagozip/cap
-
 import React, { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -29,13 +26,9 @@ const CAP_SHADOW_SKIN = `
 `;
 
 interface CapWidgetProps {
-	/** Cap API endpoint URL (e.g., https://cap.example.com/site-key/) */
 	apiEndpoint: string;
-	/** Callback when captcha is solved */
 	onSolve?: (token: string) => void;
-	/** Callback on error */
 	onError?: (message: string) => void;
-	/** Additional class names */
 	className?: string;
 }
 
@@ -43,8 +36,6 @@ export function CapWidget({ apiEndpoint, onSolve, onError, className }: CapWidge
 	const widgetRef = useRef<HTMLElement>(null);
 	const [mounted, setMounted] = useState(false);
 
-	// Stable refs so event handlers always call the latest callback without
-	// needing the callback identity in the effect dependency array.
 	const onSolveRef = useRef(onSolve);
 	const onErrorRef = useRef(onError);
 	useEffect(() => {
@@ -54,15 +45,10 @@ export function CapWidget({ apiEndpoint, onSolve, onError, className }: CapWidge
 		onErrorRef.current = onError;
 	}, [onError]);
 
-	// Only render on client — also defer cap widget import until browser,
-	// since @cap.js/widget touches `navigator` at module load (SSR crash).
 	useEffect(() => {
 		import("@cap.js/widget").then(() => setMounted(true));
 	}, []);
 
-	// Attach event listeners once the real <cap-widget> element is in the DOM.
-	// `mounted` gates this: when false the DOM holds a placeholder <div> and
-	// there is nothing useful to listen on.
 	useEffect(() => {
 		if (!mounted) return;
 		const widget = widgetRef.current;

@@ -29,7 +29,6 @@ import {
 } from "@/viewmodels/admin/ip-lookup";
 
 export interface IpLookupInlineProps {
-	/** IP to query. When falsy/blank the query button is hidden. */
 	ip: string | null | undefined;
 }
 

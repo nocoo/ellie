@@ -1,11 +1,5 @@
-// URL path & batch ID extraction helpers
 import { errorResponse } from "../middleware/error";
 
-/**
- * Extract the last numeric path segment from a URL.
- * e.g. "/api/admin/forums/42" -> 42
- * Returns null if the segment is non-numeric.
- */
 export function parseIdFromPath(request: Request): number | null {
 	const url = new URL(request.url);
 	const segments = url.pathname.split("/");
@@ -14,10 +8,6 @@ export function parseIdFromPath(request: Request): number | null {
 	return Number.isNaN(id) ? null : id;
 }
 
-/**
- * Extract a numeric path segment at a specific position from the end.
- * e.g. parsePathSegment(request, 1) for "/api/admin/threads/42/sticky" -> 42
- */
 export function parsePathSegment(request: Request, fromEnd: number): number | null {
 	const url = new URL(request.url);
 	const segments = url.pathname.split("/");
@@ -26,10 +16,6 @@ export function parsePathSegment(request: Request, fromEnd: number): number | nu
 	return Number.isNaN(id) ? null : id;
 }
 
-/**
- * Validate, coerce, and deduplicate a batch `ids` array from a JSON body.
- * Preserves insertion order; returns a 400 error Response on invalid input.
- */
 export function parseBatchIds(
 	rawIds: unknown,
 	maxBatch: number,

@@ -49,17 +49,9 @@ import {
 	useDialogMutation,
 } from "@/viewmodels/admin/use-admin-crud";
 
-// ---------------------------------------------------------------------------
-// Filter definitions
-// ---------------------------------------------------------------------------
-
 const FILTERS: FilterDef[] = [{ key: "ip", label: "搜索 IP...", type: "search" }];
 
 const BATCH_ACTIONS: BatchAction[] = [{ key: "delete", label: "批量删除", variant: "destructive" }];
-
-// ---------------------------------------------------------------------------
-// Page component
-// ---------------------------------------------------------------------------
 
 export default function IpBansPage() {
 	const [filters, setFilters] = useState<Record<string, string>>({ ip: "" });
@@ -175,10 +167,6 @@ export default function IpBansPage() {
 		}
 	}, [checkIpValue]);
 
-	// ---------------------------------------------------------------------------
-	// Column definitions
-	// ---------------------------------------------------------------------------
-
 	const columns: ColumnDef<IpBan>[] = [
 		{
 			key: "ip",
@@ -272,10 +260,6 @@ export default function IpBansPage() {
 		},
 	];
 
-	// ---------------------------------------------------------------------------
-	// Render
-	// ---------------------------------------------------------------------------
-
 	return (
 		<div className="space-y-4">
 			<PageHeader
@@ -323,7 +307,6 @@ export default function IpBansPage() {
 				]}
 			/>
 
-			{/* IP Check Tool */}
 			<LayerCard padding="sm" className="space-y-2">
 				<h2 className="flex items-center gap-2 text-sm font-medium text-basalt-foreground">
 					<ScanLine aria-hidden="true" className="h-4 w-4 text-basalt-primary" />

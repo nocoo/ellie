@@ -12,30 +12,22 @@ import { VERSION_DISPLAY } from "@ellie/types";
 import type { SettingsMap } from "./settings.server";
 import { getArr, getStr } from "./settings.server";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/** Online member statistics shown on the homepage */
 export interface OnlineStats {
 	totalOnline: number;
 	peakOnline: number;
 	peakDate: string;
 }
 
-/** A single friend link entry */
 export interface FriendLink {
 	label: string;
 	href: string;
 }
 
-/** Homepage-only footer section data */
 export interface HomeFooterViewModel {
 	onlineStats: OnlineStats;
 	friendLinks: FriendLink[];
 }
 
-/** Global footer section data (shared across all pages) */
 export interface GlobalFooterViewModel {
 	siteName: string;
 	icpNumber: string;
@@ -50,21 +42,11 @@ export interface GlobalFooterViewModel {
 	bgDark: string;
 }
 
-// ---------------------------------------------------------------------------
-// Default online stats (shown when real data is unavailable)
-// ---------------------------------------------------------------------------
-
 export const DEFAULT_ONLINE_STATS: OnlineStats = {
 	totalOnline: 0,
 	peakOnline: 0,
 	peakDate: "",
 };
-
-// No default friend links — must be configured via admin panel
-
-// ---------------------------------------------------------------------------
-// Build view models
-// ---------------------------------------------------------------------------
 
 export function buildHomeFooterViewModel(
 	settings: SettingsMap,

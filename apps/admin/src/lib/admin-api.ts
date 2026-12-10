@@ -1,22 +1,9 @@
-/**
- * Server-side Admin API client for communicating with the Worker.
- *
- * - Only used in Server Components and API Route handlers
- * - Injects X-API-Key header (Key B) automatically
- * - Parses the { data, meta } / { error } response envelope
- * - Throws AdminApiError on non-2xx responses
- */
-
 import "server-only";
-
-// ---------------------------------------------------------------------------
-// Configuration
-// ---------------------------------------------------------------------------
 
 function getWorkerUrl(): string {
 	const url = process.env.WORKER_API_URL;
 	if (!url) throw new Error("WORKER_API_URL environment variable is not set");
-	return url.replace(/\/+$/, ""); // strip trailing slashes
+	return url.replace(/\/+$/, "");
 }
 
 function getApiKey(): string {
@@ -24,10 +11,6 @@ function getApiKey(): string {
 	if (!key) throw new Error("ADMIN_API_KEY environment variable is not set");
 	return key;
 }
-
-// ---------------------------------------------------------------------------
-// Error type (thin subclass keeps instanceof / .name distinct from ForumApiError)
-// ---------------------------------------------------------------------------
 
 import { ApiError, type ApiErrorData, extractClientIp } from "@ellie/shared";
 import { after } from "next/server";
@@ -47,10 +30,6 @@ export class AdminApiError extends ApiError {
 		this.name = "AdminApiError";
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Response types
-// ---------------------------------------------------------------------------
 
 export interface ApiMeta {
 	timestamp: number;
@@ -168,11 +147,6 @@ export const adminApi = {
 		return { data: result.data, meta: result.meta };
 	},
 
-	/**
-	 * Raw request — for endpoints that need custom handling (e.g., passthrough).
-	 * Returns the raw fetch Response. Optional `extraHeaders` lets the caller
-	 * inject audit headers (D4-b: X-Admin-Actor-Email/Name for purge).
-	 */
 	async raw(
 		method: string,
 		path: string,
@@ -254,8 +228,6 @@ export function adminApiAs(actor: ActorIdentity, request?: Request): AdminApiCli
 			const upper = method.toUpperCase();
 			const merged: Record<string, string> = { ...(extraHeaders ?? {}) };
 			if (MUTATION_METHODS.has(upper)) {
-				// Caller-supplied headers win on conflict — but normal callers
-				// should NOT override these.
 				if (merged["X-Admin-Actor-Email"] === undefined) {
 					merged["X-Admin-Actor-Email"] = actor.email;
 				}

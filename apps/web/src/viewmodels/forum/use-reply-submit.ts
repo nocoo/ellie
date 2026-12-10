@@ -1,6 +1,3 @@
-// viewmodels/forum/use-reply-submit.ts — ViewModel for reply submission
-// MVVM Pattern: Encapsulates all reply submission state and logic.
-
 "use client";
 
 import { contentToText, escapeHtml } from "@ellie/shared/content";
@@ -12,68 +9,39 @@ import { ApiError, apiClient } from "@/lib/api-client";
 import { getErrorMessage } from "@/lib/error-messages";
 import { type DraftStatus, useComposerDraft } from "./use-composer-draft";
 
-/**
- * Reply submission state returned by useReplySubmit
- */
 export interface ReplySubmitState {
 	content: string;
 	draftStatus: DraftStatus;
 	draftReady: boolean;
-	/** Submission in progress */
 	submitting: boolean;
-	/** Error message (null if no error) */
 	error: string | null;
 }
 
-/**
- * Reply submission callbacks returned by useReplySubmit
- */
 export interface ReplySubmitCallbacks {
 	setContent: (content: string) => void;
-	/** Submit the reply */
 	handleSubmit: (html: string) => Promise<void>;
-	/** Clear error state */
 	clearError: () => void;
 }
 
-/**
- * Combined return type for useReplySubmit
- */
 export interface UseReplySubmitReturn {
 	state: ReplySubmitState;
 	actions: ReplySubmitCallbacks;
 }
 
-/**
- * Options for useReplySubmit hook
- */
 export interface UseReplySubmitOptions {
-	/** Thread ID to reply to */
 	threadId: number;
-	/** Close the dialog before navigating */
 	onClose?: () => void;
-	/** Quoted content (plain text snippet) */
 	quotedContent?: string;
-	/** Quoted author name */
 	quotedAuthor?: string;
-	/** Quoted post time */
 	quotedTime?: string;
-	/** Minimum content length (default: 2) */
 	minContentLength?: number;
 }
 
-/**
- * Validation result for reply content
- */
 export interface ContentValidationResult {
 	valid: boolean;
 	error?: string;
 }
 
-/**
- * Validate reply content before submission.
- * Pure function for testability.
- */
 export function validateReplyContent(html: string, minLength = 2): ContentValidationResult {
 	const strippedContent = contentToText(html);
 	if (strippedContent.length < minLength) {
@@ -103,10 +71,6 @@ export function buildQuotedContent(
 	return `<div class="quote"><span class="quote-header"><strong>${escapeHtml(quotedAuthor)}</strong>${timeStr}</span><blockquote>${escapeHtml(quotedContent)}</blockquote></div><p></p>`;
 }
 
-/**
- * Submit a reply to the API.
- * Extracted for testability and reuse.
- */
 export async function submitReply(threadId: number, content: string): Promise<Post> {
 	const res = await apiClient.post<Post>("/api/v1/posts", {
 		threadId,
@@ -115,25 +79,6 @@ export async function submitReply(threadId: number, content: string): Promise<Po
 	return res.data;
 }
 
-/**
- * ViewModel hook for reply submission.
- * Encapsulates validation, submission state, error handling, and API calls.
- *
- * @example
- * ```tsx
- * const { state, actions } = useReplySubmit({
- *   threadId: 123,
- *   onSuccess: () => onOpenChange(false),
- * });
- *
- * return (
- *   <>
- *     {state.error && <ErrorMessage>{state.error}</ErrorMessage>}
- *     <PostEditor onSubmit={actions.handleSubmit} submitting={state.submitting} />
- *   </>
- * );
- * ```
- */
 export function useReplySubmit({
 	threadId,
 	onClose,
@@ -155,7 +100,6 @@ export function useReplySubmit({
 	);
 	const setContent = useCallback((content: string) => update({ content }), [update]);
 
-	// Submission state
 	const [submitting, setSubmitting] = useState(false);
 	const submittingRef = useRef(false);
 	const [error, setError] = useState<string | null>(null);
@@ -167,7 +111,6 @@ export function useReplySubmit({
 	const handleSubmit = useCallback(
 		async (html: string) => {
 			if (submittingRef.current) return;
-			// Validate content
 			const validation = validateReplyContent(html, minContentLength);
 			if (!validation.valid) {
 				const message = validation.error ?? "内容验证失败";

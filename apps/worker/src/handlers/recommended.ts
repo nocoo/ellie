@@ -48,10 +48,6 @@ import { buildVisibilityContext, canViewForumVisibility, isForumActive } from ".
 import { moderationMiddleware, optionalAuthVerified } from "../middleware/auth";
 import { errorResponse } from "../middleware/error";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface RecommendedThreadRow {
 	id: number;
 	subject: string;
@@ -67,14 +63,9 @@ export interface RecommendedThreadsResponse {
 	threads: RecommendedThreadRow[];
 }
 
-/** Per-forum epoch also fences an old concurrent membership fill. */
 export async function invalidateRecommendedCache(env: Env, forumId: number): Promise<void> {
 	await bumpRecommendedGen(env, forumId);
 }
-
-// ---------------------------------------------------------------------------
-// GET /api/v1/forums/:id/recommended-threads
-// ---------------------------------------------------------------------------
 
 export async function listRecommendedThreads(
 	request: Request,
@@ -87,9 +78,6 @@ export async function listRecommendedThreads(
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid forum ID" }, origin);
 	}
 
-	// Forum visibility gate: identical to `/api/v1/forums/:id`. Resolve
-	// the auth bucket and the forum row in parallel so the cold-path
-	// cost is one D1 batch.
 	const user = await optionalAuthVerified(request, env);
 	const visCtx = buildVisibilityContext(user);
 	const forumRow = await env.DB.prepare("SELECT status, visibility FROM forums WHERE id = ?")
@@ -100,9 +88,6 @@ export async function listRecommendedThreads(
 		return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
 	}
 	if (!canViewForumVisibility(forumRow.visibility as ForumVisibility, visCtx)) {
-		// Match the bare-forum read path: hide private-forum existence
-		// by 404 rather than 403, so an unauthenticated probe can't
-		// enumerate staff/admin forums.
 		return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
 	}
 
@@ -111,7 +96,6 @@ export async function listRecommendedThreads(
 		params: { forumId },
 		scope: "internal",
 	});
-	// Cards retain the established public anonymous-author projection for every viewer.
 	const rows = await currentCatalogThreads(
 		env,
 		ctx,
@@ -131,10 +115,6 @@ export async function listRecommendedThreads(
 	}));
 	return jsonResponse({ forumId, threads } satisfies RecommendedThreadsResponse, origin);
 }
-
-// ---------------------------------------------------------------------------
-// POST /api/v1/moderation/threads/:id/recommend
-// ---------------------------------------------------------------------------
 
 export async function addRecommend(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
@@ -186,14 +166,6 @@ export async function addRecommend(request: Request, env: Env): Promise<Response
 		.bind(thread.forumId, threadId, nowSec, authResult.user.userId)
 		.run();
 
-	// Invalidate ONLY thread meta gen — recommend/unrecommend flips the
-	// `isRecommended` flag carried inside the thread-detail payload and
-	// nothing else. Per D0 freeze (reviewer msg d9c01f23): the recommend
-	// list endpoint is now cached in KV (recommended:threads:<forumId>),
-	// so we invalidate that cache here. Forum summary / forum:meta:v2 /
-	// page-1 thread-list payloads are untouched, so calling
-	// `invalidateForumVolatileV2` here would pointlessly bump
-	// forum_summary + thread:list caches that this action does not change.
 	await Promise.all([
 		bumpThreadMetaGen(env, threadId),
 		invalidateRecommendedCache(env, thread.forumId),
@@ -201,10 +173,6 @@ export async function addRecommend(request: Request, env: Env): Promise<Response
 
 	return jsonResponse({ forumId: thread.forumId, threadId, recommended: true }, origin);
 }
-
-// ---------------------------------------------------------------------------
-// DELETE /api/v1/moderation/threads/:id/recommend
-// ---------------------------------------------------------------------------
 
 export async function removeRecommend(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
@@ -250,8 +218,6 @@ export async function removeRecommend(request: Request, env: Env): Promise<Respo
 		.bind(thread.forumId, threadId)
 		.run();
 
-	// Same scope as the POST path: only `isRecommended` in the thread
-	// payload flips. Invalidate KV cache for the recommended list.
 	await Promise.all([
 		bumpThreadMetaGen(env, threadId),
 		invalidateRecommendedCache(env, thread.forumId),

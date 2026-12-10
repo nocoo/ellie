@@ -8,7 +8,6 @@ export default async function FeatureSettingsPage() {
 	let error: string | null = null;
 
 	try {
-		// Fetch all settings (we'll filter by prefix in the form)
 		settings = await fetchSettingsDetailed("features.");
 	} catch (e) {
 		error = e instanceof Error ? e.message : "设置数据加载失败";

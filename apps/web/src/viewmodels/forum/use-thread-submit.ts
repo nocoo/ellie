@@ -1,6 +1,3 @@
-// viewmodels/forum/use-thread-submit.ts — ViewModel for new thread submission
-// MVVM Pattern: Encapsulates all thread creation state and logic.
-
 "use client";
 
 import { contentToText } from "@ellie/shared/content";
@@ -12,71 +9,36 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { mapCreateThreadTypeError } from "@/viewmodels/forum/thread-types";
 import { type DraftStatus, useComposerDraft } from "./use-composer-draft";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/**
- * Thread submission state returned by useThreadSubmit
- */
 export interface ThreadSubmitState {
 	content: string;
 	draftStatus: DraftStatus;
 	draftReady: boolean;
-	/** Submission in progress */
 	submitting: boolean;
-	/** Error message (null if no error) */
 	error: string | null;
-	/** Thread subject */
 	subject: string;
-	/**
-	 * Currently selected 主题分类 typeId. `null` = "no selection".
-	 * Picker UI only sets positive ids; `null` survives required pre-flight
-	 * by becoming a local validation error rather than a request.
-	 */
 	typeId: number | null;
 }
 
-/**
- * Thread submission callbacks returned by useThreadSubmit
- */
 export interface ThreadSubmitCallbacks {
 	setContent: (content: string) => void;
-	/** Update subject */
 	setSubject: (subject: string) => void;
-	/** Select / clear 主题分类 typeId. Pass `null` to clear. */
 	setTypeId: (typeId: number | null) => void;
-	/** Submit the thread */
 	handleSubmit: (html: string) => Promise<void>;
-	/** Clear error state */
 	clearError: () => void;
-	/** Reset all state */
 	reset: () => void;
 }
 
-/**
- * Combined return type for useThreadSubmit
- */
 export interface UseThreadSubmitReturn {
 	state: ThreadSubmitState;
 	actions: ThreadSubmitCallbacks;
-	/** Computed validation state */
 	validation: ThreadValidation;
 }
 
-/**
- * Options for useThreadSubmit hook
- */
 export interface UseThreadSubmitOptions {
-	/** Forum ID to create thread in */
 	forumId: number;
-	/** Callback after successful submission */
 	onSuccess?: () => void;
-	/** Minimum subject length (default: 4) */
 	minSubjectLength?: number;
-	/** Maximum subject length (default: 100) */
 	maxSubjectLength?: number;
-	/** Minimum content length (default: 10) */
 	minContentLength?: number;
 	/**
 	 * Whether 主题分类 is required on this forum. When true, the caller
@@ -87,33 +49,16 @@ export interface UseThreadSubmitOptions {
 	typeIdRequired?: boolean;
 }
 
-/**
- * Thread validation state
- */
 export interface ThreadValidation {
-	/** Subject validation error (null if valid) */
 	subjectError: string | null;
-	/** 主题分类 picker error (null if valid / no picker) */
 	typeIdError: string | null;
-	/** Whether the form can be submitted */
 	canSubmit: boolean;
 }
 
-/**
- * Response from create thread API
- */
 interface CreateThreadResponse {
 	id: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helper functions
-// ---------------------------------------------------------------------------
-
-/**
- * Validate thread subject.
- * Pure function for testability.
- */
 export function validateSubject(
 	subject: string,
 	minLength = 4,
@@ -121,7 +66,7 @@ export function validateSubject(
 ): { valid: boolean; error?: string } {
 	const trimmed = subject.trim();
 	if (trimmed.length === 0) {
-		return { valid: true }; // Empty is allowed (not touched yet)
+		return { valid: true };
 	}
 	if (trimmed.length < minLength) {
 		return { valid: false, error: `标题至少需要${minLength}个字符` };
@@ -132,10 +77,6 @@ export function validateSubject(
 	return { valid: true };
 }
 
-/**
- * Validate thread content.
- * Pure function for testability.
- */
 export function validateContent(html: string, minLength = 10): { valid: boolean; error?: string } {
 	const strippedContent = contentToText(html);
 	if (strippedContent.length < minLength) {
@@ -144,10 +85,6 @@ export function validateContent(html: string, minLength = 10): { valid: boolean;
 	return { valid: true };
 }
 
-/**
- * Check if form can be submitted.
- * Pure function for testability.
- */
 export function canSubmitThread(
 	subject: string,
 	submitting: boolean,
@@ -164,16 +101,6 @@ export function canSubmitThread(
 	return true;
 }
 
-/**
- * Submit a new thread to the API.
- * Extracted for testability.
- *
- * Only includes `typeId` in the POST body when the caller has a valid
- * positive selection — `null` / `0` / negatives are dropped so the
- * Worker sees a clean "no category" request rather than rejecting the
- * body. The caller is responsible for whitelist normalization before
- * this point.
- */
 export async function submitThread(
 	forumId: number,
 	subject: string,
@@ -190,30 +117,6 @@ export async function submitThread(
 	return response.data?.id;
 }
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
-
-/**
- * ViewModel hook for new thread submission.
- * Encapsulates validation, submission state, error handling, and API calls.
- *
- * @example
- * ```tsx
- * const { state, actions, validation } = useThreadSubmit({
- *   forumId: 123,
- *   onSuccess: () => onOpenChange(false),
- * });
- *
- * return (
- *   <>
- *     <input value={state.subject} onChange={(e) => actions.setSubject(e.target.value)} />
- *     {validation.subjectError && <Error>{validation.subjectError}</Error>}
- *     <PostEditor onSubmit={actions.handleSubmit} submitting={state.submitting} />
- *   </>
- * );
- * ```
- */
 export function useThreadSubmit({
 	forumId,
 	onSuccess,
@@ -225,7 +128,6 @@ export function useThreadSubmit({
 	const router = useRouter();
 	const toast = useForumToast();
 
-	// State
 	const {
 		draft,
 		status: draftStatus,
@@ -241,7 +143,6 @@ export function useThreadSubmit({
 	const submittingRef = useRef(false);
 	const [error, setError] = useState<string | null>(null);
 
-	// Computed validation
 	const subjectValidation = validateSubject(subject, minSubjectLength, maxSubjectLength);
 	const subjectError =
 		subject.trim().length > 0 && !subjectValidation.valid
@@ -263,7 +164,6 @@ export function useThreadSubmit({
 		typeId,
 	);
 
-	// Actions
 	const clearError = useCallback(() => {
 		setError(null);
 	}, []);
@@ -276,7 +176,6 @@ export function useThreadSubmit({
 	const handleSubmit = useCallback(
 		async (html: string) => {
 			if (submittingRef.current) return;
-			// Validate subject
 			const subjectResult = validateSubject(subject, minSubjectLength, maxSubjectLength);
 			if (!subject.trim() || !subjectResult.valid) {
 				const message = `请输入标题（至少${minSubjectLength}个字符）`;
@@ -295,7 +194,6 @@ export function useThreadSubmit({
 				return;
 			}
 
-			// Validate content
 			const contentResult = validateContent(html, minContentLength);
 			if (!contentResult.valid) {
 				const message = contentResult.error ?? "内容验证失败";
@@ -317,7 +215,6 @@ export function useThreadSubmit({
 				reset();
 				toast.success("主题已发布");
 
-				// Navigate to the new thread
 				if (threadId) {
 					router.push(`/threads/${threadId}`);
 				} else {

@@ -1,22 +1,3 @@
-/**
- * Server-only React `cache()` boundary.
- *
- * Phase B (cache-layer abstraction): the ONLY file in `apps/web/src/`
- * allowed to `import { cache } from "react"`. All RSC-render-pass dedupe
- * for forum data goes through here.
- *
- * Inputs are the unwrapped loaders in `lib/forum-data.ts` and
- * `lib/forum-settings.ts`; this file wraps each with React `cache()` so
- * repeated calls with the same arguments and read purpose share a request.
- * Thread metadata, layout and page share the authorized context. Only the page records a view.
- *
- * Public settings also share a five-minute cross-request snapshot.
- * Forum summaries remain request-scoped so Worker invalidation of deleted,
- * restricted or anonymized content is visible on the next render.
- *
- * Enforced by `tests/unit/architecture/no-adhoc-cache.test.ts`.
- */
-
 import "server-only";
 
 import { headers } from "next/headers";
@@ -63,18 +44,10 @@ export const getCachedThreadContext = cache(async () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Forum data (deduplicated within the same RSC render pass)
-// ---------------------------------------------------------------------------
-
 export const getCachedForumStructure = cache(fetchForumStructure);
 export const getCachedForumNames = cache(fetchForumNames);
 export const getCachedForumAncestors = cache(fetchForumAncestors);
 export const getCachedForumThreadTypes = cache(fetchForumThreadTypes);
-
-// ---------------------------------------------------------------------------
-// Forum settings
-// ---------------------------------------------------------------------------
 
 export const getCachedPublicSettings = cache(getPublicSettings);
 export const getCachedForumSettings = cache(async () => {
@@ -86,13 +59,11 @@ export const getCachedForumSettings = cache(async () => {
 	}
 });
 
-/** Convenience: page size from cached settings. */
 export async function getCachedPageSize(): Promise<number> {
 	const settings = await getCachedForumSettings();
 	return settings.pageSize;
 }
 
-/** Convenience: posts-per-page from cached settings. */
 export async function getCachedPostsPerPage(): Promise<number> {
 	const settings = await getCachedForumSettings();
 	return Number.isSafeInteger(settings.postsPerPage) && settings.postsPerPage > 0
@@ -100,11 +71,6 @@ export async function getCachedPostsPerPage(): Promise<number> {
 		: 20;
 }
 
-/**
- * Request-scoped view recording (doc/29): `cache()` memoizes per request per
- * thread id, so a successful page render counts exactly once even when the
- * loader runs in several render passes. The runtime buffers the increment.
- */
 export const recordThreadView = cache((threadId: number) => {
 	getMemoryRuntime().recordView(threadId);
 });

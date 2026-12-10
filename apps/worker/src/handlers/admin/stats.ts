@@ -1,5 +1,3 @@
-// Admin stats handler — #61 GET /api/admin/stats
-
 import { getAdminReport } from "../../lib/cache/admin-report-read";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";

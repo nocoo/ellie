@@ -1,12 +1,6 @@
-/** Pure pagination settings projection; shared I/O lives in forum-cache.ts. */
-
 import "server-only";
 
 import type { SettingsMap } from "./public-settings";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export interface ForumSettings {
 	pageSize: number;
@@ -14,17 +8,9 @@ export interface ForumSettings {
 	maxPostLength: number;
 }
 
-// ---------------------------------------------------------------------------
-// Default values
-// ---------------------------------------------------------------------------
-
 const DEFAULT_PAGE_SIZE = 20;
 const DEFAULT_POSTS_PER_PAGE = 20;
 const DEFAULT_MAX_POST_LENGTH = 50000;
-
-// ---------------------------------------------------------------------------
-// Loader
-// ---------------------------------------------------------------------------
 
 export function parseForumSettings(data: SettingsMap): ForumSettings {
 	return {
@@ -33,10 +19,6 @@ export function parseForumSettings(data: SettingsMap): ForumSettings {
 		maxPostLength: parseNumber(data["general.pagination.max_post_length"], DEFAULT_MAX_POST_LENGTH),
 	};
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function parseNumber(value: unknown, defaultValue: number): number {
 	if (typeof value === "number") return value;

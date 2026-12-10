@@ -39,18 +39,11 @@ import {
 } from "@/viewmodels/forum/email-verification";
 import { invalidateWriteGateCache } from "@/viewmodels/forum/write-gate";
 
-// Default code TTL in seconds (matches worker CODE_TTL_SECONDS).
 const DEFAULT_CODE_TTL = 900;
 
 export interface EmailVerificationCardProps {
 	user: EmailVerificationUserView;
-	/** Same-origin Cap widget endpoint (`/api/v1/cap/`). */
 	capApiEndpoint: string | undefined;
-	/**
-	 * If set, navigate to this URL after successful email verification instead
-	 * of refreshing the current page. Use `/` to redirect to the homepage
-	 * after standalone verification flow.
-	 */
 	redirectAfterVerify?: string;
 }
 
@@ -73,7 +66,6 @@ export function EmailVerificationCard({
 		}
 	}, [cfg, state.kind]);
 
-	// ── Verified branch ──────────────────────────────────────────────────────
 	if (mode.kind === "verified") {
 		return (
 			<LayerCard padding="none" className="h-full rounded-2xl">
@@ -98,7 +90,6 @@ export function EmailVerificationCard({
 		);
 	}
 
-	// ── Form branch (unbound / unverified) ───────────────────────────────────
 	const showCorrection = mode.kind === "unverified" && (user.emailChangedAt ?? 0) === 0;
 	return (
 		<EmailVerificationForm
@@ -114,7 +105,6 @@ export function EmailVerificationCard({
 			onCorrected={() => router.refresh()}
 			onVerified={() => {
 				if (redirectAfterVerify) {
-					// Delay to let user see the success toast before navigating away
 					setTimeout(() => router.push(redirectAfterVerify), 1500);
 				} else {
 					router.refresh();
@@ -124,9 +114,6 @@ export function EmailVerificationCard({
 	);
 }
 
-// ── Helpers (module-level to keep EmailVerificationForm under complexity budget) ──
-
-/** Extract code-sent / verifying fields from state, with safe defaults. */
 function extractCodeFields(state: FormState): {
 	sentTo: string;
 	nextResendAllowedAt: number;
@@ -178,7 +165,6 @@ function getSendButtonLabel(
 	return "重新发送验证码";
 }
 
-/** Parse optional fields from the request-code response into dispatch-ready values. */
 function parseSendCodeResponse(
 	data: { sent_to?: string; next_resend_allowed_at?: number; expires_in?: number } | undefined,
 	fallbackEmail: string,
@@ -200,12 +186,7 @@ interface EmailVerificationFormProps {
 	capApiEndpoint: string;
 	isConfigError: boolean;
 	configErrorReason: string;
-	/**
-	 * Show the one-shot "纠错一次" affordance. Only set when the user is
-	 * unverified AND has not used their correction yet (`emailChangedAt === 0`).
-	 */
 	showCorrection: boolean;
-	/** Called after a successful correction so the parent can `router.refresh()`. */
 	onCorrected: () => void;
 	onVerified: () => void;
 }
@@ -240,7 +221,6 @@ function EmailVerificationForm({
 		setWidgetKey((k) => k + 1);
 	};
 
-	// Watch verified → fire onVerified once.
 	const verifiedFired = useRef(false);
 	const requestPending = useRef(false);
 	const correctionPending = useRef(false);
@@ -343,8 +323,6 @@ function EmailVerificationForm({
 		try {
 			await correctPendingEmailAddress(trimmed);
 			toast.success(`邮箱已更新为 ${trimmed}`);
-			// Surface to the parent so it can re-fetch the user (the new
-			// `emailChangedAt` will hide this affordance on next render).
 			onCorrected();
 		} catch (err) {
 			if (err instanceof ApiError) {
@@ -362,7 +340,6 @@ function EmailVerificationForm({
 		}
 	};
 
-	// ── Countdown timers ─────────────────────────────────────────────────
 	const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
 	useEffect(() => {

@@ -1,4 +1,3 @@
-// Admin censor word handlers — CRUD framework + test endpoint
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { checkCensorWords } from "../../lib/censor";
 import type { EntityConfig } from "../../lib/crud";
@@ -17,8 +16,6 @@ import { jsonNoStoreResponse } from "../../lib/response";
 
 import { errorResponse } from "../../middleware/error";
 
-// ─── Validation helpers ──────────────────────────────────────────
-
 const VALID_ACTIONS = new Set(["ban", "replace"]);
 
 function validateFind(value: unknown): string | null {
@@ -35,10 +32,6 @@ function validateAction(value: unknown): string | null {
 	return null;
 }
 
-/**
- * If `find` is a regex pattern (starts and ends with /), validate syntax.
- * Returns an error Response or undefined to continue.
- */
 function validateRegexSyntax(find: string, origin?: string): Response | undefined {
 	if (find.startsWith("/") && find.lastIndexOf("/") > 0) {
 		const pattern = find.slice(1, find.lastIndexOf("/"));
@@ -74,8 +67,6 @@ async function checkDuplicate(
 	}
 	return undefined;
 }
-
-// ─── Entity config ───────────────────────────────────────────────
 
 const censorWordConfig: EntityConfig = {
 	table: "censor_words",
@@ -126,25 +117,19 @@ const censorWordConfig: EntityConfig = {
 	canDelete: true,
 	batchDelete: true,
 
-	// ─── Lifecycle hooks ─────────────────────────────────────
-
 	async beforeCreate(data, env, origin) {
 		const find = data.find as string;
 
-		// Validate regex syntax
 		const regexErr = validateRegexSyntax(find, origin);
 		if (regexErr) return regexErr;
 
-		// Check duplicate
 		const dupErr = await checkDuplicate(env, find, undefined, origin);
 		if (dupErr) return dupErr;
 
-		// If action is ban, ignore replacement
 		if (data.action === "ban") {
 			data.replacement = "";
 		}
 
-		// Auto-fill admin fields (no user context in worker)
 		data.admin_id = 0;
 		data.admin_name = "System";
 		data.created_at = Math.floor(Date.now() / 1000);
@@ -153,17 +138,14 @@ const censorWordConfig: EntityConfig = {
 	async beforeUpdate(id, data, existing, env, origin) {
 		const find = (data.find as string | undefined) ?? (existing.find as string);
 
-		// Validate regex syntax if find is being changed
 		if (data.find !== undefined) {
 			const regexErr = validateRegexSyntax(find, origin);
 			if (regexErr) return regexErr;
 
-			// Check duplicate only if find is changing
 			const dupErr = await checkDuplicate(env, find, id, origin);
 			if (dupErr) return dupErr;
 		}
 
-		// If action is changing to ban, clear replacement
 		const action = (data.action as string | undefined) ?? (existing.action as string);
 		if (action === "ban") {
 			data.replacement = "";
@@ -222,8 +204,6 @@ const censorWordConfig: EntityConfig = {
 	},
 };
 
-// ─── CRUD handlers (factory-generated) ───────────────────────────
-
 export const list = createListHandler(censorWordConfig);
 export const getById = createGetByIdHandler(censorWordConfig);
 export const create = createCreateHandler(censorWordConfig);
@@ -231,9 +211,6 @@ export const update = createUpdateHandler(censorWordConfig);
 export const remove = createRemoveHandler(censorWordConfig);
 export const batchDelete = createBatchDeleteHandler(censorWordConfig);
 
-// ─── Custom endpoint ─────────────────────────────────────────────
-
-/** #60 POST /api/admin/censor-words/test — test content against censor rules */
 export const test = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 

@@ -1,10 +1,6 @@
 import { ApiError } from "@ellie/shared";
 import { apiClient } from "@/lib/api-client";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface User {
 	id: number;
 	username: string;
@@ -154,11 +150,6 @@ export interface BatchResult {
 	count: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for testing)
-// ---------------------------------------------------------------------------
-
-/** Build search params from UserFilters, omitting empty values. */
 export function buildUserSearchParams(
 	filters: UserFilters,
 ): Record<string, string | number | boolean | undefined | null> {
@@ -176,7 +167,6 @@ export function buildUserSearchParams(
 	};
 }
 
-/** Map role number to display label. */
 export function roleLabel(role: number): string {
 	switch (role) {
 		case 1:
@@ -190,7 +180,6 @@ export function roleLabel(role: number): string {
 	}
 }
 
-/** Map status number to display label. */
 export function statusLabel(status: number): string {
 	switch (status) {
 		case -99:
@@ -203,10 +192,6 @@ export function statusLabel(status: number): string {
 			return "正常";
 	}
 }
-
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
 
 export async function fetchUser(id: number): Promise<User> {
 	const res = await apiClient.get<User>(`/api/admin/users/${id}`);
@@ -228,15 +213,6 @@ export async function unbanUser(id: number): Promise<UnbanResult> {
 	return res.data;
 }
 
-/**
- * D4-d: Irreversible content cleanup + tombstone + R2 purge.
- *
- * Sends `{ confirm: "ok" }` — a fixed token, not the username. The dialog
- * gates the operator on typing `ok`; the Worker re-validates server-side
- * (`CONFIRM_MISMATCH` if the token is anything else). Staff users
- * (role > 0) are rejected with `CANNOT_PURGE_STAFF`. Lost responses are
- * reconciled with an authoritative read, without repeating a destructive POST.
- */
 export async function purgeUser(id: number): Promise<PurgeResult> {
 	try {
 		const res = await apiClient.post<PurgeResult>(`/api/admin/users/${id}/purge`, {

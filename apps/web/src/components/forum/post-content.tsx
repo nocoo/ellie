@@ -24,18 +24,11 @@ interface PostContentProps {
 	post: EnrichedPost;
 	isFirst: boolean;
 	threadDigest?: number;
-	/** Original thread starter's user id; used to flag 楼主 (ico_lz.png). */
 	threadAuthorId?: number;
 	author?: User | null;
 	/** Rendered after content & signature to avoid hydration issues with unclosed HTML. */
 	actionBar?: ReactNode;
-	/** Post comments section, rendered after action bar */
 	comments?: ReactNode;
-	/**
-	 * Post rating summary (aggregate + lazy detail popover), rendered
-	 * between comments and action-bar. Omitted when the post has no
-	 * ratings yet — the caller is responsible for the zero-state check.
-	 */
 	ratingSummary?: ReactNode;
 }
 
@@ -52,12 +45,6 @@ export function PostContent({
 	return (
 		<div className="flex-1 min-w-0 flex flex-col" suppressHydrationWarning>
 			<div className="p-3 lg:p-4 flex flex-col flex-1" suppressHydrationWarning>
-				{/* Top meta bar — dashed bottom border.
-				    Hidden on mobile per reviewer freeze msg=5a91dfd3: the mobile
-				    compact header in PostCard already renders avatar + author +
-				    time + floor, so this row is a duplicate on phones. Desktop
-				    keeps it. `md:flex` matches PostCard's `md:hidden` / `md:flex`
-				    breakpoint so the two layouts toggle as a single switch. */}
 				<div
 					className="hidden md:flex items-center gap-2 pb-2 border-b border-basalt-border/70 text-xs text-basalt-muted-foreground"
 					data-testid="post-content-meta-bar"
@@ -76,7 +63,6 @@ export function PostContent({
 						<DigestIcon level={threadDigest} />
 					)}
 
-					{/* Floor — right-aligned with superscript # */}
 					<span
 						className="ml-auto font-medium text-basalt-muted-foreground"
 						data-testid="post-content-floor"
@@ -99,7 +85,6 @@ export function PostContent({
 					<div dangerouslySetInnerHTML={{ __html: post.content }} suppressHydrationWarning />
 				</article>
 
-				{/* Attachments */}
 				{post.attachments.length > 0 && (
 					<div className="mt-3 space-y-1.5">
 						{post.attachments.map((att) => {
@@ -135,10 +120,8 @@ export function PostContent({
 					</div>
 				)}
 
-				{/* Spacer pushes signature to bottom when sidebar is taller */}
 				<div className="flex-1" />
 
-				{/* Author signature */}
 				{author?.signature && (
 					<div className="mt-4">
 						<div className="mb-3 h-px w-24 bg-basalt-border" />
@@ -156,10 +139,8 @@ export function PostContent({
 				)}
 			</div>
 
-			{/* Post comments section - above action bar */}
 			{comments}
 
-			{/* Rating summary — aggregate row + lazy-loaded detail popover. */}
 			{ratingSummary}
 
 			{/* Action bar rendered INSIDE this component to avoid hydration issues.

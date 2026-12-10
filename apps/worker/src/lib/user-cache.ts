@@ -1,25 +1,15 @@
-// apps/worker/src/lib/user-cache.ts
-// User mini profile KV cache operations
-// Used for batch-fetching user info (username, avatar, role, group info) by ID
-// Conforms to docs/20-worker-kv-reference.md: unified envelope caching with LONG tier,
-// core cacheReadMany/cacheGetOrSet/cacheDelete integration, batched missing entity loads <= 80 params.
-
 import { CACHE_TTL_SECONDS } from "@ellie/types";
 import { cacheDelete, cacheGetOrSet, cacheReadMany } from "./cache/wrap";
 import type { Env } from "./env";
 
 export const USER_CACHE_PREFIX = "user:mini:v3:";
-export const USER_CACHE_TTL = CACHE_TTL_SECONDS.LONG; // 24h
+export const USER_CACHE_TTL = CACHE_TTL_SECONDS.LONG;
 export const USER_CACHE_FAMILY = "user:mini:v3";
 export const USER_CACHE_TIER = "LONG" as const;
 export const USER_CACHE_SCOPE = "public";
 
-const BATCH_SIZE = 80; // Kept under D1 parameter budget of 100
+const BATCH_SIZE = 80;
 
-/**
- * Mini user profile cached in KV.
- * Contains only fields needed for display in lists (forums, threads, posts).
- */
 export interface UserMiniProfile {
 	id: number;
 	username: string;
@@ -51,10 +41,6 @@ export function isUserMiniProfile(value: unknown): value is UserMiniProfile {
 	);
 }
 
-/**
- * Authoritative batch loader for user mini profiles directly from D1.
- * Omit non-existent or deleted users from map.
- */
 export async function loadUserMiniProfilesFromDb(
 	env: Env,
 	userIds: number[],
@@ -90,15 +76,6 @@ export async function loadUserMiniProfilesFromDb(
 	return map;
 }
 
-/**
- * Batch get user profiles from KV cache, with DB fallback for cache misses.
- * Fully integrates with core cacheReadMany and cacheGetOrSet using schema v3 envelopes.
- *
- * @param env - Worker environment
- * @param ctx - ExecutionContext for background writes (optional)
- * @param userIds - Array of user IDs to fetch
- * @returns Map of userId -> UserMiniProfile
- */
 export async function getUserProfiles(
 	env: Env,
 	ctx: ExecutionContext | undefined,
@@ -107,7 +84,6 @@ export async function getUserProfiles(
 	const result = new Map<number, UserMiniProfile>();
 	if (userIds.length === 0) return result;
 
-	// Deduplicate and filter invalid IDs
 	const uniqueIds = [...new Set(userIds)].filter((id) => Number.isSafeInteger(id) && id > 0);
 	if (uniqueIds.length === 0) return result;
 
@@ -116,7 +92,6 @@ export async function getUserProfiles(
 
 	const keys = uniqueIds.map(idToKey);
 
-	// Core bulk KV read with unified CacheGetOrSetOptions resolver
 	const cached = await cacheReadMany<UserMiniProfile | null>(env, keys, (key) => {
 		const id = keyToId(key);
 		return {
@@ -129,7 +104,6 @@ export async function getUserProfiles(
 		};
 	});
 
-	// Populate results from cache
 	const missedIds: number[] = [];
 	for (const id of uniqueIds) {
 		const key = idToKey(id);
@@ -141,7 +115,6 @@ export async function getUserProfiles(
 		}
 	}
 
-	// DB fallback for cache misses: batched query <= 80 params
 	if (missedIds.length > 0) {
 		let dbLoading: Promise<Map<number, UserMiniProfile>> | undefined;
 
@@ -178,14 +151,6 @@ export async function getUserProfiles(
 	return result;
 }
 
-/**
- * Invalidate user cache when profile changes via core cacheDelete.
- * Call this after admin updates username, avatar, or role.
- *
- * @param env - Worker environment
- * @param userId - User ID whose cache to invalidate
- * @param options - strict throws on error
- */
 export async function invalidateUserCache(
 	env: Env,
 	userId: number,

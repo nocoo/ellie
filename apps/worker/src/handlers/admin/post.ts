@@ -33,8 +33,6 @@ import { STICKY_GLOBAL } from "../../lib/visibility";
 import { errorResponse } from "../../middleware/error";
 import { invalidateRecommendedCache } from "../recommended";
 
-// ─── Entity Config ───────────────────────────────────────────────
-
 const postConfig: EntityConfig = {
 	table: "posts",
 	entityName: "POST",
@@ -98,13 +96,10 @@ const postConfig: EntityConfig = {
 	},
 };
 
-// ─── CRUD Handlers ───────────────────────────────────────────────
-
 export const list = createListHandler(postConfig);
 export const getById = createGetByIdHandler(postConfig);
 export const update = createUpdateHandler(postConfig);
 
-/** #34 DELETE /api/admin/posts/:id — Delete post (refuses first post) */
 export const remove = async (request: Request, env: Env) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const id = parseIdFromPath(request);
@@ -166,7 +161,6 @@ export const remove = async (request: Request, env: Env) => {
 
 const MAX_BATCH_SIZE = 100;
 
-/** #35 POST /api/admin/posts/batch-delete — Batch delete posts, skip first posts */
 export const batchDelete = async (request: Request, env: Env) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
@@ -180,7 +174,6 @@ export const batchDelete = async (request: Request, env: Env) => {
 	const numericIds = parseBatchIds(body.ids, MAX_BATCH_SIZE, origin);
 	if (numericIds instanceof Response) return numericIds;
 
-	// Fetch all posts to determine which are first posts
 	const placeholders = numericIds.map(() => "?").join(",");
 	const result = await env.DB.prepare(
 		`SELECT id, thread_id, forum_id, author_id, is_first FROM posts WHERE id IN (${placeholders})`,
@@ -197,7 +190,6 @@ export const batchDelete = async (request: Request, env: Env) => {
 		is_first: number;
 	}[];
 
-	// Partition into deletable and skipped (first posts)
 	const deletable = postRows.filter((p) => p.is_first !== 1);
 	const skipped = postRows.filter((p) => p.is_first === 1).map((p) => p.id);
 
@@ -215,7 +207,6 @@ export const batchDelete = async (request: Request, env: Env) => {
 	if (!threads.success) throw new Error("Post deletion thread query failed");
 	await confirmedBatch(env, buildDeletePostStatements(env, deletable));
 
-	// Invalidate the affected lists and record the committed deletion.
 	const invalidations: Promise<unknown>[] = [
 		...["posts", "threads", "forums", "users", "attachments"].map((resource) =>
 			invalidateAdminEntityCache(env, resource),

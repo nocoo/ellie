@@ -1,24 +1,3 @@
-/**
- * d1-shim — minimal D1Database adapter on top of bun:sqlite.
- *
- * Used by L2-fast (in-process Worker over `:memory:` SQLite). Produces
- * the subset of the D1 binding API that Ellie's handlers actually use:
- * `prepare()`, `bind()`, `first()`, `all()`, `run()`, `raw()`, plus
- * `batch()` and `exec()` on the database itself.
- *
- * `batch()` dispatches per statement: SELECT-shaped statements run via
- * sqlite `.all()` and produce `{ results: rows[] }`; everything else
- * runs via `.run()` and produces `{ results: [], meta }`. This matches
- * D1's real behavior — `results[i].results` is always present.
- *
- * Not implemented (any handler relying on these must run under L2-http):
- *   - withSession (read replication)
- *   - dump
- *   - meta.size_after / meta.rows_read / meta.rows_written
- *
- * bun:sqlite is synchronous; we wrap calls in `async` to match D1.
- */
-
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import type {
 	D1Database,
@@ -27,7 +6,6 @@ import type {
 	D1Result,
 } from "@cloudflare/workers-types";
 
-/** SELECT / WITH / EXPLAIN, or any statement with RETURNING, is "read-shaped". */
 export function isReadStatement(sql: string): boolean {
 	const trimmed = sql.trim().toUpperCase();
 	if (/^(SELECT|WITH|EXPLAIN)\b/.test(trimmed)) return true;
@@ -49,7 +27,6 @@ function makeStatement(sqlite: Database, sql: string, bound: unknown[]): Interna
 	stmt.__isRead = isRead;
 
 	stmt.bind = (...newArgs: unknown[]) => {
-		// Match production D1, rather than bun:sqlite's much larger limit.
 		if (newArgs.length > 100) throw new Error("D1_ERROR: too many SQL variables");
 		return makeStatement(sqlite, sql, newArgs);
 	};
@@ -109,17 +86,10 @@ function emptyMeta() {
 	} as D1Result["meta"];
 }
 
-/**
- * Wrap a bun:sqlite `Database` as a D1Database for the in-process Worker.
- * The schema must already be applied to `sqlite` (via `db.exec(INIT_SQL)`)
- * before any handler is invoked.
- */
 export function wrapAsD1(sqlite: Database): D1Database {
 	const prepare = (sql: string): D1PreparedStatement => makeStatement(sqlite, sql, []);
 
 	const batch = async <T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> => {
-		// Run synchronously in one SQLite transaction. A failure at any point
-		// must roll back earlier statements, just like a real D1 batch.
 		return sqlite.transaction(() =>
 			statements.map((s) => (s as InternalStatement).__executeSync() as D1Result<T>),
 		)();

@@ -1,11 +1,5 @@
 "use client";
 
-// components/forum/post-edit-dialog.tsx — Edit post content dialog
-//
-// Uses EditorDialogShell for the shared dialog frame, editor area,
-// and footer. Retains its own submit logic, error handling, and
-// permission checks.
-
 import { contentToText } from "@ellie/shared/content";
 import { Pencil, Save } from "@nocoo/basalt/icons";
 import { useRouter } from "next/navigation";
@@ -24,9 +18,7 @@ interface PostEditDialogProps {
 	onOpenChange: (open: boolean) => void;
 	postId: number;
 	currentContent: string;
-	/** Is this the current user's own post? */
 	isOwnPost: boolean;
-	/** Can user moderate (edit any post)? */
 	canModerate: boolean;
 }
 

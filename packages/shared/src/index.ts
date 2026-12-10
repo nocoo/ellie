@@ -1,5 +1,3 @@
-// @ellie/shared — Shared utilities and types
-
 export type { ApiErrorData } from "./api-error";
 export { ApiError } from "./api-error";
 export {

@@ -1,8 +1,5 @@
 "use client";
 
-// Admin Users Page (View layer)
-// MVVM: This is the View layer. State and logic are in useUsersAdmin hook.
-
 import {
 	Button,
 	Collapsible,
@@ -37,10 +34,6 @@ import { formatPurgeBatchSummary, useUsersAdmin } from "@/viewmodels/admin/use-u
 import { useWritePermissionSettings } from "@/viewmodels/admin/use-write-permission-settings";
 import type { User } from "@/viewmodels/admin/users";
 
-// ---------------------------------------------------------------------------
-// Filter definitions
-// ---------------------------------------------------------------------------
-
 const FILTERS: FilterDef[] = [
 	{ key: "search", label: "用户名前缀 / 邮箱 / uid:123", type: "search" },
 	{
@@ -67,19 +60,6 @@ const FILTERS: FilterDef[] = [
 	},
 ];
 
-/**
- * 高级过滤器 (Batch F of task #15 + IP search from task #9 Phase A).
- * Rendered in a separate section below the basic filter row so the
- * primary search/status/role surface stays compact. The 5 range filters
- * mirror the worker `range` filters registered in Batch E (param naming
- * `${key}Min` / `${key}Max`):
- *   regDate / lastLogin → daterange (00:00:00 / 23:59:59 unix seconds)
- *   threads / posts / credits → numrange
- *
- * `useUsersAdmin` -> `buildUserSearchParams` performs the unix-seconds
- * conversion + the `Number.isFinite` `0`-survival guard before the
- * request leaves the browser.
- */
 const ADVANCED_FILTERS: FilterDef[] = [
 	// IP search (task #9 Phase A). `regIp` / `lastIp` map to worker
 	// `users.reg_ip` / `users.last_ip` exact-match filters (apps/worker/
@@ -150,10 +130,6 @@ const ADVANCED_FILTERS: FilterDef[] = [
 	},
 ];
 
-// ---------------------------------------------------------------------------
-// Batch actions
-// ---------------------------------------------------------------------------
-
 const BATCH_ACTIONS: BatchAction[] = [
 	{ key: "ban", label: "批量封禁", variant: "destructive" },
 	{ key: "activate", label: "批量激活" },
@@ -163,18 +139,7 @@ const BATCH_ACTIONS: BatchAction[] = [
 	{ key: "purge", label: "批量清除", variant: "destructive" },
 ];
 
-// ---------------------------------------------------------------------------
-// Page component
-// ---------------------------------------------------------------------------
-
 export default function UsersPage() {
-	// Read initial search / IP filters from URL query params. The IP
-	// filter inputs are now exposed in the 高级过滤器 panel (task #9
-	// Phase A), so `regIp` / `lastIp` query keys serve two purposes:
-	// (1) deep-link / bookmark restore, (2) the `<UserDetailDialog>`'s
-	// `onSearchIp` callback can update them in-place without route
-	// changes. Query param names match the worker `users.reg_ip` /
-	// `users.last_ip` exact-match filter contract.
 	const searchParams = useSearchParams();
 	const initialSearch = searchParams.get("search") ?? "";
 	const initialRegIp = searchParams.get("regIp") ?? "";
@@ -189,7 +154,6 @@ export default function UsersPage() {
 	if (initialRegIp) initialFilters.regIp = initialRegIp;
 	if (initialLastIp) initialFilters.lastIp = initialLastIp;
 
-	// Use ViewModel hook for all state and logic
 	const { state, actions } = useUsersAdmin({
 		initialPageSize: 100,
 		initialFilters: Object.keys(initialFilters).length > 0 ? initialFilters : undefined,
@@ -201,15 +165,6 @@ export default function UsersPage() {
 			? `正在查看上次登录 IP 为 ${state.filters.lastIp} 的用户`
 			: null;
 
-	// -----------------------------------------------------------------------
-	// Detail dialog wiring (task #9 Phase C)
-	// -----------------------------------------------------------------------
-
-	// Reset both IP filters before applying the new one so switching
-	// from `regIp` to `lastIp` (or vice versa) does not leave both set
-	// (worker would AND them and find nothing). Then close the dialog
-	// so the operator lands on the freshly filtered list rather than
-	// re-reading the same user.
 	const handleDialogSearchIp = useCallback(
 		(kind: "regIp" | "lastIp", ip: string) => {
 			actions.handleFilterChange("regIp", "");
@@ -224,19 +179,8 @@ export default function UsersPage() {
 		void actions.reloadCurrentPage();
 	}, [actions]);
 
-	// Site-level posting settings feed the "写权限" column below. Fetched
-	// once per page mount (shared with UserDetailPanel via the same hook)
-	// and cached in state; on failure the hook falls back to defaults so
-	// the badges keep rendering rather than blocking the whole table.
 	const writeSettings = useWritePermissionSettings();
-	// Snapshot "now" once per render so every row uses the same day
-	// boundary. useMemo would over-cache across data refreshes; recomputing
-	// on every render is negligible.
 	const nowSeconds = Math.floor(Date.now() / 1000);
-
-	// -----------------------------------------------------------------------
-	// Column definitions
-	// -----------------------------------------------------------------------
 
 	// Build the shared "full" preset once per render — the caller side stays
 	// thin. writeGate is auto-included because we pass both writeSettings and
@@ -282,10 +226,6 @@ export default function UsersPage() {
 			className: "w-auto whitespace-nowrap",
 		},
 	];
-
-	// -----------------------------------------------------------------------
-	// Render
-	// -----------------------------------------------------------------------
 
 	return (
 		<div className="space-y-4">
@@ -374,13 +314,6 @@ export default function UsersPage() {
 
 			{ipBanner && <AdminInlineMessage variant="info" text={ipBanner} />}
 
-			{/*
-			 * Batch G — surface the most recent batch purge outcome above
-			 * the table. `formatPurgeBatchSummary` always reports both
-			 * counts and lists up to 3 failed-id reasons so failures are
-			 * visible. Variant flips to `error` when any id failed,
-			 * `success` when every id succeeded.
-			 */}
 			{state.purgeBatchSummary &&
 				(() => {
 					const text = formatPurgeBatchSummary(state.purgeBatchSummary);
@@ -441,12 +374,6 @@ export default function UsersPage() {
 				onConfirm={actions.handleStatusBatchConfirm}
 			/>
 
-			{/*
-			 * Task #9 Phase C — user detail mounted in a wide dialog so the
-			 * list page's pagination / filter / selection state survives
-			 * open/close. Standalone `/admin/users/[id]` route is preserved
-			 * as a deep-link fallback (no behaviour change there).
-			 */}
 			<UserDetailDialog
 				userId={state.detailUserId}
 				onClose={actions.closeDetail}
@@ -454,13 +381,6 @@ export default function UsersPage() {
 				onChanged={handleDialogChanged}
 			/>
 
-			{/*
-			 * Batch G — typed-confirm dialog. The selected count is read
-			 * at render time (not snapshotted), so it stays accurate if
-			 * the operator dismisses + reopens. Confirm token is the
-			 * literal `ok` (matches the per-user purge dialog already
-			 * shipped on /admin/users/[id]).
-			 */}
 			<AdminConfirmDialog
 				open={state.purgeBatchOpen}
 				onOpenChange={(open) => !open && actions.closePurgeBatchDialog()}

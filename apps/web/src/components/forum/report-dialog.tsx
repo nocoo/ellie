@@ -1,7 +1,5 @@
 "use client";
 
-// components/forum/report-dialog.tsx — Post report dialog with three-step verification
-
 import { Button } from "@nocoo/basalt/components/button";
 import {
 	Dialog,
@@ -28,7 +26,6 @@ import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
 
 const CAP_API_ENDPOINT = resolveCapApiEndpoint();
 
-// Type-aware copy. Keys correspond to ReportTargetType.
 const TYPE_COPY: Record<
 	ReportTargetType,
 	{
@@ -67,11 +64,9 @@ interface ReportDialogProps {
 	onOpenChange: (open: boolean) => void;
 	targetType: ReportTargetType;
 	targetId: number;
-	/** Called after successful report submission */
 	onSuccess?: () => void;
 }
 
-/** Map a submit error to a user-facing message using the active type-aware copy. */
 function mapSubmitError(err: unknown, copy: (typeof TYPE_COPY)[ReportTargetType]): string {
 	if (!(err instanceof ApiError)) {
 		return "网络错误，请重试";
@@ -127,7 +122,6 @@ export function ReportDialog({
 		setStep((prev) => ({ ...prev, captcha: "pending" }));
 	};
 
-	// Cleanup timer on unmount or when dialog closes
 	useEffect(() => {
 		if (!open && closeTimerRef.current) {
 			clearTimeout(closeTimerRef.current);
@@ -141,10 +135,8 @@ export function ReportDialog({
 		};
 	}, [open]);
 
-	// Reset state when dialog opens
 	useEffect(() => {
 		if (open) {
-			// Clear any pending close timer when reopening
 			if (closeTimerRef.current) {
 				clearTimeout(closeTimerRef.current);
 				closeTimerRef.current = null;
@@ -163,19 +155,15 @@ export function ReportDialog({
 		}
 	}, [open]);
 
-	// Check permission when dialog opens — uses unified write-gate
 	useEffect(() => {
 		if (!open) return;
 		let cancelled = false;
 
 		const check = async () => {
 			setStep((prev) => ({ ...prev, permission: "loading" }));
-			// Unified write-gate preflight: checks email + posting restrictions.
-			// If blocked, the global WriteGateDialogMount handles the message.
 			const blocked = await writeGatePreflight(null, "report");
 			if (cancelled) return;
 			if (blocked) {
-				// Write-gate dialog is already showing — close the report dialog
 				onOpenChange(false);
 				return;
 			}
@@ -228,7 +216,6 @@ export function ReportDialog({
 			setSuccess(true);
 			onSuccess?.();
 			toast.success("举报已提交");
-			// Auto-close after showing success message
 			closeTimerRef.current = setTimeout(() => {
 				onOpenChange(false);
 			}, 1500);
@@ -243,7 +230,6 @@ export function ReportDialog({
 		}
 	};
 
-	// Step indicator helper
 	const getStepIcon = (_stepName: Step, state: "pending" | "loading" | "passed" | "failed") => {
 		if (state === "loading") {
 			return (
@@ -277,7 +263,6 @@ export function ReportDialog({
 				</DialogHeader>
 
 				<div className="min-h-0 overflow-y-auto overscroll-contain space-y-5 py-2">
-					{/* Step 1: Permission check */}
 					<div className="space-y-2">
 						<div className="flex items-center gap-2 text-sm font-medium">
 							{getStepIcon("permission", step.permission)}
@@ -327,7 +312,6 @@ export function ReportDialog({
 						</div>
 					)}
 
-					{/* Step 3: Reason selection (only after CAPTCHA passes) */}
 					{step.permission === "passed" && CAP_CONFIGURED && step.captcha === "passed" && (
 						<div className="space-y-2">
 							<div className="flex items-center gap-2 text-sm font-medium">
@@ -372,7 +356,6 @@ export function ReportDialog({
 						</div>
 					)}
 
-					{/* Success message */}
 					{success && (
 						<div
 							role="status"

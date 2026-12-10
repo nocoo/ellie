@@ -22,8 +22,6 @@ import { ForumPageHeader } from "@/components/forum/forum-page-header";
 import { useForumToast } from "@/components/forum/forum-toast";
 import { ApiError, apiClient } from "@/lib/api-client";
 
-// ─── Types ─────────────────────────────────────────────────
-
 interface CheckinStatus {
 	checkin: UserCheckin | null;
 	checkedInToday: boolean;
@@ -37,13 +35,9 @@ interface CheckinResult {
 	level: CheckinLevel | null;
 }
 
-// ─── Props ─────────────────────────────────────────────────
-
 interface CheckinPanelProps {
 	initial: CheckinStatus;
 }
-
-// ─── Mood Grid ─────────────────────────────────────────────
 
 const MOOD_CODES = Object.keys(CHECKIN_MOODS) as CheckinMood[];
 
@@ -74,8 +68,6 @@ function MoodButton({
 		</button>
 	);
 }
-
-// ─── Component ─────────────────────────────────────────────
 
 export function CheckinPanel({ initial }: CheckinPanelProps) {
 	const toast = useForumToast();

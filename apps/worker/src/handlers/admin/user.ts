@@ -30,13 +30,11 @@ import { deleteUserContent, readUserContentSnapshot } from "../../lib/userConten
 import { buildUserCounterDecrementStatements } from "../../lib/userCounters";
 import { buildTombstoneStatement } from "../../lib/userTombstone";
 import { STICKY_GLOBAL } from "../../lib/visibility";
-// Admin user handlers (#36-#42) — CRUD framework + custom actions
 import { errorResponse } from "../../middleware/error";
 import { invalidateRecommendedCache } from "../recommended";
 
 // ─── Column list (never SELECT * — excludes password_hash, password_salt) ────
 
-// Listing users reads maintained counters; expensive recounts are explicit maintenance.
 const USER_COLUMNS =
 	"id, username, email, avatar_path, status, role, reg_date, last_login," +
 	" threads, posts," +
@@ -46,8 +44,6 @@ const USER_COLUMNS =
 	" graduate_school, bio, interest, qq, site, campus, last_activity, email_verified_at," +
 	" email_normalized, email_changed_at, reg_ip, last_ip, purged_at, purged_by";
 
-// ─── Entity config ───────────────────────────────────────────────────────────
-
 const userConfig: EntityConfig = {
 	table: "users",
 	entityName: "USER",
@@ -56,14 +52,12 @@ const userConfig: EntityConfig = {
 	mapper: toUser,
 	notFoundCode: "USER_NOT_FOUND",
 
-	// #36 filters
 	filters: [
 		{ param: "id", column: "id", type: "exact", parse: "int" },
 		{ param: "username", column: "username", type: "prefix" },
 		{ param: "email", column: "email_normalized", type: "email" },
 		{ param: "status", column: "status", type: "exact", parse: "int" },
 		{ param: "role", column: "role", type: "exact", parse: "int" },
-		// D3: same-IP query — exact match, no LIKE wildcards (PII surface).
 		{ param: "regIp", column: "reg_ip", type: "exact", nonempty: true },
 		{ param: "lastIp", column: "last_ip", type: "exact", nonempty: true },
 		// Batch E: 高级过滤器 — inclusive numeric ranges (Batch A `range`
@@ -89,13 +83,6 @@ const userConfig: EntityConfig = {
 		{ param: "posts", column: "posts", type: "range" },
 		{ param: "credits", column: "credits", type: "range" },
 		{ param: "coins", column: "coins", type: "range" },
-		// Write-gate visibility filters — surface the same rules the worker
-		// enforces at post/reply/DM time (see lib/postingPermission.ts +
-		// requireVerifiedEmail). Both accept `true`/`1` / `false`/`0`; any
-		// other value is a no-op (matches `positive` semantics).
-		//
-		// emailVerified: users.email_verified_at is a unix timestamp — 0 iff
-		// unverified. `positive` fits exactly.
 		{ param: "emailVerified", column: "email_verified_at", type: "positive" },
 		{
 			param: "hasAvatar",
@@ -159,9 +146,6 @@ const userConfig: EntityConfig = {
 				return null;
 			},
 		},
-		// Counter-style integer fields — admin can rewrite any of them; per-id
-		// recalc-counters endpoint exists for the source-of-truth path. Type
-		// guard only.
 		...(
 			[
 				["credits", "credits"],
@@ -207,8 +191,6 @@ const userConfig: EntityConfig = {
 				["purgedBy", "purged_by"],
 				["passwordHash", "password_hash"],
 				["passwordSalt", "password_salt"],
-				// snake_case aliases — handle clients that send the column
-				// name directly. Same reject path.
 				["purged_at", "purged_at_alias"],
 				["purged_by", "purged_by_alias"],
 				["password_hash", "password_hash_alias"],
@@ -258,7 +240,6 @@ const userConfig: EntityConfig = {
 			return errorResponse("ALREADY_PURGED", 409, undefined, origin);
 		}
 
-		// Username uniqueness check (DB has UNIQUE on `username`).
 		if (data.username !== undefined) {
 			const existingRow = await env.DB.prepare(
 				"SELECT id FROM users WHERE username = ? AND id != ?",
@@ -294,12 +275,6 @@ const userConfig: EntityConfig = {
 			data.email_normalized = "";
 		}
 
-		// emailNormalized uniqueness — partial unique index from migration
-		// 0029 only constrains non-empty values:
-		//   CREATE UNIQUE INDEX users_email_normalized_uniq
-		//     ON users(email_normalized) WHERE email_normalized != ''
-		// Pre-check non-empty values against other ids to surface a clean
-		// 409 instead of letting D1 raise a 500 constraint failure.
 		if (typeof data.email_normalized === "string" && data.email_normalized !== "") {
 			const existingRow = await env.DB.prepare(
 				"SELECT id FROM users WHERE email_normalized = ? AND id != ?",
@@ -314,21 +289,16 @@ const userConfig: EntityConfig = {
 		return undefined;
 	},
 
-	// Public profiles and the private self profile share this user-scoped
-	// invalidation. Include private email fields in addition to display/gates.
 	afterUpdate: async (id, data, existing, env, _origin) => {
 		const cacheFields = [
-			// Identity / display
 			"username",
 			"email",
 			"email_verified_at",
 			"email_normalized",
 			"email_changed_at",
 			"last_login",
-			// Visibility / status gate
 			"status",
 			"role",
-			// Aggregates surfaced by user:public
 			"credits",
 			"coins",
 			"threads",
@@ -337,12 +307,10 @@ const userConfig: EntityConfig = {
 			"ol_time",
 			"last_activity",
 			"reg_date",
-			// Group / title
 			"group_title",
 			"group_stars",
 			"group_color",
 			"custom_title",
-			// Profile fields exposed by toPublicUser
 			"signature",
 			"gender",
 			"birth_year",
@@ -356,7 +324,6 @@ const userConfig: EntityConfig = {
 			"qq",
 			"site",
 			"campus",
-			// IP fields are exposed when includeIp=true (admin/self bucket)
 			"reg_ip",
 			"last_ip",
 		];
@@ -364,7 +331,6 @@ const userConfig: EntityConfig = {
 		if (needsInvalidation) {
 			await invalidateUserCaches(env, id);
 		}
-		// Author-name filters resolve current users, so rename changes membership.
 		if (data.username !== undefined && data.username !== existing.username) {
 			await Promise.all(
 				["threads", "posts"].map((entity) => invalidateAdminEntityCache(env, entity)),
@@ -390,9 +356,6 @@ async function fetchTombstoneIds(env: Env, ids: number[]): Promise<number[]> {
 	return (r.results as { id: number }[]).map((row) => row.id);
 }
 
-// ─── Cache fan-out helper for admin user batch endpoints ────────────────────
-// Drop all profile variants once per affected user in bounded user batches.
-// KV failures are swallowed inside the composite helper (best-effort).
 const USER_CACHE_FAN_OUT_CHUNK = 50;
 async function invalidateUserCachesForIds(env: Env, ids: number[]): Promise<void> {
 	const unique = [...new Set(ids)];
@@ -403,8 +366,6 @@ async function invalidateUserCachesForIds(env: Env, ids: number[]): Promise<void
 		await Promise.all(chunk.map((uid) => invalidateUserCaches(env, uid)));
 	}
 }
-
-// ─── #36 GET /api/admin/users ────────────────────────────────────────────────
 
 export const list = createListHandler(userConfig);
 
@@ -443,11 +404,7 @@ export const getById = async (
 	return jsonNoStoreResponse(row, origin);
 };
 
-// ─── #38 PATCH /api/admin/users/:id ──────────────────────────────────────────
-
 export const update = createUpdateHandler(userConfig);
-
-// ─── Shared Target User & Content Invalidation Helpers ───────────────────────
 
 async function loadNonPurgedUser<T extends { id: number; status: number }>(
 	request: Request,
@@ -490,8 +447,6 @@ function buildContentDeletionInvalidations(
 	if (result.hadGlobalThread) ops.push(bumpThreadListGenAll(env));
 	return ops;
 }
-
-// ─── #39 POST /api/admin/users/:id/ban ───────────────────────────────────────
 
 export const ban = async (request: Request, env: Env): Promise<Response> => {
 	const loaded = await loadNonPurgedUser<{ id: number; status: number; role: number }>(
@@ -555,8 +510,6 @@ export const ban = async (request: Request, env: Env): Promise<Response> => {
 	);
 };
 
-// ─── POST /api/admin/users/:id/unban ─────────────────────────────────────────
-
 export const unban = async (request: Request, env: Env): Promise<Response> => {
 	const loaded = await loadNonPurgedUser<{ id: number; status: number; role: number }>(
 		request,
@@ -590,8 +543,6 @@ export const unban = async (request: Request, env: Env): Promise<Response> => {
 
 	return jsonNoStoreResponse({ unbanned: true, id, previousStatus: existing.status }, origin);
 };
-
-// ─── #40 POST /api/admin/users/:id/nuke ──────────────────────────────────────
 
 export const nuke = async (request: Request, env: Env): Promise<Response> => {
 	const loaded = await loadNonPurgedUser<{ id: number; status: number; role: number }>(
@@ -755,14 +706,6 @@ function checkPurgeGuards(target: PurgeTarget | null, origin: string | undefined
 	return null;
 }
 
-// Builds a 3-way OR clause covering rows authored by the target plus rows
-// that hang off content being deleted. Used for `attachments` and
-// `post_comments` so the target's own contributions in survivor threads
-// (where they neither own the thread nor wrote a deleted post) still get
-// removed. Always returns a clause — `author_id = ?` alone is a valid
-// shape even when no posts/threads are being deleted.
-// Bind ID snapshots as JSON arrays: 50 threads + their 50 first posts
-// already exceed D1's 100-parameter limit when expanded into placeholders.
 function buildAuthorContentWhere(
 	authorId: number,
 	allDeletedPostIds: number[],
@@ -804,8 +747,6 @@ async function purgePreflight(env: Env, id: number): Promise<PurgePreflight> {
 
 	const attWhere = buildAuthorContentWhere(id, allDeletedPostIds, ownedThreadIds);
 
-	// 4 independent counting/listing queries — fan out via Promise.all.
-	// Saves 3 D1 round-trips on the user-purge admin operation.
 	const [r2KeysRes, attCountRow, commentRow, messageCountRow] = await Promise.all([
 		env.DB.prepare(`SELECT DISTINCT file_path, post_id FROM attachments WHERE ${attWhere.where}`)
 			.bind(...attWhere.binds)
@@ -863,9 +804,6 @@ function buildPurgeBatch(
 	const stmts: D1PreparedStatement[] = [];
 	const { allDeletedPostIds, ownedThreadIds } = pre;
 
-	// post_comments + attachments share the same 3-way OR clause: rows
-	// authored by the target, OR rows hanging off posts/threads being
-	// deleted. Single DELETE per table avoids overlapping double-delete.
 	const authorWhere = buildAuthorContentWhere(id, allDeletedPostIds, ownedThreadIds);
 	stmts.push(
 		env.DB.prepare(`DELETE FROM post_comments WHERE ${authorWhere.where}`).bind(
@@ -890,7 +828,6 @@ function buildPurgeBatch(
 				"DELETE FROM forum_recommended_threads WHERE thread_id IN (SELECT value FROM json_each(?))",
 			).bind(threadIdsJson),
 		);
-		// threads_fts trigger fires automatically on threads delete
 		stmts.push(
 			env.DB.prepare("DELETE FROM threads WHERE id IN (SELECT value FROM json_each(?))").bind(
 				threadIdsJson,
@@ -987,7 +924,6 @@ export const purge = async (request: Request, env: Env): Promise<Response> => {
 		.first<PurgeTarget>();
 	const guard = checkPurgeGuards(existing, origin);
 	if (guard) return guard;
-	// existing is non-null past the guard
 	const target = existing as PurgeTarget;
 	if (target.status === -99) {
 		return jsonNoStoreResponse({ purged: true, id, alreadyPurged: true }, origin);
@@ -1013,8 +949,6 @@ export const purge = async (request: Request, env: Env): Promise<Response> => {
 		if (!committed) return errorResponse("PURGE_DB_FAILED", 500, undefined, origin);
 	}
 
-	// Include survivors whose last-post metadata changed, and posts whose
-	// uploads were removed even though the post itself survived.
 	const purgeOps: Promise<unknown>[] = [
 		invalidateThreadListForForums(env, pre.affectedForumIds),
 		invalidateThreadReading(env, [...pre.ownedThreadIds, ...pre.survivorThreadIds], {
@@ -1064,8 +998,6 @@ export const purge = async (request: Request, env: Env): Promise<Response> => {
 	);
 };
 
-// ─── #43 GET /api/admin/users/batch?ids=1,2,3 ───────────────────────────────
-
 const MAX_BATCH_FETCH = 100;
 
 export const batchFetch = async (
@@ -1100,8 +1032,6 @@ export const batchFetch = async (
 	const rows = await getAdminEntities<User>(env, ctx, "users", ids);
 	return jsonNoStoreResponse([...rows.values()], origin);
 };
-
-// ─── #41/#42 POST /api/admin/users/batch-status & batch-role ─────────────────
 
 const MAX_BATCH_SIZE = 100;
 
@@ -1145,7 +1075,6 @@ function createBatchUserFieldHandler(
 			return jsonNoStoreResponse({ updated: true, count: 0 }, origin);
 		}
 
-		// Refuse whole batch if any target is already tombstoned.
 		const tombstoned = await fetchTombstoneIds(env, ids);
 		if (tombstoned.length > 0) {
 			return errorResponse("ALREADY_PURGED", 409, { tombstoneIds: tombstoned }, origin);
@@ -1174,8 +1103,6 @@ export const batchRole = createBatchUserFieldHandler(
 	"role must be 0, 1, 2, or 3",
 );
 
-// ─── POST /api/admin/users/:id/recalc-counters ──────────────────────────────
-
 export const recalcCounters = async (request: Request, env: Env): Promise<Response> => {
 	const loaded = await loadNonPurgedUser<{ id: number; status: number }>(
 		request,
@@ -1185,8 +1112,6 @@ export const recalcCounters = async (request: Request, env: Env): Promise<Respon
 	if (loaded instanceof Response) return loaded;
 	const { origin, id } = loaded;
 
-	// Count threads authored by user
-	// Three independent counts — fan out via Promise.all.
 	const [threadsRow, postsRow, digestRow] = await Promise.all([
 		env.DB.prepare("SELECT COUNT(*) as cnt FROM threads WHERE author_id = ?")
 			.bind(id)
@@ -1203,7 +1128,6 @@ export const recalcCounters = async (request: Request, env: Env): Promise<Respon
 	const posts = postsRow?.cnt ?? 0;
 	const digestPosts = digestRow?.cnt ?? 0;
 
-	// Update user counters
 	const written = await confirmedRun(
 		env.DB.prepare("UPDATE users SET threads = ?, posts = ?, digest_posts = ? WHERE id = ?").bind(
 			threads,
@@ -1217,9 +1141,6 @@ export const recalcCounters = async (request: Request, env: Env): Promise<Respon
 
 	return jsonNoStoreResponse({ id, threads, posts, digestPosts }, origin);
 };
-
-// ─── POST /api/admin/users/batch-recalc-counters ────────────────────────────
-// Batch recalculate counters for multiple users (or all users if ids omitted).
 
 const MAX_BATCH_RECALC = 1000;
 
@@ -1237,7 +1158,6 @@ export const batchRecalcCounters = async (request: Request, env: Env): Promise<R
 	let userIds: number[];
 
 	if (Array.isArray(body.ids) && body.ids.length > 0) {
-		// Specific user IDs provided
 		userIds = body.ids.map((id) => Number(id)).filter((id) => !Number.isNaN(id));
 		if (userIds.length > MAX_BATCH_RECALC) {
 			return errorResponse(
@@ -1247,15 +1167,11 @@ export const batchRecalcCounters = async (request: Request, env: Env): Promise<R
 				origin,
 			);
 		}
-		// D4-b: explicit-id path may target tombstoned users — refuse the
-		// whole batch so the admin notices. Implicit "all active" path
-		// below already filters status >= 0 which excludes -99.
 		const tombstoned = await fetchTombstoneIds(env, userIds);
 		if (tombstoned.length > 0) {
 			return errorResponse("ALREADY_PURGED", 409, { tombstoneIds: tombstoned }, origin);
 		}
 	} else {
-		// No IDs provided - get all active user IDs (status >= 0)
 		const result = await env.DB.prepare(
 			`SELECT id FROM users WHERE status >= 0 LIMIT ${MAX_BATCH_RECALC}`,
 		).all();
@@ -1284,10 +1200,6 @@ export const batchRecalcCounters = async (request: Request, env: Env): Promise<R
 
 	return jsonNoStoreResponse({ updated: written.meta.changes }, origin);
 };
-
-// ─── GET /api/admin/users/staff ─────────────────────────────────────────────
-// List all staff users (role > 0: Moderator, SuperMod, Admin).
-// Returns simplified list sorted by role (Admin first) then username.
 
 export const listStaff = async (
 	request: Request,

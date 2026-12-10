@@ -1,6 +1,3 @@
-// Censor word runtime — checks content against censor_words table
-// Used by POST /api/v1/threads (#6) and POST /api/v1/posts (#9)
-
 import type { Env } from "./env";
 
 export interface CensorMatch {
@@ -15,11 +12,6 @@ export interface CensorResult {
 	filtered: string | null;
 }
 
-/**
- * Check content against all censor word rules.
- * Returns the result with matches and filtered content.
- * ban takes priority over replace.
- */
 export async function checkCensorWords(content: string, env: Env): Promise<CensorResult> {
 	const rows = await env.DB.prepare("SELECT id, find, replacement, action FROM censor_words").all();
 
@@ -37,15 +29,13 @@ export async function checkCensorWords(content: string, env: Env): Promise<Censo
 
 		let regex: RegExp;
 		if (findStr.startsWith("/") && findStr.lastIndexOf("/") > 0) {
-			// Regex pattern: /pattern/
 			const pattern = findStr.slice(1, findStr.lastIndexOf("/"));
 			try {
 				regex = new RegExp(pattern, "gi");
 			} catch {
-				continue; // Skip invalid regex
+				continue;
 			}
 		} else {
-			// Plain text — case insensitive substring
 			regex = new RegExp(escapeRegExp(findStr), "gi");
 		}
 
@@ -75,11 +65,6 @@ export async function checkCensorWords(content: string, env: Env): Promise<Censo
 	return { matched: true, action: "replace", matches, filtered };
 }
 
-/**
- * Apply censor word filtering to content.
- * Returns the filtered content, or throws a CONTENT_BANNED error response.
- * Used by thread/post creation handlers.
- */
 export async function applyCensorFilter(
 	content: string,
 	env: Env,
@@ -94,7 +79,6 @@ export async function applyCensorFilter(
 		return { content, banned: true };
 	}
 
-	// Replace action — return filtered content
 	return { content: result.filtered ?? content, banned: false };
 }
 

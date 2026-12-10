@@ -1,6 +1,5 @@
 import type { Env } from "./env";
 
-/** Preserve D1 metadata while refusing unconfirmed mutations. */
 export async function confirmedRun<T = unknown>(
 	statement: D1PreparedStatement,
 ): Promise<D1Result<T>> {

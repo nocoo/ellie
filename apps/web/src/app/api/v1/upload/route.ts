@@ -1,5 +1,3 @@
-// Proxy route: POST /api/v1/upload (multipart/form-data)
-// Compresses avatars before forwarding uploads to Worker with JWT authentication
 import "server-only";
 
 import { NextResponse } from "next/server";
@@ -10,7 +8,6 @@ import { ForumApiError } from "@/lib/forum-api";
 import { getWorkerJwt } from "@/lib/forum-auth";
 import { forumApiErrorToProxyResponse, isEmailNotVerifiedPayload } from "@/lib/proxy-error";
 
-// Use the CommonJS entry so Bun build workers resolve sharp's native addon correctly.
 const sharp: typeof import("sharp").default = require("sharp");
 
 function getWorkerUrl(): string {
@@ -51,7 +48,6 @@ async function compressAvatar(formData: FormData): Promise<Response | null> {
 		const { format } = await image.metadata();
 		if (format !== "jpeg" && format !== "png") throw new Error("Unsupported avatar format");
 
-		// Largest forum avatar is 80 CSS px; 360 px leaves room for high-DPI displays.
 		const jpeg = await image
 			.rotate()
 			.resize({ width: 360, height: 360, fit: "inside", withoutEnlargement: true })
@@ -119,7 +115,6 @@ export async function POST(request: Request) {
 			if (error) return error;
 		}
 
-		// Forward to Worker with correct headers
 		const workerUrl = `${getWorkerUrl()}/api/v1/upload`;
 		const res = await fetch(workerUrl, {
 			method: "POST",
@@ -127,11 +122,9 @@ export async function POST(request: Request) {
 				"X-API-Key": getApiKey(),
 				Authorization: `Bearer ${jwt}`,
 			},
-			// fetch generates the Content-Type boundary for the updated FormData.
 			body: formData,
 		});
 
-		// Parse Worker response
 		const text = await res.text();
 		let json: Record<string, unknown>;
 		try {
@@ -145,10 +138,6 @@ export async function POST(request: Request) {
 		}
 
 		if (!res.ok) {
-			// docs/17 §5.4 EmailNotVerifiedPayload uses a flat shape
-			// (`{ error: "EMAIL_NOT_VERIFIED", message, dialog, redirect_to }`).
-			// Forward verbatim so the browser's email-verification dialog
-			// trigger (api-client → dispatchEmailNotVerified) still fires.
 			if (isEmailNotVerifiedPayload(json)) {
 				return NextResponse.json(json, { status: res.status });
 			}
@@ -160,7 +149,6 @@ export async function POST(request: Request) {
 		}
 
 		if (formData.get("purpose") === "avatar") {
-			// forum-summary carries authorAvatarPath for non-home readers too.
 			invalidateDisplayAfterWrite({ forumSummaries: true });
 		}
 		return NextResponse.json(json, { status: res.status });

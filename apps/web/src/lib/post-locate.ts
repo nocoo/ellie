@@ -17,7 +17,6 @@ export type HashPostAction =
 	  }
 	| { type: "locate"; postId: number };
 
-/** Build canonical `/threads/:tid[/:page]#post-:pid` from a located post. */
 export function buildLocatedThreadUrl(
 	located: Pick<PostLocateResult, "threadId" | "postId" | "page">,
 ): string {
@@ -26,7 +25,6 @@ export function buildLocatedThreadUrl(
 	return `${path}#post-${located.postId}`;
 }
 
-/** Validate optional `?tid=` fallback on `/posts/[id]` strictly as a single positive integer. */
 export function resolvePostJumpFallback(tidParam: string | string[] | undefined): string | null {
 	if (typeof tidParam !== "string") return null;
 	const tid = parseStrictPositiveId(tidParam);
@@ -56,7 +54,6 @@ export function resolveHashPostAction(
 	return { type: "locate", postId };
 }
 
-/** Guard against client-side redirect loops when located pathname equals current pathname. */
 export function shouldNavigateToLocatedUrl(currentPathname: string, targetUrl: string): boolean {
 	const hashIdx = targetUrl.indexOf("#");
 	const targetPath = hashIdx >= 0 ? targetUrl.slice(0, hashIdx) : targetUrl;

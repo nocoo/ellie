@@ -1,8 +1,5 @@
 "use client";
 
-// components/forum/thread-report-button.tsx — User-facing "举报主题" entry on thread header.
-// Distinct from first-post (回帖) report; targets the thread itself.
-
 import { Button } from "@nocoo/basalt/components/button";
 import { Flag } from "@nocoo/basalt/icons";
 import { useState } from "react";
@@ -18,7 +15,6 @@ interface ThreadReportButtonProps {
 export function ThreadReportButton({ threadId, authorId, currentUserId }: ThreadReportButtonProps) {
 	const [open, setOpen] = useState(false);
 
-	// UI hides self-report and anonymous entries; Worker remains the final guard.
 	if (currentUserId === null || currentUserId === authorId) {
 		return null;
 	}

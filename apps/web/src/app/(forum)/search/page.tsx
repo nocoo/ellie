@@ -1,5 +1,3 @@
-// Ref: 04f §9 — Single Card: search form + results + pagination
-
 import { Button } from "@nocoo/basalt/components/button";
 import { Input } from "@nocoo/basalt/components/input";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
@@ -60,7 +58,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 		);
 	}
 
-	// Search disabled by admin
 	if (data.disabled) {
 		return (
 			<div className="space-y-4">
@@ -97,7 +94,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 				<Breadcrumbs items={breadcrumbs} />
 			</div>
 
-			{/* Hero section */}
 			<SearchHero />
 
 			<LayerCard padding="none">
@@ -106,7 +102,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 				</div>
 
 				<div className="space-y-3">
-					{/* Search form */}
 					<form className="flex gap-2" action="/search" method="get">
 						<Input
 							type="search"
@@ -122,7 +117,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 						</Button>
 					</form>
 
-					{/* Results */}
 					{data.query ? (
 						<>
 							{data.query.length < 2 ? (

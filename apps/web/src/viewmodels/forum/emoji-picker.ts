@@ -39,7 +39,5 @@ export function loadRecentEmojis(): RecentEmoji[] {
 export function saveRecentEmojis(items: RecentEmoji[]): void {
 	try {
 		localStorage.setItem(RECENT_EMOJIS_KEY, JSON.stringify(items.slice(0, MAX_RECENT)));
-	} catch {
-		// Selection must still work when browser storage is unavailable.
-	}
+	} catch {}
 }

@@ -21,18 +21,6 @@
 
 import type { ForumThreadType } from "@ellie/types";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/**
- * Public payload from `GET /api/v1/forums/:forumId/thread-types`.
- *
- * Top-level config flags mirror `Forum.threadTypes` for callers that
- * already hold the Forum DTO; `types` contains ONLY enabled rows
- * (tombstones are not surfaced — historical badges flow through
- * `thread.typeName` denorm).
- */
 export interface ForumThreadTypesPublic {
 	enabled: boolean;
 	required: boolean;
@@ -40,10 +28,6 @@ export interface ForumThreadTypesPublic {
 	prefix: boolean;
 	types: ForumThreadType[];
 }
-
-// ---------------------------------------------------------------------------
-// typeId param coercion + whitelist normalization
-// ---------------------------------------------------------------------------
 
 /**
  * Coerce a raw `?typeId=` query value into a non-negative integer.
@@ -90,17 +74,6 @@ export function normalizeTypeId(
 	return found ? typeId : null;
 }
 
-// ---------------------------------------------------------------------------
-// Visibility predicates — keep noise out of forums with no categories
-// ---------------------------------------------------------------------------
-
-/**
- * Show the inline filter pill row when the forum has the master switch
- * on, listing turned on, and at least one enabled row to filter by.
- *
- * Mirrors the Worker pin: most forums have no categories, so the UI must
- * be silent when any precondition fails (reviewer msg ffc82124 / 6717fc27).
- */
 export function shouldShowFilter(payload: ForumThreadTypesPublic | null): boolean {
 	if (!payload) return false;
 	if (!payload.enabled) return false;
@@ -108,11 +81,6 @@ export function shouldShowFilter(payload: ForumThreadTypesPublic | null): boolea
 	return payload.types.length > 0;
 }
 
-/**
- * Show the type picker in the new-thread compose UI when the forum's
- * master switch is on AND at least one enabled type exists. `required`
- * controls whether the picker can be skipped, not whether it renders.
- */
 export function shouldShowPicker(payload: ForumThreadTypesPublic | null): boolean {
 	if (!payload) return false;
 	if (!payload.enabled) return false;
@@ -136,23 +104,6 @@ export function shouldShowTypeNameBadge(payload: ForumThreadTypesPublic | null):
 	return payload.prefix === true;
 }
 
-// ---------------------------------------------------------------------------
-// URL builders — preserve typeId across page/returnTo
-// ---------------------------------------------------------------------------
-
-/**
- * Build the canonical forum list URL for a given forumId / page / typeId.
- *
- * Conventions (path-segment canonical — reviewer pin):
- *   • Page 1 (or undefined): bare path `/forums/:fid`
- *   • Page >= 2:            `/forums/:fid/:page`
- *   • `typeId=null` or `typeId=0` omits the `typeId` query
- *   • Switching `typeId` should reset to page 1 (callers do that BEFORE
- *     calling this builder; the builder is path-agnostic)
- *
- * Extra query params (currently only `typeId`) are appended after the
- * page segment. URLs are deduplicatable by string equality.
- */
 export function buildForumListUrl(opts: {
 	forumId: number;
 	page?: number;
@@ -166,11 +117,6 @@ export function buildForumListUrl(opts: {
 	return qs ? `${path}?${qs}` : path;
 }
 
-/**
- * Build a `returnTo` value the thread detail page can round-trip back
- * to the list (with current typeId preserved). Calls
- * `buildForumListUrl` internally so URL conventions match exactly.
- */
 export function buildForumListReturnTo(opts: {
 	forumId: number;
 	page?: number;
@@ -178,10 +124,6 @@ export function buildForumListReturnTo(opts: {
 }): string {
 	return buildForumListUrl(opts);
 }
-
-// ---------------------------------------------------------------------------
-// Server error mapping — friendly Chinese strings for create failures
-// ---------------------------------------------------------------------------
 
 /**
  * Map a Worker create-thread error envelope to a user-facing string.

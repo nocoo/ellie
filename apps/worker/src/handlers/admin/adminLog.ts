@@ -1,8 +1,3 @@
-// Admin audit log handlers — §7 Audit Logs
-// Uses CRUD framework for getById.
-// Custom handlers for list (action/admin/target filters).
-// Admin logs are read-only — no create/update/delete from API (created internally).
-
 import { getAdminReport } from "../../lib/cache/admin-report-read";
 import type { EntityConfig } from "../../lib/crud";
 import { createGetByIdHandler } from "../../lib/crud";
@@ -11,15 +6,11 @@ import { paginatedNoStoreResponse } from "../../lib/response";
 
 import { errorResponse } from "../../middleware/error";
 
-// ─── Column list ──────────────────────────────────────────────────
-
 const ADMIN_LOG_COLUMNS = `
 	id, admin_id, admin_name, action, target_type, target_id, details, ip, created_at
 `
 	.replace(/\s+/g, " ")
 	.trim();
-
-// ─── Mapper ───────────────────────────────────────────────────────
 
 function toAdminLog(row: Record<string, unknown>) {
 	return {
@@ -34,8 +25,6 @@ function toAdminLog(row: Record<string, unknown>) {
 		createdAt: row.created_at as number,
 	};
 }
-
-// ─── Entity Config ────────────────────────────────────────────────
 
 const adminLogConfig: EntityConfig = {
 	table: "admin_logs",
@@ -53,13 +42,9 @@ const adminLogConfig: EntityConfig = {
 	],
 	listSort: "created_at DESC",
 
-	// Admin logs are read-only from API
 	canDelete: false,
 	batchDelete: false,
 };
-
-// ─── GET /api/admin/admin-logs ────────────────────────────────────
-// Custom list handler: supports adminId, action, targetType, targetId filters.
 
 export const list = async (
 	request: Request,
@@ -108,7 +93,5 @@ export const list = async (
 	});
 	return paginatedNoStoreResponse(data.items, data.total, data.page, data.limit, origin);
 };
-
-// ─── GET /api/admin/admin-logs/:id ───────────────────────────────
 
 export const getById = createGetByIdHandler(adminLogConfig);

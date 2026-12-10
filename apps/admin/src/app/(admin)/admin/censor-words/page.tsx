@@ -51,17 +51,9 @@ import {
 	useDialogMutation,
 } from "@/viewmodels/admin/use-admin-crud";
 
-// ---------------------------------------------------------------------------
-// Filter definitions
-// ---------------------------------------------------------------------------
-
 const FILTERS: FilterDef[] = [{ key: "search", label: "搜索敏感词...", type: "search" }];
 
 const BATCH_ACTIONS: BatchAction[] = [{ key: "delete", label: "批量删除", variant: "destructive" }];
-
-// ---------------------------------------------------------------------------
-// Page component
-// ---------------------------------------------------------------------------
 
 export default function CensorWordsPage() {
 	const [filters, setFilters] = useState<Record<string, string>>({ search: "" });
@@ -176,7 +168,6 @@ export default function CensorWordsPage() {
 			});
 			setTestResult(res.data ?? null);
 		} catch {
-			// Preserve previous silent behavior on non-OK response
 		} finally {
 			setTestLoading(false);
 		}
@@ -337,7 +328,6 @@ export default function CensorWordsPage() {
 				onClear={() => setSelectedIds(new Set())}
 			/>
 
-			{/* Content Test Tool */}
 			<LayerCard padding="none" className="p-4">
 				<h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-basalt-foreground">
 					<FlaskConical aria-hidden="true" className="h-4 w-4 text-basalt-primary" />

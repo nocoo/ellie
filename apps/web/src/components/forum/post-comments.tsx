@@ -1,6 +1,3 @@
-// components/forum/post-comments.tsx — Post comments (点评) display and input
-// Shows comments under a post with ability to add new ones
-
 "use client";
 
 import { ApiError } from "@ellie/shared";
@@ -23,10 +20,8 @@ interface PostCommentsProps {
 	postId: number;
 	threadClosed?: boolean;
 	isLoggedIn: boolean;
-	/** Fresh comments returned with the thread context. */
 	initialComments: PostComment[] | null;
 	commentLoadError?: "load_failed" | "too_large" | null;
-	/** External dialog state control */
 	dialogOpen?: boolean;
 	onDialogOpenChange?: (open: boolean) => void;
 }
@@ -221,7 +216,6 @@ export function PostComments({
 		);
 	}
 
-	// Determine which comments to show
 	const MAX_COLLAPSED = 3;
 	const visibleComments = expanded ? comments : comments.slice(0, MAX_COLLAPSED);
 	const hasMore = comments.length > MAX_COLLAPSED;
@@ -229,7 +223,6 @@ export function PostComments({
 	return (
 		<div className="border-t border-dashed border-basalt-border">
 			{loadErrorAlert}
-			{/* Header - theme-aware colors */}
 			<div className="flex items-center justify-between px-3 py-1.5 bg-basalt-muted/30">
 				<span className="text-xs text-basalt-muted-foreground font-medium flex items-center gap-1">
 					<MessageCircle className="h-3.5 w-3.5" />
@@ -259,7 +252,6 @@ export function PostComments({
 				)}
 			</div>
 
-			{/* Comment list */}
 			<div className="divide-y divide-basalt-border/50">
 				{visibleComments.map((comment) => (
 					<div key={comment.id} className="px-3 py-1.5 flex items-center gap-2 text-xs">
@@ -289,7 +281,6 @@ export function PostComments({
 				))}
 			</div>
 
-			{/* Expand/collapse */}
 			{hasMore && (
 				<button
 					type="button"

@@ -63,7 +63,6 @@ function fields(names: string, validator: FieldValidator): Record<string, FieldV
 	return Object.fromEntries(names.split(" ").map((name) => [name, validator]));
 }
 
-/** Require the complete loader projection, with no additional or untyped fields. */
 function shape(rules: Record<string, FieldValidator>) {
 	const names = Object.keys(rules);
 	return (value: unknown): value is Record<string, unknown> =>
@@ -114,7 +113,6 @@ const userListRow = shape(userFields);
 const entityValidators: Record<keyof typeof imports, FieldValidator> = {
 	users: shape(userFields),
 	forums: shape({
-		// Historical imports retain a deleted-forum placeholder at id 0.
 		id: (value) => value === 0 || isId(value),
 		...fields("parentId displayOrder threads posts status todayThreads lastPosterId", isNumber),
 		...fields(
@@ -253,7 +251,6 @@ function validateSearchScopes(config: EntityConfig, values: Record<string, strin
 	}
 }
 
-/** Only query dimensions understood by the existing CRUD filter declarations. */
 export function adminListQuery(config: EntityConfig, input: URLSearchParams): string {
 	const values: Record<string, string> = {};
 	if (config.listPaginated !== false) {
@@ -278,7 +275,6 @@ export function adminListQuery(config: EntityConfig, input: URLSearchParams): st
 	).toString();
 }
 
-/** Count identity excludes pagination and sorting, sharing totals across all pages. */
 export function adminCountQuery(config: EntityConfig, input: URLSearchParams): string {
 	const values = new URLSearchParams(adminListQuery(config, input));
 	for (const field of ["page", "limit", "sort"]) values.delete(field);
@@ -371,9 +367,7 @@ export async function invalidateAdminEntityCache(env: Env, resource: string): Pr
 	if (!resource || typeof resource !== "string" || !INVALIDATABLE_RESOURCES.has(resource)) return;
 	try {
 		await bumpGen(env, adminEntityGenKey(resource));
-	} catch {
-		// KV-only best-effort invalidation
-	}
+	} catch {}
 }
 
 async function loadAdminEntity(
@@ -494,7 +488,6 @@ export async function readAdminEntity<T>(
 	);
 }
 
-/** Batch callers share the exact detail entries, loading only missing IDs. */
 export async function getAdminEntities<T>(
 	env: Env,
 	ctx: ExecutionContext | undefined,

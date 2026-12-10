@@ -1,6 +1,3 @@
-// Message (private messaging) handlers for Cloudflare Worker
-// Ref: docs/12-private-messages.md §4
-
 import { decodeGenericCursor } from "@ellie/types";
 import { invalidateMessageUsers } from "../lib/cache/invalidate";
 import {
@@ -19,21 +16,17 @@ import { jsonResponse } from "../lib/response";
 import { withAuthVerified, withVerifiedEmail } from "../lib/routeHelpers";
 import { errorResponse } from "../middleware/error";
 
-// ─── Constants ───────────────────────────────────────────────
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 const PREVIEW_LENGTH = 100;
 const MAX_SUBJECT_LENGTH = 100;
 const MAX_CONTENT_LENGTH = 10000;
 
-// ─── Cursor helpers ──────────────────────────────────────────
-
 interface MessageCursor {
 	createdAt: number;
 	id: number;
 }
 
-/** Validate message cursor payload shape */
 function isMessageCursor(p: Partial<MessageCursor>): boolean {
 	return (
 		Number.isSafeInteger(p.createdAt) &&
@@ -42,8 +35,6 @@ function isMessageCursor(p: Partial<MessageCursor>): boolean {
 		Number(p.id) > 0
 	);
 }
-
-// ─── Mapper ──────────────────────────────────────────────────
 
 function toMessageListItem(row: MessageRow) {
 	const preview =
@@ -81,16 +72,6 @@ function toMessageDetail(row: MessageRow) {
 	};
 }
 
-// ─── Handlers ────────────────────────────────────────────────
-
-/**
- * GET /api/v1/messages - List messages (inbox or outbox)
- *
- * Query params:
- * - box: "inbox" (default) or "outbox"
- * - limit: page size (default 20, max 100)
- * - cursor: pagination cursor
- */
 export const list = withAuthVerified(async (request, env, user, ctx) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const query = new URL(request.url).searchParams;
@@ -145,7 +126,6 @@ export const unreadCount = withAuthVerified(async (request, env, user, ctx) => {
 	);
 });
 
-/** A current ownership gate and read transition also run on a hot body snapshot. */
 export const getById = withAuthVerified(async (request, env, user, ctx) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const id = parseIdFromPath(request);
@@ -167,8 +147,6 @@ export const getById = withAuthVerified(async (request, env, user, ctx) => {
 			gate.is_read = 1;
 			await invalidateMessageUsers(env, [gate.receiver_id]);
 		} else {
-			// A concurrent reader may have completed the transition, or ownership /
-			// deletion may have changed since the first gate. Recheck before responding.
 			gate = (await loadMessageAccess(env, [id])).get(id);
 			if (!mayReadMessage(gate, user.userId))
 				return errorResponse("MESSAGE_NOT_FOUND", 404, undefined, origin);
@@ -177,19 +155,14 @@ export const getById = withAuthVerified(async (request, env, user, ctx) => {
 	return jsonResponse(toMessageDetail({ ...row, ...gate }), origin);
 });
 
-/**
- * POST /api/v1/messages - Send a new message
- */
 export const create = withVerifiedEmail(async (request, env, user) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
-	// Check posting permission
 	const permResult = await checkPostingPermission(env, user, origin);
 	if (!permResult.allowed) {
 		return permResult.error;
 	}
 
-	// Parse body
 	let body: Record<string, unknown>;
 	try {
 		body = (await request.json()) as Record<string, unknown>;
@@ -201,7 +174,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	let subject = typeof body.subject === "string" ? body.subject.trim() : "";
 	let content = typeof body.content === "string" ? body.content.trim() : "";
 
-	// Validation
 	if (typeof receiverId !== "number" || !Number.isSafeInteger(receiverId) || receiverId <= 0) {
 		return errorResponse("INVALID_BODY", 400, { message: "receiverId is required" }, origin);
 	}
@@ -238,9 +210,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		);
 	}
 
-	// Receiver lookup, sender lookup, and (optional) subject + content censor
-	// checks are all independent — fire them in parallel. Saves up to 3 D1
-	// round-trips on the message-send hot path.
 	const [receiver, sender, subjectCheck, contentCheck] = await Promise.all([
 		env.DB.prepare("SELECT id, username, status FROM users WHERE id = ?")
 			.bind(receiverId)
@@ -272,7 +241,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 
 	const now = Math.floor(Date.now() / 1000);
 
-	// Insert message
 	const result = await env.DB.prepare(
 		`INSERT INTO messages (sender_id, sender_name, receiver_id, receiver_name, subject, content, is_read, sender_deleted, receiver_deleted, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, ?)`,
@@ -298,9 +266,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	);
 });
 
-/**
- * POST /api/v1/messages/mark-all-read - Mark all inbox messages as read
- */
 export const markAllRead = withVerifiedEmail(async (request, env, user) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
@@ -315,9 +280,6 @@ export const markAllRead = withVerifiedEmail(async (request, env, user) => {
 	return jsonResponse({ success: true }, origin);
 });
 
-/**
- * DELETE /api/v1/messages/:id - Delete a message (soft delete)
- */
 export const remove = withVerifiedEmail(async (request, env, user) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const id = parseIdFromPath(request);
@@ -348,7 +310,6 @@ export const remove = withVerifiedEmail(async (request, env, user) => {
 		return errorResponse("MESSAGE_NOT_FOUND", 404, undefined, origin);
 	}
 
-	// Only a confirmed state transition publishes a new mailbox generation.
 	let changed = false;
 	if (isSender && row.sender_deleted === 0) {
 		const saved = await env.DB.prepare(

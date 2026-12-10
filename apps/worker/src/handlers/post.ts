@@ -1,6 +1,3 @@
-import { recordRecentActivity } from "../lib/recent-activity";
-// Post handlers for Cloudflare Worker
-
 import type { ForumVisibility, VisibilityContext } from "@ellie/types";
 import { canViewForumVisibility, decodeGenericCursor, EMPTY_RATING_AGGREGATE } from "@ellie/types";
 import {
@@ -20,6 +17,7 @@ import { toPost } from "../lib/mappers";
 import { buildNextCursor, clampLimit } from "../lib/pagination";
 import { parseIdFromPath } from "../lib/parseId";
 import { checkPostingPermission } from "../lib/postingPermission";
+import { recordRecentActivity } from "../lib/recent-activity";
 import { jsonResponse } from "../lib/response";
 import { withVerifiedEmail } from "../lib/routeHelpers";
 import { getSetting } from "../lib/settings";
@@ -29,17 +27,14 @@ import { isForumActive } from "../lib/visibility";
 import { optionalAuthVerified } from "../middleware/auth";
 import { errorResponse } from "../middleware/error";
 
-/** Post cursor payload for keyset pagination */
 interface PostCursorPayload {
 	position: number;
 }
 
-/** Validate post cursor payload shape */
 function isPostCursor(p: Partial<PostCursorPayload>): boolean {
 	return Number.isSafeInteger(p.position) && (p.position as number) >= 0;
 }
 
-/** GET /api/v1/posts - Position pages and last-page membership are SHORT. */
 export async function list(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const url = new URL(request.url);
@@ -117,7 +112,6 @@ export async function list(request: Request, env: Env, ctx?: ExecutionContext): 
 	return jsonResponse(posts, origin, { nextCursor });
 }
 
-/** GET /api/v1/posts/:id - Current access checks precede cached body exposure. */
 export async function getById(
 	request: Request,
 	env: Env,
@@ -170,7 +164,6 @@ function parseLocatePostId(request: Request): number | null {
 	return validReadingId(id) ? id : null;
 }
 
-/** GET /api/v1/posts/:id/locate - Resolve a visible post's canonical thread and page. */
 export async function locate(
 	request: Request,
 	env: Env,
@@ -223,11 +216,9 @@ export async function locate(
 	);
 }
 
-/** POST /api/v1/posts - Reply to a thread (requires auth) */
 export const create = withVerifiedEmail(async (request, env, user) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
-	// Check posting permission (banned, muted, registration days, avatar, content switch)
 	const permissionResult = await checkPostingPermission(env, user, origin, "reply");
 	if (!permissionResult.allowed) {
 		return permissionResult.error;
@@ -250,16 +241,12 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		return errorResponse("INVALID_BODY", 400, { message: "content is required" }, origin);
 	}
 
-	// Censor word check
 	const censorResult = await applyCensorFilter(content.trim(), env);
 	if (censorResult.banned) {
 		return errorResponse("CONTENT_BANNED", 403, undefined, origin);
 	}
 	content = censorResult.content;
 
-	// Run the three independent reads (visibility JOIN, next-position lookup,
-	// author name) in parallel — saves 2 D1 round-trips on the post.create
-	// hot path.
 	const [thread, posResult, authorRow] = await Promise.all([
 		env.DB.prepare(
 			`SELECT t.id, t.forum_id, t.subject, t.replies, t.closed, t.sticky, f.name AS forum_name, f.status, f.visibility
@@ -297,7 +284,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		return errorResponse("THREAD_CLOSED", 403, undefined, origin);
 	}
 
-	// Check forum visibility - user must have access to post in this forum
 	if (!isForumActive(thread)) {
 		return errorResponse("THREAD_NOT_FOUND", 404, undefined, origin);
 	}
@@ -320,7 +306,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 
 	const now = Math.floor(Date.now() / 1000);
 
-	// Insert post
 	const postResult = await env.DB.prepare(
 		"INSERT INTO posts (thread_id, forum_id, author_id, author_name, content, created_at, is_first, position) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
 	)
@@ -330,9 +315,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	if (!postResult.success) throw new Error("Post creation was not confirmed");
 	const postId = postResult.meta.last_row_id;
 
-	// Run the counters batch and the createdPost fetch concurrently — the
-	// posts row was already committed by the prior INSERT, so the SELECT
-	// doesn't depend on the batch.
 	const [written, createdPost] = await Promise.all([
 		env.DB.batch([
 			env.DB.prepare(

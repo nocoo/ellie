@@ -1,27 +1,3 @@
-// Route: /me — the authenticated user's "self" page.
-//
-// Currently renders two anchored sections:
-//   #email  — EmailVerificationCard (deep-linked from EMAIL_NOT_VERIFIED CTA)
-//   #avatar — MeAvatarSection (deep-linked from REQUIRE_AVATAR CTA so the
-//             user lands directly on the avatar uploader, not the email card).
-//
-// More /me sections will land in later phases (profile, notifications, etc.).
-//
-// Auth model
-// ----------
-// Server component. We resolve the current user via `getSelfForumUser()`
-// (which decrypts the NextAuth cookie + calls `/api/v1/auth/me` directly
-// — no GET proxy). When that returns null we redirect to
-// `/login?redirect=/me` so the user lands back here after logging in.
-//
-// Why no client refetch
-// ---------------------
-// The card needs `{ email, emailVerifiedAt }` once at mount. After a
-// successful verify the card calls `router.refresh()` which re-runs this
-// server component, picks up the new `emailVerifiedAt`, and the card
-// re-renders into its verified branch on the next paint. There is no
-// long-lived client store to keep in sync.
-
 import { Button } from "@nocoo/basalt/components/button";
 import { ArrowUpRight, Settings2 } from "@nocoo/basalt/icons";
 import type { Metadata } from "next";
@@ -70,9 +46,6 @@ export default async function MePage() {
 				}
 			/>
 			<div className="grid items-stretch gap-4 lg:grid-cols-2">
-				{/* The id="email" anchor is the deep-link target for Phase 7's
-			    write-button dialog and the banner CTA — both will navigate to
-			    `/me#email` to scroll the card into view. */}
 				<section
 					id="email"
 					aria-labelledby="email-section-heading"
@@ -87,9 +60,6 @@ export default async function MePage() {
 					/>
 				</section>
 
-				{/* The id="avatar" anchor is the deep-link target for the
-			    REQUIRE_AVATAR write-gate CTA — `/me#avatar` lands the user
-			    directly on the avatar uploader instead of the email card. */}
 				<section
 					id="avatar"
 					aria-labelledby="avatar-section-heading"

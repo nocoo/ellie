@@ -65,14 +65,8 @@
 
 import { parseStrictPageGte2, parseStrictPositiveId, resolveLegacyDiscuzPath } from "@ellie/shared";
 
-// ---------------------------------------------------------------------------
-// Public types
-// ---------------------------------------------------------------------------
-
 export interface LegacyRedirect {
-	/** Destination path + query (no origin). Always starts with `/`. */
 	destination: string;
-	/** Omitted for permanent 301 redirects; 302 for dynamic post/lastpost resolution. */
 	status?: 302;
 }
 
@@ -80,18 +74,10 @@ export interface LegacyRedirect {
 // Path patterns (canonicalize-only; legacy Discuz shapes live in @ellie/shared)
 // ---------------------------------------------------------------------------
 
-/** /forums/{fid}  — query-page canonicalize source */
 const FORUMS_BARE_RE = /^\/forums\/(\d+)\/?$/;
-/** /threads/{tid} — query-page canonicalize source */
 const THREADS_BARE_RE = /^\/threads\/(\d+)\/?$/;
-/** /forums/{fid}/{page}  — path-segment page=1 canonicalize source */
 const FORUMS_PAGE_RE = /^\/forums\/(\d+)\/(\d+)$/;
-/** /threads/{tid}/{page} — path-segment page=1 canonicalize source */
 const THREADS_PAGE_RE = /^\/threads\/(\d+)\/(\d+)$/;
-
-// ---------------------------------------------------------------------------
-// Destination builders
-// ---------------------------------------------------------------------------
 
 function buildForumDest(fid: number, page: number | null): string {
 	const base = `/forums/${fid}`;
@@ -102,10 +88,6 @@ function buildThreadDest(tid: number, page: number | null): string {
 	const base = `/threads/${tid}`;
 	return page != null && page >= 2 ? `${base}/${page}` : base;
 }
-
-// ---------------------------------------------------------------------------
-// Query allowlist helpers
-// ---------------------------------------------------------------------------
 
 function pickStringQuery(url: URL, key: string): string | null {
 	const v = url.searchParams.get(key);
@@ -142,7 +124,6 @@ function buildThreadPreservedQuery(url: URL): string {
 	return `?${params.toString()}`;
 }
 
-/** E. /forums/:fid?page=N → path-segment canonical. */
 function resolveForumsQueryPage(url: URL): LegacyRedirect | null {
 	const m = FORUMS_BARE_RE.exec(url.pathname);
 	if (!m) return null;
@@ -153,7 +134,6 @@ function resolveForumsQueryPage(url: URL): LegacyRedirect | null {
 	return { destination: buildForumDest(fid, page) + buildForumPreservedQuery(url) };
 }
 
-/** F. /threads/:tid?page=N → path-segment canonical. */
 function resolveThreadsQueryPage(url: URL): LegacyRedirect | null {
 	const m = THREADS_BARE_RE.exec(url.pathname);
 	if (!m) return null;
@@ -164,7 +144,6 @@ function resolveThreadsQueryPage(url: URL): LegacyRedirect | null {
 	return { destination: buildThreadDest(tid, page) + buildThreadPreservedQuery(url) };
 }
 
-/** G. /forums/:fid/1 → /forums/:fid (path-segment page=1 canonicalize). */
 function resolveForumsPageOne(url: URL): LegacyRedirect | null {
 	const m = FORUMS_PAGE_RE.exec(url.pathname);
 	if (!m) return null;
@@ -174,7 +153,6 @@ function resolveForumsPageOne(url: URL): LegacyRedirect | null {
 	return { destination: buildForumDest(fid, null) + buildForumPreservedQuery(url) };
 }
 
-/** H. /threads/:tid/1 → /threads/:tid. Same rationale as G. */
 function resolveThreadsPageOne(url: URL): LegacyRedirect | null {
 	const m = THREADS_PAGE_RE.exec(url.pathname);
 	if (!m) return null;
@@ -183,10 +161,6 @@ function resolveThreadsPageOne(url: URL): LegacyRedirect | null {
 	if (m[2] !== "1") return null;
 	return { destination: buildThreadDest(tid, null) + buildThreadPreservedQuery(url) };
 }
-
-// ---------------------------------------------------------------------------
-// Public entry
-// ---------------------------------------------------------------------------
 
 export function resolveLegacyDiscuzRedirect(url: URL): LegacyRedirect | null {
 	return (

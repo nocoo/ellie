@@ -55,8 +55,6 @@ import {
 	submitPostRating,
 } from "@/viewmodels/forum/rating-reasons";
 
-// ─── Error code → user copy ───────────────────────────────────────────────────
-
 /**
  * Duck-typed ApiError shape — matches `ApiError` from `@/lib/api-client`
  * without relying on `instanceof` against the re-exported class. We use
@@ -80,7 +78,6 @@ function isApiErrorLike(err: unknown): err is { code?: string; message: string; 
 	);
 }
 
-/** Map Worker error codes to user-facing strings. */
 function mapSubmitError(err: unknown): string {
 	if (!isApiErrorLike(err)) return "网络错误，请重试";
 	switch (err.code) {
@@ -106,25 +103,14 @@ function mapSubmitError(err: unknown): string {
 	}
 }
 
-// ─── Props ────────────────────────────────────────────────────────────────────
-
 export interface PostRatingDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	postId: number;
-	/** Pre-selected dimension from the action-bar entry. Locks the toggle. */
 	defaultDimension: RatingDimension;
-	/**
-	 * Whether the current user is allowed to rate `credits`. When false the
-	 * dimension toggle hides the credits tab and stays on coins. Worker is
-	 * still the final permission gate.
-	 */
 	canRateCredits: boolean;
-	/** Called with the fresh aggregate when a rating is successfully created. */
 	onSuccess?: (response: CreatePostRatingResponse) => void;
 }
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 export function PostRatingDialog({
 	open,
@@ -149,7 +135,6 @@ export function PostRatingDialog({
 	const submittingRef = useRef(false);
 	const [error, setError] = useState<string | null>(null);
 
-	// Reset every time the dialog opens — keeps state clean across re-entry.
 	useEffect(() => {
 		if (!open || submittingRef.current) return;
 		const initial = canRateCredits ? defaultDimension : RatingDimension.Coins;
@@ -166,7 +151,6 @@ export function PostRatingDialog({
 	const presets = RATING_SCORE_PRESETS[dimensionKey];
 	const reasons = RATING_REASONS_BY_DIMENSION[dimensionKey];
 
-	// Parse + validate the score input (allow negative, reject zero / NaN).
 	const parsedScore = Number(scoreInput);
 	const scoreValid =
 		Number.isInteger(parsedScore) &&
@@ -174,10 +158,6 @@ export function PostRatingDialog({
 		Math.abs(parsedScore) >= bounds.min &&
 		Math.abs(parsedScore) <= bounds.max;
 
-	// Reason is optional (docs/22 §7.2 — predefined dropdown + manual input,
-	// no required check). Worker accepts empty string and PM template renders
-	// "（无）" when reason is empty. We only block when the trimmed value
-	// exceeds RATING_REASON_MAX_LENGTH.
 	const reasonTrimmed = reason.trim();
 	const reasonValid = reasonTrimmed.length <= RATING_REASON_MAX_LENGTH;
 
@@ -196,12 +176,8 @@ export function PostRatingDialog({
 
 	const handleDimensionSwitch = (next: RatingDimension) => {
 		if (next === dimension) return;
-		// Locked when caller said "credits forbidden". Defensive — the
-		// tab itself is disabled in that case, but keep the guard.
 		if (next === RatingDimension.Credits && !canRateCredits) return;
 		setDimension(next);
-		// Score presets differ between dimensions — clear the input so
-		// the user re-picks within the new bounds.
 		setScoreInput("");
 	};
 
@@ -264,7 +240,6 @@ export function PostRatingDialog({
 				</DialogHeader>
 
 				<div className="min-h-0 overflow-y-auto overscroll-contain space-y-5 py-2">
-					{/* Dimension toggle — locked when only one dimension is allowed */}
 					<div className="space-y-2">
 						<div className="text-sm font-medium">维度</div>
 						<div className="inline-flex rounded-lg border border-basalt-input p-0.5" role="tablist">
@@ -297,7 +272,6 @@ export function PostRatingDialog({
 						</div>
 					</div>
 
-					{/* Score quick chips + custom input */}
 					<div className="space-y-2">
 						<div className="flex items-center justify-between">
 							<label htmlFor={customScoreId} className="text-sm font-medium">
@@ -344,7 +318,6 @@ export function PostRatingDialog({
 						)}
 					</div>
 
-					{/* Predefined reason dropdown + textarea */}
 					<div className="space-y-2">
 						<label htmlFor={reasonInputId} className="text-sm font-medium">
 							理由
@@ -402,7 +375,6 @@ export function PostRatingDialog({
 						</p>
 					</div>
 
-					{/* Notify author */}
 					<label htmlFor={notifyId} className="flex items-center gap-2 cursor-pointer">
 						<Checkbox
 							id={notifyId}
@@ -413,7 +385,6 @@ export function PostRatingDialog({
 						<span className="text-sm">通知作者（发送站内信）</span>
 					</label>
 
-					{/* Error display */}
 					{error && (
 						<div
 							role="alert"
@@ -437,10 +408,6 @@ export function PostRatingDialog({
 	);
 }
 
-/**
- * Helper for callers that need to refresh aggregate state after a successful
- * rating. Exported so PostCard / PostRatingSummary can share the shape.
- */
 export type RatingDialogSuccessHandler = (
 	aggregate: PostRatingAggregate,
 	response: CreatePostRatingResponse,

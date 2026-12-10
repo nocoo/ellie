@@ -1,18 +1,12 @@
-import type { Env } from "../../lib/env";
-// Admin attachment handlers — endpoints #43-#46
-// Uses CRUD framework for reads and single deletion.
-// Delete is metadata-only (no file deletion).
-
 import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import { bumpPostAttachmentsGen } from "../../lib/cache/invalidate";
 import type { EntityConfig } from "../../lib/crud";
 import { createGetByIdHandler, createListHandler, createRemoveHandler } from "../../lib/crud";
+import type { Env } from "../../lib/env";
 import { toAttachment } from "../../lib/mappers";
 import { parseBatchIds } from "../../lib/parseId";
 import { jsonNoStoreResponse } from "../../lib/response";
 import { errorResponse } from "../../middleware/error";
-
-// ─── Entity Config ───────────────────────────────────────────────
 
 const attachmentConfig: EntityConfig = {
 	table: "attachments",
@@ -43,18 +37,12 @@ const attachmentConfig: EntityConfig = {
 	},
 };
 
-// ─── CRUD Handlers ───────────────────────────────────────────────
-
-/** #43 GET /api/admin/attachments — List attachments with filters and offset pagination */
 export const list = createListHandler(attachmentConfig);
 
-/** #44 GET /api/admin/attachments/:id — Get attachment by ID */
 export const getById = createGetByIdHandler(attachmentConfig);
 
-/** #45 DELETE /api/admin/attachments/:id — Delete attachment metadata (no file deletion) */
 export const remove = createRemoveHandler(attachmentConfig);
 
-/** #46 POST /api/admin/attachments/batch-delete — Batch delete attachment metadata (≤100) */
 export const batchDelete = async (request: Request, env: Env) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	let body: Record<string, unknown>;

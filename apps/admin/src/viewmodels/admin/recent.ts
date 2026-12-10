@@ -4,10 +4,6 @@ import type { Post } from "./posts";
 import type { Thread } from "./threads";
 import type { User } from "./users";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export type TimeRange = "today" | "7d" | "30d" | "custom";
 export type TabKey = "users" | "threads" | "posts" | "attachments";
 
@@ -66,7 +62,6 @@ export function timeRangeToBounds(
 	customEnd?: string,
 ): { min: number; max: number } {
 	const now = new Date();
-	// Calendar-day bounds stay stable across visits and share Worker snapshots.
 	const endOfToday = shanghaiMidnightUnix(now) + 86400 - 1;
 	if (range === "custom") {
 		const min = customStart ? shanghaiDateStringToUnix(customStart) : 0;
@@ -91,10 +86,6 @@ export function timeRangeToBounds(
 
 	return { min, max };
 }
-
-// ---------------------------------------------------------------------------
-// Fetch helpers
-// ---------------------------------------------------------------------------
 
 export async function fetchRecentUsers(
 	min: number,

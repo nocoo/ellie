@@ -16,9 +16,9 @@ import { CHECKIN_HOUR_END_EXCLUSIVE, CHECKIN_HOUR_START, CHECKIN_TIMEZONE } from
 
 export interface ShanghaiParts {
 	year: number;
-	month: number; // 1-12
+	month: number;
 	day: number;
-	hour: number; // 0-23
+	hour: number;
 }
 
 const shanghaiFmt = new Intl.DateTimeFormat("en-US", {
@@ -41,7 +41,6 @@ export function getShanghaiParts(date?: Date): ShanghaiParts {
 		year: map.year,
 		month: map.month,
 		day: map.day,
-		// Intl hour12:false may yield 24 for midnight — normalize to 0
 		hour: map.hour === 24 ? 0 : map.hour,
 	};
 }

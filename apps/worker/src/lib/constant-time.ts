@@ -1,4 +1,3 @@
-/** Length-independent string compare. Walks both inputs so a mismatch does not return early. */
 export function constantTimeEqualStr(a: string, b: string): boolean {
 	const len = Math.max(a.length, b.length);
 	let diff = a.length ^ b.length;

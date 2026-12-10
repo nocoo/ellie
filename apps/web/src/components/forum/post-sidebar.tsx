@@ -1,5 +1,3 @@
-// components/forum/post-sidebar.tsx — Desktop author profile sidebar for thread posts
-
 import { formatCompactNumber, formatNumber } from "@ellie/shared";
 import type { User } from "@ellie/types";
 import Link from "next/link";
@@ -13,9 +11,7 @@ import { UserPopover } from "./user-popover";
 interface PostSidebarProps {
 	author: User | null;
 	avatarPath: string;
-	/** Current viewer's role for popover permission checks */
 	viewerRole?: number;
-	/** Current viewer's user ID */
 	viewerUserId?: number | null;
 	/**
 	 * True when the post was originally posted anonymously (Discuz convention,

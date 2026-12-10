@@ -1,9 +1,5 @@
 "use client";
 
-// components/forum/thread-item.tsx — Classic 4-column thread row (H1 refinement)
-// Desktop: Icon | Subject | Author (16px avatar + name / time) | Stats (2-row) | Last Post (16px avatar + name / time)
-// Mobile: 2-row compact layout (Icon + subject on row 1, UserTimeMeta + inline stats on row 2)
-
 import { formatCompactNumber, formatNumber } from "@ellie/shared";
 import { Heart } from "@nocoo/basalt/icons";
 import Link from "next/link";
@@ -20,7 +16,6 @@ import { UserTimeMeta } from "./user-time-meta";
 interface ThreadItemProps {
 	item: ThreadDisplayItem;
 	postsPerPage: number;
-	/** URL to return to when navigating back from the thread detail page. */
 	returnTo?: string;
 }
 
@@ -57,7 +52,6 @@ export function ThreadItem({ item, postsPerPage, returnTo }: ThreadItemProps) {
 			)}
 			data-testid="thread-item"
 		>
-			{/* Desktop 4-column layout (H1) */}
 			<div className="hidden sm:flex items-center">
 				<div className="flex w-9 shrink-0 items-center justify-center pl-2.5">
 					<ThreadRowIcon iconSrc={iconSrc} isGlobalAnnouncement={isGlobalAnnouncement} />
@@ -125,7 +119,6 @@ export function ThreadItem({ item, postsPerPage, returnTo }: ThreadItemProps) {
 				/>
 			</div>
 
-			{/* Mobile 2-row compact layout */}
 			<div className="sm:hidden px-3 py-3 space-y-1.5">
 				<div className="flex items-start gap-2">
 					<ThreadRowIcon

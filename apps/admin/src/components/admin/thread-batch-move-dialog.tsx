@@ -32,10 +32,6 @@ import { AdminDialogContent } from "@/components/admin/admin-dialog-content";
 import { type Forum, fetchForums } from "@/viewmodels/admin/forums";
 import { AdminInlineMessage } from "./admin-inline-message";
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for tests)
-// ---------------------------------------------------------------------------
-
 /**
  * Filter the raw forum list down to valid move targets:
  *   - drop `type === "group"` (分区) — groups cannot hold threads
@@ -54,11 +50,6 @@ export function filterMoveTargetForums(forums: Forum[]): Forum[] {
 		});
 }
 
-/**
- * Build `<Select>` options from a list of move-target forums. The empty
- * leading option carries the placeholder so the operator must explicitly
- * pick a target; `value === ""` is the unselected state.
- */
 export function buildForumSelectOptions(forums: Forum[]): { value: string; label: string }[] {
 	const opts: { value: string; label: string }[] = [{ value: "", label: "请选择目标版块…" }];
 	for (const f of forums) {
@@ -68,17 +59,12 @@ export function buildForumSelectOptions(forums: Forum[]): { value: string; label
 	return opts;
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 export interface ThreadBatchMoveDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	selectedCount: number;
 	loading: boolean;
 	error: string | null;
-	/** Called with the chosen forumId once the operator clicks confirm. */
 	onConfirm: (forumId: number) => void;
 }
 
@@ -135,7 +121,7 @@ export function ThreadBatchMoveDialog({
 	};
 
 	const handleOpenChange = (next: boolean) => {
-		if (loading) return; // mirror AdminConfirmDialog: lock during in-flight
+		if (loading) return;
 		onOpenChange(next);
 	};
 
@@ -152,9 +138,6 @@ export function ThreadBatchMoveDialog({
 					</DialogDescription>
 				</DialogHeader>
 
-				{/* Errors render INSIDE the dialog so the operator can see them
-				    without dismissing. forumsError covers fetch failures;
-				    error covers the move call itself. */}
 				{forumsError && <AdminInlineMessage variant="error" text={forumsError} dense />}
 				{error && <AdminInlineMessage variant="error" text={error} dense />}
 

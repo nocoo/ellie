@@ -1,18 +1,12 @@
 import { FORUM_LOGOS, resolveSiteAsset, SITE_ASSET_BASE } from "@ellie/shared";
 
 interface ForumLogoProps {
-	/** Height in pixels. Width scales proportionally via w-auto. */
 	height: number;
 	className?: string;
-	/** Rendered width for responsive source selection. */
 	sizes?: string;
-	/** Force a specific variant instead of auto-detecting from theme */
 	variant?: "auto" | "light" | "dark";
-	/** Override light-theme logo URL */
 	lightSrc?: string;
-	/** Override dark-theme logo URL */
 	darkSrc?: string;
-	/** Override alt text */
 	alt?: string;
 }
 

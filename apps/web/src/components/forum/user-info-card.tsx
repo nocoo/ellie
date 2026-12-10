@@ -1,8 +1,5 @@
 "use client";
 
-// components/forum/user-info-card.tsx — Personal info card for user profile
-// Shows non-empty profile fields: gender, birthday, location, etc.
-
 import { Badge } from "@nocoo/basalt/components/badge";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import { Star, UserRound } from "@nocoo/basalt/icons";
@@ -24,7 +21,6 @@ export function UserInfoCard({ user }: { user: UserProfileData["user"] }) {
 	const checkinLevel = formatCheckinLevel(user.checkin);
 	const checkinDays = formatCheckinDays(user.checkin?.totalDays);
 
-	// Collect all info rows — only show card if at least one field has data
 	const infoRows: { label: string; value: string }[] = [];
 	if (checkinLevel) infoRows.push({ label: "签到等级", value: checkinLevel });
 	if (checkinDays) infoRows.push({ label: "签到天数", value: checkinDays });
@@ -57,7 +53,6 @@ export function UserInfoCard({ user }: { user: UserProfileData["user"] }) {
 			</LayerCard.Header>
 			<LayerCard.Body>
 				<div className="space-y-4">
-					{/* Group title + custom title */}
 					{(user.groupTitle || user.customTitle) && (
 						<div className="flex items-center gap-2 flex-wrap text-sm">
 							{user.groupTitle && (
@@ -89,7 +84,6 @@ export function UserInfoCard({ user }: { user: UserProfileData["user"] }) {
 						</div>
 					)}
 
-					{/* Info grid */}
 					{infoRows.length > 0 && (
 						<dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
 							{infoRows.map((row) => (
@@ -122,7 +116,6 @@ export function UserInfoCard({ user }: { user: UserProfileData["user"] }) {
 						</dl>
 					)}
 
-					{/* Bio */}
 					{user.bio && (
 						<div>
 							<p className="text-xs text-basalt-muted-foreground mb-0.5">个人简介</p>
@@ -132,7 +125,6 @@ export function UserInfoCard({ user }: { user: UserProfileData["user"] }) {
 						</div>
 					)}
 
-					{/* Interest */}
 					{user.interest && (
 						<div>
 							<p className="text-xs text-basalt-muted-foreground mb-0.5">兴趣爱好</p>

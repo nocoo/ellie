@@ -31,7 +31,6 @@ function optionalInteger(value: string | null, max = Number.MAX_SAFE_INTEGER): n
 	return Number.isSafeInteger(n) && n > 0 && n <= max ? n : null;
 }
 
-/** Cache membership and compose current entities, counters and audience projection. */
 export async function list(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const query = new URL(request.url).searchParams;

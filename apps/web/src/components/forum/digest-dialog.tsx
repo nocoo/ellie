@@ -1,7 +1,5 @@
 "use client";
 
-// components/forum/digest-dialog.tsx — Digest (featured) level selection dialog
-
 import { StarOff } from "@nocoo/basalt/icons";
 import { DigestIcon } from "./digest-icon";
 import { ModerationChoiceDialog, type ModerationChoiceOption } from "./moderation-choice-dialog";

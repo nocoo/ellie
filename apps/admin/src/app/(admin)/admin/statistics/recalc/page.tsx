@@ -17,16 +17,11 @@ import {
 } from "@/viewmodels/admin/stats-recalc";
 import { useStatsRecalc } from "@/viewmodels/admin/use-stats-recalc";
 
-// ---------------------------------------------------------------------------
-// Card config
-// ---------------------------------------------------------------------------
-
 interface CardConfig {
 	kind: StatsJobKind;
 	title: string;
 	description: string;
 	icon: React.ReactNode;
-	/** Hint shown under the rows row when post-forums `processed != updated`. */
 	processedSemantics?: string;
 }
 
@@ -57,10 +52,6 @@ const CARDS: CardConfig[] = [
 		processedSemantics: "仅修正与所属主题版块不一致的帖子，修正数即本轮发现的不一致记录数。",
 	},
 ];
-
-// ---------------------------------------------------------------------------
-// One card
-// ---------------------------------------------------------------------------
 
 function RecalcCard({ config }: { config: CardConfig }) {
 	const { state, actions } = useStatsRecalc({ kind: config.kind });
@@ -118,7 +109,6 @@ function RecalcCard({ config }: { config: CardConfig }) {
 					</div>
 				) : snapshot ? (
 					<div className="space-y-3">
-						{/* Progress bar */}
 						<div>
 							<div className="flex items-center justify-between text-xs">
 								<span className="text-basalt-muted-foreground">
@@ -216,10 +206,6 @@ function RecalcCard({ config }: { config: CardConfig }) {
 		</LayerCard>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Page
-// ---------------------------------------------------------------------------
 
 export default function StatisticsPage() {
 	return (

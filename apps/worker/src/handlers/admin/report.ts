@@ -1,7 +1,3 @@
-// Admin report handlers — §6 Reports Management
-// Uses CRUD framework for getById, batchDelete.
-// Custom handlers for list (status/type filters) and update (resolve/dismiss).
-
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { getAdminReport } from "../../lib/cache/admin-report-read";
 import type { EntityConfig } from "../../lib/crud";
@@ -12,16 +8,12 @@ import { jsonNoStoreResponse, paginatedNoStoreResponse } from "../../lib/respons
 
 import { errorResponse } from "../../middleware/error";
 
-// ─── Column list ──────────────────────────────────────────────────
-
 const REPORT_COLUMNS = `
 	id, type, target_id, reporter_id, reporter_name,
 	reason, status, handler_id, handler_name, handled_at, created_at
 `
 	.replace(/\s+/g, " ")
 	.trim();
-
-// ─── Mapper ───────────────────────────────────────────────────────
 
 function toReport(row: Record<string, unknown>) {
 	return {
@@ -39,8 +31,6 @@ function toReport(row: Record<string, unknown>) {
 	};
 }
 
-// ─── Entity Config ────────────────────────────────────────────────
-
 const reportConfig: EntityConfig = {
 	table: "reports",
 	entityName: "REPORT",
@@ -56,7 +46,6 @@ const reportConfig: EntityConfig = {
 	],
 	listSort: "created_at DESC",
 
-	// Update fields for resolve/dismiss
 	updateFields: [
 		{
 			name: "status",
@@ -86,10 +75,6 @@ const reportConfig: EntityConfig = {
 		});
 	},
 };
-
-// ─── GET /api/admin/reports ───────────────────────────────────────
-// Custom list handler: supports status, type, reporterId filters.
-// JOIN with posts to get thread_id for navigation.
 
 export const list = async (
 	request: Request,
@@ -133,9 +118,6 @@ export const list = async (
 	return paginatedNoStoreResponse(data.items, data.total, data.page, data.limit, origin);
 };
 
-// ─── GET /api/admin/reports/:id ──────────────────────────────────
-// Custom handler with JOIN to get thread_id
-
 export const getById = async (
 	request: Request,
 	env: Env,
@@ -155,9 +137,6 @@ export const getById = async (
 	return jsonNoStoreResponse(data, origin);
 };
 
-// ─── PATCH /api/admin/reports/:id ────────────────────────────────
-// Custom update handler to set handler_id, handler_name, handled_at when resolving/dismissing.
-
 export const update = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const id = parseIdFromPath(request);
@@ -166,7 +145,6 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid report ID" }, origin);
 	}
 
-	// Parse body
 	let body: Record<string, unknown>;
 	try {
 		body = (await request.json()) as Record<string, unknown>;
@@ -176,7 +154,6 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 
 	const { status, handlerId, handlerName } = body;
 
-	// Validate status
 	if (typeof status !== "string" || !["pending", "resolved", "dismissed"].includes(status)) {
 		return errorResponse(
 			"INVALID_REQUEST",
@@ -186,7 +163,6 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 		);
 	}
 
-	// Check report exists
 	const existing = await env.DB.prepare(`SELECT ${REPORT_COLUMNS} FROM reports WHERE id = ?`)
 		.bind(id)
 		.first();
@@ -194,13 +170,11 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 		return errorResponse("REPORT_NOT_FOUND", 404, undefined, origin);
 	}
 
-	// Build update
 	const now = Math.floor(Date.now() / 1000);
 	const updates: string[] = ["status = ?"];
 	const updateParams: unknown[] = [status];
 
 	if (status !== "pending") {
-		// Set handler info when resolving or dismissing
 		updates.push("handler_id = ?");
 		updateParams.push(typeof handlerId === "number" ? handlerId : 0);
 
@@ -210,7 +184,6 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 		updates.push("handled_at = ?");
 		updateParams.push(now);
 	} else {
-		// Clear handler info when reverting to pending
 		updates.push("handler_id = NULL");
 		updates.push("handler_name = ''");
 		updates.push("handled_at = NULL");
@@ -220,9 +193,6 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 		.bind(...updateParams, id)
 		.run();
 
-	// F3-a: emit audit only when transitioning into a terminal state.
-	// pending → pending or terminal → pending revert is not currently logged
-	// (low-risk, no-op observers); resolved/dismissed both get a row.
 	if (status === "resolved" || status === "dismissed") {
 		await writeAdminLog(env, resolveActor(request, env), {
 			action: status === "resolved" ? "report.resolve" : "report.dismiss",
@@ -235,7 +205,6 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 		});
 	}
 
-	// Fetch updated record
 	const updated = await env.DB.prepare(`SELECT ${REPORT_COLUMNS} FROM reports WHERE id = ?`)
 		.bind(id)
 		.first();

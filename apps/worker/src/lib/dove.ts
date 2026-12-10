@@ -17,9 +17,7 @@ export interface DoveSendOk {
 
 export interface DoveSendErr {
 	ok: false;
-	/** Best-effort upstream error code (e.g. `recipient_not_found`, `timeout`, `http_502`). */
 	code: string;
-	/** HTTP status from dove, or 0 for transport-level failures. */
 	status: number;
 }
 
@@ -80,8 +78,6 @@ export async function sendDoveEmail(env: Env, input: DoveSendInput): Promise<Dov
 	try {
 		const body = (await res.json()) as { error?: { code?: string } };
 		if (body?.error?.code) upstreamCode = body.error.code;
-	} catch {
-		/* ignore — keep default code */
-	}
+	} catch {}
 	return { ok: false, code: upstreamCode, status: res.status };
 }

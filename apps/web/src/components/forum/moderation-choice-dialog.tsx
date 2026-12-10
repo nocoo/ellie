@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * ModerationChoiceDialog — shared choice-dialog primitive for moderation
- * actions that present a list of mutually-exclusive options (e.g. sticky
- * level, digest level).
- *
- * This component owns only the UI structure: Dialog shell, option list with
- * selected/hover styling, and confirm/cancel footer. All domain logic
- * (options, icons, confirm callback) is passed in by the caller.
- */
-
 import { Button } from "@nocoo/basalt/components/button";
 import {
 	Dialog,

@@ -82,7 +82,6 @@ export function deriveHomeBucket(user: HomeUser | null): ReadingBucket {
 	);
 }
 
-/** Hidden ancestors exclude the whole descendant, not only its topic line. */
 export function selectAllowedForumIds(
 	rows: readonly ForumGateRow[],
 	bucket: ReadingBucket,

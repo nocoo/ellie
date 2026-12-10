@@ -1,5 +1,3 @@
-// Proxy supplies the trusted page/filter context for both forum routes.
-
 import { notFound, permanentRedirect } from "next/navigation";
 import ForumThreadsPage from "../page";
 
@@ -26,8 +24,6 @@ export default async function ForumThreadsPagedPage({ params, searchParams }: Pa
 }
 
 function buildPassthroughQuery(sp: Record<string, string | string[] | undefined>): string {
-	// Only allow `typeId` through on the page=1 redirect. Anything else is
-	// not part of the forum-list canonical surface.
 	const typeId = sp.typeId;
 	if (typeof typeId !== "string" || typeId === "") return "";
 	const params = new URLSearchParams();

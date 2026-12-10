@@ -23,10 +23,6 @@ import { GripVertical, Plus, Trash2 } from "@nocoo/basalt/icons";
 import { useCallback, useId, useMemo } from "react";
 import type { NavLinkItem } from "@/viewmodels/admin/settings";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 interface NavLinkWithId extends NavLinkItem {
 	id: string;
 }
@@ -36,10 +32,6 @@ interface NavLinksEditorProps {
 	value: string;
 	onChange: (key: string, jsonString: string) => void;
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function parseLinks(jsonString: string): NavLinkWithId[] {
 	try {
@@ -58,10 +50,6 @@ function parseLinks(jsonString: string): NavLinkWithId[] {
 function serializeLinks(links: NavLinkWithId[]): string {
 	return JSON.stringify(links.map(({ label, url }) => ({ label, url })));
 }
-
-// ---------------------------------------------------------------------------
-// SortableRow
-// ---------------------------------------------------------------------------
 
 interface SortableRowProps {
 	item: NavLinkWithId;
@@ -138,10 +126,6 @@ function SortableRow({ item, onUpdate, onDelete }: SortableRowProps) {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// NavLinksEditor
-// ---------------------------------------------------------------------------
-
 export function NavLinksEditor({ settingKey, value, onChange }: NavLinksEditorProps) {
 	const prefix = useId();
 
@@ -164,7 +148,6 @@ export function NavLinksEditor({ settingKey, value, onChange }: NavLinksEditorPr
 		[onChange, settingKey, value],
 	);
 
-	// Re-index IDs with the instance prefix for uniqueness
 	const itemsWithIds = useMemo(
 		() => links.map((link, i) => ({ ...link, id: `${prefix}-${i}` })),
 		[links, prefix],

@@ -1,23 +1,8 @@
-/**
- * Server-side Forum API client for communicating with the Worker.
- *
- * - Only used in Server Components (forum pages)
- * - Injects X-API-Key header (Key A) automatically
- * - Parses the { data, meta } / { error } response envelope
- * - Throws ForumApiError on non-2xx responses
- *
- * Mirrors admin-api.ts pattern but uses FORUM_API_KEY (Key A) for public v1 endpoints.
- */
-
 import "server-only";
 
 import type { PublicUser, User } from "@ellie/types";
 import { UserStatus } from "@ellie/types";
 import { readBoundedJson } from "./memory-runtime";
-
-// ---------------------------------------------------------------------------
-// Configuration
-// ---------------------------------------------------------------------------
 
 function getWorkerUrl(): string {
 	const url = process.env.WORKER_API_URL;
@@ -30,10 +15,6 @@ function getApiKey(): string {
 	if (!key) throw new Error("FORUM_API_KEY environment variable is not set");
 	return key;
 }
-
-// ---------------------------------------------------------------------------
-// Error type (thin subclass keeps instanceof / .name distinct from AdminApiError)
-// ---------------------------------------------------------------------------
 
 import { ApiError, type ApiErrorData } from "@ellie/shared";
 
@@ -51,10 +32,6 @@ export class ForumApiError extends ApiError {
 		this.name = "ForumApiError";
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Response types (v1 endpoints use keyset cursor, not offset)
-// ---------------------------------------------------------------------------
 
 export interface ApiMeta {
 	timestamp: number;
@@ -87,15 +64,8 @@ export interface PagePaginatedResponse<T> {
 	meta: PageMeta;
 }
 
-// ---------------------------------------------------------------------------
-// Core request function
-// ---------------------------------------------------------------------------
-
-/** Client context forwarded by BFF proxy routes so the Worker sees the real user. */
 export interface ClientContext {
-	/** Client IP forwarded as X-Real-IP */
 	ip?: string;
-	/** Client User-Agent forwarded as X-Real-User-Agent */
 	userAgent?: string;
 }
 
@@ -105,9 +75,7 @@ interface RequestOptions {
 	body?: unknown;
 	searchParams?: Record<string, string | number | boolean | undefined | null>;
 	bearerToken?: string;
-	/** Client IP to forward to Worker for rate limiting (X-Real-IP header) */
 	clientIP?: string;
-	/** Client User-Agent to forward as X-Real-User-Agent */
 	clientUA?: string;
 	readPurpose?: "metadata" | "prefetch";
 	boundedRead?: boolean;
@@ -214,10 +182,6 @@ async function request<T>(
 		status: res.status,
 	};
 }
-
-// ---------------------------------------------------------------------------
-// Public API methods
-// ---------------------------------------------------------------------------
 
 type SearchParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -364,14 +328,6 @@ export const forumApi = {
 	},
 };
 
-// ---------------------------------------------------------------------------
-// Type mappers
-// ---------------------------------------------------------------------------
-
-/**
- * Map Worker's PublicUser to frontend User.
- * PublicUser fields are spread; User-only fields filled with safe defaults.
- */
 export function publicUserToUser(pu: PublicUser): User {
 	return {
 		...pu,

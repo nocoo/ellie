@@ -1,16 +1,10 @@
 "use client";
 
-// components/forum/mod-context.tsx — Moderation permission context
-// Server computes canModerate, then passes to client components via this context.
-
 import { createContext, type ReactNode, useContext } from "react";
 
 export interface ModContextValue {
-	/** Can current user moderate this forum */
 	canModerate: boolean;
-	/** Forum ID for the current thread */
 	forumId: number;
-	/** Thread ID for the current page */
 	threadId: number;
 }
 
@@ -26,9 +20,6 @@ export function ModProvider({ children, canModerate, forumId, threadId }: ModPro
 	);
 }
 
-/**
- * Access moderation context. Returns null when not inside a ModProvider.
- */
 export function useModContext(): ModContextValue | null {
 	return useContext(ModContext);
 }

@@ -1,5 +1,3 @@
-// Error handling middleware for Cloudflare Worker
-
 import { cloneEmailNotVerifiedPayload } from "@ellie/types";
 import { corsHeaders } from "./cors";
 
@@ -128,17 +126,14 @@ function getStatusMessage(code: string): string {
 		INVALID_NUMBER: "Numeric setting value must be a positive number",
 		MAINTENANCE_MODE: "Site is under maintenance",
 		FEATURE_DISABLED: "Feature is currently disabled",
-		// Upload errors
 		NO_FILE: "No file provided in request",
 		INVALID_PURPOSE: "Unknown upload purpose",
 		FILE_TOO_LARGE: "File size exceeds the allowed limit",
 		INVALID_FORMAT: "File format is not allowed",
 		UPLOAD_FAILED: "Failed to upload file",
-		// Check-in errors
 		CHECKIN_INVALID_MOOD: "Invalid mood — must be one of the predefined emotion codes",
 		CHECKIN_OUTSIDE_WINDOW: "Check-in is not available at this time",
 		CHECKIN_ALREADY_DONE: "Already checked in today",
-		// Post rating (评分) errors — docs/22-post-rating.md §6.2
 		RATING_PERMISSION_DENIED: "Your role cannot rate this dimension",
 		RATING_SELF: "You cannot rate your own post",
 		RATING_INVALID_POST: "This post cannot be rated",

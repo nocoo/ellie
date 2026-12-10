@@ -1,25 +1,12 @@
-// components/forum/home-footer.tsx — Homepage-only footer section
-// Shows above the global SiteFooter. Contains:
-// 1. Online member stats (green border bar)
-// 2. Friend links section (header + grid) — only shown if links configured
-
 import { formatNumber } from "@ellie/shared";
 import { Activity, ExternalLink } from "@nocoo/basalt/icons";
 import Link from "next/link";
 import { ForumLogo } from "@/components/forum/forum-logo";
 import type { HomeFooterViewModel } from "@/viewmodels/forum/footer";
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
 interface HomeFooterProps {
 	vm: HomeFooterViewModel;
 }
-
-// ---------------------------------------------------------------------------
-// Layer 1: Online stats bar
-// ---------------------------------------------------------------------------
 
 function OnlineStatsBar({ vm }: { vm: HomeFooterViewModel }) {
 	const s = vm.onlineStats;
@@ -38,10 +25,6 @@ function OnlineStatsBar({ vm }: { vm: HomeFooterViewModel }) {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Layer 2: Friend links section (header + grid)
-// ---------------------------------------------------------------------------
-
 function FriendLinksSection({ vm }: { vm: HomeFooterViewModel }) {
 	if (vm.friendLinks.length === 0) {
 		return null;
@@ -49,7 +32,6 @@ function FriendLinksSection({ vm }: { vm: HomeFooterViewModel }) {
 
 	return (
 		<div className="rounded-xl border border-basalt-border bg-basalt-card overflow-hidden">
-			{/* Header */}
 			<div className="flex items-center gap-3 border-b border-basalt-border bg-basalt-muted/40 px-4 py-3">
 				<ForumLogo height={28} />
 				<div className="flex-1 min-w-0">
@@ -61,7 +43,6 @@ function FriendLinksSection({ vm }: { vm: HomeFooterViewModel }) {
 				<ExternalLink className="h-4 w-4 text-basalt-muted-foreground/50 flex-shrink-0" />
 			</div>
 
-			{/* Links grid */}
 			<div className="px-4 py-3">
 				<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-x-4 gap-y-2 text-sm">
 					{vm.friendLinks.map((link) => (
@@ -81,10 +62,6 @@ function FriendLinksSection({ vm }: { vm: HomeFooterViewModel }) {
 		</div>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Main export
-// ---------------------------------------------------------------------------
 
 export function HomeFooter({ vm }: HomeFooterProps) {
 	return (

@@ -14,10 +14,6 @@ export const metadata: Metadata = {
 	description: "Ellie Admin Console",
 };
 
-/**
- * Inline FOUC-prevention script — must run synchronously before first paint.
- * Using dangerouslySetInnerHTML in <head> ensures it runs before body renders.
- */
 const foucPreventionScript = `(function(){var t;try{t=localStorage.getItem("theme")}catch(e){}var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.classList.toggle("light",!d);r.dataset.mode=d?"dark":"light";})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {

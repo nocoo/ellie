@@ -27,32 +27,22 @@
 
 import type { Env } from "./env";
 
-/** Row shape returned to callers on success. */
 export interface ResolvedThreadType {
-	/** Synthetic global id minted by 0039. Same value the caller passed in. */
 	id: number;
-	/** Forum scope. Always equals the `forumId` the caller passed in. */
 	forumId: number;
-	/** Display name. Used by the create path as `threads.type_name` denorm cache. */
 	name: string;
 }
 
-/** Discriminated result. */
 export type ThreadTypeResolution =
 	| { kind: "ok"; row: ResolvedThreadType }
 	| { kind: "noTypeRequested" }
 	| { kind: "invalid"; reason: ThreadTypeInvalidReason; message: string };
 
-/**
- * Why a typeId was rejected. Carried back so the handler can decide on
- * an error code; the wire-level error code stays "INVALID_REQUEST" /
- * "INVALID_BODY" depending on the call site.
- */
 export type ThreadTypeInvalidReason =
-	| "missingForumId" // typeId provided without forumId
-	| "notInteger" // raw input could not be parsed as a non-negative integer
-	| "forumDisabled" // forum.thread_types_enabled = 0 but typeId !== 0
-	| "notFound"; // (forumId, typeId) does not match an enabled row
+	| "missingForumId"
+	| "notInteger"
+	| "forumDisabled"
+	| "notFound";
 
 /**
  * Forum config slice the resolver needs. Caller normally has this on
@@ -60,7 +50,6 @@ export type ThreadTypeInvalidReason =
  * a redundant fetch.
  */
 export interface ForumThreadTypesGate {
-	/** Mirrors `forums.thread_types_enabled` (1 = enabled). */
 	enabled: boolean;
 }
 
@@ -90,8 +79,6 @@ export function coerceTypeIdInput(
 	if (raw === undefined || raw === null) return { kind: "absent" };
 	if (typeof raw === "string") {
 		if (raw.length === 0) return { kind: "absent" };
-		// Strict: bare "0" or non-zero digit string with no leading zero.
-		// Rejects "1abc", "1.5", " 1", "1 ", "+1", "-1", "01", "0x1", etc.
 		if (!/^(0|[1-9]\d*)$/.test(raw)) {
 			return { kind: "invalid", message: "typeId must be a non-negative integer" };
 		}
@@ -130,7 +117,6 @@ export async function resolveAndValidateTypeId(
 	typeId: number | null | undefined,
 	forumGate: ForumThreadTypesGate,
 ): Promise<ThreadTypeResolution> {
-	// Treat 0 / null / undefined as "no classification requested".
 	if (typeId == null || typeId === 0) return { kind: "noTypeRequested" };
 
 	if (forumId == null) {

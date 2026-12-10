@@ -1,5 +1,3 @@
-// MessageDetailClient — Single message detail view with reply functionality
-
 "use client";
 
 import { Button } from "@nocoo/basalt/components/button";
@@ -18,18 +16,10 @@ import { writeGatePreflight } from "@/viewmodels/forum/write-gate";
 import { useForumToast } from "./forum-toast";
 import { ForumAvatar } from "./user-avatar";
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
 interface MessageDetailClientProps {
 	messageId: number;
 	breadcrumbs: BreadcrumbItem[];
 }
-
-// ---------------------------------------------------------------------------
-// Format date
-// ---------------------------------------------------------------------------
 
 function formatMessageDate(timestamp: number): string {
 	const date = new Date(timestamp * 1000);
@@ -42,19 +32,13 @@ function formatMessageDate(timestamp: number): string {
 	});
 }
 
-// ---------------------------------------------------------------------------
-// Main Component
-// ---------------------------------------------------------------------------
-
 export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailClientProps) {
 	const router = useRouter();
 	const { data: session } = useSession();
 	const toast = useForumToast();
 
-	// Get current user ID from session
 	const currentUserId = session?.user?.id ? Number.parseInt(session.user.id, 10) : null;
 
-	// State
 	const [message, setMessage] = useState<Message | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -65,13 +49,11 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 	const replyGateRef = useRef(false);
 	const [replyBusy, setReplyBusy] = useState(false);
 
-	// Reply dialog state
 	const [isReplyOpen, setIsReplyOpen] = useState(false);
 	const [replyRecipient, setReplyRecipient] = useState<
 		{ id: number; username: string } | undefined
 	>(undefined);
 
-	// Load message
 	const loadMessage = useCallback(async () => {
 		const generation = ++loadGeneration.current;
 		setIsLoading(true);
@@ -91,12 +73,10 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 		}
 	}, [messageId, toast]);
 
-	// Initial load
 	useEffect(() => {
 		loadMessage();
 	}, [loadMessage]);
 
-	// Handle delete
 	const handleDelete = async () => {
 		if (deleteInFlight.current) return;
 		deleteInFlight.current = true;
@@ -114,7 +94,6 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 		}
 	};
 
-	// Handle reply - reply to the other party in the conversation
 	const handleReply = async () => {
 		if (!message || replyGateRef.current) return;
 		replyGateRef.current = true;
@@ -136,7 +115,6 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 		}
 	};
 
-	// Loading state
 	if (isLoading) {
 		return (
 			<div className="py-12 text-center" role="status" aria-busy="true">
@@ -165,7 +143,6 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 		);
 	}
 
-	// No message
 	if (!message) {
 		return (
 			<div className="py-12 text-center text-sm text-basalt-muted-foreground">
@@ -176,7 +153,6 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 
 	return (
 		<div className="space-y-4">
-			{/* Breadcrumbs */}
 			<BreadcrumbBar items={breadcrumbs} />
 
 			<ForumPageHeader
@@ -273,7 +249,6 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 				onConfirm={handleDelete}
 			/>
 
-			{/* Reply dialog */}
 			<ComposeMessageDialog
 				open={isReplyOpen}
 				onOpenChange={setIsReplyOpen}

@@ -1,10 +1,5 @@
 "use client";
 
-// Unified floating toolbar — compact horizontal bar at bottom-right.
-// Consolidates scroll-to-top, prev/next page, back, jump-to-page,
-// and context action (new thread / quick reply) into a single widget.
-// All actions have keyboard shortcuts; tooltips show labels + shortcut keys.
-
 import { Popover, PopoverContent, PopoverTrigger } from "@nocoo/basalt/components/popover";
 import {
 	Tooltip,
@@ -25,36 +20,20 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface FloatingToolbarProps {
-	/** Previous page URL */
 	prevHref?: string | null;
-	/** Next page URL */
 	nextHref?: string | null;
-	/** Back/escape URL (e.g. parent forum or home) */
 	backHref?: string;
-	/** Context action type: "reply" for thread detail, "new-thread" for forum list */
 	actionType?: "reply" | "new-thread" | "none";
-	/** Callback when context action is triggered */
 	onAction?: () => void;
-	/** Jump-to-page config (page-based pagination only) */
 	jumpPage?: {
 		basePath: string;
 		pages: number;
 		returnTo?: string;
-		/** Extra query params to preserve on the jump URL (e.g. `?typeId=N`). */
 		extraParams?: Record<string, string>;
 	};
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Check if a keyboard event target is an input-like element */
 function isInputTarget(e: KeyboardEvent): boolean {
 	const t = e.target;
 	return (
@@ -65,14 +44,9 @@ function isInputTarget(e: KeyboardEvent): boolean {
 	);
 }
 
-/** Check if a keyboard event has any modifier keys */
 function hasModifier(e: KeyboardEvent): boolean {
 	return e.metaKey || e.ctrlKey || e.altKey || e.shiftKey;
 }
-
-// ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
 
 function ToolbarButton({
 	onClick,
@@ -124,7 +98,6 @@ function ToolbarSeparator() {
 	return <span className="h-5 w-px bg-basalt-border/60" />;
 }
 
-/** Inline jump-to-page popover */
 function JumpPagePopover({
 	basePath,
 	pages,
@@ -144,7 +117,6 @@ function JumpPagePopover({
 	const [value, setValue] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
 
-	// Focus input when popover opens; reset value when closed
 	useEffect(() => {
 		if (open) {
 			const timer = setTimeout(() => inputRef.current?.focus(), 50);
@@ -157,9 +129,6 @@ function JumpPagePopover({
 		const page = Number.parseInt(value, 10);
 		if (Number.isNaN(page) || page < 1 || page > pages) return;
 		onOpenChange(false);
-		// Path-segment canonical (reviewer pin):
-		//   page 1 → bare basePath
-		//   page N → `${basePath}/${N}`
 		const path = page > 1 ? `${basePath}/${page}` : basePath;
 		const params = new URLSearchParams();
 		if (extraParams) {
@@ -223,10 +192,6 @@ function JumpPagePopover({
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
-
 export function FloatingToolbar({
 	prevHref,
 	nextHref,
@@ -240,7 +205,6 @@ export function FloatingToolbar({
 	const [jumpPageOpen, setJumpPageOpen] = useState(false);
 	const canJumpPage = !!jumpPage && jumpPage.pages > 1;
 
-	// Track scroll position
 	useEffect(() => {
 		const handleScroll = () => {
 			setShowScrollTop(window.scrollY > 300);
@@ -254,7 +218,6 @@ export function FloatingToolbar({
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	}, []);
 
-	// Keyboard shortcuts — dispatch table to keep complexity low
 	useEffect(() => {
 		const nav = (href: string | null | undefined) => href && router.push(href);
 
@@ -294,7 +257,6 @@ export function FloatingToolbar({
 					aria-label="阅读工具"
 					className="flex items-center gap-0.5 rounded-2xl bg-basalt-card/95 backdrop-blur-sm border border-basalt-border shadow-lg px-1 py-1 sm:rounded-xl"
 				>
-					{/* Scroll to top */}
 					<ToolbarButton
 						onClick={scrollToTop}
 						disabled={!showScrollTop}
@@ -306,7 +268,6 @@ export function FloatingToolbar({
 
 					<ToolbarSeparator />
 
-					{/* Prev page */}
 					<ToolbarButton
 						onClick={() => prevHref && router.push(prevHref)}
 						disabled={!prevHref}
@@ -316,7 +277,6 @@ export function FloatingToolbar({
 						<ChevronLeft className="h-4 w-4" />
 					</ToolbarButton>
 
-					{/* Next page */}
 					<ToolbarButton
 						onClick={() => nextHref && router.push(nextHref)}
 						disabled={!nextHref}
@@ -326,7 +286,6 @@ export function FloatingToolbar({
 						<ChevronRight className="h-4 w-4" />
 					</ToolbarButton>
 
-					{/* Jump to page (page-based pagination only) */}
 					{canJumpPage && jumpPage && (
 						<JumpPagePopover
 							basePath={jumpPage.basePath}
@@ -340,14 +299,12 @@ export function FloatingToolbar({
 
 					<ToolbarSeparator />
 
-					{/* Back */}
 					{backHref && (
 						<ToolbarButton onClick={() => router.push(backHref)} label="返回" shortcut="Esc">
 							<Undo2 className="h-4 w-4" />
 						</ToolbarButton>
 					)}
 
-					{/* Context action */}
 					{showAction && (
 						<>
 							{backHref && <ToolbarSeparator />}

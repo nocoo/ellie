@@ -125,7 +125,6 @@ const INTERNAL_FALLBACKS: Readonly<Record<string, RouteHandler>> = {
 };
 
 export const API_STATIC_ROUTES: readonly StaticRoute[] = [
-	// ── Forums & Home ──────────────────────────────────────────────
 	route("GET", "/api/v1/forums", toCtx(forum.list)),
 	route("GET", "/api/v1/forums/summaries", toCtx(forum.summaries)),
 	route("GET", "/api/v1/forums/summary-gates", toEnv(forum.summaryGates)),
@@ -145,7 +144,6 @@ export const API_STATIC_ROUTES: readonly StaticRoute[] = [
 	route("POST", "/api/v1/home/context", toEnv(home.homeContext)),
 	route("GET", "/api/v1/settings", toCtx(settings.list)),
 
-	// ── Auth & Cap ─────────────────────────────────────────────────
 	route("POST", "/api/v1/auth/login", toCtx(auth.login)),
 	route("POST", "/api/v1/auth/refresh", toEnv(auth.refresh)),
 	route("DELETE", "/api/v1/auth/logout", toEnv(auth.logout)),
@@ -155,7 +153,6 @@ export const API_STATIC_ROUTES: readonly StaticRoute[] = [
 	route("POST", "/api/v1/cap/challenge", toEnv(cap.challenge)),
 	route("POST", "/api/v1/cap/redeem", toEnv(cap.redeem)),
 
-	// ── Authenticated Forum Writes & Self-Service ──────────────────
 	route("POST", "/api/v1/threads", toEnv(thread.create)),
 	route("POST", "/api/v1/posts", toEnv(post.create)),
 	route("PATCH", "/api/v1/users/me", toEnv(me.updateProfile)),
@@ -180,7 +177,6 @@ export const API_STATIC_ROUTES: readonly StaticRoute[] = [
 		return upload.handleUpload(request, env, ctx, authResult.user.userId, origin);
 	}),
 
-	// ── Admin Static Routes ────────────────────────────────────────
 	route("POST", "/api/admin/forums/reorder", toEnv(adminForum.reorder)),
 	route("GET", "/api/admin/forums", toCtx(adminForum.list)),
 	route("POST", "/api/admin/forums", toEnv(adminForum.create)),
@@ -241,7 +237,6 @@ export const API_STATIC_ROUTES: readonly StaticRoute[] = [
 	route("POST", "/api/admin/announcements", toEnv(adminAnnouncement.create)),
 ];
 
-// Specific suffix regexes are ordered before bare /:id regexes.
 export const API_REGEX_ROUTES: readonly RegexRoute[] = [
 	regex("GET", /^\/api\/v1\/forums\/\d+\/ancestors$/, toCtx(forum.getAncestors)),
 	regex("GET", /^\/api\/v1\/forums\/\d+\/thread-types$/, toCtx(forum.getThreadTypes)),
@@ -306,7 +301,6 @@ export const API_REGEX_ROUTES: readonly RegexRoute[] = [
 	regex("DELETE", /^\/api\/v1\/me\/threads\/\d+$/, toEnv(userContent.deleteMyThread)),
 	regex("PATCH", /^\/api\/v1\/me\/posts\/\d+$/, toEnv(userContent.editMyPost)),
 
-	// ── Admin Regex Routes ─────────────────────────────────────────
 	regex("GET", /^\/api\/admin\/forums\/\d+\/thread-types$/, toCtx(adminForumThreadType.list)),
 	regex("POST", /^\/api\/admin\/forums\/\d+\/thread-types$/, toEnv(adminForumThreadType.create)),
 	regex(

@@ -93,7 +93,6 @@ function followsCursor(row: ThreadListMember, cursor: ThreadCursor): boolean {
 	);
 }
 
-/** Validate persisted parameters again before a management rebuild. */
 export function validateThreadListDescriptor(descriptor: CacheDescriptor): void {
 	const p = descriptor.params;
 	if (descriptor.family !== "thread:list" || descriptor.scope !== "internal") {
@@ -143,7 +142,6 @@ export function validateThreadListDescriptor(descriptor: CacheDescriptor): void 
 		throw new Error("Invalid thread-list cursor");
 }
 
-/** The same snapshot validation is used by live reads and management. */
 export function isThreadListCacheData(
 	descriptor: CacheDescriptor,
 	value: unknown,
@@ -178,7 +176,6 @@ export function isThreadListCacheData(
 	);
 }
 
-/** Authoritative and side-effect-free: safe for the management dispatcher. */
 export async function rebuildThreadListCache(
 	env: Env,
 	_ctx: ExecutionContext | undefined,
@@ -205,8 +202,6 @@ export async function rebuildThreadListCache(
 			: "t.forum_id = ? AND t.type_id = ? AND t.type_id > 0 AND t.sticky >= 0";
 	const bindings = p.typeId === null ? [p.forumId] : [p.forumId, p.typeId];
 	const from = `threads t${p.typeId === null ? "" : " INDEXED BY idx_threads_forum_type"}`;
-	// Untyped membership excludes global pins. Native order stops after the
-	// needed timestamp groups; tuple cursors also seek past earlier groups.
 	const rank =
 		p.typeId === null
 			? "t.sticky"
@@ -234,7 +229,6 @@ export async function rebuildThreadListCache(
 	return data;
 }
 
-/** KV-only current-version check, shared by live reads and management. */
 export async function threadListCacheKey(env: Env, descriptor: CacheDescriptor): Promise<string> {
 	validateThreadListDescriptor(descriptor);
 	const forumId = descriptor.params.forumId;
@@ -263,7 +257,6 @@ async function readSnapshot(
 	});
 }
 
-/** All legal limits, filters, keyset cursors and offset pages are cached. */
 export async function readGlobalAnnouncements(
 	env: Env,
 	ctx: ExecutionContext | undefined,
@@ -304,7 +297,6 @@ export async function getThreadListPage(
 	if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger((page - 1) * limit)) {
 		throw new Error("Invalid thread-list page");
 	}
-	// Capture versions once for this response; later calls read them again.
 	const gens = fresh
 		? null
 		: await Promise.all([
@@ -372,7 +364,6 @@ export async function getThreadListPage(
 	};
 }
 
-/** Local rows only. Global announcements are filtered by the caller before adding. */
 export async function countLocalThreads(
 	env: Env,
 	forumId: number,

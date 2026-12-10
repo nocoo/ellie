@@ -25,25 +25,15 @@ import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import type { Forum } from "@/viewmodels/admin/forums";
 import { typeLabel } from "@/viewmodels/admin/forums";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface ForumMergeDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** The source forum being merged (will be deleted after merge) */
 	source: Forum | null;
-	/** All forums to choose a target from */
 	forums: Forum[];
 	loading?: boolean;
 	error?: string | null;
 	onMerge: (sourceId: number, targetId: number) => void;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function ForumMergeDialog({
 	open,
@@ -56,7 +46,6 @@ export function ForumMergeDialog({
 }: ForumMergeDialogProps) {
 	const [targetId, setTargetId] = useState<number | null>(null);
 
-	// Reset selection when source changes
 	const sourceId = source?.id ?? null;
 	useEffect(() => {
 		if (open && sourceId !== null) {
@@ -64,11 +53,9 @@ export function ForumMergeDialog({
 		}
 	}, [open, sourceId]);
 
-	// Only allow merging forums of the same type or into parent types
 	const targetOptions = forums.filter((f) => {
 		if (!source) return false;
 		if (f.id === source.id) return false;
-		// Can merge into same type or parent type
 		if (source.type === "sub") return f.type === "sub" || f.type === "forum";
 		if (source.type === "forum") return f.type === "forum" || f.type === "group";
 		if (source.type === "group") return f.type === "group";

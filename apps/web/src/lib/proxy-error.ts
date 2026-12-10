@@ -16,7 +16,6 @@ import { EMAIL_NOT_VERIFIED_PAYLOAD } from "@ellie/types";
 import { NextResponse } from "next/server";
 import type { ForumApiError } from "./forum-api";
 
-/** Type guard for an object that looks like the §5.4 flat payload on the wire. */
 export function isEmailNotVerifiedPayload(body: unknown): boolean {
 	if (body == null || typeof body !== "object") return false;
 	const obj = body as Record<string, unknown>;
@@ -38,8 +37,6 @@ export function isEmailNotVerifiedPayload(body: unknown): boolean {
  */
 export function forumApiErrorToProxyResponse(err: ForumApiError): NextResponse {
 	if (isEmailNotVerifiedPayload(err.rawBody)) {
-		// Forward the body the Worker actually sent, preserving `dialog` /
-		// `redirect_to`. The Worker's status is 403 in this case (§5.4).
 		return NextResponse.json(err.rawBody as Record<string, unknown>, { status: err.status });
 	}
 	const errorBody: Record<string, unknown> = { code: err.code, message: err.message };

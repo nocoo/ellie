@@ -14,7 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
 	}
 }
 
-/** Server component — redirect credentials users who already have a session. */
 export default async function ForumRegisterPage() {
 	const session = await auth();
 	const provider = session?.user ? (session.user as { provider?: string }).provider : undefined;

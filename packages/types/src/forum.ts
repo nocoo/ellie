@@ -1,26 +1,16 @@
-// models/forum.ts — Forum model pure functions
-// Ref: 04c §ForumManagement (buildForumTree), 04d §ForumList (filterVisibleForums)
-
 import type { Forum, ForumVisibility } from "./types";
 import { UserRole } from "./types";
-
-// ─── Forum Tree ─────────────────────────────────────────
 
 export interface ForumTreeNode extends Forum {
 	children: ForumTreeNode[];
 }
 
-/**
- * Build a tree from flat Forum[] array.
- * Structure: Group (parentId=0) → Forum → Sub
- * Sorted by displayOrder within each level.
- */
 export function buildForumTree(forums: Forum[]): ForumTreeNode[] {
 	// Group forums by parentId (skip self-referencing nodes to prevent infinite recursion)
 	const childrenMap = new Map<number, ForumTreeNode[]>();
 
 	for (const forum of forums) {
-		if (forum.id === forum.parentId) continue; // skip self-referencing nodes
+		if (forum.id === forum.parentId) continue;
 		const node: ForumTreeNode = { ...forum, children: [] };
 		const siblings = childrenMap.get(forum.parentId);
 		if (siblings) {
@@ -30,12 +20,10 @@ export function buildForumTree(forums: Forum[]): ForumTreeNode[] {
 		}
 	}
 
-	// Sort each group by displayOrder
 	for (const siblings of childrenMap.values()) {
 		siblings.sort((a, b) => a.displayOrder - b.displayOrder);
 	}
 
-	// Recursively attach children
 	function attachChildren(nodes: ForumTreeNode[]): void {
 		for (const node of nodes) {
 			node.children = childrenMap.get(node.id) ?? [];
@@ -43,20 +31,12 @@ export function buildForumTree(forums: Forum[]): ForumTreeNode[] {
 		}
 	}
 
-	// Root nodes are those with parentId=0
 	const roots = childrenMap.get(0) ?? [];
 	attachChildren(roots);
 
 	return roots;
 }
 
-// ─── Ancestor Chain ────────────────────────────────────
-
-/**
- * Walk up the parentId chain from `forumId` and return the ancestor path.
- * Returns [root, ..., parent, self] (top-level → current).
- * Returns empty array if `forumId` is not found.
- */
 export function findForumAncestors(forums: Forum[], forumId: number): Forum[] {
 	const byId = new Map<number, Forum>();
 	for (const f of forums) byId.set(f.id, f);
@@ -74,25 +54,11 @@ export function findForumAncestors(forums: Forum[], forumId: number): Forum[] {
 	return ancestors;
 }
 
-// ─── Visibility Filter ──────────────────────────────────
-
-/**
- * User context for visibility filtering.
- * role: UserRole enum value (0=User, 1=Admin, 2=SuperMod, 3=Mod)
- * isLoggedIn: whether the user is authenticated
- */
 export interface VisibilityContext {
 	isLoggedIn: boolean;
 	role: UserRole;
 }
 
-/**
- * Check if user can view a forum based on its visibility setting.
- * - public: everyone
- * - members: logged in users only
- * - staff: mods, super mods, and admins
- * - admin: admins only
- */
 export function canViewForum(visibility: ForumVisibility, ctx: VisibilityContext): boolean {
 	switch (visibility) {
 		case "public":
@@ -130,10 +96,8 @@ export function filterVisibleForums(
 	node: ForumTreeNode,
 	ctx: VisibilityContext = { isLoggedIn: false, role: UserRole.User },
 ): ForumTreeNode | null {
-	// Status-based filtering
 	if (node.status <= 0 || node.status === 2 || node.status === 3) return null;
 
-	// Visibility-based filtering
 	if (!canViewForum(node.visibility, ctx)) return null;
 
 	const visibleChildren: ForumTreeNode[] = [];

@@ -84,8 +84,6 @@ export function extractTrustedClientIp(
 ): string | null {
 	const isServer = isServerToWorkerRequest(request, env) || opts.trustXRealIp === true;
 
-	// For server-to-worker requests, X-Real-IP is the real client IP
-	// (forwarded by the BFF). CF-Connecting-IP is just the BFF egress IP.
 	if (isServer) {
 		const realIp = request.headers.get("X-Ellie-Client-IP")?.trim();
 		if (realIp) return realIp;
@@ -93,9 +91,6 @@ export function extractTrustedClientIp(
 
 	const cf = request.headers.get("CF-Connecting-IP")?.trim();
 	if (cf) return cf;
-
-	// Non-server requests: X-Real-IP is not trusted (client-controlled)
-	// so we skip it entirely.
 
 	if (opts.allowXffInNonProd !== false && env.ENVIRONMENT !== "production") {
 		const xff = request.headers.get("X-Forwarded-For");

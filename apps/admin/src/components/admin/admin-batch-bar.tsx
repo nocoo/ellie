@@ -3,10 +3,6 @@
 import { Button, LayerCard, Separator } from "@nocoo/basalt";
 import { X } from "@nocoo/basalt/icons";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface BatchAction {
 	key: string;
 	label: string;
@@ -20,10 +16,6 @@ export interface AdminBatchBarProps {
 	onAction: (key: string) => void;
 	onClear: () => void;
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export function AdminBatchBar({
 	selectedCount,

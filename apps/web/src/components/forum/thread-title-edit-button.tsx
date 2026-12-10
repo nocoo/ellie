@@ -1,10 +1,5 @@
 "use client";
 
-// components/forum/thread-title-edit-button.tsx — Pencil entry next to the
-// thread title <h1>. PC-only (`hidden sm:inline-flex`) per design freeze
-// msg=a8ee78db. Mounting the dialog state is the only reason this needs to
-// be a client component — the dialog itself owns submit/error wiring.
-
 import { Button } from "@nocoo/basalt/components/button";
 import { Pencil } from "@nocoo/basalt/icons";
 import { useState } from "react";

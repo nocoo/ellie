@@ -10,7 +10,6 @@ import { useFormStatus } from "react-dom";
 import { HeaderActions } from "@/components/layout/header-actions";
 import { signInWithGoogle } from "./actions";
 
-/** Static barcode decoration for the badge header. */
 const BARS: ReadonlyArray<{ id: string; width: number; opacity: number }> = [
 	2, 1, 3, 1, 2, 1, 1, 3, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 1,
 ].map((w, i) => ({ id: `b${i}`, width: w * 1.5, opacity: i % 3 === 0 ? 0.9 : 0.5 }));

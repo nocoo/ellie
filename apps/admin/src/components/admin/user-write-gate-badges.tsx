@@ -37,7 +37,7 @@ const FAIL_LABEL: Record<string, string> = {
 	STATUS_ARCHIVED: "已归档",
 	STATUS_TOMBSTONE: "已清除",
 	EMAIL_NOT_VERIFIED: "邮箱未验证",
-	CONTENT_ALLOWED: "站点写关闭", // unreachable label, kept for exhaustiveness
+	CONTENT_ALLOWED: "站点写关闭",
 	CONTENT_DISABLED_BOTH: "站点写关闭",
 	CONTENT_DISABLED_THREAD: "禁止发主题",
 	CONTENT_DISABLED_REPLY: "禁止回复",
@@ -52,10 +52,6 @@ export function UserWriteGateBadges({ user, settings, nowSeconds }: UserWriteGat
 	);
 
 	if (result.canWrite) {
-		// Green Badge (success variant) mirrors the red destructive Badge
-		// used for failures below — same shape / weight so the column
-		// reads as a symmetric pass/fail signal, not "loud red vs muted
-		// gray afterthought".
 		return (
 			<Badge
 				tone="success"
@@ -69,8 +65,6 @@ export function UserWriteGateBadges({ user, settings, nowSeconds }: UserWriteGat
 		);
 	}
 
-	// Failing items only. `blockedBy` preserves the natural L2→L6 order,
-	// but we render off `items` so we can carry the code + detail through.
 	const fails = result.items.filter((it) => it.status === "fail");
 
 	return (

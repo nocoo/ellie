@@ -170,8 +170,6 @@ export function Sidebar({
 					avatar={avatar}
 					{...(mobile
 						? {
-								// The native onSignOut control opens a focus tooltip, which would
-								// swallow the first Escape in the drawer instead of closing it.
 								action: (
 									<Button
 										variant="ghost"

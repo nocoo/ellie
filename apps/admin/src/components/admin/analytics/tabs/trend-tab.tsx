@@ -1,16 +1,5 @@
 "use client";
 
-// Trend tab — extracted from the analytics page so the three top-level
-// analytics views (趋势 / 审计 / 登录) can mount and unmount independently.
-//
-// Owns metric + range selectors and drives three charts:
-//   - TrendChart (metric × range)
-//   - ForumDistChart (range)
-//   - Checkin TrendChart (range)
-//
-// Each chart has its own loader + error slot, mirroring the previous inline
-// page implementation.
-
 import { formatNumber } from "@ellie/shared";
 import {
 	Button,

@@ -31,7 +31,6 @@ import {
 	type UserCheckinDetail,
 } from "@/viewmodels/admin/user-checkin";
 
-// Number of trailing days rendered in the day grid. 35 = 5 weeks.
 const GRID_DAYS = 35;
 
 // Asia/Shanghai today as YYYY-MM-DD. Mirrors apps/worker/src/lib/shanghaiTime.ts
@@ -120,9 +119,6 @@ export function UserCheckinPanel({ userId }: Props) {
 		setMessage(null);
 		try {
 			const result = await setCheckinDay(userId, dateLocal, !wasChecked);
-			// Patch local state from response: refresh history and aggregate
-			// without a full reload. Easier to just reload — keeps history
-			// rows fully consistent with the server (e.g. created_at).
 			await reload();
 			setMessage({
 				type: "success",
@@ -209,16 +205,7 @@ export function UserCheckinPanel({ userId }: Props) {
 			<LayerCard.Well className="space-y-4">
 				{message && <AdminInlineMessage variant={message.type} text={message.text} />}
 
-				{/*
-				 * 3:1 split (哥 2026-07-09):
-				 *   left  (lg:col-span-3) — aggregate summary + recent-N-days grid
-				 *   right (lg:col-span-1) — manual streak override form
-				 * No dividers inside the card — the outer card is already a
-				 * bounded module and 哥's rule ("分割线只在大模块之间") applies
-				 * to intra-card layouts too.
-				 */}
 				<div className="grid gap-6 lg:grid-cols-4 lg:gap-4">
-					{/* Left 3/4 — aggregate + timeline */}
 					<div className="space-y-4 lg:col-span-3">
 						<dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
 							{[
@@ -281,7 +268,6 @@ export function UserCheckinPanel({ userId }: Props) {
 						</div>
 					</div>
 
-					{/* Right 1/4 — manual streak override */}
 					<form onSubmit={handleSaveStreak} className="space-y-2 lg:col-span-1">
 						<Label htmlFor={`streak-input-${userId}`}>手动设置连续天数</Label>
 						<div className="flex items-center gap-2">

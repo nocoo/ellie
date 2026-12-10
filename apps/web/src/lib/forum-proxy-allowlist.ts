@@ -248,7 +248,6 @@ const COMPILED_ROUTES: CompiledRoute[] = FORUM_PROXY_ROUTES.map((spec) => ({
 	spec,
 	segments: spec.pattern.split("/"),
 })).sort((a, b) => {
-	// Static segments take precedence over :param segments at the same position.
 	const len = Math.min(a.segments.length, b.segments.length);
 	for (let i = 0; i < len; i++) {
 		const aParam = a.segments[i].startsWith(":");

@@ -1,4 +1,3 @@
-// components/forum/jump-to-page.tsx — Unified h-8 Popover jump-to-page pill
 "use client";
 
 import { Button } from "@nocoo/basalt/components/button";
@@ -11,7 +10,6 @@ interface JumpToPageProps {
 	page: number;
 	pages: number;
 	basePath: string;
-	/** Extra query params to append to the navigation URL (e.g. returnTo, typeId). */
 	extraParams?: Record<string, string>;
 }
 

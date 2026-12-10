@@ -20,9 +20,7 @@ export const POST_AUTHOR_ICON = {
 export type PostAuthorIconName = (typeof POST_AUTHOR_ICON)[keyof typeof POST_AUTHOR_ICON];
 
 export interface PostAuthorIconInput {
-	/** UserRole of the post author. `undefined` is treated as普通会员. */
 	role?: UserRole | number;
-	/** True when the post author is the original thread starter. */
 	isThreadAuthor: boolean;
 }
 
@@ -48,9 +46,6 @@ export function getPostAuthorIconName({
 	}
 }
 
-/**
- * Human-readable alt text for accessibility / fallback rendering.
- */
 export function getPostAuthorIconAlt(name: PostAuthorIconName): string {
 	switch (name) {
 		case POST_AUTHOR_ICON.threadAuthor:

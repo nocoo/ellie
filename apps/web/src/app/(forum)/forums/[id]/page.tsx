@@ -98,9 +98,6 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 	const showFilter = shouldShowFilter(threadTypes);
 	const isGroup = data.forum?.type === ForumType.Group;
 
-	// UX-only permission flag: hide the announcement edit affordance
-	// from non-moderators. The Worker still enforces the real boundary
-	// via `moderationMiddleware` + `canModerate` before any write.
 	const canEditAnnouncement =
 		data.forum != null &&
 		self != null &&
@@ -111,9 +108,7 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 
 	return (
 		<div className="space-y-4">
-			{/* Breadcrumbs */}
 			<BreadcrumbBar items={data.breadcrumbs} />
-			{/* Forum header with new thread button */}
 			{data.forum && (
 				<ForumHeaderClient
 					forum={data.forum}
@@ -131,24 +126,19 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 			)}
 
 			{isGroup && data.forum ? (
-				/* Group forum — render children as forum cards instead of thread list */
 				<div className="overflow-hidden rounded-xl border border-basalt-border bg-basalt-card">
 					<ForumPanel forums={data.forum.children} layout="auto" />
 				</div>
 			) : (
-				/* Regular forum — thread list */
 				<>
-					{/* Sub-forums above recommended threads */}
 					{data.forum && data.forum.children.length > 0 && (
 						<div className="overflow-hidden rounded-xl border border-basalt-border bg-basalt-card">
 							<ForumPanel forums={data.forum.children} layout="auto" />
 						</div>
 					)}
 
-					{/* Per-forum "推荐主题" card — below sub-forums, above thread list */}
 					<ForumRecommendedCard threads={data.recommended} />
 
-					{/* 主题分类 filter pills — only when forum enables listable categories. */}
 					{showFilter && threadTypes && (
 						<ThreadTypeFilter
 							forumId={forumId}
@@ -157,7 +147,6 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 						/>
 					)}
 
-					{/* Toolbar: new post button (left) + pagination (right) */}
 					<div className="flex flex-wrap items-center gap-2 py-1">
 						{data.forum && !isGroup && (
 							<ForumNewPostButton
@@ -202,7 +191,6 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 						</div>
 					</LayerCard>
 
-					{/* Toolbar: same layout below the list */}
 					<div className="flex flex-wrap items-center gap-2 py-1">
 						{data.forum && !isGroup && (
 							<ForumNewPostButton
@@ -225,7 +213,6 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 						/>
 					</div>
 
-					{/* Floating toolbar with keyboard shortcuts, pagination, and new-thread */}
 					<ForumFloatingToolbar
 						page={data.page}
 						pages={data.pages}

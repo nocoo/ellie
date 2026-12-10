@@ -14,7 +14,6 @@ interface ThreadInlinePagesProps {
 	threadId: number;
 	replies: number;
 	postsPerPage: number;
-	/** URL to return to when navigating back from the thread detail page. */
 	returnTo?: string;
 }
 

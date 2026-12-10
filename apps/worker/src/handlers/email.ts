@@ -55,27 +55,11 @@ async function loadUser(env: { DB: D1Database }, userId: number): Promise<UserRo
 		.first<UserRow>();
 }
 
-/** True if the thrown D1 error matches the partial unique index on email_normalized. */
 function isEmailUniqueViolation(err: unknown): boolean {
 	const msg = err instanceof Error ? err.message : String(err);
-	// D1 surfaces SQLite errors as "UNIQUE constraint failed: users.email_normalized"
-	// or similar text mentioning the index name. Match conservatively.
 	return /UNIQUE/i.test(msg) && /email_normalized/i.test(msg);
 }
 
-/**
- * POST /api/v1/users/me/email/request-code
- *
- * Body: `{ email: "user@example.com" }`
- *
- * Generate a 6-digit code, HMAC it, store the pending envelope (display +
- * normalized form) in KV with 15-min TTL, and dispatch via dove. Only persists
- * state on successful send (so a dove failure leaves the throttle clock
- * untouched and the user can retry).
- *
- * Does NOT touch the users table. The pending email exists only in KV until
- * verifyCode succeeds.
- */
 export const requestCode = withAuthVerified(async (request, env, user) => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
@@ -90,8 +74,6 @@ export const requestCode = withAuthVerified(async (request, env, user) => {
 		return errorResponse("INVALID_BODY", 400, undefined, origin);
 	}
 
-	// Compile-time hint only — runtime checks below are still authoritative.
-	// `Partial<>` preserves "field may be missing / wrong-typed" reality.
 	const reqBody = body as Partial<EmailRequestCodeBody>;
 
 	const submittedEmail = typeof reqBody.email === "string" ? reqBody.email.trim() : "";
@@ -111,10 +93,6 @@ export const requestCode = withAuthVerified(async (request, env, user) => {
 		return errorResponse("EMAIL_ALREADY_VERIFIED", 403, undefined, origin);
 	}
 
-	// Pre-check: reject if another user already owns this normalized email
-	// (verified or registered). Gives immediate feedback instead of waiting
-	// until verifyCode's UPDATE hits the 0029 unique index. Excludes the
-	// requesting user so re-sending to one's own pending email is not blocked.
 	const emailOwner = await env.DB.prepare(
 		"SELECT id FROM users WHERE email_normalized = ? AND email_normalized != '' AND id != ? LIMIT 1",
 	)
@@ -128,7 +106,6 @@ export const requestCode = withAuthVerified(async (request, env, user) => {
 	const lockKey = sendLockKvKey(user.userId);
 	const now = nowSeconds();
 
-	// Resend throttle — read existing record, if any.
 	const existingRaw = await env.KV.get(key);
 	if (existingRaw) {
 		try {
@@ -142,18 +119,9 @@ export const requestCode = withAuthVerified(async (request, env, user) => {
 					origin,
 				);
 			}
-		} catch {
-			// Corrupt record → fall through and overwrite below.
-		}
+		} catch {}
 	}
 
-	// In-flight send guard: if another request for this user is mid-Dove, refuse
-	// to send a second email. KV is eventually-consistent so this is best-effort
-	// — but it closes the window between "throttle check" and "lastSentAt write"
-	// where two concurrent callers could each fire a Dove request.
-	//
-	// We use the same `next_resend_allowed_at` shape so the client treats it
-	// identically to a normal throttle (no need for a new error code).
 	const lockHeld = await env.KV.get(lockKey);
 	if (lockHeld) {
 		return errorResponse(
@@ -173,13 +141,9 @@ export const requestCode = withAuthVerified(async (request, env, user) => {
 		code,
 	);
 
-	// Send first — only persist on success (docs/17 §7.2).
 	const sendResult = await sendDoveEmail(env, {
-		to: submittedEmail, // exact display form the user typed
-		// Slug is configured via env so ops can swap templates without a deploy.
-		// Falls back to "verify-email" (the configured Dove slug) if unset.
+		to: submittedEmail,
 		template: env.DOVE_TEMPLATE_SLUG || "verify-email",
-		// Stable per (user, code) so accidental retries deduplicate at dove.
 		idempotencyKey: `${user.userId}:${codeHmac.slice(0, 16)}`,
 		// Template only consumes `code` (docs/17 §8). Do NOT add more variables
 		// here — extra fields would be silently dropped by dove and create
@@ -190,7 +154,6 @@ export const requestCode = withAuthVerified(async (request, env, user) => {
 	});
 
 	if (!sendResult.ok) {
-		// Release the lock so the user can retry without waiting for TTL.
 		await env.KV.delete(lockKey);
 		// Log the upstream code server-side for observability — never expose it
 		// to the client (would leak Dove allowlist / config state). The log
@@ -213,8 +176,6 @@ export const requestCode = withAuthVerified(async (request, env, user) => {
 	};
 
 	await env.KV.put(key, JSON.stringify(record), { expirationTtl: CODE_TTL_SECONDS });
-	// Release the in-flight lock — the canonical record is now the source of
-	// truth and the 60s throttle takes over.
 	await env.KV.delete(lockKey);
 
 	return jsonResponse(
@@ -259,7 +220,6 @@ export const verifyCode = withAuthVerified(async (request, env, user) => {
 		return errorResponse("INVALID_BODY", 400, undefined, origin);
 	}
 
-	// Compile-time hint only — runtime checks below remain authoritative.
 	const verifyBody = body as Partial<EmailVerifyCodeBody>;
 
 	const submittedEmail = typeof verifyBody.email === "string" ? verifyBody.email.trim() : "";
@@ -292,15 +252,12 @@ export const verifyCode = withAuthVerified(async (request, env, user) => {
 	try {
 		record = JSON.parse(raw) as CodeRecord;
 	} catch {
-		// Corrupt — treat as "no code". Delete defensively so a clean retry works.
 		await env.KV.delete(key);
 		return errorResponse("CODE_NOT_FOUND", 404, undefined, origin);
 	}
 
 	const now = nowSeconds();
 
-	// Defensive expiry check (KV TTL should already evict, but clocks/edge
-	// caches can briefly disagree — make the contract explicit).
 	if (record.expiresAt && record.expiresAt <= now) {
 		await env.KV.delete(key);
 		return errorResponse("CODE_NOT_FOUND", 404, undefined, origin);
@@ -352,17 +309,12 @@ export const verifyCode = withAuthVerified(async (request, env, user) => {
 
 		if (!result.success) throw new Error("Email change was not confirmed");
 
-		// If the guard missed (someone verified out-of-band between loadUser and
-		// here), surface the same already-verified contract.
 		const changes = (result.meta as { changes?: number } | undefined)?.changes ?? 0;
 		if (changes === 0) {
 			return errorResponse("EMAIL_ALREADY_VERIFIED", 403, undefined, origin);
 		}
 	} catch (err) {
 		if (isEmailUniqueViolation(err)) {
-			// 0029 partial unique index rejected the write — another account
-			// already owns this normalized email. Leave the KV record so the
-			// user can retry with a different address via request-code.
 			return errorResponse("EMAIL_ALREADY_IN_USE", 409, undefined, origin);
 		}
 		throw err;
@@ -440,14 +392,10 @@ export const correctPendingEmail = withAuthVerified(async (request, env, user) =
 	if (row.email_changed_at > 0) {
 		return errorResponse("EMAIL_CORRECTION_USED", 403, undefined, origin);
 	}
-	// Same-as-current guard. Compare normalized forms so casing / whitespace
-	// noise doesn't sneak through and burn the one-shot correction.
 	if (row.email_normalized === newEmailNormalized) {
 		return errorResponse("EMAIL_UNCHANGED", 400, undefined, origin);
 	}
 
-	// Pre-check uniqueness against other users so we can return a clean 409
-	// before hitting the partial unique index.
 	const owner = await env.DB.prepare(
 		"SELECT id FROM users WHERE email_normalized = ? AND email_normalized != '' AND id != ? LIMIT 1",
 	)
@@ -487,8 +435,6 @@ export const correctPendingEmail = withAuthVerified(async (request, env, user) =
 		throw err;
 	}
 
-	// Drop any pending code envelope — it was HMAC-bound to the old normalized
-	// email and would only confuse the user (mismatch on next verify).
 	await invalidateUserCaches(env, user.userId);
 	await env.KV.delete(codeKvKey(user.userId));
 

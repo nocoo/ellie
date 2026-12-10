@@ -2,11 +2,6 @@
 
 import { MD5 } from "crypto-js";
 
-/**
- * PBKDF2 iteration count for password hashing.
- * Defaults to 100,000 (OWASP recommended for SHA-256 in 2023+).
- * Override via PBKDF2_ITERATIONS env var (used in tests for speed).
- */
 export const PBKDF2_ITERATIONS =
 	Number.parseInt((typeof process !== "undefined" && process.env?.PBKDF2_ITERATIONS) || "", 10) ||
 	100000;
@@ -31,13 +26,6 @@ export async function verifyDiscuzPassword(
 	return finalHash === storedHash;
 }
 
-/**
- * Hashes a password using PBKDF2-SHA256.
- * Output format: base64(salt) + "." + base64(hash)
- *
- * @param password - Plain text password
- * @returns Promise<string> - Hashed password with embedded salt
- */
 export async function hashPassword(password: string): Promise<string> {
 	const encoder = new TextEncoder();
 	const keyMaterial = await crypto.subtle.importKey(
@@ -48,10 +36,8 @@ export async function hashPassword(password: string): Promise<string> {
 		["deriveBits"],
 	);
 
-	// Generate 16 bytes salt
 	const salt = crypto.getRandomValues(new Uint8Array(16));
 
-	// Derive 256-bit key using PBKDF2-SHA256
 	const derivedBits = await crypto.subtle.deriveBits(
 		{
 			name: "PBKDF2",
@@ -63,7 +49,6 @@ export async function hashPassword(password: string): Promise<string> {
 		256,
 	);
 
-	// Store format: base64(salt) + "." + base64(hash)
 	const saltB64 = btoa(String.fromCharCode(...salt));
 	const hashB64 = btoa(String.fromCharCode(...new Uint8Array(derivedBits)));
 

@@ -1,7 +1,5 @@
 "use client";
 
-// components/forum/sticky-dialog.tsx — Sticky level selection dialog
-
 import { Pin, PinOff } from "@nocoo/basalt/icons";
 import type { StickyLevel } from "@/lib/moderation-api";
 import { cn } from "@/lib/utils";

@@ -21,7 +21,6 @@ export function ForumLayoutShell({ headerVm, footerVm, children }: ForumLayoutSh
 			className="flex min-h-dvh flex-col bg-basalt-background pb-[env(safe-area-inset-bottom)]"
 			data-area="forum"
 		>
-			{/* Skip link for keyboard users (WCAG 2.4.1) */}
 			<a
 				href="#main-content"
 				className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(env(safe-area-inset-top)+0.5rem)] focus:left-[calc(env(safe-area-inset-left)+0.5rem)] focus:z-[100] focus:rounded-md focus:bg-basalt-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-basalt-primary-foreground focus:ring-2 focus:ring-basalt-ring focus:ring-offset-2"

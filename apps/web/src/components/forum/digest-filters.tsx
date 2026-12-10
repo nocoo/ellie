@@ -1,6 +1,3 @@
-// components/forum/digest-filters.tsx — Year and forum filter for digest page
-// Client component with search functionality for forum selection
-
 "use client";
 
 import { Button } from "@nocoo/basalt/components/button";
@@ -40,7 +37,6 @@ export function DigestFiltersClient({
 	const [forumOpen, setForumOpen] = useState(false);
 	const [forumSearch, setForumSearch] = useState("");
 
-	// Build year options for select
 	const yearOptions = useMemo(
 		() => [
 			{ value: "all", label: "全部年份" },
@@ -49,23 +45,19 @@ export function DigestFiltersClient({
 		[years],
 	);
 
-	// Filter forums by search keyword
 	const filteredForums = useMemo(() => {
 		if (!forumSearch.trim()) return forums;
 		const keyword = forumSearch.toLowerCase();
 		return forums.filter((f) => f.name.toLowerCase().includes(keyword));
 	}, [forums, forumSearch]);
 
-	// Build URL with updated filters
 	const buildFilterUrl = (params: { year?: number | null; forum?: number | null }) => {
 		const searchParams = new URLSearchParams();
 		if (currentLevel) searchParams.set("level", String(currentLevel));
 
-		// Year filter
 		const newYear = params.year === null ? undefined : (params.year ?? currentYear);
 		if (newYear) searchParams.set("year", String(newYear));
 
-		// Forum filter
 		const newForum = params.forum === null ? undefined : (params.forum ?? currentForumId);
 		if (newForum) searchParams.set("forum", String(newForum));
 
@@ -102,7 +94,6 @@ export function DigestFiltersClient({
 
 	return (
 		<div className="flex flex-wrap items-center gap-2 mb-4 rounded-xl border border-basalt-border bg-basalt-muted/20 p-3">
-			{/* Year filter */}
 			<div className="w-[120px]">
 				<Select value={currentYear ? String(currentYear) : "all"} onValueChange={handleYearChange}>
 					<select
@@ -130,7 +121,6 @@ export function DigestFiltersClient({
 				</Select>
 			</div>
 
-			{/* Forum filter with search */}
 			<Popover open={forumOpen} onOpenChange={setForumOpen}>
 				<PopoverTrigger
 					className={cn(
@@ -145,7 +135,6 @@ export function DigestFiltersClient({
 					<ChevronsUpDown className="h-3 w-3 shrink-0 opacity-50" />
 				</PopoverTrigger>
 				<PopoverContent align="start" className="w-[260px] p-2">
-					{/* Search input */}
 					<div className="relative mb-2">
 						<Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-basalt-muted-foreground" />
 						<Input
@@ -159,7 +148,6 @@ export function DigestFiltersClient({
 						/>
 					</div>
 
-					{/* Forum list */}
 					<div className="max-h-[240px] overflow-y-auto">
 						{filteredForums.length === 0 ? (
 							<div className="py-4 text-center text-xs text-basalt-muted-foreground">
@@ -194,7 +182,6 @@ export function DigestFiltersClient({
 				</PopoverContent>
 			</Popover>
 
-			{/* Clear filters */}
 			{hasActiveFilters && (
 				<Button
 					variant="ghost"
@@ -207,7 +194,6 @@ export function DigestFiltersClient({
 				</Button>
 			)}
 
-			{/* Active filter badges */}
 			{currentYear && (
 				<span className="inline-flex items-center gap-1 px-2 py-0.5 bg-basalt-primary/10 text-basalt-primary text-xs rounded-full">
 					{currentYear} 年

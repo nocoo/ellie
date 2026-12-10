@@ -1,6 +1,3 @@
-// components/width-toggle.tsx — Toggle between fixed and full-width layout
-// Uses data-width-mode attribute on <html> element
-
 "use client";
 
 import { Button } from "@nocoo/basalt/components/button";
@@ -15,7 +12,6 @@ const STORAGE_KEY = "ellie-width-mode";
 export function WidthToggle() {
 	const [mode, setMode] = useState<WidthMode>("fixed");
 
-	// Initialize from localStorage and apply to DOM
 	useEffect(() => {
 		const stored = localStorage.getItem(STORAGE_KEY) as WidthMode | null;
 		const initial = stored === "full" ? "full" : "fixed";

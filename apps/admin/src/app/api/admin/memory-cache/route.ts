@@ -15,7 +15,6 @@ import { createProxyHandler } from "@/lib/admin-proxy";
 
 const UPSTREAM_READ_TIMEOUT_MS = 10_000;
 const UPSTREAM_MUTATION_TIMEOUT_MS = 40_000;
-// limit≤100 entries × 512-byte previews + counters — 2 MiB is a hard ceiling.
 const MAX_UPSTREAM_BYTES = 2 * 1024 * 1024;
 const MAX_REQUEST_BODY_BYTES = 4 * 1024;
 
@@ -165,7 +164,6 @@ async function callUpstream(
 	if (envelope && isKnownEnvelopeError(envelope.error)) {
 		const code = envelope.error.code as keyof typeof MEMORY_CACHE_HTTP_STATUS;
 		const status = MEMORY_CACHE_HTTP_STATUS[code] ?? MEMORY_CACHE_HTTP_STATUS.UPSTREAM_UNAVAILABLE;
-		// Trust the error envelope only when the upstream HTTP status agrees.
 		if (status === res.status) {
 			const messages = {
 				UNAUTHORIZED: MEMORY_CACHE_MESSAGES.unauthorized,

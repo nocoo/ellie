@@ -1,17 +1,3 @@
-/**
- * Admin operation logs viewmodel — read-only wrapper over GET /api/admin/admin-logs.
- *
- * Worker filter contract (apps/worker/src/handlers/admin/adminLog.ts):
- *   adminId, action, targetType, targetId, startDate, endDate, page, limit
- * Dates are unix seconds; createdAt is unix seconds.
- *
- * No mutation API — admin logs are produced internally by writeAdminLog.
- */
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface AdminLog {
 	id: number;
 	adminId: number;
@@ -19,7 +5,6 @@ export interface AdminLog {
 	action: string;
 	targetType: string;
 	targetId: number | null;
-	/** Raw JSON string from the worker. May be empty / non-JSON. */
 	details: string;
 	ip: string;
 	createdAt: number;
@@ -30,19 +15,12 @@ export interface AdminLogFilters {
 	targetType?: string;
 	targetId?: number;
 	adminId?: number;
-	/** Unix seconds, inclusive lower bound. */
 	startDate?: number;
-	/** Unix seconds, inclusive upper bound. */
 	endDate?: number;
 	page?: number;
 	limit?: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for unit testing)
-// ---------------------------------------------------------------------------
-
-/** Build search params from AdminLogFilters, omitting empty / undefined values. */
 export function buildAdminLogSearchParams(
 	filters: AdminLogFilters,
 ): Record<string, string | number | undefined> {
@@ -60,13 +38,6 @@ export function buildAdminLogSearchParams(
 
 export type ParsedDetails = { ok: true; value: unknown } | { ok: false; raw: string };
 
-/**
- * Try to parse the `details` blob as JSON.
- *
- * Falls back to raw text on:
- *   - empty / whitespace-only string (returns `{ ok: false, raw: "" }` so caller can render placeholder)
- *   - JSON.parse failure
- */
 export function parseDetails(details: string | null | undefined): ParsedDetails {
 	const raw = details ?? "";
 	if (raw.trim() === "") return { ok: false, raw: "" };
@@ -77,7 +48,6 @@ export function parseDetails(details: string | null | undefined): ParsedDetails 
 	}
 }
 
-/** Email-backed admin sessions use id 0; only historical actors have a user id. */
 export function adminLogActorKey(log: Pick<AdminLog, "adminId" | "details">): string | null {
 	const parsed = parseDetails(log.details);
 	const value = parsed.ok ? parsed.value : null;
@@ -105,14 +75,12 @@ export function targetHref(targetType: string, targetId: number | null): string 
 	return null;
 }
 
-/** Format `target_type#id` (or just type when id is null). */
 export function formatTarget(targetType: string, targetId: number | null): string {
 	if (!targetType) return "";
 	if (targetId == null) return targetType;
 	return `${targetType}#${targetId}`;
 }
 
-/** Format unix-second timestamp for table display (locale-sensitive). */
 export function formatLogTime(ts: number): string {
 	if (!ts) return "";
 	return new Date(ts * 1000).toLocaleString();

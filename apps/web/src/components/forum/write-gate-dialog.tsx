@@ -1,12 +1,5 @@
 "use client";
 
-// WriteGateDialog — global dialog for posting restriction feedback.
-//
-// Mounted once at the app root via `WriteGateDialogMount`. When the
-// write-gate preflight blocks a write action, it dispatches a
-// WRITE_GATE_EVENT with the restriction reason and code. This dialog
-// listens for that event and renders the appropriate message + CTA.
-
 import { Button } from "@nocoo/basalt/components/button";
 import {
 	Dialog,
@@ -29,10 +22,6 @@ import {
 	type WriteGateEventDetail,
 } from "@/viewmodels/forum/write-gate";
 
-/**
- * Global mount. Renders nothing visible by default; opens the dialog when
- * a WRITE_GATE_EVENT is dispatched by the write-gate preflight.
- */
 export function WriteGateDialogMount() {
 	const router = useRouter();
 	const [open, setOpen] = useState(false);

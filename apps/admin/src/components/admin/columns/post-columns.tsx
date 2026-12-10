@@ -1,12 +1,5 @@
 "use client";
 
-// post-columns — shared admin table column preset for `Post` rows.
-//
-// There is no dedicated /admin/posts route; the only current consumer is
-// /admin/recent/page.tsx PostsTab. The single-variant module exists so
-// that when a top-level posts management page lands, its column
-// definitions live in one place from day one.
-
 import { formatDate } from "@ellie/shared";
 import { contentToText } from "@ellie/shared/content";
 import Link from "next/link";
@@ -19,13 +12,6 @@ export interface BuildPostColumnsOpts {
 	variant?: PostColumnVariant;
 }
 
-/**
- * Build the shared `ColumnDef<Post>[]` for admin post tables.
- *
- * Default variant column keys: content, author, thread, createdAt.
- * The `variant` parameter exists for parity with the other preset
- * builders; today only "default" is supported.
- */
 export function buildPostColumns(_opts: BuildPostColumnsOpts = {}): ColumnDef<Post>[] {
 	return [
 		{

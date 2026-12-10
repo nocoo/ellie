@@ -1,6 +1,3 @@
-// Admin thread handlers — CRUD framework implementation
-// Endpoints #25-#30: list, getById, update, delete, batch-delete, batch-move
-
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
@@ -32,10 +29,6 @@ import { STICKY_FORUM, STICKY_GLOBAL } from "../../lib/visibility";
 import { errorResponse } from "../../middleware/error";
 import { invalidateRecommendedCache } from "../recommended";
 
-// ─── Entity config ───────────────────────────────────────────────
-
-// Read maintained metadata without recounting replies for every displayed row.
-// Explicit recalculation and mutation guards still read authoritative records.
 const THREAD_COLUMNS = [
 	"id",
 	"forum_id",
@@ -104,10 +97,6 @@ const threadConfig: EntityConfig = {
 		{ param: "closed", column: "closed", type: "exact", parse: "int" },
 		{ param: "digest", column: "digest", type: "exact", parse: "int" },
 		{ param: "highlight", column: "highlight", type: "exact", parse: "int" },
-		// `highlight` is an encoded RGB+style bitmask (see encodeHighlight in
-		// moderation.ts). Exact-match values are not useful in the UI, so the
-		// admin list also exposes a `highlighted=0|1` boolean filter that
-		// translates to `highlight = 0` / `highlight > 0`.
 		{ param: "highlighted", column: "highlight", type: "positive" },
 		{
 			param: "createdAt",
@@ -179,10 +168,7 @@ const threadConfig: EntityConfig = {
 	batchDelete: true,
 	batchLimit: 100,
 
-	// ─── Lifecycle hooks ─────────────────────────────────────────
-
 	async beforeUpdate(_id, data, _existing, env, origin) {
-		// Validate target forum exists when moving
 		if (data.forum_id !== undefined) {
 			const targetForum = await env.DB.prepare("SELECT id FROM forums WHERE id = ?")
 				.bind(data.forum_id)
@@ -196,7 +182,6 @@ const threadConfig: EntityConfig = {
 
 	async afterUpdate(id, data, existing, env, _origin, request, body) {
 		if (Object.keys(data).every((field) => data[field] === existing[field])) return;
-		// Move side effects: update posts' forum_id and adjust forum counts
 		const movedForum = data.forum_id !== undefined && data.forum_id !== existing.forum_id;
 		if (movedForum) {
 			const oldForumId = existing.forum_id as number;
@@ -204,9 +189,6 @@ const threadConfig: EntityConfig = {
 			const replies = existing.replies as number;
 			const postCount = replies + 1;
 
-			// Move thread + posts, adjust forum counts.
-			// Also drop any forum_recommended_threads row — a recommendation is
-			// per-forum and the thread is leaving the source forum.
 			await confirmedBatch(env, [
 				env.DB.prepare("UPDATE posts SET forum_id = ? WHERE thread_id = ?").bind(newForumId, id),
 				env.DB.prepare(
@@ -218,7 +200,6 @@ const threadConfig: EntityConfig = {
 				env.DB.prepare("DELETE FROM forum_recommended_threads WHERE thread_id = ?").bind(id),
 			]);
 
-			// Recalc metadata for both old and new forums (independent — parallel)
 			await Promise.all([
 				recalcForumMetadata(env, oldForumId),
 				recalcForumMetadata(env, newForumId),
@@ -257,8 +238,6 @@ const threadConfig: EntityConfig = {
 		const globalTransition =
 			promotedToGlobal || demotedFromGlobal || (movedForum && prevSticky === STICKY_GLOBAL);
 
-		// Membership contains IDs/order only. Stable field edits refresh the
-		// shared entity; moves/restores also replace every child body/asset key.
 		const ops: Promise<unknown>[] = [
 			invalidateThreadReading(env, [id, ...demotedThreads.map((thread) => thread.id)]),
 			...forumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
@@ -302,8 +281,6 @@ async function auditThreadUpdate(
 	});
 }
 
-// ─── CRUD handlers ───────────────────────────────────────────────
-
 export const list = createListHandler(threadConfig);
 export const getById = createGetByIdHandler(threadConfig);
 export const update = createUpdateHandler(threadConfig);
@@ -331,9 +308,6 @@ export const remove = async (request: Request, env: Env): Promise<Response> => {
 		sticky: number;
 	};
 
-	// Query post authors before deletion for user counter updates. The total
-	// post count for the thread is just the sum of these per-author counts,
-	// so we can skip the separate `SELECT COUNT(*)` round-trip.
 	const postAuthors = await env.DB.prepare(
 		"SELECT author_id, COUNT(*) as cnt FROM posts WHERE thread_id = ? GROUP BY author_id",
 	)
@@ -373,7 +347,6 @@ export const remove = async (request: Request, env: Env): Promise<Response> => {
 	if (threadRow.sticky === STICKY_GLOBAL) tail.push(bumpThreadListGenAll(env));
 	await Promise.all(tail);
 
-	// F3-b: audit only after the mutation has committed.
 	await writeAdminLog(env, resolveActor(request, env), {
 		action: "thread.delete",
 		targetType: "thread",
@@ -413,8 +386,6 @@ export const batchDelete = async (request: Request, env: Env): Promise<Response>
 	const numericIds = parseBatchIds(body.ids, THREAD_BATCH_LIMIT, origin);
 	if (numericIds instanceof Response) return numericIds;
 
-	// Snapshot the actual existing threads (rows that aren't there shouldn't
-	// land in the audit row or the forum-counter math).
 	const placeholders = numericIds.map(() => "?").join(",");
 	const threads = await env.DB.prepare(
 		`SELECT id, forum_id, author_id, digest, sticky FROM threads WHERE id IN (${placeholders})`,
@@ -483,8 +454,6 @@ export const batchDelete = async (request: Request, env: Env): Promise<Response>
 	return jsonNoStoreResponse({ deleted: true, count: existingIds.length }, origin);
 };
 
-// ─── Batch move (#30) ────────────────────────────────────────────
-
 const MAX_BATCH_SIZE = 100;
 
 export const batchMove = async (request: Request, env: Env): Promise<Response> => {
@@ -500,7 +469,6 @@ export const batchMove = async (request: Request, env: Env): Promise<Response> =
 	const ids = parseBatchIds(body.ids, MAX_BATCH_SIZE, origin, "threads");
 	if (ids instanceof Response) return ids;
 
-	// Validate forumId
 	if (typeof body.forumId !== "number" || !Number.isInteger(body.forumId) || body.forumId <= 0) {
 		return errorResponse(
 			"INVALID_BODY",
@@ -511,8 +479,6 @@ export const batchMove = async (request: Request, env: Env): Promise<Response> =
 	}
 	const targetForumId = body.forumId;
 
-	// Validate target forum + fetch source threads in parallel — they're
-	// independent reads.
 	const placeholders = ids.map(() => "?").join(",");
 	const [targetForum, threads] = await Promise.all([
 		env.DB.prepare("SELECT id FROM forums WHERE id = ?").bind(targetForumId).first(),
@@ -539,7 +505,6 @@ export const batchMove = async (request: Request, env: Env): Promise<Response> =
 		return jsonNoStoreResponse({ moved: true, count: 0, forumId: targetForumId }, origin);
 	}
 
-	// Filter out threads already in the target forum
 	const movable = threadRows.filter((t) => t.forum_id !== targetForumId);
 	if (movable.length === 0) {
 		return jsonNoStoreResponse({ moved: true, count: 0, forumId: targetForumId }, origin);
@@ -576,8 +541,6 @@ export const batchMove = async (request: Request, env: Env): Promise<Response> =
 		invalidations.push(bumpThreadListGenAll(env));
 	await Promise.all(invalidations);
 
-	// F3-b: audit one row for the entire successful batch. fromForumIds
-	// is deduped (Map keys) so multi-source batches are searchable.
 	const movedIds = movable.map((t) => t.id);
 	const fromForumIds = sourceForumIds;
 	await writeAdminLog(env, resolveActor(request, env), {

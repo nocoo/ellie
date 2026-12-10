@@ -1,7 +1,3 @@
-// D1 row mappers — convert snake_case D1 results to camelCase frontend types
-// Each mapper explicitly selects and renames fields, preventing
-// accidental exposure of sensitive or internal columns.
-
 import type {
 	Attachment,
 	CensorWord,
@@ -26,28 +22,17 @@ import { EMPTY_RATING_AGGREGATE, getCheckinLevel, UserRole } from "@ellie/types"
  */
 export const ANONYMOUS_AUTHOR_NAME = "匿名";
 
-/**
- * Viewer context for serializers that need to decide whether to unmask
- * anonymous content. `null` represents an anonymous (logged-out) request.
- */
 export interface ViewerContext {
 	userId: number;
 	role: number;
 }
 
-/** Staff (Mod / SuperMod / Admin) bypass anonymous masking. */
 function isStaff(viewer: ViewerContext | null | undefined): boolean {
 	if (!viewer) return false;
 	const r = viewer.role;
 	return r === UserRole.Admin || r === UserRole.SuperMod || r === UserRole.Mod;
 }
 
-/**
- * Decide whether the viewer is allowed to see the real author of a post that
- * was originally posted anonymously. Staff (Mod+) and the post's own author
- * always see the real identity; everyone else (anonymous visitors and other
- * logged-in members) sees the masked "匿名" label and authorId 0.
- */
 export function shouldUnmaskAnonymous(
 	authorId: number,
 	viewer: ViewerContext | null | undefined,
@@ -57,7 +42,6 @@ export function shouldUnmaskAnonymous(
 	return viewer.userId === authorId;
 }
 
-/** D1 row shape for users table */
 interface D1UserRow {
 	id: number;
 	username: string;
@@ -92,29 +76,22 @@ interface D1UserRow {
 	last_activity: number;
 	/** Campus affiliation (Discuz pre_common_member_profile.field1) */
 	campus: string;
-	// Check-in summary (LEFT JOIN user_checkins). Nullable when no row exists.
 	checkin_total_days?: number | null;
 	checkin_month_days?: number | null;
 	checkin_streak_days?: number | null;
 	checkin_last_checkin_at?: number | null;
-	// Email verification (docs/17-email-verification.md §6.1)
 	email_verified_at: number;
 	email_normalized: string;
 	email_changed_at: number;
-	// IP fields (admin-only in public API, always in admin API)
 	reg_ip?: string;
 	last_ip?: string;
-	// D4 tombstone columns
 	purged_at?: number;
 	purged_by?: number;
-	// Admin list enrichment (virtual columns attached by enrichListRows;
-	// absent on detail / non-admin queries).
 	messages_count?: number;
 	attachments_count?: number;
 	// Sensitive fields (never exposed): password_hash, password_salt
 }
 
-/** D1 row shape for forums table */
 interface D1ForumRow {
 	id: number;
 	parent_id: number;
@@ -135,20 +112,12 @@ interface D1ForumRow {
 	last_poster: string;
 	last_poster_id: number;
 	last_thread_subject: string;
-	/**
-	 * Thread-category configuration switches (Doc forums.thread_types_*).
-	 * Stored as INTEGER 0/1 in D1; toForum() projects to booleans on
-	 * Forum.threadTypes (always present, see types ForumThreadTypeConfig).
-	 * Optional on the row shape so a SELECT that omits these columns still
-	 * type-checks; toForum() defaults missing values to 0.
-	 */
 	thread_types_enabled?: number;
 	thread_types_required?: number;
 	thread_types_listable?: number;
 	thread_types_prefix?: number;
 }
 
-/** D1 row shape for threads table */
 interface D1ThreadRow {
 	id: number;
 	forum_id: number;
@@ -176,13 +145,9 @@ interface D1ThreadRow {
 	// Internal field (never exposed):
 	// post_table_id
 	is_author_first_thread?: number;
-	// Optional — only populated by `thread.getById`. Forum/profile/list
-	// queries omit the EXISTS probe, in which case the mapper defaults
-	// to `false`.
 	is_recommended?: number;
 }
 
-/** D1 row shape for posts table */
 interface D1PostRow {
 	id: number;
 	thread_id: number;
@@ -191,7 +156,7 @@ interface D1PostRow {
 	author_name: string;
 	content: string;
 	created_at: number;
-	is_first: number; // INTEGER 0/1 in D1
+	is_first: number;
 	position: number;
 	/**
 	 * Anonymous posting flag (Discuz pre_forum_post.anonymous, restored by
@@ -201,10 +166,6 @@ interface D1PostRow {
 	anonymous?: number;
 }
 
-/**
- * Build a `UserCheckinSummary` from LEFT-joined `user_checkins` columns.
- * Returns `null` when the user has no row (or `total_days = 0`).
- */
 function toCheckinSummary(r: D1UserRow): UserCheckinSummary | null {
 	const totalDays = r.checkin_total_days;
 	if (totalDays == null || totalDays <= 0) {
@@ -219,10 +180,6 @@ function toCheckinSummary(r: D1UserRow): UserCheckinSummary | null {
 	};
 }
 
-/**
- * Maps a D1 user row to the frontend User type.
- * Strips password_hash, password_salt and other sensitive fields.
- */
 export function toUser(row: Record<string, unknown>): User {
 	const r = row as unknown as D1UserRow;
 	return {
@@ -240,7 +197,6 @@ export function toUser(row: Record<string, unknown>): User {
 	};
 }
 
-/** Maps a D1 forum row to the frontend Forum type. */
 export function toForum(row: Record<string, unknown>): Forum {
 	const r = row as unknown as D1ForumRow;
 	return {
@@ -257,8 +213,8 @@ export function toForum(row: Record<string, unknown>): Forum {
 		status: r.status,
 		visibility: (r.visibility || "public") as Forum["visibility"],
 		moderators: r.moderators,
-		moderatorList: [], // Will be populated from JOIN or separate query
-		todayThreads: 0, // Computed at query time, not stored in D1
+		moderatorList: [],
+		todayThreads: 0,
 		lastThreadId: r.last_thread_id,
 		lastPostAt: r.last_post_at,
 		lastPoster: r.last_poster,
@@ -274,7 +230,6 @@ export function toForum(row: Record<string, unknown>): Forum {
 	};
 }
 
-/** Parse moderator_ids string (comma-separated) into number array */
 export function parseModeratorIds(moderatorIds: string): number[] {
 	if (!moderatorIds) return [];
 	// Hand-rolled split-and-parse to avoid the
@@ -285,7 +240,7 @@ export function parseModeratorIds(moderatorIds: string): number[] {
 	const len = moderatorIds.length;
 	let start = 0;
 	for (let i = 0; i <= len; i++) {
-		if (i === len || moderatorIds.charCodeAt(i) === 44 /* ',' */) {
+		if (i === len || moderatorIds.charCodeAt(i) === 44) {
 			const n = Number.parseInt(moderatorIds.slice(start, i).trim(), 10);
 			if (!Number.isNaN(n) && n > 0) out.push(n);
 			start = i + 1;
@@ -294,16 +249,6 @@ export function parseModeratorIds(moderatorIds: string): number[] {
 	return out;
 }
 
-/** Maps a D1 thread row to the frontend Thread type. Strips post_table_id.
- *
- * `viewer` (optional) gates anonymous masking: when `row.anonymous_author === 1`
- * and the viewer is neither staff nor the original author, `authorId` is
- * zeroed and `authorName` becomes `ANONYMOUS_AUTHOR_NAME`. Same logic for
- * `lastPoster` / `lastPosterId` keyed on `anonymous_last_poster`. Both flags
- * are always projected so the frontend can render the "匿名" badge / hide the
- * profile link without an extra RPC.
- *
- * Callers that omit `viewer` (e.g. internal/admin reads) skip masking. */
 export function toThread(row: Record<string, unknown>, viewer?: ViewerContext | null): Thread {
 	const r = row as unknown as D1ThreadRow;
 	const anonAuthor = r.anonymous_author === 1 ? 1 : 0;
@@ -334,7 +279,7 @@ export function toThread(row: Record<string, unknown>, viewer?: ViewerContext | 
 		typeName: r.type_name,
 		anonymousAuthor: anonAuthor,
 		anonymousLastPoster: anonLastPoster,
-		isAuthorFirstThread: false, // Retired display flag; retained for API compatibility.
+		isAuthorFirstThread: false,
 		isRecommended: r.is_recommended === 1,
 	};
 }
@@ -376,14 +321,6 @@ export function toPost(
 	};
 }
 
-/**
- * Maps a D1 row that joins `posts` with `threads` (using explicit `thread_*`
- * aliases) to a `UserPostHistoryItem`.
- *
- * The SQL is expected to project `p.*` for post columns and the aliased
- * `t.id AS thread_id_for_link`, `t.subject AS thread_subject`, etc., so the
- * raw `p.*` fields are not overwritten by `t.*` of the same name.
- */
 export function toUserPostHistoryItem(
 	row: Record<string, unknown>,
 	viewer?: ViewerContext | null,
@@ -408,7 +345,6 @@ export function toUserPostHistoryItem(
 	return { post, thread };
 }
 
-/** Row shape for the joined thread columns used by `toUserPostHistoryItem`. */
 interface D1ThreadJoinRow {
 	thread_id_for_link: number;
 	thread_forum_id: number;
@@ -425,7 +361,6 @@ interface D1ThreadJoinRow {
 	thread_type_name: string | null;
 }
 
-/** D1 row shape for attachments table */
 interface D1AttachmentRow {
 	id: number;
 	thread_id: number;
@@ -434,9 +369,9 @@ interface D1AttachmentRow {
 	filename: string;
 	file_path: string;
 	file_size: number;
-	is_image: number; // INTEGER 0/1 in D1
+	is_image: number;
 	width: number;
-	has_thumb: number; // INTEGER 0/1 in D1
+	has_thumb: number;
 	downloads: number;
 	created_at: number;
 }
@@ -453,7 +388,6 @@ function sanitizeFilePath(filePath: string): string {
 
 	const lowerPath = filePath.toLowerCase().trim();
 
-	// Reject dangerous protocols
 	if (
 		lowerPath.startsWith("javascript:") ||
 		lowerPath.startsWith("data:") ||
@@ -463,26 +397,19 @@ function sanitizeFilePath(filePath: string): string {
 		return "";
 	}
 
-	// Reject external URLs (http/https that aren't from our CDN)
 	if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
 		try {
 			const url = new URL(filePath);
-			// Only allow URLs from trusted CDN host
 			if (url.host === "t.no.mt") {
-				// Return just the path portion for consistency
 				return url.pathname;
 			}
-		} catch {
-			// Invalid URL
-		}
+		} catch {}
 		return "";
 	}
 
-	// Sanitize relative path: remove directory traversal attempts
 	return filePath.replace(/\.\.\//g, "").replace(/^\/+/, "/");
 }
 
-/** Maps a D1 attachment row to the frontend Attachment type. Converts booleans. */
 export function toAttachment(row: Record<string, unknown>): Attachment {
 	const r = row as unknown as D1AttachmentRow;
 	return {
@@ -501,7 +428,6 @@ export function toAttachment(row: Record<string, unknown>): Attachment {
 	};
 }
 
-/** Public attachment projection. Masked anonymous posts lose owner id; storage paths stay. */
 export function projectPublicAttachment(
 	row: Record<string, unknown>,
 	maskOwner: boolean,
@@ -510,7 +436,6 @@ export function projectPublicAttachment(
 	return maskOwner ? { ...attachment, authorId: 0 } : attachment;
 }
 
-/** D1 row shape for ip_bans table */
 interface D1IpBanRow {
 	id: number;
 	ip: string;
@@ -521,7 +446,6 @@ interface D1IpBanRow {
 	created_at: number;
 }
 
-/** Maps a D1 ip_bans row to the frontend IpBan type. */
 export function toIpBan(row: Record<string, unknown>): IpBan {
 	const r = row as unknown as D1IpBanRow;
 	return {
@@ -535,7 +459,6 @@ export function toIpBan(row: Record<string, unknown>): IpBan {
 	};
 }
 
-/** D1 row shape for censor_words table */
 interface D1CensorWordRow {
 	id: number;
 	find: string;
@@ -546,7 +469,6 @@ interface D1CensorWordRow {
 	created_at: number;
 }
 
-/** Maps a D1 censor_words row to the frontend CensorWord type. */
 export function toCensorWord(row: Record<string, unknown>): CensorWord {
 	const r = row as unknown as D1CensorWordRow;
 	return {
@@ -560,12 +482,6 @@ export function toCensorWord(row: Record<string, unknown>): CensorWord {
 	};
 }
 
-/**
- * Maps a D1 user row to PublicUser (no sensitive fields).
- * For public GET /api/v1/users/:id
- * @param row - D1 row data
- * @param includeIp - If true, include regIp/lastIp (admin-only)
- */
 export function toPublicUser(row: Record<string, unknown>, includeIp = false): PublicUser {
 	const r = row as unknown as D1UserRow;
 	const result: PublicUser = {
@@ -586,7 +502,6 @@ export function toPublicUser(row: Record<string, unknown>, includeIp = false): P
 		digestPosts: r.digest_posts,
 		olTime: r.ol_time,
 		lastActivity: r.last_activity,
-		// Personal profile fields (public)
 		gender: r.gender,
 		birthYear: r.birth_year,
 		birthMonth: r.birth_month,
@@ -601,7 +516,6 @@ export function toPublicUser(row: Record<string, unknown>, includeIp = false): P
 		campus: r.campus ?? "",
 		checkin: toCheckinSummary(r),
 	};
-	// Admin-only: include IP fields
 	if (includeIp) {
 		result.regIp = r.reg_ip;
 		result.lastIp = r.last_ip;
@@ -609,15 +523,8 @@ export function toPublicUser(row: Record<string, unknown>, includeIp = false): P
 	return result;
 }
 
-// ─── User Cache Enhanced Mappers ──────────────────────────────────────────────
-// These functions enrich Forum/Thread with user info from KV cache
-
 import type { UserMiniProfile } from "./user-cache";
 
-/**
- * Enrich threads with user info from KV cache.
- * Populates authorAvatar and lastPosterAvatar from the user cache.
- */
 export function enrichThreadsWithUserCache(
 	threads: Thread[],
 	userCache: Map<number, UserMiniProfile>,

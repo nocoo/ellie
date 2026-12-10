@@ -3,10 +3,6 @@ export interface ReadOnlyHeaders {
 }
 
 export interface ExtractClientIpOptions {
-	/**
-	 * Trust `x-forwarded-client-ip` set by Next.js `proxy.ts`.
-	 * Must remain `false` (the default) for apps without a trusted proxy strip boundary (e.g. Admin).
-	 */
 	allowProxyHeader?: boolean;
 	allowXffInNonProd?: boolean;
 }

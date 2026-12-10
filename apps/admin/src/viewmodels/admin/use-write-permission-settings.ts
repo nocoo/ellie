@@ -1,14 +1,5 @@
 "use client";
 
-// use-write-permission-settings.ts — shared hook that pulls the five
-// posting/content settings needed by evaluateWritePermission(). Extracted
-// from user-write-permission-card so the users list page can consume the
-// same fetch without re-implementing the shape converter.
-//
-// A single feature-settings fetch per mount is enough — the values change
-// via the admin settings page (which reloads on save) and rate-of-change
-// is measured in days, not minutes.
-
 import { useEffect, useState } from "react";
 import { FEATURE_DEFAULTS, fetchFeatureSettings } from "@/viewmodels/admin/features";
 import type { WritePermissionSettings } from "@/viewmodels/admin/write-permission";
@@ -19,11 +10,6 @@ export interface WritePermissionSettingsState {
 	error: string | null;
 }
 
-/**
- * Project the raw settings map into the shape evaluateWritePermission wants,
- * applying FEATURE_DEFAULTS as fallbacks. Extracted so both the runtime
- * fetch path and any future SSR/hard-coded caller share one converter.
- */
 export function settingsFromMap(map: Record<string, string>): WritePermissionSettings {
 	const resolve = (key: string): string => map[key] ?? FEATURE_DEFAULTS[key] ?? "";
 	return {

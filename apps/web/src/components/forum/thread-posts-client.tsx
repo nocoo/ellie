@@ -40,30 +40,12 @@ interface ThreadPostsClientProps {
 	posts: EnrichedPost[];
 	canModerateForum: boolean;
 	currentUserId: number | null;
-	/**
-	 * Real session role of the current viewer. `null` for anonymous or when
-	 * the loader couldn't resolve it. Forwarded into `PostCard` so the
-	 * rating action-bar entries (docs/22 §7.1) can decide whether to show
-	 * the 积分 button. Worker still enforces the permission gate.
-	 */
 	currentUserRole: UserRole | null;
-	/**
-	 * Server-side projected `emailVerifiedAt` for the current user.
-	 * `null` means anonymous OR the loader fail-soft pathed (server
-	 * couldn't tell). Per Phase 7-4 reviewer guidance (msg 58c38e78),
-	 * we only block when this is exactly `0`; null falls through to the
-	 * api-client interceptor backstop.
-	 */
 	selfEmailVerifiedAt: number | null;
-	/** Server-rendered compact PagePagination shared by top & bottom bars */
 	pagination?: ReactNode;
-	/** Previous page URL for pagination */
 	prevHref?: string | null;
-	/** Next page URL for pagination */
 	nextHref?: string | null;
-	/** Back/escape URL (e.g. parent forum with page context) */
 	backHref?: string;
-	/** Jump-to-page config (page-based via ?page=N) */
 	jumpPage?: { basePath: string; pages: number; returnTo?: string };
 }
 
@@ -90,11 +72,8 @@ export function ThreadPostsClient({
 
 	const handleReply = useCallback(
 		async (post?: EnrichedPost) => {
-			// Unified write-gate preflight: checks email verification AND
-			// posting restrictions before opening the editor.
 			if (await writeGatePreflight(selfEmailVerifiedAt, "reply")) return;
 			if (post) {
-				// Quote reply - extract plain text snippet for quote
 				const snippet = buildQuoteSnippet(post.content);
 				const timeStr = formatDateTime(post.createdAt);
 				setQuotedPost({
@@ -153,7 +132,6 @@ export function ThreadPostsClient({
 
 	return (
 		<>
-			{/* Top bar — single-row reply + compact pagination */}
 			{(showReply || pagination) && (
 				<div
 					className="flex flex-wrap items-center justify-between gap-3 py-0.5"
@@ -171,7 +149,6 @@ export function ThreadPostsClient({
 				</div>
 			)}
 
-			{/* Posts */}
 			{posts.map((post) => {
 				const isFirst = post.isFirst || post.position === 1;
 				return (
@@ -190,7 +167,6 @@ export function ThreadPostsClient({
 				);
 			})}
 
-			{/* Bottom bar — matte card bookend: reply + back to forum + compact pagination */}
 			<div
 				className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-basalt-border bg-basalt-card px-3.5 py-2.5"
 				data-testid="thread-toolbar-bottom"
@@ -217,7 +193,6 @@ export function ThreadPostsClient({
 				{pagination}
 			</div>
 
-			{/* Floating toolbar: scroll-to-top, prev/next page, back, jump-page, reply */}
 			<FloatingToolbar
 				prevHref={prevHref}
 				nextHref={nextHref}
@@ -227,7 +202,6 @@ export function ThreadPostsClient({
 				jumpPage={jumpPage}
 			/>
 
-			{/* Reply Dialog */}
 			<ReplyDialog
 				open={replyOpen}
 				onOpenChange={setReplyOpen}

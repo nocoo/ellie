@@ -1,6 +1,3 @@
-// models/types.ts — Core type definitions aligned with Doc02 D1 schema
-// Field names: snake_case (D1) -> camelCase (frontend)
-
 import type { UserCheckinSummary } from "./checkin";
 import type { PostRatingAggregate } from "./rating";
 //
@@ -73,14 +70,6 @@ import type { PostRatingAggregate } from "./rating";
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-// ─── Enums ───────────────────────────────────────────────
-
-/**
- * User role — maps to Doc02 users.role (from DZ adminid)
- *
- * DZ extended values (-1, 7) are passed through as-is for historical data.
- * Application code should handle unknown values gracefully.
- */
 export enum UserRole {
 	User = 0,
 	Admin = 1,
@@ -88,11 +77,6 @@ export enum UserRole {
 	Mod = 3,
 }
 
-/**
- * User status — maps to Doc02 users.status
- *
- * Placeholder (-3) is used for FK integrity when the original user was deleted.
- */
 /**
  * User account status — see Doc02 §6.1 (legacy: -1=Banned, -2=Archived).
  *
@@ -104,58 +88,41 @@ export enum UserRole {
  * references from collateral content + audit logs stay intact.
  */
 export enum UserStatus {
-	Tombstone = -99, // D4: tombstoned by admin purge — PII cleared, content removed
-	Placeholder = -3, // FK integrity placeholder
-	Archived = -2, // Historical/archived account
-	Banned = -1, // Account disabled
-	Active = 0, // Normal active account
+	Tombstone = -99,
+	Placeholder = -3,
+	Archived = -2,
+	Banned = -1,
+	Active = 0,
 }
 
-/**
- * Sticky level — maps to Doc02 threads.sticky (from DZ displayorder)
- *
- * Negative values indicate hidden/special states:
- *   -99: Placeholder (FK integrity)
- *    -4: Draft
- *    -3: Ignored/hidden
- *    -2: Pending moderation
- *    -1: In recycle bin
- */
 export enum StickyLevel {
-	Placeholder = -99, // FK integrity placeholder
-	Draft = -4, // Saved but not published
-	Ignored = -3, // Hidden by moderator
-	Moderating = -2, // Pending review
-	RecycleBin = -1, // In recycle bin
-	None = 0, // Normal (no sticky)
-	Forum = 1, // Forum-level sticky
-	Global = 2, // Global sticky (all forums)
-	Category = 3, // Category-level sticky
+	Placeholder = -99,
+	Draft = -4,
+	Ignored = -3,
+	Moderating = -2,
+	RecycleBin = -1,
+	None = 0,
+	Forum = 1,
+	Global = 2,
+	Category = 3,
 }
 
-/** Forum type — maps to Doc02 forums.type */
 export enum ForumType {
-	Group = "group", // Category/group header
-	Forum = "forum", // Normal forum board
-	Sub = "sub", // Sub-forum
+	Group = "group",
+	Forum = "forum",
+	Sub = "sub",
 }
 
-/**
- * User gender — maps to Doc02 users.gender
- */
 export enum Gender {
 	Unset = 0,
 	Male = 1,
 	Female = 2,
 }
 
-// ─── Entity Interfaces ──────────────────────────────────
-
-/** Public-facing user profile — excludes email, status, lastLogin, password */
 export interface PublicUser {
 	id: number;
 	username: string;
-	avatarPath: string; // Explicit R2 key; empty means no avatar.
+	avatarPath: string;
 	role: UserRole;
 	regDate: number;
 	threads: number;
@@ -170,7 +137,6 @@ export interface PublicUser {
 	digestPosts: number;
 	olTime: number;
 	lastActivity: number;
-	// Personal profile fields (public)
 	gender: number;
 	birthYear: number;
 	birthMonth: number;
@@ -182,21 +148,18 @@ export interface PublicUser {
 	interest: string;
 	qq: string;
 	site: string;
-	/** 校区 — campus affiliation, e.g. "四平路校区" / "校外人士". Empty if not set. */
 	campus: string;
 	/** Daily check-in summary. `null` when the user has never checked in. */
 	checkin: UserCheckinSummary | null;
-	// Admin-only fields (populated only for admins/mods viewing the profile)
 	regIp?: string;
 	lastIp?: string;
 }
 
-/** Maps to Doc02 users table — 1.14M rows */
 export interface User {
 	id: number;
 	username: string;
 	email: string;
-	avatarPath: string; // Explicit R2 key; empty means no avatar.
+	avatarPath: string;
 	status: UserStatus;
 	role: UserRole;
 	regDate: number;
@@ -223,7 +186,6 @@ export interface User {
 	interest: string;
 	qq: string;
 	site: string;
-	/** 校区 — campus affiliation, e.g. "四平路校区" / "校外人士". Empty if not set. */
 	campus: string;
 	/** Daily check-in summary. `null` when the user has never checked in. */
 	checkin: UserCheckinSummary | null;
@@ -237,53 +199,22 @@ export interface User {
 	emailNormalized: string;
 	/** Unix seconds of the last successful email change while unverified. 0 if never. */
 	emailChangedAt: number;
-	/** Registration IP (admin-only) */
 	regIp?: string;
-	/** Last login IP (admin-only) */
 	lastIp?: string;
-	/**
-	 * D4 tombstone — unix seconds at the moment of `POST /admin/users/:id/purge`.
-	 * 0 = not purged. Status is `UserStatus.Tombstone (-99)` when set.
-	 */
 	purgedAt: number;
 	/** Admin user id who issued the purge. 0 if never purged. */
 	purgedBy: number;
-	/**
-	 * Admin-list-only enrichment: number of private messages where the user
-	 * is sender OR receiver. Populated by the admin user list handler via
-	 * post-page enrichment; absent on detail / non-admin payloads. Mirrors
-	 * the `purgeUser` pre-flight semantics so the count an operator sees is
-	 * the same one purge will report on success.
-	 */
 	messagesCount?: number;
-	/**
-	 * Admin-list-only enrichment: number of `attachments` rows uploaded by
-	 * this user (`author_id`). Populated only on the admin user list.
-	 */
 	attachmentsCount?: number;
 }
 
-/** Moderator info for display */
 export interface ModeratorInfo {
 	id: number;
 	name: string;
 }
 
-/** Forum visibility level */
 export type ForumVisibility = "public" | "members" | "staff" | "admin";
 
-/**
- * Per-forum thread-category configuration switches (Doc forums.thread_types_*).
- *
- * Always returned as part of `Forum` so the web layer can decide in a single
- * round trip whether to render the category filter / picker / required hint
- * (reviewer pin msg b03d4af3 + 4b64ac64).
- *
- *   • enabled  — admin master switch; gates every other option
- *   • required — posting requires a non-zero category
- *   • listable — list endpoint accepts `typeId` filter
- *   • prefix   — render the category as a subject prefix (UI hint)
- */
 export interface ForumThreadTypeConfig {
 	enabled: boolean;
 	required: boolean;
@@ -311,7 +242,6 @@ export interface ForumThreadType {
 	moderatorOnly: boolean;
 }
 
-/** Maps to Doc02 forums table — 213 rows */
 export interface Forum {
 	id: number;
 	parentId: number;
@@ -343,11 +273,9 @@ export interface Forum {
 	lastPosterId: number;
 	lastPosterAvatarPath: string;
 	lastThreadSubject: string;
-	/** Per-forum thread-category configuration; always returned. */
 	threadTypes: ForumThreadTypeConfig;
 }
 
-/** Maps to Doc02 threads table — 790K rows */
 export interface Thread {
 	id: number;
 	forumId: number;
@@ -369,18 +297,8 @@ export interface Thread {
 	highlight: number;
 	recommends: number;
 	typeName: string;
-	/**
-	 * 1 = the first post of this thread is anonymous; the API serializer hides
-	 * authorId / authorName from non-staff, non-author viewers. Always
-	 * present on the wire so the frontend can render the "匿名" badge.
-	 */
 	anonymousAuthor?: number;
-	/**
-	 * 1 = the post currently denormalized into last_poster / last_poster_id
-	 * is anonymous; serializer hides those fields from non-staff viewers.
-	 */
 	anonymousLastPoster?: number;
-	/** True when this thread is the earliest visible thread by the author. */
 	isAuthorFirstThread: boolean;
 	/**
 	 * True when this thread appears in its forum's `forum_recommended_threads`
@@ -390,15 +308,9 @@ export interface Thread {
 	 * this field (it is not part of the forum-page thread list).
 	 */
 	isRecommended: boolean;
-	/**
-	 * Present only when the thread is under moderation (sticky = -2).
-	 * Value is "pending_review" — signals the frontend to display "审核中".
-	 * Undefined for normal visible threads.
-	 */
 	moderationStatus?: "pending_review";
 }
 
-/** Maps to Doc02 posts table — 9.4M rows */
 export interface Post {
 	id: number;
 	threadId: number;
@@ -426,15 +338,6 @@ export interface Post {
 	anonymous?: number;
 }
 
-/**
- * Subset of `Thread` fields needed to render a post-history row alongside its
- * parent thread on the user profile page.
- *
- * The user profile "回复" tab joins `posts` with `threads` (the SQL already
- * inner-joins for visibility); this carries the joined columns up to the
- * frontend so it can show the same forum-list-style row (icon → title →
- * forum → replies/views → time) without a second `/threads/:id` lookup.
- */
 export interface PostThreadSummary {
 	id: number;
 	forumId: number;
@@ -451,18 +354,11 @@ export interface PostThreadSummary {
 	typeName: string;
 }
 
-/**
- * Composite item for the user profile "回复" tab.
- *
- * `post` is the user's reply event (used for time + cursor); `thread` is the
- * parent thread (used for the forum-list-style title/forum/stats row).
- */
 export interface UserPostHistoryItem {
 	post: Post;
 	thread: PostThreadSummary;
 }
 
-/** Maps to Doc02 attachments table — 78K rows */
 export interface Attachment {
 	id: number;
 	threadId: number;
@@ -478,7 +374,6 @@ export interface Attachment {
 	createdAt: number;
 }
 
-/** Maps to ip_bans table — IP ban management */
 export interface IpBan {
 	id: number;
 	ip: string;
@@ -489,7 +384,6 @@ export interface IpBan {
 	createdAt: number;
 }
 
-/** Maps to censor_words table — content filtering rules */
 export interface CensorWord {
 	id: number;
 	find: string;
@@ -500,7 +394,6 @@ export interface CensorWord {
 	createdAt: number;
 }
 
-/** Maps to post_comments table — 点评 (short comments on posts) */
 export interface PostComment {
 	id: number;
 	threadId: number;

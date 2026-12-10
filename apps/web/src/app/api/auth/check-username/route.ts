@@ -1,9 +1,3 @@
-/**
- * Next.js API Route — proxies check-username to Worker with Key A.
- *
- * Ref: docs/04g-user-auth.md §6
- */
-
 import { NextResponse } from "next/server";
 import { extractClientIp } from "@/lib/client-ip";
 import { forumApi } from "@/lib/forum-api";

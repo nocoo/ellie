@@ -1,7 +1,3 @@
-// components/forum/safe-html.tsx — Render sanitized inline HTML
-// Wraps lib/safe-html.ts sanitizer in a <span> with dangerouslySetInnerHTML.
-// Works in both RSC and client components.
-
 import { sanitizeInlineHtml } from "@/lib/safe-html";
 
 interface SafeHtmlProps {

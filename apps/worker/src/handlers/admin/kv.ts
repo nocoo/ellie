@@ -1,6 +1,3 @@
-// Admin KV cache controls — overview snapshot, refresh/invalidation, and key delete.
-// All endpoints are gated by Key B at the router level (`apiKey` middleware).
-
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
 import {
 	captureMonitorSnapshot,

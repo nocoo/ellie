@@ -1,5 +1,3 @@
-// Smiley code -> CDN image replacement (display-time only, no data mutation).
-
 // Closed whitelist in picker order. `200.gif` is intentionally excluded (bare `:200:` collides with IPv6).
 const DEFAULT_SMILEY_NAMES: readonly string[] = (
 	"laugh ico29 tounge w00t eh unhappy wink dozingoff smile_cool bigsmile rolleyes angry omg crazy cool " +
@@ -58,7 +56,6 @@ function smileyImg(dir: string, file: string, code: string): string {
 	return `<img src="${getSmileyImageUrl(dir, file)}" alt="${escapeAttr(code)}" class="smiley" />`;
 }
 
-// Specific patterns run before general patterns so {:2_133:} is consumed before :2_133:.
 const TOKEN_RULES: readonly [RegExp, string, (capture: string) => string | null][] = [
 	[/\{:2_(\d{1,4}):\}/g, "coolmonkey", (id) => coolmonkeyFilename(Number(id))],
 	[/\{:3_(\d{1,4}):\}/g, "comcom", (id) => comcomFilename(Number(id))],

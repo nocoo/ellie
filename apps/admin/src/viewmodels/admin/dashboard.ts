@@ -1,8 +1,3 @@
-/**
- * Dashboard types and pure helpers.
- * Client-safe — no server-only imports.
- */
-
 import type { AnalyticsForumDist, AnalyticsTrend, TodayLoginsKpi } from "./analytics";
 
 export interface DashboardActivity {
@@ -21,10 +16,6 @@ export function contentTrendRows(activity: Pick<DashboardActivity, "threads" | "
 		posts: posts.get(date) ?? null,
 	}));
 }
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export interface DashboardStats {
 	users: { total: number | null };

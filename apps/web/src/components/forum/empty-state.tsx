@@ -1,5 +1,3 @@
-// components/forum/empty-state.tsx — Lightweight empty-state wrapper
-
 import { Inbox } from "@nocoo/basalt/icons";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -9,7 +7,6 @@ interface ForumEmptyStateProps {
 	className?: string;
 }
 
-/** Centered muted text block for "no data" states. */
 export function ForumEmptyState({ children, className }: ForumEmptyStateProps) {
 	return (
 		<div

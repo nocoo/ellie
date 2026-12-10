@@ -8,12 +8,10 @@ export async function getGen(env: Env, genKey: string): Promise<string> {
 	try {
 		return (await env.KV.get(genKey)) || INITIAL_CACHE_GENERATION;
 	} catch {
-		// The cache wrapper recognizes this literal and bypasses read AND fill.
 		return UNAVAILABLE_CACHE_GENERATION;
 	}
 }
 
-/** Read each resource version once, using KV's bounded bulk API. */
 export async function getGens(env: Env, genKeys: string[]): Promise<Map<string, string>> {
 	const result = new Map<string, string>();
 	const keys = [...new Set(genKeys)];
@@ -30,7 +28,6 @@ export async function getGens(env: Env, genKeys: string[]): Promise<Map<string, 
 	return result;
 }
 
-/** Strict primitive. Business invalidation helpers catch failures separately. */
 export async function bumpGen(env: Env, genKey: string): Promise<string> {
 	const token = `${Date.now()}-${crypto.randomUUID()}`;
 

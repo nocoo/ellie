@@ -20,27 +20,17 @@
 export type EmailNotVerifiedCtaVariant = "primary";
 
 export interface EmailNotVerifiedDialog {
-	/** Dialog title (i18n key not used — copy is locked to zh-CN per §5.4). */
 	title: string;
-	/** Dialog body, single paragraph. */
 	body: string;
-	/** Label of the single primary CTA. */
 	cta_label: string;
 	/** Visual variant of the CTA. Reserved; only `"primary"` is shipped. */
 	cta_variant: EmailNotVerifiedCtaVariant;
 }
 
-/**
- * Flat 403 body emitted by Worker write-route gates (docs/17 §5.4).
- * Note the `error` field is the literal string `"EMAIL_NOT_VERIFIED"`, NOT
- * the wrapped `{ error: { code, message } }` shape used by other Worker
- * errors — frontend dispatches dialogs by string-equal on `error`.
- */
 export interface EmailNotVerifiedPayload {
 	error: "EMAIL_NOT_VERIFIED";
 	message: string;
 	dialog: EmailNotVerifiedDialog;
-	/** Always a same-site relative path. Rev4 default: `/me#email`. */
 	redirect_to: string;
 }
 
@@ -78,19 +68,6 @@ export function cloneEmailNotVerifiedPayload(): EmailNotVerifiedPayload {
 	};
 }
 
-// ─── Request bodies (docs/17 §7.2 / §7.3, §9) ───────────────────────────
-//
-// Shape contracts shared by the Worker handler, the Next.js proxy route and
-// the web `<EmailVerificationCard>`. They describe the *wire shape* — fields
-// are typed as the strings they appear as in JSON. The Worker MUST still run
-// runtime validation (length, format, normalization, etc.) before trusting
-// any field; these types only buy compile-time safety against rename / typo.
-
-/**
- * POST /api/v1/users/me/email/request-code body.
- * Carries the pending email the user wants to verify and the one-time
- * Cap token redeemed by the Worker-hosted challenge.
- */
 export interface EmailRequestCodeBody {
 	email: string;
 	capToken: string;

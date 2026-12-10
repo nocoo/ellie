@@ -16,12 +16,7 @@ import { type AdminInfo, resolveAdmin } from "@/lib/admin";
 import { type AdminApiClient, adminApi, adminApiAs } from "@/lib/admin-api";
 import { validateOrigin } from "@/lib/csrf";
 
-// Re-export for backward compatibility with existing tests
 export { getAllowedOrigins, validateOrigin } from "@/lib/csrf";
-
-// ---------------------------------------------------------------------------
-// JSON error helpers
-// ---------------------------------------------------------------------------
 
 function jsonError(status: number, code: string, message: string) {
 	return NextResponse.json(
@@ -30,30 +25,15 @@ function jsonError(status: number, code: string, message: string) {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Route handler types
-// ---------------------------------------------------------------------------
-
 type RouteContext = { params: Promise<Record<string, string | string[] | undefined>> };
 
-/**
- * Handler function that receives admin info and produces a Response.
- * This is what each API route provides to createProxyHandler().
- */
 type ProxyHandlerFn = (
 	request: NextRequest,
 	admin: AdminInfo,
 	context: RouteContext,
 ) => Promise<Response>;
 
-/**
- * Next.js App Router handler signature.
- */
 type NextRouteHandler = (request: NextRequest, context: RouteContext) => Promise<Response>;
-
-// ---------------------------------------------------------------------------
-// createProxyHandler — factory
-// ---------------------------------------------------------------------------
 
 /**
  * Create a Next.js API Route handler with admin auth + CSRF protection.
@@ -75,26 +55,16 @@ export function createProxyHandler(handler: ProxyHandlerFn): NextRouteHandler {
 			}
 		}
 
-		// 2. Auth + admin whitelist check
 		const session = await auth();
 		const admin = resolveAdmin(session);
 		if (!admin) {
 			return jsonError(401, "UNAUTHORIZED", "Admin authentication required");
 		}
 
-		// 3. Delegate to the handler
 		return handler(request, admin, context);
 	};
 }
 
-// ---------------------------------------------------------------------------
-// passthrough — forward Worker response to client
-// ---------------------------------------------------------------------------
-
-/**
- * Forward a Worker response to the client, preserving status and body.
- * Strips hop-by-hop headers and sets correct content type.
- */
 export async function passthrough(workerResponse: Response): Promise<Response> {
 	const body = await workerResponse.text();
 	return new Response(body, {
@@ -104,10 +74,6 @@ export async function passthrough(workerResponse: Response): Promise<Response> {
 		},
 	});
 }
-
-// ---------------------------------------------------------------------------
-// Re-export adminApi + adminApiAs for convenience
-// ---------------------------------------------------------------------------
 
 export type { AdminApiClient };
 export { adminApi, adminApiAs };

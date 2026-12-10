@@ -4,7 +4,6 @@
 import { confirmedBatch, confirmedRun } from "./d1-write";
 import type { Env } from "./env";
 
-/** A single bound statement, suitable for the same transaction as content deletion. */
 export function buildUserCounterDecrementStatements(
 	env: Env,
 	counts: Map<number, number>,
@@ -27,7 +26,6 @@ export function buildUserCounterDecrementStatements(
 	];
 }
 
-/** Decrement a user's thread count by the specified amount. */
 export async function decrementUserThreads(env: Env, userId: number, count = 1): Promise<void> {
 	await confirmedRun(
 		env.DB.prepare("UPDATE users SET threads = MAX(0, threads - ?) WHERE id = ?").bind(
@@ -37,18 +35,12 @@ export async function decrementUserThreads(env: Env, userId: number, count = 1):
 	);
 }
 
-/** Decrement a user's post count by the specified amount. */
 export async function decrementUserPosts(env: Env, userId: number, count = 1): Promise<void> {
 	await confirmedRun(
 		env.DB.prepare("UPDATE users SET posts = MAX(0, posts - ?) WHERE id = ?").bind(count, userId),
 	);
 }
 
-/**
- * Batch decrement post counts for multiple users.
- * Accepts a Map of userId → count to decrement.
- * Uses one statement regardless of the number of affected authors.
- */
 export async function batchDecrementUserPosts(
 	env: Env,
 	authorCounts: Map<number, number>,

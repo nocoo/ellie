@@ -31,8 +31,6 @@ import type {
 import { canViewForumVisibility, UserRole } from "@ellie/types";
 import type { VisibilityBucket } from "./keys";
 
-// ─── Bucket → VisibilityContext ────────────────────────────────────
-
 /**
  * Materialize a `VisibilityContext` that the existing visibility helpers
  * (`canViewForumVisibility`, etc.) will agree with for a given bucket.
@@ -58,13 +56,6 @@ export function bucketToVisibilityContext(bucket: VisibilityBucket): VisibilityC
 	}
 }
 
-// ─── Payload contracts ─────────────────────────────────────────────
-
-/**
- * Structural fields of a forum, cached in `forum:tree:v2`. No aggregates,
- * no last-post info — those live in `forum:summary:v2` (different gen,
- * different TTL).
- */
 export interface ForumTreeNodeV2 {
 	id: number;
 	parentId: number;
@@ -76,7 +67,6 @@ export interface ForumTreeNodeV2 {
 	type: ForumType;
 	status: number;
 	visibility: ForumVisibility;
-	/** Comma-separated moderator usernames (used by canModerate permission check). */
 	moderators: string;
 	/**
 	 * Comma-separated moderator user IDs. Required by `GET /api/v1/forums/:id/ancestors`
@@ -85,13 +75,6 @@ export interface ForumTreeNodeV2 {
 	 */
 	moderatorIds: string;
 	moderatorList: ModeratorInfo[];
-	/**
-	 * Per-forum 主题分类 configuration. Lives on the tree node (structural,
-	 * not an aggregate) so the public mergeTreeAndSummary path emits it
-	 * with no summary lookup. Admin toggles MUST bump `forum:tree:gen` for
-	 * the change to surface within the 24h tree TTL — see
-	 * `invalidateForumStructureV2`.
-	 */
 	threadTypes: import("@ellie/types").ForumThreadTypeConfig;
 }
 
@@ -140,14 +123,6 @@ export function filterForumsForBucket<T extends { status: number; visibility: Fo
 	return forums.filter((f) => f.status === 1 && canViewForumVisibility(f.visibility, ctx));
 }
 
-// ─── Payload builders ──────────────────────────────────────────────
-
-/**
- * Build `forum:tree:v2:<bucket>` payload from the full forum row set.
- * Caller is responsible for providing the *raw* full forum list (no
- * pre-filter) — the builder applies `active + visibility` itself so the
- * filtering is centralized.
- */
 export function buildForumTreePayload(
 	allForums: Array<Forum & { moderatorIds: string }>,
 	bucket: VisibilityBucket,
@@ -172,12 +147,6 @@ export function buildForumTreePayload(
 	return { bucket, forums };
 }
 
-/**
- * Build `forum:summary:v2:<bucket>` payload. Aggregates are keyed by
- * forumId — keys are restricted to forums the bucket can see. Caller
- * must pass already-enriched aggregates (last-poster avatar fields
- * resolved); this builder does not fetch them.
- */
 export function buildForumSummaryPayload(
 	allForums: Array<Forum & { todayThreads?: number }>,
 	bucket: VisibilityBucket,
@@ -195,9 +164,6 @@ export function buildForumSummaryPayload(
 			lastPoster: f.lastPoster,
 			lastPosterId: f.lastPosterId,
 			lastPosterAvatarPath: f.lastPosterAvatarPath,
-			// Build stamp — see isForumSummaryPayload(). Snapshot row is
-			// already masked for anonymous last-posters, so this just
-			// signals "post-migration-0048 build".
 			anonAware: 1,
 		};
 	}

@@ -439,7 +439,6 @@ const SHAPES: Record<string, (d: CacheDescriptor, value: Record<string, unknown>
 		pageMeta(value) && Array.isArray(value.items) && value.items.every(isAdminLogRow),
 };
 
-/** Shared by live reads and manager inspect/rebuild. */
 export function isAdminReportCacheData(descriptor: CacheDescriptor, value: unknown): boolean {
 	try {
 		validateAdminReportDescriptor(descriptor);
@@ -452,7 +451,6 @@ export function isAdminReportCacheData(descriptor: CacheDescriptor, value: unkno
 	return SHAPES[kind]?.(descriptor, value) ?? false;
 }
 
-/** KV-only key material: normalized dimensions plus the reports gen for MEDIUM aggregates. */
 export async function adminReportCacheKey(env: Env, descriptor: CacheDescriptor): Promise<string> {
 	const spec = validateAdminReportDescriptor(descriptor);
 	const gens: Record<string, string> =

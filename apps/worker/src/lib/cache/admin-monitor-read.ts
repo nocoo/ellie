@@ -166,7 +166,6 @@ async function listMetadata(
 	return { keys: out, truncated: true };
 }
 
-/** Bound both keys and requests: expired/deleted KV keys can leave empty incomplete pages. */
 export async function listExactMetadata(
 	env: Env,
 	name: string,
@@ -290,11 +289,9 @@ async function loadFamilyRow(
 	};
 }
 
-/** Pure registry + bounded KV.list metadata. No value GET, no gen seeding, no metrics writes. */
 export async function loadMonitorOverview(env: Env): Promise<MonitorOverview> {
 	const now = Date.now();
 	const families: MonitorOverviewRow[] = [];
-	// Keep fan-out below Workers' six outgoing connections and preserve registry order.
 	for (let offset = 0; offset < KV_REGISTRY.length; offset += OVERVIEW_CONCURRENCY) {
 		const rows = await Promise.allSettled(
 			KV_REGISTRY.slice(offset, offset + OVERVIEW_CONCURRENCY).map((spec) =>
@@ -319,7 +316,6 @@ export async function readMonitorSnapshot(env: Env): Promise<MonitorOverview | n
 	return value;
 }
 
-/** One explicit bounded scan, one KV write; preserve the previous snapshot on failure. */
 export async function captureMonitorSnapshot(env: Env): Promise<MonitorOverview> {
 	const data = await loadMonitorOverview(env);
 	await env.KV.put(MONITOR_SNAPSHOT_KEY, JSON.stringify(data));

@@ -38,8 +38,6 @@ import {
 } from "../../lib/shanghaiTime";
 import { errorResponse } from "../../middleware/error";
 
-// ─── Path parsing ────────────────────────────────────────────────
-
 interface CheckinPath {
 	userId: number;
 	tail: string;
@@ -63,8 +61,6 @@ function parseCheckinPath(request: Request): CheckinPath | null {
 	if (Number.isNaN(userId)) return null;
 	return { userId, tail: m[2] ?? "" };
 }
-
-// ─── Common user existence guard ─────────────────────────────────
 
 interface UserGuardOk {
 	ok: true;
@@ -92,8 +88,6 @@ async function ensureUser(
 	}
 	return { ok: true, username: user.username };
 }
-
-// ─── GET /api/admin/users/:id/checkins ───────────────────────────
 
 const DEFAULT_RANGE_DAYS = 90;
 
@@ -153,12 +147,9 @@ export const getUserCheckins = async (
 	return jsonNoStoreResponse({ ...data, username: guard.username }, origin);
 };
 
-// ─── PATCH /api/admin/users/:id/checkins/:dateLocal ──────────────
-
 export const setCheckinDay = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const parsed = parseCheckinPath(request);
-	// tail must be "/<dateLocal>" — exactly one segment after /checkins
 	if (!parsed) {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Bad checkin path" }, origin);
 	}
@@ -253,8 +244,6 @@ export const setCheckinDay = async (request: Request, env: Env): Promise<Respons
 		origin,
 	);
 };
-
-// ─── PATCH /api/admin/users/:id/checkins/streak ──────────────────
 
 const MAX_STREAK_DAYS = 100_000;
 
