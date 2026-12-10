@@ -9,1151 +9,430 @@ import {
 } from "../../../../src/handlers/admin/thread";
 import { createAdminRequest, createMockDb, makeD1ThreadRow, makeEnv } from "../../../helpers";
 
-describe("admin thread handlers", () => {
-	const adminEnv = (db: D1Database) => makeEnv({ DB: db });
+const BASE = "/api/admin/threads";
+const S = {
+	byId: "SELECT * FROM threads WHERE id",
+	all: "SELECT * FROM threads",
+	delSnap: "SELECT id, forum_id, author_id, digest, sticky FROM threads WHERE id IN",
+	moveSnap: "SELECT id, forum_id, replies, sticky, digest FROM threads",
+} as const;
 
-	// ─── list ─────────────────────────────────────────────────
+describe("admin thread handlers", () => {
+	const envOf = (db: D1Database) => makeEnv({ DB: db });
+	const req = (m: string, p: string, b?: unknown) => createAdminRequest(m, `${BASE}${p}`, b);
+	const rawReq = (m: string, p: string, body?: string, extra?: Record<string, string>) =>
+		new Request(`https://api.example.com${BASE}${p}`, {
+			method: m,
+			headers: { "X-API-Key": "test-api-key", ...extra },
+			...(body !== undefined ? { body } : {}),
+		});
+	const actorReq = (m: string, p: string, b?: unknown) =>
+		rawReq(m, p, b !== undefined ? JSON.stringify(b) : undefined, {
+			"Content-Type": "application/json",
+			"X-Admin-Actor-Email": "alice@example.com",
+			"X-Admin-Actor-Name": "Alice",
+			"CF-Connecting-IP": "5.6.7.8",
+		});
+	const auditOf = (calls: { sql: string; params: unknown[] }[]) =>
+		calls.find((c) => c.sql.includes("INSERT INTO admin_logs"));
+	const updateDb = (
+		existing: Record<string, unknown>,
+		updated: Record<string, unknown> = existing,
+		extra?: Record<string, unknown>,
+	) => createMockDb({ firstResults: { [S.byId]: existing, [S.all]: updated, ...extra } });
+
+	const expectErr = async (
+		res: Response,
+		status: number,
+		exp?: { code?: string; msg?: string },
+	) => {
+		expect(res.status).toBe(status);
+		if (!exp) return;
+		const body = await res.json();
+		if (exp.code) expect(body.error.code).toBe(exp.code);
+		if (exp.msg) expect(body.error.details.message).toBe(exp.msg);
+	};
 
 	describe("list", () => {
-		it("should list threads with pagination", async () => {
+		it("lists threads with pagination metadata and page 2 offset", async () => {
 			const { db } = createMockDb({
-				allResults: {
-					"SELECT * FROM threads": [makeD1ThreadRow({ id: 1 }), makeD1ThreadRow({ id: 2 })],
-				},
-				firstResults: {
-					"SELECT COUNT": { total: 2 },
-				},
+				allResults: { [S.all]: [makeD1ThreadRow({ id: 1 }), makeD1ThreadRow({ id: 2 })] },
+				firstResults: { "SELECT COUNT": { total: 2 } },
 			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?page=1&limit=20");
-			const res = await list(req, adminEnv(db));
+			const res = await list(req("GET", "?page=1&limit=20"), envOf(db));
 			const body = await res.json();
-
 			expect(res.status).toBe(200);
 			expect(body.data).toHaveLength(2);
-			expect(body.meta.total).toBe(2);
-			expect(body.meta.page).toBe(1);
-			expect(body.meta.pages).toBe(1);
-		});
+			expect(body.meta).toMatchObject({ total: 2, page: 1, pages: 1 });
 
-		it("should filter by forumId", async () => {
-			const { db, calls } = createMockDb({
-				allResults: { "SELECT * FROM threads": [] },
-				firstResults: { "SELECT COUNT": { total: 0 } },
-			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?forumId=5");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const forumIdCall = calls.find((c) => c.sql.includes("forum_id ="));
-			expect(forumIdCall?.params).toContain(5);
-		});
-
-		it("should filter by authorId", async () => {
-			const { db, calls } = createMockDb({
-				allResults: { "SELECT * FROM threads": [] },
-				firstResults: { "SELECT COUNT": { total: 0 } },
-			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?authorId=123");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const authorIdCall = calls.find((c) => c.sql.includes("author_id ="));
-			expect(authorIdCall?.params).toContain(123);
-		});
-
-		it("should search by the complete author username", async () => {
-			const { db, calls } = createMockDb({
-				allResults: { "SELECT * FROM threads": [] },
-				firstResults: { "SELECT COUNT": { total: 0 } },
-			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?authorName=alice");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const likeCall = calls.find((c) => c.sql.includes("author_id IN (SELECT id FROM users"));
-			expect(likeCall?.params).toContain("alice");
-		});
-
-		it("should search by subject (LIKE)", async () => {
-			const { db, calls } = createMockDb({
-				allResults: { "SELECT * FROM threads": [] },
-				firstResults: { "SELECT COUNT": { total: 0 } },
-			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?forumId=1&subject=test");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const likeCall = calls.find((c) => c.sql.includes("subject LIKE"));
-			expect(likeCall?.params).toContain("%test%");
-		});
-
-		it("should filter by sticky level", async () => {
-			const { db, calls } = createMockDb({
-				allResults: { "SELECT * FROM threads": [] },
-				firstResults: { "SELECT COUNT": { total: 0 } },
-			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?sticky=1");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const stickyCall = calls.find((c) => c.sql.includes("sticky ="));
-			expect(stickyCall?.params).toContain(1);
-		});
-
-		it("should filter by closed state", async () => {
-			const { db, calls } = createMockDb({
-				allResults: { "SELECT * FROM threads": [] },
-				firstResults: { "SELECT COUNT": { total: 0 } },
-			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?closed=1");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const closedCall = calls.find((c) => c.sql.includes("closed ="));
-			expect(closedCall?.params).toContain(1);
-		});
-
-		it("should filter by digest level", async () => {
-			const { db, calls } = createMockDb({
-				allResults: { "SELECT * FROM threads": [] },
-				firstResults: { "SELECT COUNT": { total: 0 } },
-			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?digest=2");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const digestCall = calls.find((c) => c.sql.includes("digest ="));
-			expect(digestCall?.params).toContain(2);
-		});
-
-		it("should filter by highlight", async () => {
-			const { db, calls } = createMockDb({
-				allResults: { "SELECT * FROM threads": [] },
-				firstResults: { "SELECT COUNT": { total: 0 } },
-			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?highlight=1");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const highlightCall = calls.find((c) => c.sql.includes("highlight ="));
-			expect(highlightCall?.params).toContain(1);
-		});
-
-		it("should paginate with page 2", async () => {
-			const { db, calls } = createMockDb({
-				allResults: { "SELECT * FROM threads": [] },
+			const { db: db2, calls } = createMockDb({
+				allResults: { [S.all]: [] },
 				firstResults: { "SELECT COUNT(*) as total": { total: 50 } },
 			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads?page=2&limit=20");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const offsetCall = calls.find((c) => c.params.includes(20)); // LIMIT
-			expect(offsetCall?.params).toContain(20); // OFFSET = (2-1)*20 = 20
+			const res2 = await list(req("GET", "?page=2&limit=20"), envOf(db2));
+			expect(res2.status).toBe(200);
+			expect(calls.find((c) => c.params.includes(20))?.params).toContain(20);
 		});
 
-		it("should reject invalid page number", async () => {
-			const { db } = createMockDb({});
+		it.each([
+			["forumId", "forumId=5", "forum_id =", 5],
+			["authorId", "authorId=123", "author_id =", 123],
+			["authorName", "authorName=alice", "author_id IN (SELECT id FROM users", "alice"],
+			["subject", "forumId=1&subject=test", "subject LIKE", "%test%"],
+			["sticky", "sticky=1", "sticky =", 1],
+			["closed", "closed=1", "closed =", 1],
+			["digest", "digest=2", "digest =", 2],
+			["highlight", "highlight=1", "highlight =", 1],
+		])("filters by %s", async (_name, query, sqlPart, expectedParam) => {
+			const { db, calls } = createMockDb({
+				allResults: { [S.all]: [] },
+				firstResults: { "SELECT COUNT": { total: 0 } },
+			});
+			const res = await list(req("GET", `?${query}`), envOf(db));
+			expect(res.status).toBe(200);
+			expect(calls.find((c) => c.sql.includes(sqlPart))?.params).toContain(expectedParam);
+		});
 
-			const req = createAdminRequest("GET", "/api/admin/threads?page=0");
-			const res = await list(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("Invalid page number");
+		it("rejects invalid page number", async () => {
+			const res = await list(req("GET", "?page=0"), envOf(createMockDb({}).db));
+			await expectErr(res, 400, { msg: "Invalid page number" });
 		});
 	});
-
-	// ─── getById ──────────────────────────────────────────────
 
 	describe("getById", () => {
-		it("should return thread by ID", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, subject: "Test Thread" });
+		it("returns thread mapped to camelCase without exposing internal fields", async () => {
 			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads": threadRow },
+				firstResults: {
+					[S.all]: makeD1ThreadRow({
+						id: 42,
+						subject: "Test Thread",
+						forum_id: 5,
+						author_id: 99,
+						author_name: "bob",
+					}),
+				},
 			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads/42");
-			const res = await getById(req, adminEnv(db));
+			const res = await getById(req("GET", "/42"), envOf(db));
 			const body = await res.json();
-
 			expect(res.status).toBe(200);
-			expect(body.data.id).toBe(42);
-			expect(body.data.subject).toBe("Test Thread");
-		});
-
-		it("should return 404 for non-existent thread", async () => {
-			const { db } = createMockDb();
-			const req = createAdminRequest("GET", "/api/admin/threads/999");
-			const res = await getById(req, adminEnv(db));
-
-			expect(res.status).toBe(404);
-			const body = await res.json();
-			expect(body.error.code).toBe("THREAD_NOT_FOUND");
-		});
-
-		it("should reject invalid thread ID", async () => {
-			const { db } = createMockDb();
-			const req = createAdminRequest("GET", "/api/admin/threads/abc");
-			const res = await getById(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("Invalid thread ID");
-		});
-
-		it("should map snake_case to camelCase", async () => {
-			const threadRow = makeD1ThreadRow({ id: 10, forum_id: 5, author_id: 99, author_name: "bob" });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads": threadRow },
+			expect(body.data).toMatchObject({
+				id: 42,
+				subject: "Test Thread",
+				forumId: 5,
+				authorId: 99,
+				authorName: "bob",
 			});
-
-			const req = createAdminRequest("GET", "/api/admin/threads/10");
-			const res = await getById(req, adminEnv(db));
-			const body = await res.json();
-
-			expect(res.status).toBe(200);
-			expect(body.data.forumId).toBe(5);
-			expect(body.data.authorId).toBe(99);
-			expect(body.data.authorName).toBe("bob");
-			// Internal field should NOT be exposed
 			expect(body.data.post_table_id).toBeUndefined();
 		});
-	});
 
-	// ─── update (unified PATCH) ───────────────────────────────
+		it.each([
+			["non-existent thread", "/999", 404, { code: "THREAD_NOT_FOUND" }],
+			["invalid thread ID", "/abc", 400, { msg: "Invalid thread ID" }],
+		])("rejects %s", async (_label, path, status, exp) => {
+			await expectErr(await getById(req("GET", path), envOf(createMockDb().db)), status, exp);
+		});
+	});
 
 	describe("update", () => {
-		it("should update subject", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, subject: "Old Title" });
-			const updatedRow = makeD1ThreadRow({ id: 42, subject: "New Title" });
-			const { db, calls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-					"SELECT * FROM threads": updatedRow,
-				},
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", {
-				subject: "New Title",
-			});
-			const res = await update(req, adminEnv(db));
-			const _body = await res.json();
-
-			expect(res.status).toBe(200);
-			const updateCall = calls.find((c) => c.sql.includes("UPDATE threads SET"));
-			expect(updateCall).toBeDefined();
-			expect(updateCall?.params).toContain("New Title");
-		});
-
-		it("should update sticky level", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, sticky: 0 });
-			const updatedRow = makeD1ThreadRow({ id: 42, sticky: 2 });
-			const { db, calls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-					"SELECT * FROM threads": updatedRow,
-				},
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { sticky: 2 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const updateCall = calls.find((c) => c.sql.includes("UPDATE threads SET"));
-			expect(updateCall?.params).toContain(2);
-		});
-
-		it("should update digest level", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, digest: 0 });
-			const updatedRow = makeD1ThreadRow({ id: 42, digest: 3 });
-			const { db, calls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-					"SELECT * FROM threads": updatedRow,
-				},
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { digest: 3 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const updateCall = calls.find((c) => c.sql.includes("UPDATE threads SET"));
-			expect(updateCall?.params).toContain(3);
-		});
-
-		it("should update closed state", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, closed: 0 });
-			const updatedRow = makeD1ThreadRow({ id: 42, closed: 1 });
-			const { db, calls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-					"SELECT * FROM threads": updatedRow,
-				},
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { closed: 1 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const updateCall = calls.find((c) => c.sql.includes("UPDATE threads SET"));
-			expect(updateCall?.params).toContain(1);
-		});
-
-		it("should update highlight", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, highlight: 0 });
-			const updatedRow = makeD1ThreadRow({ id: 42, highlight: 1 });
-			const { db } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-					"SELECT * FROM threads": updatedRow,
-				},
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { highlight: 1 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-		});
-
-		it("should update forumId (move) with beforeUpdate hook validating target forum", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, forum_id: 5, replies: 10 });
-			const updatedRow = makeD1ThreadRow({ id: 42, forum_id: 10, replies: 10 });
-			const { db, batchCalls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-					"SELECT id FROM forums": { id: 10 },
-					"SELECT * FROM threads": updatedRow,
-				},
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { forumId: 10 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			// afterUpdate hook fires batch for moving posts, adjusting forum counts, and deleting recommendation
-			expect(batchCalls.length).toBe(1);
-			expect(batchCalls[0].length).toBe(4); // update posts, decrement old, increment new, delete recommended
-		});
-
-		it("should reject move to non-existent target forum", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, forum_id: 5 });
-			const { db } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-					// "SELECT id FROM forums" returns null — target not found
-				},
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { forumId: 999 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("Target forum not found");
-		});
-
-		it("should include CORS headers in beforeUpdate hook error", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, forum_id: 5 });
-			const { db } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-				},
-			});
-
-			const res = await update(
-				new Request("https://api.example.com/api/admin/threads/42", {
-					method: "PATCH",
-					headers: {
-						"X-API-Key": "test-api-key",
-						"Content-Type": "application/json",
-						Origin: "http://localhost:3000",
-					},
-					body: JSON.stringify({ forumId: 999 }),
-				}),
-				adminEnv(db),
+		it.each([
+			["subject", { subject: "Old Title" }, { subject: "New Title" }, "New Title"],
+			["sticky", { sticky: 0 }, { sticky: 2 }, 2],
+			["digest", { digest: 0 }, { digest: 3 }, 3],
+			["closed", { closed: 0 }, { closed: 1 }, 1],
+			["highlight", { highlight: 0 }, { highlight: 1 }, 1],
+		])("updates %s without firing move batch", async (_label, before, patch, expectedParam) => {
+			const { db, calls, batchCalls } = updateDb(
+				makeD1ThreadRow({ id: 42, forum_id: 5, replies: 10, ...before }),
+				makeD1ThreadRow({ id: 42, forum_id: 5, replies: 10, ...patch }),
 			);
+			const res = await update(req("PATCH", "/42", patch), envOf(db));
+			expect(res.status).toBe(200);
+			expect(calls.find((c) => c.sql.includes("UPDATE threads SET"))?.params).toContain(
+				expectedParam,
+			);
+			expect(batchCalls).toHaveLength(0);
+		});
 
-			expect(res.status).toBe(400);
+		it("updates multiple fields at once", async () => {
+			const { db, calls } = updateDb(
+				makeD1ThreadRow({ id: 42 }),
+				makeD1ThreadRow({ id: 42, sticky: 1, closed: 1, digest: 2 }),
+			);
+			const res = await update(req("PATCH", "/42", { sticky: 1, closed: 1, digest: 2 }), envOf(db));
+			expect(res.status).toBe(200);
+			const params = calls.find((c) => c.sql.includes("UPDATE threads SET"))?.params;
+			expect(params).toContain(1);
+			expect(params).toContain(2);
+		});
+
+		it("moves forumId and runs 4-statement afterUpdate batch", async () => {
+			const { db, batchCalls } = updateDb(
+				makeD1ThreadRow({ id: 42, forum_id: 5, replies: 10 }),
+				makeD1ThreadRow({ id: 42, forum_id: 10, replies: 10 }),
+				{ "SELECT id FROM forums": { id: 10 } },
+			);
+			const res = await update(req("PATCH", "/42", { forumId: 10 }), envOf(db));
+			expect(res.status).toBe(200);
+			expect(batchCalls).toHaveLength(1);
+			expect(batchCalls[0]).toHaveLength(4);
+		});
+
+		it("rejects move to non-existent target forum and includes CORS headers", async () => {
+			const { db } = createMockDb({
+				firstResults: { [S.byId]: makeD1ThreadRow({ id: 42, forum_id: 5 }) },
+			});
+			const res = await update(
+				rawReq("PATCH", "/42", JSON.stringify({ forumId: 999 }), {
+					"Content-Type": "application/json",
+					Origin: "http://localhost:3000",
+				}),
+				envOf(db),
+			);
 			expect(res.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:3000");
+			await expectErr(res, 400, { msg: "Target forum not found" });
 		});
 
-		it("should skip afterUpdate batch when forumId unchanged", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, forum_id: 5, replies: 10 });
-			const updatedRow = makeD1ThreadRow({ id: 42, forum_id: 5, subject: "Updated", replies: 10 });
-			const { db, batchCalls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-					"SELECT * FROM threads": updatedRow,
-				},
-			});
-
-			// Update subject only — no forum move
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", {
-				subject: "Updated",
-			});
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			expect(batchCalls.length).toBe(0); // No move batch
+		it.each([
+			["empty body", {}, "At least one field must be provided"],
+			["out-of-range sticky", { sticky: 5 }, "sticky must be 0-3"],
+			["non-integer sticky", { sticky: "high" }, "sticky must be an integer"],
+			["invalid digest", { digest: -1 }, "digest must be 0-3"],
+			["invalid closed", { closed: 2 }, "closed must be 0 or 1"],
+			["too long subject", { subject: "x".repeat(201) }, "subject must be at most 200 characters"],
+			["empty subject", { subject: "  " }, "subject cannot be empty"],
+			["negative highlight", { highlight: -1 }, "highlight must be >= 0"],
+			["non-positive forumId", { forumId: 0 }, "forumId must be a positive integer"],
+		])("rejects %s", async (_label, payload, msg) => {
+			const { db } = createMockDb({ firstResults: { [S.byId]: makeD1ThreadRow({ id: 42 }) } });
+			await expectErr(await update(req("PATCH", "/42", payload), envOf(db)), 400, { msg });
 		});
 
-		it("should update multiple fields at once", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const updatedRow = makeD1ThreadRow({ id: 42, sticky: 1, closed: 1, digest: 2 });
-			const { db, calls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": threadRow,
-					"SELECT * FROM threads": updatedRow,
-				},
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", {
-				sticky: 1,
-				closed: 1,
-				digest: 2,
-			});
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(200);
-			const updateCall = calls.find((c) => c.sql.includes("UPDATE threads SET"));
-			expect(updateCall).toBeDefined();
-			// Should contain all three values
-			expect(updateCall?.params).toContain(1); // sticky or closed
-			expect(updateCall?.params).toContain(2); // digest
-		});
-
-		it("should reject empty body (no fields)", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads WHERE id": threadRow },
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", {});
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("At least one field must be provided");
-		});
-
-		it("should reject invalid sticky value", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads WHERE id": threadRow },
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { sticky: 5 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("sticky must be 0-3");
-		});
-
-		it("should reject non-integer sticky", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads WHERE id": threadRow },
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { sticky: "high" });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("sticky must be an integer");
-		});
-
-		it("should reject invalid digest value", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads WHERE id": threadRow },
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { digest: -1 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("digest must be 0-3");
-		});
-
-		it("should reject invalid closed value", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads WHERE id": threadRow },
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { closed: 2 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("closed must be 0 or 1");
-		});
-
-		it("should reject subject that is too long", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads WHERE id": threadRow },
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", {
-				subject: "x".repeat(201),
-			});
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("subject must be at most 200 characters");
-		});
-
-		it("should reject empty subject", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads WHERE id": threadRow },
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { subject: "  " });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("subject cannot be empty");
-		});
-
-		it("should reject negative highlight", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads WHERE id": threadRow },
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { highlight: -1 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("highlight must be >= 0");
-		});
-
-		it("should reject non-positive forumId", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42 });
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads WHERE id": threadRow },
-			});
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/42", { forumId: 0 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("forumId must be a positive integer");
-		});
-
-		it("should return 404 for non-existent thread", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/999", { sticky: 1 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(404);
-			const body = await res.json();
-			expect(body.error.code).toBe("THREAD_NOT_FOUND");
-		});
-
-		it("should reject invalid thread ID", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("PATCH", "/api/admin/threads/abc", { sticky: 1 });
-			const res = await update(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("Invalid thread ID");
-		});
-
-		it("should reject malformed JSON", async () => {
-			const { db } = createMockDb();
-			const res = await update(
-				new Request("https://api.example.com/api/admin/threads/42", {
-					method: "PATCH",
-					headers: {
-						"X-API-Key": "test-api-key",
-					},
-					body: "invalid json",
-				}),
-				adminEnv(db),
-			);
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.code).toBe("INVALID_BODY");
+		it.each([
+			[
+				"non-existent thread",
+				req("PATCH", "/999", { sticky: 1 }),
+				404,
+				{ code: "THREAD_NOT_FOUND" },
+			],
+			["invalid thread ID", req("PATCH", "/abc", { sticky: 1 }), 400, { msg: "Invalid thread ID" }],
+			["malformed JSON", rawReq("PATCH", "/42", "invalid json"), 400, { code: "INVALID_BODY" }],
+		])("rejects %s", async (_label, request, status, exp) => {
+			await expectErr(await update(request, envOf(createMockDb().db)), status, exp);
 		});
 	});
 
-	// ─── remove ───────────────────────────────────────────────
-
 	describe("remove", () => {
-		it("should delete thread and return postsDeleted count", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, forum_id: 5, replies: 10 });
+		it("deletes thread, sums per-author posts, and commits in one batch", async () => {
 			const { db, batchCalls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads": threadRow,
-				},
+				firstResults: { [S.all]: makeD1ThreadRow({ id: 42, forum_id: 5, replies: 10 }) },
 				allResults: {
-					// remove() now derives postsDeleted by summing per-author counts
-					// instead of issuing a separate SELECT COUNT(*).
 					"SELECT author_id, COUNT(*)": [
 						{ author_id: 1, cnt: 4 },
 						{ author_id: 2, cnt: 7 },
 					],
 				},
 			});
-
-			const req = createAdminRequest("DELETE", "/api/admin/threads/42");
-			const res = await remove(req, adminEnv(db));
-			const body = await res.json();
-
+			const res = await remove(req("DELETE", "/42"), envOf(db));
 			expect(res.status).toBe(200);
-			expect(body.data.deleted).toBe(true);
-			expect(body.data.postsDeleted).toBe(11);
-
-			// Children, content, metadata and author counters share one transaction.
+			expect((await res.json()).data).toMatchObject({ deleted: true, postsDeleted: 11 });
 			expect(batchCalls).toHaveLength(1);
 			expect(batchCalls[0].length).toBeLessThanOrEqual(9);
 		});
 
-		it("should return 404 for non-existent thread", async () => {
-			const { db } = createMockDb({
-				firstResults: { "SELECT * FROM threads": null },
-			});
-
-			const req = createAdminRequest("DELETE", "/api/admin/threads/999");
-			const res = await remove(req, adminEnv(db));
-
-			expect(res.status).toBe(404);
-		});
-
-		it("should reject invalid thread ID", async () => {
-			const { db } = createMockDb();
-			const req = createAdminRequest("DELETE", "/api/admin/threads/abc");
-			const res = await remove(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-		});
-
-		it("should handle thread with zero posts gracefully", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, forum_id: 5, replies: 0 });
+		it("handles thread with zero posts", async () => {
 			const { db } = createMockDb({
 				firstResults: {
-					"SELECT * FROM threads": threadRow,
+					[S.all]: makeD1ThreadRow({ id: 42, forum_id: 5, replies: 0 }),
 					"SELECT COUNT": { cnt: 0 },
 				},
 			});
-
-			const req = createAdminRequest("DELETE", "/api/admin/threads/42");
-			const res = await remove(req, adminEnv(db));
-			const body = await res.json();
-
+			const res = await remove(req("DELETE", "/42"), envOf(db));
 			expect(res.status).toBe(200);
-			expect(body.data.postsDeleted).toBe(0);
+			expect((await res.json()).data.postsDeleted).toBe(0);
+		});
+
+		it.each([
+			["non-existent thread", "/999", 404],
+			["invalid thread ID", "/abc", 400],
+		])("rejects %s", async (_label, path, status) => {
+			const { db } = createMockDb({ firstResults: { [S.all]: null } });
+			expect((await remove(req("DELETE", path), envOf(db))).status).toBe(status);
 		});
 	});
 
-	// ─── batchDelete ──────────────────────────────────────────
-
 	describe("batchDelete", () => {
-		it("should delete multiple threads", async () => {
-			const threadRows = [
-				makeD1ThreadRow({ id: 1, forum_id: 5, replies: 2 }),
-				makeD1ThreadRow({ id: 2, forum_id: 5, replies: 3 }),
-			];
-			// Batch deletion captures the selected thread rows once.
+		it("deletes multiple threads and returns count 0 when none found", async () => {
 			const { db } = createMockDb({
 				allResults: {
-					"SELECT id, forum_id, author_id, digest, sticky FROM threads WHERE id IN": threadRows,
+					[S.delSnap]: [
+						makeD1ThreadRow({ id: 1, forum_id: 5, replies: 2 }),
+						makeD1ThreadRow({ id: 2, forum_id: 5, replies: 3 }),
+					],
 				},
 			});
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-delete", {
-				ids: [1, 2],
-			});
-			const res = await batchDelete(req, adminEnv(db));
-			const body = await res.json();
-
+			const res = await batchDelete(req("POST", "/batch-delete", { ids: [1, 2] }), envOf(db));
 			expect(res.status).toBe(200);
-			expect(body.data.deleted).toBe(true);
-			expect(body.data.count).toBe(2);
+			expect((await res.json()).data).toMatchObject({ deleted: true, count: 2 });
+
+			const emptyRes = await batchDelete(
+				req("POST", "/batch-delete", { ids: [999, 1000] }),
+				envOf(createMockDb().db),
+			);
+			expect(emptyRes.status).toBe(200);
+			expect((await emptyRes.json()).data.count).toBe(0);
 		});
 
-		it("should return 400 for empty ids array", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-delete", { ids: [] });
-			const res = await batchDelete(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("ids must be a non-empty array");
+		it.each([
+			["empty ids", { ids: [] }, { msg: "ids must be a non-empty array" }],
+			["non-array ids", { ids: "1,2,3" }, { msg: "ids must be a non-empty array" }],
+			["missing ids", {}, undefined],
+			[
+				"over 100 ids",
+				{ ids: Array.from({ length: 101 }, (_, i) => i) },
+				{ code: "BATCH_LIMIT_EXCEEDED" },
+			],
+		])("rejects %s", async (_label, payload, exp) => {
+			const res = await batchDelete(
+				req("POST", "/batch-delete", payload),
+				envOf(createMockDb().db),
+			);
+			await expectErr(res, 400, exp);
 		});
 
-		it("should return 400 for over 100 ids", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-delete", {
-				ids: Array.from({ length: 101 }, (_, i) => i),
-			});
-			const res = await batchDelete(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.code).toBe("BATCH_LIMIT_EXCEEDED");
-		});
-
-		it("should return 400 for non-array ids", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-delete", {
-				ids: "1,2,3",
-			});
-			const res = await batchDelete(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("ids must be a non-empty array");
-		});
-
-		it("should return 400 for missing ids field", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-delete", {});
-			const res = await batchDelete(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-		});
-
-		it("should return count 0 when no threads found", async () => {
-			// An empty thread snapshot has nothing to delete.
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-delete", {
-				ids: [999, 1000],
-			});
-			const res = await batchDelete(req, adminEnv(db));
-			const body = await res.json();
-
-			expect(res.status).toBe(200);
-			expect(body.data.count).toBe(0);
-		});
-
-		it("should cascade-delete posts and decrement author counters", async () => {
-			const threadSnapshot = [{ id: 10, forum_id: 5, author_id: 100 }];
-			// New batch handler aggregates per-(thread, author) via GROUP BY
-			// thread_id, author_id (single round-trip across all threads in the
-			// batch) — the per-author totals roll up in JS.
-			const postAuthorRows = [
-				{ thread_id: 10, author_id: 100, cnt: 1 },
-				{ thread_id: 10, author_id: 200, cnt: 2 },
-			];
+		it("cascade-deletes children before posts before threads and decrements author counters", async () => {
 			const { db, calls, batchCalls } = createMockDb({
 				allResults: {
-					"SELECT id, forum_id, author_id, digest, sticky FROM threads WHERE id IN": threadSnapshot,
-					"SELECT thread_id, author_id, COUNT": postAuthorRows,
+					[S.delSnap]: [{ id: 10, forum_id: 5, author_id: 100 }],
+					"SELECT thread_id, author_id, COUNT": [
+						{ thread_id: 10, author_id: 100, cnt: 1 },
+						{ thread_id: 10, author_id: 200, cnt: 2 },
+					],
 				},
 			});
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-delete", {
-				ids: [10],
-			});
-			const res = await batchDelete(req, adminEnv(db));
-			const body = await res.json();
-
+			const res = await batchDelete(req("POST", "/batch-delete", { ids: [10] }), envOf(db));
 			expect(res.status).toBe(200);
-			expect(body.data.deleted).toBe(true);
-			expect(body.data.count).toBe(1);
+			expect((await res.json()).data).toMatchObject({ deleted: true, count: 1 });
+			expect(batchCalls).toHaveLength(1);
 
-			// Verify the consolidated batch executed in the right order: child
-			// FK rows first, then posts, then threads. All prepared statements
-			// land in `calls` via .bind(); the batch order is preserved by the
-			// order they were prepared.
-			expect(batchCalls.length).toBeGreaterThanOrEqual(1);
-			const idxAtt = calls.findIndex((c) =>
-				c.sql.includes("DELETE FROM attachments WHERE thread_id IN"),
-			);
-			const idxComments = calls.findIndex((c) =>
-				c.sql.includes("DELETE FROM post_comments WHERE thread_id IN"),
-			);
-			const idxPosts = calls.findIndex((c) =>
-				c.sql.includes("DELETE FROM posts WHERE thread_id IN"),
-			);
-			const idxThreads = calls.findIndex((c) => c.sql.includes("DELETE FROM threads WHERE id IN"));
+			const idx = (s: string) => calls.findIndex((c) => c.sql.includes(s));
+			const idxAtt = idx("DELETE FROM attachments WHERE thread_id IN");
+			const idxComments = idx("DELETE FROM post_comments WHERE thread_id IN");
+			const idxPosts = idx("DELETE FROM posts WHERE thread_id IN");
+			const idxThreads = idx("DELETE FROM threads WHERE id IN");
 			expect(idxAtt).toBeGreaterThanOrEqual(0);
 			expect(idxComments).toBeGreaterThanOrEqual(0);
 			expect(idxPosts).toBeGreaterThan(idxAtt);
 			expect(idxPosts).toBeGreaterThan(idxComments);
 			expect(idxThreads).toBeGreaterThan(idxPosts);
-
-			// The author delta is encoded in one bound JSON map.
-			const threadCounterCall = calls.find((c) =>
-				c.sql.includes("UPDATE users SET threads = MAX(0, threads - delta.value)"),
-			);
-			expect(threadCounterCall?.params).toEqual(['{"100":1}']);
-			expect(batchCalls).toHaveLength(1);
+			expect(
+				calls.find((c) =>
+					c.sql.includes("UPDATE users SET threads = MAX(0, threads - delta.value)"),
+				)?.params,
+			).toEqual(['{"100":1}']);
 		});
 	});
-
-	// ─── batchMove ────────────────────────────────────────────
 
 	describe("batchMove", () => {
-		it("should move threads to a different forum", async () => {
-			const threadRows = [
-				makeD1ThreadRow({ id: 1, forum_id: 5, replies: 2 }),
-				makeD1ThreadRow({ id: 2, forum_id: 5, replies: 3 }),
-			];
+		const row = (id: number, forum_id: number, replies: number) =>
+			makeD1ThreadRow({ id, forum_id, replies });
+
+		it.each([
+			["single source forum", [row(1, 5, 2), row(2, 5, 3)], [1, 2], 2],
+			["multiple source forums", [row(1, 5, 2), row(2, 7, 3), row(3, 5, 1)], [1, 2, 3], 3],
+		])("moves threads from %s in one 4-statement batch", async (_label, rows, ids, count) => {
 			const { db, batchCalls } = createMockDb({
-				firstResults: {
-					"SELECT id FROM forums": { id: 10 },
-				},
-				allResults: {
-					"SELECT id, forum_id, replies, sticky, digest FROM threads": threadRows,
-				},
+				firstResults: { "SELECT id FROM forums": { id: 10 } },
+				allResults: { [S.moveSnap]: rows },
 			});
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				ids: [1, 2],
-				forumId: 10,
-			});
-			const res = await batchMove(req, adminEnv(db));
-			const body = await res.json();
-
+			const res = await batchMove(req("POST", "/batch-move", { ids, forumId: 10 }), envOf(db));
 			expect(res.status).toBe(200);
-			expect(body.data.moved).toBe(true);
-			expect(body.data.count).toBe(2);
-			expect(body.data.forumId).toBe(10);
-
-			// Thread, post, recommendation and forum updates share one batch.
-			expect(batchCalls.length).toBe(1);
-			expect(batchCalls[0].length).toBe(4);
+			expect((await res.json()).data).toMatchObject({ moved: true, count, forumId: 10 });
+			expect(batchCalls).toHaveLength(1);
+			expect(batchCalls[0]).toHaveLength(4);
 		});
 
-		it("should return count 0 when all threads already in target forum", async () => {
-			const threadRows = [
-				makeD1ThreadRow({ id: 1, forum_id: 10, replies: 2 }),
-				makeD1ThreadRow({ id: 2, forum_id: 10, replies: 3 }),
-			];
+		it.each([
+			["all already in target", [row(1, 10, 2), row(2, 10, 3)], [1, 2]],
+			["no matching threads", [], [999, 1000]],
+		])("returns count 0 with no batch when %s", async (_label, rows, ids) => {
 			const { db, batchCalls } = createMockDb({
-				firstResults: {
-					"SELECT id FROM forums": { id: 10 },
-				},
-				allResults: {
-					"SELECT id, forum_id, replies, sticky, digest FROM threads": threadRows,
-				},
+				firstResults: { "SELECT id FROM forums": { id: 10 } },
+				allResults: { [S.moveSnap]: rows },
 			});
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				ids: [1, 2],
-				forumId: 10,
-			});
-			const res = await batchMove(req, adminEnv(db));
-			const body = await res.json();
-
+			const res = await batchMove(req("POST", "/batch-move", { ids, forumId: 10 }), envOf(db));
 			expect(res.status).toBe(200);
-			expect(body.data.moved).toBe(true);
-			expect(body.data.count).toBe(0);
-			expect(batchCalls.length).toBe(0); // No batch needed
+			expect((await res.json()).data).toMatchObject({ moved: true, count: 0 });
+			expect(batchCalls).toHaveLength(0);
 		});
 
-		it("should reject missing ids", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				forumId: 10,
-			});
-			const res = await batchMove(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("ids must be a non-empty array");
-		});
-
-		it("should reject empty ids array", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				ids: [],
-				forumId: 10,
-			});
-			const res = await batchMove(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("ids must be a non-empty array");
-		});
-
-		it("should reject over 100 ids", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				ids: Array.from({ length: 101 }, (_, i) => i + 1),
-				forumId: 10,
-			});
-			const res = await batchMove(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.code).toBe("BATCH_LIMIT_EXCEEDED");
-		});
-
-		it("should reject missing forumId", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				ids: [1, 2],
-			});
-			const res = await batchMove(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("forumId must be a positive integer");
-		});
-
-		it("should reject non-positive forumId", async () => {
-			const { db } = createMockDb();
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				ids: [1, 2],
-				forumId: 0,
-			});
-			const res = await batchMove(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("forumId must be a positive integer");
-		});
-
-		it("should reject non-existent target forum", async () => {
-			const { db } = createMockDb({
-				firstResults: {
-					// "SELECT id FROM forums" returns null — target not found
-				},
-			});
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				ids: [1, 2],
-				forumId: 999,
-			});
-			const res = await batchMove(req, adminEnv(db));
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.details.message).toBe("Target forum not found");
-		});
-
-		it("should reject malformed JSON", async () => {
-			const { db } = createMockDb();
-			const res = await batchMove(
-				new Request("https://api.example.com/api/admin/threads/batch-move", {
-					method: "POST",
-					headers: {
-						"X-API-Key": "test-api-key",
-					},
-					body: "invalid json",
-				}),
-				adminEnv(db),
-			);
-
-			expect(res.status).toBe(400);
-			const body = await res.json();
-			expect(body.error.code).toBe("INVALID_BODY");
-		});
-
-		it("should return count 0 when no matching threads found", async () => {
-			const { db } = createMockDb({
-				firstResults: {
-					"SELECT id FROM forums": { id: 10 },
-				},
-				allResults: {
-					"SELECT id, forum_id, replies, sticky, digest FROM threads": [],
-				},
-			});
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				ids: [999, 1000],
-				forumId: 10,
-			});
-			const res = await batchMove(req, adminEnv(db));
-			const body = await res.json();
-
-			expect(res.status).toBe(200);
-			expect(body.data.moved).toBe(true);
-			expect(body.data.count).toBe(0);
-		});
-
-		it("should handle threads from multiple source forums", async () => {
-			const threadRows = [
-				makeD1ThreadRow({ id: 1, forum_id: 5, replies: 2 }),
-				makeD1ThreadRow({ id: 2, forum_id: 7, replies: 3 }),
-				makeD1ThreadRow({ id: 3, forum_id: 5, replies: 1 }),
-			];
-			const { db, batchCalls } = createMockDb({
-				firstResults: {
-					"SELECT id FROM forums": { id: 10 },
-				},
-				allResults: {
-					"SELECT id, forum_id, replies, sticky, digest FROM threads": threadRows,
-				},
-			});
-
-			const req = createAdminRequest("POST", "/api/admin/threads/batch-move", {
-				ids: [1, 2, 3],
-				forumId: 10,
-			});
-			const res = await batchMove(req, adminEnv(db));
-			const body = await res.json();
-
-			expect(res.status).toBe(200);
-			expect(body.data.count).toBe(3);
-
-			// Statement count stays constant across multiple source forums.
-			expect(batchCalls.length).toBe(1);
-			expect(batchCalls[0].length).toBe(4);
+		it.each([
+			["missing ids", { forumId: 10 }, { msg: "ids must be a non-empty array" }],
+			["empty ids", { ids: [], forumId: 10 }, { msg: "ids must be a non-empty array" }],
+			[
+				"over 100 ids",
+				{ ids: Array.from({ length: 101 }, (_, i) => i + 1), forumId: 10 },
+				{ code: "BATCH_LIMIT_EXCEEDED" },
+			],
+			["missing forumId", { ids: [1, 2] }, { msg: "forumId must be a positive integer" }],
+			[
+				"non-positive forumId",
+				{ ids: [1, 2], forumId: 0 },
+				{ msg: "forumId must be a positive integer" },
+			],
+			[
+				"non-existent target forum",
+				{ ids: [1, 2], forumId: 999 },
+				{ msg: "Target forum not found" },
+			],
+			["malformed JSON", "invalid json", { code: "INVALID_BODY" }],
+		])("rejects %s", async (_label, payload, exp) => {
+			const request =
+				typeof payload === "string"
+					? rawReq("POST", "/batch-move", payload)
+					: req("POST", "/batch-move", payload);
+			await expectErr(await batchMove(request, envOf(createMockDb().db)), 400, exp);
 		});
 	});
 
-	// ─── F3-b: audit instrumentation ─────────────────────────────────
-
 	describe("F3-b audit instrumentation", () => {
-		function actorReq(method: string, path: string, body?: unknown): Request {
-			const headers: Record<string, string> = {
-				"X-API-Key": "test-api-key",
-				"Content-Type": "application/json",
-				"X-Admin-Actor-Email": "alice@example.com",
-				"X-Admin-Actor-Name": "Alice",
-				"CF-Connecting-IP": "5.6.7.8",
-			};
-			return new Request(`https://api.example.com${path}`, {
-				method,
-				headers,
-				...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-			});
-		}
-
-		function findAuditInsert(calls: { sql: string; params: unknown[] }[]) {
-			return calls.find((c) => c.sql.includes("INSERT INTO admin_logs"));
-		}
-
-		// ─── update ──────────────────────────────────────────────
-
-		it("PATCH writes thread.update on real change with subject length-only", async () => {
-			const existing = makeD1ThreadRow({
-				id: 42,
-				forum_id: 5,
-				author_id: 99,
-				subject: "Old Title",
-				sticky: 0,
-			});
-			const updated = makeD1ThreadRow({
-				id: 42,
-				forum_id: 5,
-				author_id: 99,
-				subject: "New Title",
-				sticky: 0,
-			});
-			const { db, calls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": existing,
-					"SELECT * FROM threads": updated,
-				},
-			});
-			const res = await update(
-				actorReq("PATCH", "/api/admin/threads/42", { subject: "New Title" }),
-				adminEnv(db),
+		it("PATCH writes thread.update with subject length-only and before/after for other fields", async () => {
+			const { db, calls } = updateDb(
+				makeD1ThreadRow({ id: 42, forum_id: 5, author_id: 99, subject: "Old Title", sticky: 0 }),
+				makeD1ThreadRow({ id: 42, forum_id: 5, author_id: 99, subject: "New Title", sticky: 0 }),
 			);
+			const res = await update(actorReq("PATCH", "/42", { subject: "New Title" }), envOf(db));
 			expect(res.status).toBe(200);
-			const insert = findAuditInsert(calls);
-			expect(insert).toBeTruthy();
-			expect(insert?.params[2]).toBe("thread.update");
-			expect(insert?.params[3]).toBe("thread");
-			expect(insert?.params[4]).toBe(42);
+			const insert = auditOf(calls);
+			expect(insert?.params.slice(2, 5)).toEqual(["thread.update", "thread", 42]);
 			const details = JSON.parse(insert?.params[5] as string);
-			expect(details.changedFields).toEqual(["subject"]);
-			expect(details.subjectLengthBefore).toBe("Old Title".length);
-			expect(details.subjectLengthAfter).toBe("New Title".length);
-			// Raw subject text MUST NOT leak into details (PII discipline).
+			expect(details).toMatchObject({
+				changedFields: ["subject"],
+				subjectLengthBefore: "Old Title".length,
+				subjectLengthAfter: "New Title".length,
+				forumId: 5,
+				authorId: 99,
+				actorEmail: "alice@example.com",
+			});
 			expect(details.before).toBeUndefined();
 			expect(details.after).toBeUndefined();
-			expect(details.forumId).toBe(5);
-			expect(details.authorId).toBe(99);
-			expect(details.actorEmail).toBe("alice@example.com");
-		});
 
-		it("PATCH writes thread.update with before/after for non-subject fields", async () => {
-			const existing = makeD1ThreadRow({ id: 42, sticky: 0, closed: 0 });
-			const updated = makeD1ThreadRow({ id: 42, sticky: 2, closed: 1 });
-			const { db, calls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": existing,
-					"SELECT * FROM threads": updated,
-				},
-			});
-			const res = await update(
-				actorReq("PATCH", "/api/admin/threads/42", { sticky: 2, closed: 1 }),
-				adminEnv(db),
+			const { db: db2, calls: calls2 } = updateDb(
+				makeD1ThreadRow({ id: 42, sticky: 0, closed: 0 }),
+				makeD1ThreadRow({ id: 42, sticky: 2, closed: 1 }),
 			);
-			expect(res.status).toBe(200);
-			const insert = findAuditInsert(calls);
-			expect(insert).toBeTruthy();
-			const details = JSON.parse(insert?.params[5] as string);
-			expect(details.changedFields).toEqual(expect.arrayContaining(["sticky", "closed"]));
-			expect(details.before).toMatchObject({ sticky: 0, closed: 0 });
-			expect(details.after).toMatchObject({ sticky: 2, closed: 1 });
+			expect(
+				(await update(actorReq("PATCH", "/42", { sticky: 2, closed: 1 }), envOf(db2))).status,
+			).toBe(200);
+			const d2 = JSON.parse(auditOf(calls2)?.params[5] as string);
+			expect(d2.changedFields).toEqual(expect.arrayContaining(["sticky", "closed"]));
+			expect(d2.before).toMatchObject({ sticky: 0, closed: 0 });
+			expect(d2.after).toMatchObject({ sticky: 2, closed: 1 });
 		});
-
-		it("PATCH no-op (incoming equals existing) does NOT write audit row", async () => {
-			const existing = makeD1ThreadRow({ id: 42, sticky: 1 });
-			const updated = makeD1ThreadRow({ id: 42, sticky: 1 });
-			const { db, calls } = createMockDb({
-				firstResults: {
-					"SELECT * FROM threads WHERE id": existing,
-					"SELECT * FROM threads": updated,
-				},
-			});
-			const res = await update(
-				actorReq("PATCH", "/api/admin/threads/42", { sticky: 1 }),
-				adminEnv(db),
-			);
-			expect(res.status).toBe(200);
-			expect(findAuditInsert(calls)).toBeUndefined();
-		});
-
-		it("PATCH 404 (no existing) does NOT write audit row", async () => {
-			const { db, calls } = createMockDb();
-			const res = await update(
-				actorReq("PATCH", "/api/admin/threads/999", { sticky: 1 }),
-				adminEnv(db),
-			);
-			expect(res.status).toBe(404);
-			expect(findAuditInsert(calls)).toBeUndefined();
-		});
-
-		// ─── remove ──────────────────────────────────────────────
 
 		it("DELETE writes thread.delete with forumId/authorId/postsDeleted", async () => {
-			const threadRow = makeD1ThreadRow({ id: 42, forum_id: 5, author_id: 100, replies: 10 });
 			const { db, calls } = createMockDb({
 				firstResults: {
-					"SELECT * FROM threads": threadRow,
+					[S.all]: makeD1ThreadRow({ id: 42, forum_id: 5, author_id: 100, replies: 10 }),
 				},
 				allResults: {
 					"SELECT author_id, COUNT(*)": [
@@ -1162,114 +441,117 @@ describe("admin thread handlers", () => {
 					],
 				},
 			});
-			const res = await remove(actorReq("DELETE", "/api/admin/threads/42"), adminEnv(db));
-			expect(res.status).toBe(200);
-			const insert = findAuditInsert(calls);
-			expect(insert).toBeTruthy();
+			expect((await remove(actorReq("DELETE", "/42"), envOf(db))).status).toBe(200);
+			const insert = auditOf(calls);
 			expect(insert?.params[2]).toBe("thread.delete");
 			expect(insert?.params[4]).toBe(42);
-			const details = JSON.parse(insert?.params[5] as string);
-			expect(details.forumId).toBe(5);
-			expect(details.authorId).toBe(100);
-			expect(details.postsDeleted).toBe(11);
-		});
-
-		it("DELETE 404 (missing thread) does NOT write audit row", async () => {
-			const { db, calls } = createMockDb({
-				firstResults: { "SELECT * FROM threads": null },
+			expect(JSON.parse(insert?.params[5] as string)).toMatchObject({
+				forumId: 5,
+				authorId: 100,
+				postsDeleted: 11,
 			});
-			const res = await remove(actorReq("DELETE", "/api/admin/threads/999"), adminEnv(db));
-			expect(res.status).toBe(404);
-			expect(findAuditInsert(calls)).toBeUndefined();
 		});
 
-		// ─── batchDelete ─────────────────────────────────────────
-
-		it("batch-delete writes one thread.batch_delete row with snapshot ids", async () => {
-			// Snapshot returns existing thread rows; the consolidated batch fans
-			// out child purge → posts → threads in one call.
-			const { db, calls } = createMockDb({
+		it("batch-delete and batch-move write single audit rows with snapshot details", async () => {
+			const del = createMockDb({
 				allResults: {
-					"SELECT id, forum_id, author_id, digest, sticky FROM threads WHERE id IN": [
+					[S.delSnap]: [
 						{ id: 1, forum_id: 5, author_id: 100 },
 						{ id: 2, forum_id: 5, author_id: 101 },
 					],
 					"SELECT thread_id, author_id, COUNT": [],
 				},
 			});
-			const res = await batchDelete(
-				actorReq("POST", "/api/admin/threads/batch-delete", { ids: [1, 2] }),
-				adminEnv(db),
-			);
-			expect(res.status).toBe(200);
-			const insert = findAuditInsert(calls);
-			expect(insert).toBeTruthy();
-			expect(insert?.params[2]).toBe("thread.batch_delete");
-			expect(insert?.params[4]).toBeNull();
-			const details = JSON.parse(insert?.params[5] as string);
-			expect(details.ids).toEqual([1, 2]);
-			expect(details.count).toBe(2);
-		});
+			expect(
+				(await batchDelete(actorReq("POST", "/batch-delete", { ids: [1, 2] }), envOf(del.db)))
+					.status,
+			).toBe(200);
+			const delAudit = auditOf(del.calls);
+			expect(delAudit?.params[2]).toBe("thread.batch_delete");
+			expect(delAudit?.params[4]).toBeNull();
+			expect(JSON.parse(delAudit?.params[5] as string)).toMatchObject({ ids: [1, 2], count: 2 });
 
-		it("batch-delete with no existing ids does NOT write audit row", async () => {
-			const { db, calls } = createMockDb({
-				allResults: {
-					"SELECT id, forum_id, author_id, digest, sticky FROM threads WHERE id IN": [],
-				},
-			});
-			const res = await batchDelete(
-				actorReq("POST", "/api/admin/threads/batch-delete", { ids: [999, 1000] }),
-				adminEnv(db),
-			);
-			expect(res.status).toBe(200);
-			expect(findAuditInsert(calls)).toBeUndefined();
-		});
-
-		// ─── batchMove ───────────────────────────────────────────
-
-		it("batch-move writes one thread.batch_move row with deduped fromForumIds", async () => {
-			const threadRows = [
-				makeD1ThreadRow({ id: 1, forum_id: 5, replies: 2 }),
-				makeD1ThreadRow({ id: 2, forum_id: 7, replies: 3 }),
-				makeD1ThreadRow({ id: 3, forum_id: 5, replies: 1 }),
-			];
-			const { db, calls } = createMockDb({
+			const move = createMockDb({
 				firstResults: { "SELECT id FROM forums": { id: 10 } },
 				allResults: {
-					"SELECT id, forum_id, replies, sticky, digest FROM threads": threadRows,
+					[S.moveSnap]: [
+						makeD1ThreadRow({ id: 1, forum_id: 5, replies: 2 }),
+						makeD1ThreadRow({ id: 2, forum_id: 7, replies: 3 }),
+						makeD1ThreadRow({ id: 3, forum_id: 5, replies: 1 }),
+					],
 				},
 			});
-			const res = await batchMove(
-				actorReq("POST", "/api/admin/threads/batch-move", { ids: [1, 2, 3], forumId: 10 }),
-				adminEnv(db),
-			);
-			expect(res.status).toBe(200);
-			const insert = findAuditInsert(calls);
-			expect(insert).toBeTruthy();
-			expect(insert?.params[2]).toBe("thread.batch_move");
-			expect(insert?.params[4]).toBeNull();
-			const details = JSON.parse(insert?.params[5] as string);
-			expect(details.ids).toEqual([1, 2, 3]);
-			expect(details.count).toBe(3);
-			expect(details.toForumId).toBe(10);
-			// Source forums deduped: {5, 7}
-			expect(new Set(details.fromForumIds)).toEqual(new Set([5, 7]));
+			expect(
+				(
+					await batchMove(
+						actorReq("POST", "/batch-move", { ids: [1, 2, 3], forumId: 10 }),
+						envOf(move.db),
+					)
+				).status,
+			).toBe(200);
+			const moveAudit = auditOf(move.calls);
+			expect(moveAudit?.params[2]).toBe("thread.batch_move");
+			expect(moveAudit?.params[4]).toBeNull();
+			const moveDetails = JSON.parse(moveAudit?.params[5] as string);
+			expect(moveDetails).toMatchObject({ ids: [1, 2, 3], count: 3, toForumId: 10 });
+			expect(new Set(moveDetails.fromForumIds)).toEqual(new Set([5, 7]));
 		});
 
-		it("batch-move no-op (all already in target) does NOT write audit row", async () => {
-			const threadRows = [makeD1ThreadRow({ id: 1, forum_id: 10, replies: 2 })];
-			const { db, calls } = createMockDb({
-				firstResults: { "SELECT id FROM forums": { id: 10 } },
-				allResults: {
-					"SELECT id, forum_id, replies, sticky, digest FROM threads": threadRows,
+		it.each([
+			[
+				"PATCH no-op",
+				200,
+				() => {
+					const r = makeD1ThreadRow({ id: 42, sticky: 1 });
+					const m = updateDb(r, r);
+					return [m, update(actorReq("PATCH", "/42", { sticky: 1 }), envOf(m.db))] as const;
 				},
-			});
-			const res = await batchMove(
-				actorReq("POST", "/api/admin/threads/batch-move", { ids: [1], forumId: 10 }),
-				adminEnv(db),
-			);
-			expect(res.status).toBe(200);
-			expect(findAuditInsert(calls)).toBeUndefined();
+			],
+			[
+				"PATCH 404",
+				404,
+				() => {
+					const m = createMockDb();
+					return [m, update(actorReq("PATCH", "/999", { sticky: 1 }), envOf(m.db))] as const;
+				},
+			],
+			[
+				"DELETE 404",
+				404,
+				() => {
+					const m = createMockDb({ firstResults: { [S.all]: null } });
+					return [m, remove(actorReq("DELETE", "/999"), envOf(m.db))] as const;
+				},
+			],
+			[
+				"batch-delete empty snapshot",
+				200,
+				() => {
+					const m = createMockDb({ allResults: { [S.delSnap]: [] } });
+					return [
+						m,
+						batchDelete(actorReq("POST", "/batch-delete", { ids: [999, 1000] }), envOf(m.db)),
+					] as const;
+				},
+			],
+			[
+				"batch-move no-op",
+				200,
+				() => {
+					const m = createMockDb({
+						firstResults: { "SELECT id FROM forums": { id: 10 } },
+						allResults: { [S.moveSnap]: [makeD1ThreadRow({ id: 1, forum_id: 10, replies: 2 })] },
+					});
+					return [
+						m,
+						batchMove(actorReq("POST", "/batch-move", { ids: [1], forumId: 10 }), envOf(m.db)),
+					] as const;
+				},
+			],
+		])("%s does not write an audit row", async (_label, status, run) => {
+			const [mock, promise] = run();
+			expect((await promise).status).toBe(status);
+			expect(auditOf(mock.calls)).toBeUndefined();
 		});
 	});
 });

@@ -2,319 +2,164 @@ import { describe, expect, it, vi } from "vitest";
 import { checkUsername, register } from "../../../src/handlers/auth";
 import { createMockDb, makeEnv, TEST_CAP_TOKEN } from "../../helpers";
 
-// ---------------------------------------------------------------------------
-// Request factories
-// ---------------------------------------------------------------------------
-
-/** Required education profile fields for registration */
 const REQUIRED_PROFILE = { graduateSchool: "校内人士", campus: "四平路校区" };
 
-function createRegisterRequest(body: Record<string, unknown>) {
-	return new Request("https://example.com/api/v1/auth/register", {
-		method: "POST",
-		body: JSON.stringify({ capToken: TEST_CAP_TOKEN, ...body }),
-		headers: {
-			"Content-Type": "application/json",
-			"CF-Connecting-IP": "1.2.3.4",
-		},
-	});
-}
+type PutCall = { key: string; value: string; opts?: unknown };
 
-function createCheckUsernameRequest(username: string) {
-	return new Request(
-		`https://example.com/api/v1/auth/check-username?username=${encodeURIComponent(username)}`,
-		{ method: "GET", headers: { "CF-Connecting-IP": "127.0.0.1" } },
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Mock KV factory
-// ---------------------------------------------------------------------------
-
-function createMockKV(overrides?: {
-	get?: Record<string, string | null>;
-	putCalls?: Array<{ key: string; value: string; opts?: unknown }>;
-}) {
+function makeKV(overrides?: { get?: Record<string, string | null>; putCalls?: PutCall[] }) {
 	const putCalls = overrides?.putCalls ?? [];
-	return {
-		get: vi.fn(async (key: string) => {
-			return overrides?.get?.[key] ?? null;
-		}),
+	const kv = {
+		get: vi.fn(async (key: string) => overrides?.get?.[key] ?? null),
 		put: vi.fn(async (key: string, value: string, opts?: unknown) => {
 			putCalls.push({ key, value, opts });
 		}),
 		delete: vi.fn(async () => {}),
 	} as unknown as KVNamespace;
+	return { kv, putCalls };
 }
 
-// ---------------------------------------------------------------------------
-// register
-// ---------------------------------------------------------------------------
+function makeRegEnv(
+	opts: {
+		setting?: string | null;
+		censorWords?: unknown[];
+		existingUser?: unknown;
+		insertId?: number;
+		kvGet?: Record<string, string | null>;
+	} = {},
+) {
+	const firstResults: Record<string, unknown> = {};
+	if (opts.setting !== null) {
+		firstResults["SELECT value FROM settings"] = { value: opts.setting ?? "true" };
+	}
+	if (opts.existingUser !== undefined) {
+		firstResults["SELECT id FROM users"] = opts.existingUser;
+	}
+	const { db, calls } = createMockDb({
+		allResults: { "SELECT id, find": opts.censorWords ?? [] },
+		firstResults,
+		runResults: {
+			"INSERT INTO users": {
+				success: true,
+				meta: { last_row_id: opts.insertId ?? 999, changes: 1 },
+			},
+		},
+	});
+	const { kv, putCalls } = makeKV({ get: opts.kvGet });
+	return { env: makeEnv({ DB: db, KV: kv }), db, calls, putCalls };
+}
+
+function makeThrowingDb(insertErr: string) {
+	return {
+		prepare: vi.fn((sql: string) => {
+			const run = vi.fn(async () => {
+				if (sql.includes("INSERT")) throw new Error(insertErr);
+				return { success: true, meta: { last_row_id: 1, changes: 1 } };
+			});
+			const first = vi.fn(async () => (sql.includes("settings") ? { value: "true" } : null));
+			const all = vi.fn(async () => ({ results: [] }));
+			return { bind: vi.fn(() => ({ first, all, run })), first, all, run };
+		}),
+	} as unknown as D1Database;
+}
+
+function regReq(body: Record<string, unknown>) {
+	return new Request("https://example.com/api/v1/auth/register", {
+		method: "POST",
+		body: JSON.stringify({ capToken: TEST_CAP_TOKEN, ...body }),
+		headers: { "Content-Type": "application/json", "CF-Connecting-IP": "1.2.3.4" },
+	});
+}
+
+function validBody(overrides: Record<string, unknown> = {}) {
+	return {
+		username: "validuser",
+		password: "123456",
+		email: "test@example.com",
+		profile: REQUIRED_PROFILE,
+		...overrides,
+	};
+}
+
+function checkReq(username: string, ip: string | null = "127.0.0.1") {
+	const headers: Record<string, string> = ip ? { "CF-Connecting-IP": ip } : {};
+	return new Request(
+		`https://example.com/api/v1/auth/check-username?username=${encodeURIComponent(username)}`,
+		{ method: "GET", headers },
+	);
+}
 
 describe("register", () => {
-	// ── Input validation ──
-
-	it("rejects empty username → INVALID_USERNAME 400", async () => {
-		const env = makeEnv();
-		const res = await register(createRegisterRequest({ username: "", password: "123456" }), env);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_USERNAME");
-	});
-
-	it("rejects username < 2 chars → INVALID_USERNAME 400", async () => {
-		const env = makeEnv();
-		const res = await register(createRegisterRequest({ username: "a", password: "123456" }), env);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_USERNAME");
-	});
-
-	it("rejects username > 15 chars → INVALID_USERNAME 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({ username: "a".repeat(16), password: "123456" }),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_USERNAME");
-	});
-
-	it("rejects username with special chars → INVALID_USERNAME 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({ username: "user@name!", password: "123456" }),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_USERNAME");
-	});
-
-	it("rejects username with spaces → INVALID_USERNAME 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({ username: "user name", password: "123456" }),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_USERNAME");
-	});
-
-	it("rejects empty password → INVALID_PASSWORD 400", async () => {
-		const env = makeEnv();
-		const res = await register(createRegisterRequest({ username: "validuser", password: "" }), env);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_PASSWORD");
-	});
-
-	it("rejects password < 6 chars → INVALID_PASSWORD 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({ username: "validuser", password: "12345" }),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_PASSWORD");
-	});
-
-	it("rejects invalid email format → INVALID_EMAIL 400", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "not-an-email",
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_EMAIL");
-	});
-
-	it("accepts empty email (optional)", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({ username: "validuser", password: "123456", email: "" }),
-			env,
-		);
-		// Email is now required — empty should be rejected
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_EMAIL");
-	});
-
-	it("rejects missing cap token → CAPTCHA_REQUIRED 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-				capToken: "",
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("CAPTCHA_REQUIRED");
-	});
-
-	it("rejects unknown cap token → CAPTCHA_INVALID 403", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-				capToken: "forged",
-			}),
-			env,
-		);
-		expect(res.status).toBe(403);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("CAPTCHA_INVALID");
-	});
-
-	it("rejects missing email → INVALID_EMAIL 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({ username: "validuser", password: "123456" }),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_EMAIL");
+	it.each<[string, Record<string, unknown>, number, string]>([
+		["empty username", { username: "", password: "123456" }, 400, "INVALID_USERNAME"],
+		["username < 2 chars", { username: "a", password: "123456" }, 400, "INVALID_USERNAME"],
+		[
+			"username > 15 chars",
+			{ username: "a".repeat(16), password: "123456" },
+			400,
+			"INVALID_USERNAME",
+		],
+		[
+			"username with special chars",
+			{ username: "user@name!", password: "123456" },
+			400,
+			"INVALID_USERNAME",
+		],
+		[
+			"username with spaces",
+			{ username: "user name", password: "123456" },
+			400,
+			"INVALID_USERNAME",
+		],
+		["empty password", { username: "validuser", password: "" }, 400, "INVALID_PASSWORD"],
+		["password < 6 chars", { username: "validuser", password: "12345" }, 400, "INVALID_PASSWORD"],
+		[
+			"invalid email format",
+			{ username: "validuser", password: "123456", email: "not-an-email" },
+			400,
+			"INVALID_EMAIL",
+		],
+		["empty email", { username: "validuser", password: "123456", email: "" }, 400, "INVALID_EMAIL"],
+		["missing email", { username: "validuser", password: "123456" }, 400, "INVALID_EMAIL"],
+		["missing cap token", validBody({ capToken: "" }), 400, "CAPTCHA_REQUIRED"],
+		["forged cap token", validBody({ capToken: "forged" }), 403, "CAPTCHA_INVALID"],
+	])("rejects %s", async (_name, body, status, code) => {
+		const { env } = makeRegEnv();
+		const res = await register(regReq(body), env);
+		expect(res.status).toBe(status);
+		expect(((await res.json()) as { error: { code: string } }).error.code).toBe(code);
 	});
 
 	it("accepts Chinese + English + digits + underscore username", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: {
-				"SELECT value FROM settings": { value: "true" },
-				"SELECT id FROM users": { id: 999 },
-			},
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "测试user_123",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
-			env,
-		);
+		const { env } = makeRegEnv({ existingUser: { id: 999 } });
+		const res = await register(regReq(validBody({ username: "测试user_123" })), env);
 		expect(res.status).toBe(201);
 	});
 
-	// ── Censor check ──
-
-	it("rejects username matching banned censor word → USERNAME_BANNED 400", async () => {
-		const { db } = createMockDb({
-			allResults: {
-				"SELECT id, find": [{ id: 1, find: "badword", replacement: "**", action: "ban" }],
-			},
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
+	it("rejects username matching banned censor word", async () => {
+		const { env } = makeRegEnv({
+			censorWords: [{ id: 1, find: "badword", replacement: "**", action: "ban" }],
 		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "badword",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
-			env,
-		);
+		const res = await register(regReq(validBody({ username: "badword" })), env);
 		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("USERNAME_BANNED");
+		expect(((await res.json()) as { error: { code: string } }).error.code).toBe("USERNAME_BANNED");
 	});
 
-	// ── Rate limiting ──
-
-	it("allows registration when under IP limit", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: {
-				"SELECT value FROM settings": { value: "true" },
-				"SELECT id FROM users": { id: 999 },
-			},
-		});
-		const kv = createMockKV({ get: { "reg-ip:1.2.3.4": "2" } });
-		const env = makeEnv({ DB: db, KV: kv });
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
-			env,
-		);
-		expect(res.status).toBe(201);
+	it.each<[string, string, number, string?]>([
+		["under IP limit (count=2)", "2", 201],
+		["at IP limit (count=3)", "3", 429, "RATE_LIMITED"],
+	])("IP rate limiting: %s", async (_name, count, status, code) => {
+		const { env } = makeRegEnv({ kvGet: { "reg-ip:1.2.3.4": count }, existingUser: { id: 999 } });
+		const res = await register(regReq(validBody()), env);
+		expect(res.status).toBe(status);
+		if (code) expect(((await res.json()) as { error: { code: string } }).error.code).toBe(code);
 	});
 
-	it("rejects registration when IP limit reached → RATE_LIMITED 429", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-		});
-		const kv = createMockKV({ get: { "reg-ip:1.2.3.4": "3" } });
-		const env = makeEnv({ DB: db, KV: kv });
+	it("creates user, returns JWT + refreshToken, and stores KV entries on success", async () => {
+		const { env, putCalls } = makeRegEnv({ insertId: 42 });
 		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
+			regReq(validBody({ username: "newuser", password: "mypassword", email: "new@example.com" })),
 			env,
 		);
-		expect(res.status).toBe(429);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("RATE_LIMITED");
-	});
-
-	// ── Success path ──
-
-	it("creates user and returns JWT + refreshToken on success → 201", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: {
-				"SELECT value FROM settings": { value: "true" },
-			},
-			runResults: {
-				// auth.register now reads the new userId from INSERT meta.last_row_id
-				// rather than a follow-up SELECT, so the mock must surface it here.
-				"INSERT INTO users": { success: true, meta: { last_row_id: 42, changes: 1 } },
-			},
-		});
-		const putCalls: Array<{ key: string; value: string; opts?: unknown }> = [];
-		const kv = createMockKV({ putCalls });
-		const env = makeEnv({ DB: db, KV: kv });
-		const res = await register(
-			createRegisterRequest({
-				username: "newuser",
-				password: "mypassword",
-				email: "new@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
-			env,
-		);
-
 		expect(res.status).toBe(201);
 		const body = (await res.json()) as {
 			data: {
@@ -325,721 +170,206 @@ describe("register", () => {
 		};
 		expect(body.data.token).toBeDefined();
 		expect(body.data.refreshToken).toBeDefined();
-		expect(body.data.user.userId).toBe(42);
-		expect(body.data.user.username).toBe("newuser");
-		expect(body.data.user.role).toBe(0);
-
-		// Verify refresh token stored in KV
-		const refreshPut = putCalls.find((c) => c.key.startsWith("refresh:"));
-		expect(refreshPut).toBeDefined();
-		expect(refreshPut?.value).toBe("42");
-
-		// Verify IP rate limit counter incremented
-		const ratePut = putCalls.find((c) => c.key === "reg-ip:1.2.3.4");
-		expect(ratePut).toBeDefined();
-		expect(ratePut?.value).toBe("1");
+		expect(body.data.user).toEqual({ userId: 42, username: "newuser", role: 0 });
+		expect(putCalls.find((c) => c.key.startsWith("refresh:"))?.value).toBe("42");
+		expect(putCalls.find((c) => c.key === "reg-ip:1.2.3.4")?.value).toBe("1");
 	});
 
-	// ── Registration disabled ──
-
-	it("rejects registration when disabled → REGISTRATION_DISABLED 403", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "false" } },
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
-			env,
-		);
-		expect(res.status).toBe(403);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("REGISTRATION_DISABLED");
+	it.each<[string, string | null, number, string?]>([
+		["disabled (false)", "false", 403, "REGISTRATION_DISABLED"],
+		["enabled (true)", "true", 201],
+		["unset (defaults to enabled)", null, 201],
+	])("registration setting: %s", async (_name, setting, status, code) => {
+		const { env } = makeRegEnv({ setting, existingUser: { id: 999 } });
+		const res = await register(regReq(validBody()), env);
+		expect(res.status).toBe(status);
+		if (code) expect(((await res.json()) as { error: { code: string } }).error.code).toBe(code);
 	});
 
-	it("allows registration when setting is true", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: {
-				"SELECT value FROM settings": { value: "true" },
-				"SELECT id FROM users": { id: 999 },
-			},
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
-			env,
-		);
-		expect(res.status).toBe(201);
-	});
-
-	it("allows registration when setting does not exist (default true)", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			// No settings result = defaults to allowing registration
-			firstResults: { "SELECT id FROM users": { id: 999 } },
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
-			env,
-		);
-		expect(res.status).toBe(201);
-	});
-
-	// ── UNIQUE constraint ──
-
-	it("returns USERNAME_TAKEN 409 on UNIQUE constraint violation", async () => {
-		const mockKv = createMockKV();
-		const throwingDb = {
-			prepare: vi.fn((sql: string) => {
-				const runMock = vi.fn(async () => {
-					if (sql.includes("INSERT")) {
-						throw new Error("UNIQUE constraint failed: users.username");
-					}
-					return { success: true, meta: { last_row_id: 1, changes: 1 } };
-				});
-				const firstMock = vi.fn(async () => {
-					// Return "true" for registration setting to allow registration
-					if (sql.includes("settings")) return { value: "true" };
-					return null;
-				});
-				const allMock = vi.fn(async () => {
-					if (sql.includes("censor_words")) return { results: [] };
-					return { results: [] };
-				});
-
-				return {
-					bind: vi.fn((..._params: unknown[]) => ({
-						first: firstMock,
-						all: allMock,
-						run: runMock,
-					})),
-					// Unbounded calls (for censor_words query which doesn't use bind)
-					first: firstMock,
-					all: allMock,
-					run: runMock,
-				};
-			}),
-		} as unknown as D1Database;
-
-		const env = makeEnv({ DB: throwingDb, KV: mockKv });
-		const res = await register(
-			createRegisterRequest({
-				username: "existinguser",
-				password: "123456",
-				email: "test@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
-			env,
-		);
+	it.each<[string, string, string]>([
+		["username UNIQUE violation", "UNIQUE constraint failed: users.username", "USERNAME_TAKEN"],
+		[
+			"email_normalized UNIQUE violation",
+			"UNIQUE constraint failed: users.email_normalized",
+			"EMAIL_ALREADY_IN_USE",
+		],
+	])("returns 409 on %s", async (_name, errMsg, code) => {
+		const env = makeEnv({ DB: makeThrowingDb(errMsg), KV: makeKV().kv });
+		const res = await register(regReq(validBody()), env);
 		expect(res.status).toBe(409);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("USERNAME_TAKEN");
+		expect(((await res.json()) as { error: { code: string } }).error.code).toBe(code);
 	});
 
-	it("returns EMAIL_ALREADY_IN_USE 409 on email_normalized UNIQUE violation", async () => {
-		const mockKv = createMockKV();
-		const throwingDb = {
-			prepare: vi.fn((sql: string) => {
-				const runMock = vi.fn(async () => {
-					if (sql.includes("INSERT")) {
-						throw new Error("UNIQUE constraint failed: users.email_normalized");
-					}
-					return { success: true, meta: { last_row_id: 1, changes: 1 } };
-				});
-				const firstMock = vi.fn(async () => {
-					if (sql.includes("settings")) return { value: "true" };
-					return null;
-				});
-				const allMock = vi.fn(async () => {
-					if (sql.includes("censor_words")) return { results: [] };
-					return { results: [] };
-				});
-
-				return {
-					bind: vi.fn((..._params: unknown[]) => ({
-						first: firstMock,
-						all: allMock,
-						run: runMock,
-					})),
-					first: firstMock,
-					all: allMock,
-					run: runMock,
-				};
-			}),
-		} as unknown as D1Database;
-
-		const env = makeEnv({ DB: throwingDb, KV: mockKv });
+	it("binds lowercase email_normalized alongside original display email on INSERT", async () => {
+		const { env, calls } = makeRegEnv({ insertId: 99 });
 		const res = await register(
-			createRegisterRequest({
-				username: "newuser",
-				password: "123456",
-				email: "taken@example.com",
-				profile: REQUIRED_PROFILE,
-			}),
-			env,
-		);
-		expect(res.status).toBe(409);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("EMAIL_ALREADY_IN_USE");
-	});
-
-	it("INSERT includes email_normalized column with lowercase value", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-			runResults: {
-				"INSERT INTO users": { success: true, meta: { last_row_id: 99, changes: 1 } },
-			},
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "casetest",
-				password: "123456",
-				email: "Test@Example.COM",
-				profile: REQUIRED_PROFILE,
-			}),
+			regReq(validBody({ username: "casetest", email: "Test@Example.COM" })),
 			env,
 		);
 		expect(res.status).toBe(201);
-
-		const prepareCalls = (db.prepare as ReturnType<typeof vi.fn>).mock.calls;
-		const insertCall = prepareCalls.find((c: unknown[]) =>
-			(c[0] as string).includes("INSERT INTO users"),
-		);
-		expect(insertCall).toBeDefined();
-		const sql = insertCall[0] as string;
-		expect(sql).toContain("email_normalized");
-
-		// Check actual bind calls from registration
-		const insertStmt = (db.prepare as ReturnType<typeof vi.fn>).mock.results.find(
-			(_r: unknown, i: number) =>
-				((db.prepare as ReturnType<typeof vi.fn>).mock.calls[i][0] as string).includes(
-					"INSERT INTO users",
-				),
-		);
-		expect(insertStmt).toBeDefined();
-		const boundBindMock = insertStmt.value.bind as ReturnType<typeof vi.fn>;
-		const bindArgs = boundBindMock.mock.calls[0];
-		// bindArgs should contain normalized email "test@example.com"
-		expect(bindArgs).toContain("test@example.com");
-		// And the original display email
-		expect(bindArgs).toContain("Test@Example.COM");
+		const insert = calls.find((c) => c.sql.includes("INSERT INTO users"));
+		expect(insert?.sql).toContain("email_normalized");
+		expect(insert?.params).toContain("test@example.com");
+		expect(insert?.params).toContain("Test@Example.COM");
 	});
 
-	// ── Profile fields at registration ──
+	it("persists optional profile fields and strips email/avatar from profile", async () => {
+		const full = makeRegEnv({ insertId: 50 });
+		const resFull = await register(
+			regReq(
+				validBody({
+					username: "newuser",
+					profile: { gender: 1, campus: "四平路校区", graduateSchool: "校内人士", bio: "Hello!" },
+				}),
+			),
+			full.env,
+		);
+		expect(resFull.status).toBe(201);
+		const fullSql = full.calls.find((c) => c.sql.includes("INSERT INTO users"))?.sql ?? "";
+		expect(fullSql).toContain("gender");
+		expect(fullSql).toContain("campus");
+		expect(fullSql).toContain("bio");
 
-	it("saves profile fields when provided in registration", async () => {
-		const bindCalls: unknown[][] = [];
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-			runResults: {
-				"INSERT INTO users": { success: true, meta: { last_row_id: 50, changes: 1 } },
-			},
-			onBind: (params) => bindCalls.push(params),
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "newuser",
-				password: "123456",
-				email: "new@example.com",
-				profile: {
-					gender: 1,
-					campus: "四平路校区",
-					graduateSchool: "校内人士",
-					bio: "Hello!",
-				},
-			}),
-			env,
+		const campus = makeRegEnv({ insertId: 60 });
+		const resCampus = await register(
+			regReq(
+				validBody({
+					username: "campususer",
+					profile: { campus: "嘉定校区", graduateSchool: "已毕业校友" },
+				}),
+			),
+			campus.env,
 		);
-		expect(res.status).toBe(201);
-		// Verify the INSERT included profile columns
-		const prepareCalls = (db.prepare as ReturnType<typeof vi.fn>).mock.calls;
-		const insertCall = prepareCalls.find((c: unknown[]) =>
-			(c[0] as string).includes("INSERT INTO users"),
+		expect(resCampus.status).toBe(201);
+		expect(campus.calls.find((c) => c.sql.includes("INSERT INTO users"))?.sql).toContain("campus");
+
+		const stripped = makeRegEnv({ insertId: 80 });
+		const resStrip = await register(
+			regReq(
+				validBody({
+					username: "stripuser",
+					email: "strip@example.com",
+					profile: { email: "override@example.com", gender: 2, ...REQUIRED_PROFILE },
+				}),
+			),
+			stripped.env,
 		);
-		expect(insertCall).toBeDefined();
-		const sql = insertCall[0] as string;
-		expect(sql).toContain("gender");
-		expect(sql).toContain("campus");
-		expect(sql).toContain("bio");
+		expect(resStrip.status).toBe(201);
+		const stripSql = stripped.calls.find((c) => c.sql.includes("INSERT INTO users"))?.sql ?? "";
+		expect(stripSql).toContain("gender");
+		expect(stripSql.match(/\bemail\b/g)?.length).toBe(1);
+		expect(stripSql).toContain("email_normalized");
 	});
 
-	it("rejects invalid gender in profile → INVALID_BODY 400", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "newuser",
-				password: "123456",
-				email: "new@example.com",
-				profile: { gender: 5 },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_BODY");
-	});
-
-	it("rejects invalid birthYear in profile → INVALID_BODY 400", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "newuser",
-				password: "123456",
-				email: "new@example.com",
-				profile: { birthYear: 3000 },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_BODY");
-	});
-
-	it("rejects profile string exceeding max length → INVALID_BODY 400", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "newuser",
-				password: "123456",
-				email: "new@example.com",
-				profile: { bio: "x".repeat(501) },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_BODY");
-	});
-
-	it("saves campus in profile at registration", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-			runResults: {
-				"INSERT INTO users": { success: true, meta: { last_row_id: 60, changes: 1 } },
-			},
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "campususer",
-				password: "123456",
-				email: "campus@example.com",
-				profile: { campus: "嘉定校区", graduateSchool: "已毕业校友" },
-			}),
-			env,
-		);
-		expect(res.status).toBe(201);
-		const prepareCalls = (db.prepare as ReturnType<typeof vi.fn>).mock.calls;
-		const insertCall = prepareCalls.find((c: unknown[]) =>
-			(c[0] as string).includes("INSERT INTO users"),
-		);
-		expect(insertCall).toBeDefined();
-		const sql = insertCall[0] as string;
-		expect(sql).toContain("campus");
-	});
-
-	it("rejects registration without profile (education required) → INVALID_BODY 400", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-			runResults: {
-				"INSERT INTO users": { success: true, meta: { last_row_id: 70, changes: 1 } },
-			},
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "basicuser",
-				password: "123456",
-				email: "basic@example.com",
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("INVALID_BODY");
-	});
-
-	it("strips email and avatar from profile to prevent double-handling", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT value FROM settings": { value: "true" } },
-			runResults: {
-				"INSERT INTO users": { success: true, meta: { last_row_id: 80, changes: 1 } },
-			},
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await register(
-			createRegisterRequest({
-				username: "stripuser",
-				password: "123456",
-				email: "strip@example.com",
-				profile: {
-					email: "override@example.com",
-					gender: 2,
-					...REQUIRED_PROFILE,
-				},
-			}),
-			env,
-		);
-		expect(res.status).toBe(201);
-		// Verify the INSERT doesn't double-write email but does include gender
-		const prepareCalls = (db.prepare as ReturnType<typeof vi.fn>).mock.calls;
-		const insertCall = prepareCalls.find((c: unknown[]) =>
-			(c[0] as string).includes("INSERT INTO users"),
-		);
-		const sql = insertCall[0] as string;
-		expect(sql).toContain("gender");
-		// email and email_normalized appear once each (from top-level fields), not from profile
-		const emailMatches = sql.match(/\bemail\b/g);
-		expect(emailMatches?.length).toBe(1);
-		expect(sql).toContain("email_normalized");
-	});
-
-	// ── Required education fields ──
-
-	it("rejects missing identity type (graduateSchool) → INVALID_BODY 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: { campus: "四平路校区" },
-			}),
-			env,
-		);
+	it.each<[string, Record<string, unknown> | undefined, string?]>([
+		["missing profile", undefined],
+		["invalid gender", { gender: 5 }],
+		["invalid birthYear", { birthYear: 3000 }],
+		["bio > 500 chars", { bio: "x".repeat(501) }],
+		["missing graduateSchool", { campus: "四平路校区" }, "Identity type"],
+		["missing campus", { graduateSchool: "校内人士" }, "Campus"],
+		[
+			"incomplete birthday (year only)",
+			{ ...REQUIRED_PROFILE, birthYear: 1990 },
+			"Incomplete birthday",
+		],
+		["birthYear before 1900", { ...REQUIRED_PROFILE, birthYear: 1800, birthMonth: 1, birthDay: 1 }],
+		["birthMonth 0", { ...REQUIRED_PROFILE, birthYear: 1990, birthMonth: 0, birthDay: 1 }],
+		["Feb 30", { ...REQUIRED_PROFILE, birthYear: 1990, birthMonth: 2, birthDay: 30 }],
+		["non-numeric QQ", { ...REQUIRED_PROFILE, qq: "abc123" }, "QQ"],
+		["invalid site URL", { ...REQUIRED_PROFILE, site: "not-a-url" }, "site"],
+		["ftp site URL", { ...REQUIRED_PROFILE, site: "ftp://files.example.com" }],
+	])("rejects profile: %s → INVALID_BODY 400", async (_name, profile, msgSubstring) => {
+		const { env } = makeRegEnv();
+		const payload: Record<string, unknown> = {
+			username: "validuser",
+			password: "123456",
+			email: "test@example.com",
+		};
+		if (profile !== undefined) payload.profile = profile;
+		const res = await register(regReq(payload), env);
 		expect(res.status).toBe(400);
 		const body = (await res.json()) as { error: { code: string; details?: { message: string } } };
 		expect(body.error.code).toBe("INVALID_BODY");
-		expect(body.error.details?.message).toContain("Identity type");
-	});
-
-	it("rejects missing campus → INVALID_BODY 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: { graduateSchool: "校内人士" },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string; details?: { message: string } } };
-		expect(body.error.code).toBe("INVALID_BODY");
-		expect(body.error.details?.message).toContain("Campus");
-	});
-
-	// ── Birthday validation (strengthened) ──
-
-	it("rejects incomplete birthday (only year) → INVALID_BODY 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: { ...REQUIRED_PROFILE, birthYear: 1990 },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string; details?: { message: string } } };
-		expect(body.error.code).toBe("INVALID_BODY");
-		expect(body.error.details?.message).toContain("Incomplete birthday");
-	});
-
-	it("rejects birth year before 1900 → INVALID_BODY 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: { ...REQUIRED_PROFILE, birthYear: 1800, birthMonth: 1, birthDay: 1 },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-	});
-
-	it("rejects birth month 0 → INVALID_BODY 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: { ...REQUIRED_PROFILE, birthYear: 1990, birthMonth: 0, birthDay: 1 },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-	});
-
-	it("rejects Feb 30 → INVALID_BODY 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: { ...REQUIRED_PROFILE, birthYear: 1990, birthMonth: 2, birthDay: 30 },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-	});
-
-	// ── QQ validation ──
-
-	it("rejects non-numeric QQ → INVALID_BODY 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: { ...REQUIRED_PROFILE, qq: "abc123" },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string; details?: { message: string } } };
-		expect(body.error.code).toBe("INVALID_BODY");
-		expect(body.error.details?.message).toContain("QQ");
-	});
-
-	// ── Site URL validation ──
-
-	it("rejects invalid site URL → INVALID_BODY 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: { ...REQUIRED_PROFILE, site: "not-a-url" },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: { code: string; details?: { message: string } } };
-		expect(body.error.code).toBe("INVALID_BODY");
-		expect(body.error.details?.message).toContain("site");
-	});
-
-	it("rejects ftp site URL → INVALID_BODY 400", async () => {
-		const env = makeEnv();
-		const res = await register(
-			createRegisterRequest({
-				username: "validuser",
-				password: "123456",
-				email: "test@example.com",
-				profile: { ...REQUIRED_PROFILE, site: "ftp://files.example.com" },
-			}),
-			env,
-		);
-		expect(res.status).toBe(400);
+		if (msgSubstring) expect(body.error.details?.message).toContain(msgSubstring);
 	});
 });
-
-// ---------------------------------------------------------------------------
-// checkUsername
-// ---------------------------------------------------------------------------
 
 describe("checkUsername", () => {
-	it("returns available: false, reason: invalid for empty username", async () => {
-		const env = makeEnv();
-		const res = await checkUsername(createCheckUsernameRequest(""), env);
-		const body = (await res.json()) as { data: { available: boolean; reason?: string } };
-		expect(body.data.available).toBe(false);
-		expect(body.data.reason).toBe("invalid");
-	});
-
-	it("returns available: false, reason: invalid for bad format", async () => {
-		const env = makeEnv();
-		const res = await checkUsername(createCheckUsernameRequest("a"), env);
-		const body = (await res.json()) as { data: { available: boolean; reason?: string } };
-		expect(body.data.available).toBe(false);
-		expect(body.data.reason).toBe("invalid");
-	});
-
-	it("returns available: false, reason: banned for censored username", async () => {
+	it.each<[string, string, { censorWords?: unknown[]; taken?: boolean }, boolean, string?]>([
+		["empty username", "", {}, false, "invalid"],
+		["too short", "a", {}, false, "invalid"],
+		[
+			"censored username",
+			"badname",
+			{ censorWords: [{ id: 1, find: "badname", replacement: "**", action: "ban" }] },
+			false,
+			"banned",
+		],
+		["taken username", "takenuser", { taken: true }, false, "taken"],
+		["available username", "newuser", {}, true],
+	])("returns available=%s for %s", async (_name, username, opts, available, reason) => {
 		const { db } = createMockDb({
-			allResults: {
-				"SELECT id, find": [{ id: 1, find: "badname", replacement: "**", action: "ban" }],
-			},
+			allResults: { "SELECT id, find": opts.censorWords ?? [] },
+			firstResults: opts.taken ? { "SELECT 1 FROM users": { 1: 1 } } : {},
 		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await checkUsername(createCheckUsernameRequest("badname"), env);
+		const res = await checkUsername(checkReq(username), makeEnv({ DB: db, KV: makeKV().kv }));
 		const body = (await res.json()) as { data: { available: boolean; reason?: string } };
-		expect(body.data.available).toBe(false);
-		expect(body.data.reason).toBe("banned");
-	});
-
-	it("returns available: false, reason: taken for existing username", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-			firstResults: { "SELECT 1 FROM users": { 1: 1 } },
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await checkUsername(createCheckUsernameRequest("takenuser"), env);
-		const body = (await res.json()) as { data: { available: boolean; reason?: string } };
-		expect(body.data.available).toBe(false);
-		expect(body.data.reason).toBe("taken");
-	});
-
-	it("returns available: true for valid available username", async () => {
-		const { db } = createMockDb({
-			allResults: { "SELECT id, find": [] },
-		});
-		const env = makeEnv({ DB: db, KV: createMockKV() });
-		const res = await checkUsername(createCheckUsernameRequest("newuser"), env);
-		const body = (await res.json()) as { data: { available: boolean } };
-		expect(body.data.available).toBe(true);
+		expect(body.data.available).toBe(available);
+		if (reason) expect(body.data.reason).toBe(reason);
 	});
 });
 
-// ---------------------------------------------------------------------------
-// checkUsername rate limit
-// ---------------------------------------------------------------------------
-
-function createCheckUsernameRequestWithIP(username: string, ip?: string) {
-	const headers: Record<string, string> = {};
-	if (ip) headers["CF-Connecting-IP"] = ip;
-	return new Request(
-		`https://example.com/api/v1/auth/check-username?username=${encodeURIComponent(username)}`,
-		{ method: "GET", headers },
-	);
-}
-
 describe("checkUsername rate limit", () => {
-	it("allows request with no prior calls and increments counter", async () => {
+	it.each<[string, Record<string, string>, string]>([
+		["initial request (0→1)", {}, "1"],
+		["at count=29 (29→30)", { "chk-usr-ip:10.0.0.1": "29" }, "30"],
+	])("allows %s and updates KV counter", async (_name, kvGet, expectedVal) => {
 		const { db } = createMockDb({ allResults: { "SELECT id, find": [] } });
-		const putCalls: Array<{ key: string; value: string; opts?: unknown }> = [];
-		const kv = createMockKV({ putCalls });
-		const env = makeEnv({ DB: db, KV: kv });
-
-		const res = await checkUsername(createCheckUsernameRequestWithIP("newuser", "10.0.0.1"), env);
+		const { kv, putCalls } = makeKV({ get: kvGet });
+		const res = await checkUsername(checkReq("newuser", "10.0.0.1"), makeEnv({ DB: db, KV: kv }));
 		expect(res.status).not.toBe(429);
-		const ratePut = putCalls.find((c) => c.key === "chk-usr-ip:10.0.0.1");
-		expect(ratePut).toBeDefined();
-		expect(ratePut?.value).toBe("1");
-		expect(ratePut?.opts).toEqual({ expirationTtl: 60 });
+		const put = putCalls.find((c) => c.key === "chk-usr-ip:10.0.0.1");
+		expect(put?.value).toBe(expectedVal);
+		expect(put?.opts).toEqual({ expirationTtl: 60 });
 	});
 
-	it("allows request at count=29 and increments to 30", async () => {
+	it.each<[string, string]>([
+		["count=30", "30"],
+		["count=99", "99"],
+	])("rejects %s with 429 RATE_LIMITED without incrementing KV", async (_name, count) => {
 		const { db } = createMockDb({ allResults: { "SELECT id, find": [] } });
-		const putCalls: Array<{ key: string; value: string; opts?: unknown }> = [];
-		const kv = createMockKV({ get: { "chk-usr-ip:10.0.0.1": "29" }, putCalls });
-		const env = makeEnv({ DB: db, KV: kv });
-
-		const res = await checkUsername(createCheckUsernameRequestWithIP("newuser", "10.0.0.1"), env);
-		expect(res.status).not.toBe(429);
-		const ratePut = putCalls.find((c) => c.key === "chk-usr-ip:10.0.0.1");
-		expect(ratePut?.value).toBe("30");
-	});
-
-	it("rejects request at count=30 with RATE_LIMITED 429", async () => {
-		const { db } = createMockDb({ allResults: { "SELECT id, find": [] } });
-		const putCalls: Array<{ key: string; value: string; opts?: unknown }> = [];
-		const kv = createMockKV({ get: { "chk-usr-ip:10.0.0.1": "30" }, putCalls });
-		const env = makeEnv({ DB: db, KV: kv });
-
-		const res = await checkUsername(createCheckUsernameRequestWithIP("newuser", "10.0.0.1"), env);
+		const { kv, putCalls } = makeKV({ get: { "chk-usr-ip:10.0.0.1": count } });
+		const res = await checkUsername(checkReq("newuser", "10.0.0.1"), makeEnv({ DB: db, KV: kv }));
 		expect(res.status).toBe(429);
-		const body = (await res.json()) as { error: { code: string } };
-		expect(body.error.code).toBe("RATE_LIMITED");
-		// KV.put should NOT be called when rate limited
-		const ratePut = putCalls.find((c) => c.key === "chk-usr-ip:10.0.0.1");
-		expect(ratePut).toBeUndefined();
-	});
-
-	it("rejects request at count=99 with RATE_LIMITED 429", async () => {
-		const { db } = createMockDb({ allResults: { "SELECT id, find": [] } });
-		const kv = createMockKV({ get: { "chk-usr-ip:10.0.0.1": "99" } });
-		const env = makeEnv({ DB: db, KV: kv });
-
-		const res = await checkUsername(createCheckUsernameRequestWithIP("newuser", "10.0.0.1"), env);
-		expect(res.status).toBe(429);
+		expect(((await res.json()) as { error: { code: string } }).error.code).toBe("RATE_LIMITED");
+		expect(putCalls.find((c) => c.key === "chk-usr-ip:10.0.0.1")).toBeUndefined();
 	});
 
 	it("counts independently per IP", async () => {
 		const { db } = createMockDb({ allResults: { "SELECT id, find": [] } });
-		const kv = createMockKV({
-			get: { "chk-usr-ip:10.0.0.1": "30", "chk-usr-ip:10.0.0.2": "5" },
-		});
+		const { kv } = makeKV({ get: { "chk-usr-ip:10.0.0.1": "30", "chk-usr-ip:10.0.0.2": "5" } });
 		const env = makeEnv({ DB: db, KV: kv });
-
-		// IP A is rate limited
-		const resA = await checkUsername(createCheckUsernameRequestWithIP("newuser", "10.0.0.1"), env);
-		expect(resA.status).toBe(429);
-
-		// IP B still allowed
-		const resB = await checkUsername(createCheckUsernameRequestWithIP("newuser", "10.0.0.2"), env);
-		expect(resB.status).not.toBe(429);
+		expect((await checkUsername(checkReq("newuser", "10.0.0.1"), env)).status).toBe(429);
+		expect((await checkUsername(checkReq("newuser", "10.0.0.2"), env)).status).not.toBe(429);
 	});
 
 	it("returns 400 INVALID_REQUEST when CF-Connecting-IP header is missing", async () => {
 		const { db } = createMockDb({ allResults: { "SELECT id, find": [] } });
-		const putCalls: Array<{ key: string; value: string; opts?: unknown }> = [];
-		const kv = createMockKV({ putCalls });
-		const env = makeEnv({ DB: db, KV: kv });
-
-		const res = await checkUsername(createCheckUsernameRequestWithIP("newuser"), env);
+		const res = await checkUsername(
+			checkReq("newuser", null),
+			makeEnv({ DB: db, KV: makeKV().kv }),
+		);
 		expect(res.status).toBe(400);
-		const body = (await res.json()) as {
-			error: { code: string; details?: { message?: string } };
-		};
+		const body = (await res.json()) as { error: { code: string; details?: { message?: string } } };
 		expect(body.error.code).toBe("INVALID_REQUEST");
 		expect(body.error.details?.message).toBe("Missing client IP");
 	});
 
-	it("does not consume rate limit quota for missing username param", async () => {
-		const putCalls: Array<{ key: string; value: string; opts?: unknown }> = [];
-		const kv = createMockKV({ putCalls });
-		const env = makeEnv({ KV: kv });
-
-		const res = await checkUsername(createCheckUsernameRequestWithIP("", "10.0.0.1"), env);
+	it("does not consume rate limit quota for empty username param", async () => {
+		const { kv, putCalls } = makeKV();
+		const res = await checkUsername(checkReq("", "10.0.0.1"), makeEnv({ KV: kv }));
 		expect(res.status).not.toBe(429);
-		const ratePut = putCalls.find((c) => c.key.startsWith("chk-usr-ip:"));
-		expect(ratePut).toBeUndefined();
+		expect(putCalls.find((c) => c.key.startsWith("chk-usr-ip:"))).toBeUndefined();
 	});
 });
