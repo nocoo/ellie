@@ -5,13 +5,14 @@ import { Code } from "@nocoo/basalt/components/code";
 import { PageHeader } from "@nocoo/basalt/components/page-header";
 import { Activity, Globe, ScrollText, Users, X } from "@nocoo/basalt/icons";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { AdminDataTable, type ColumnDef } from "@/components/admin/admin-data-table";
 import { AdminFilters, type FilterDef } from "@/components/admin/admin-filters";
 import { AdminLogDetailDialog } from "@/components/admin/admin-log-detail-dialog";
 import { AdminMetrics } from "@/components/admin/admin-metrics";
-import { AdminPagination, type PaginationInfo } from "@/components/admin/admin-pagination";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { IpLookupInline } from "@/components/admin/ip-lookup-inline";
+import { apiClient } from "@/lib/api-client";
 import {
 	type AdminLog,
 	type AdminLogFilters,
@@ -21,6 +22,7 @@ import {
 	formatTarget,
 	targetHref,
 } from "@/viewmodels/admin/admin-logs";
+import { useAdminList } from "@/viewmodels/admin/use-admin-crud";
 
 // ---------------------------------------------------------------------------
 // Filter definitions — search/select use the shared AdminFilters helper.
@@ -50,15 +52,6 @@ const FILTERS: FilterDef[] = [
 // ---------------------------------------------------------------------------
 
 export default function AdminLogsPage() {
-	const [data, setData] = useState<AdminLog[]>([]);
-	const [pagination, setPagination] = useState<PaginationInfo>({
-		page: 1,
-		pages: 0,
-		total: 0,
-		limit: 20,
-	});
-	const [loading, setLoading] = useState(true);
-
 	const [filters, setFilters] = useState<Record<string, string>>({
 		targetType: "",
 	});
@@ -70,10 +63,6 @@ export default function AdminLogsPage() {
 	const [endDate, setEndDate] = useState("");
 
 	const [selectedLog, setSelectedLog] = useState<AdminLog | null>(null);
-
-	// -----------------------------------------------------------------------
-	// Effective filters → API params
-	// -----------------------------------------------------------------------
 
 	const effectiveFilters: AdminLogFilters = useMemo(() => {
 		const adminId = adminIdInput ? Number.parseInt(adminIdInput, 10) : Number.NaN;
@@ -88,51 +77,22 @@ export default function AdminLogsPage() {
 		};
 	}, [filters, actionFilter, adminIdInput, targetIdInput, startDate, endDate]);
 
-	// -----------------------------------------------------------------------
-	// Data fetching
-	// -----------------------------------------------------------------------
-
-	const fetchData = useCallback(
-		async (page = 1) => {
-			setLoading(true);
-			try {
-				const params = new URLSearchParams();
-				params.set("page", String(page));
-				params.set("limit", String(pagination.limit));
-				if (effectiveFilters.action) params.set("action", effectiveFilters.action);
-				if (effectiveFilters.targetType) params.set("targetType", effectiveFilters.targetType);
-				if (effectiveFilters.adminId != null)
-					params.set("adminId", String(effectiveFilters.adminId));
-				if (effectiveFilters.targetId != null)
-					params.set("targetId", String(effectiveFilters.targetId));
-				if (effectiveFilters.startDate != null)
-					params.set("startDate", String(effectiveFilters.startDate));
-				if (effectiveFilters.endDate != null)
-					params.set("endDate", String(effectiveFilters.endDate));
-
-				const res = await fetch(`/api/admin/admin-logs?${params.toString()}`);
-				const json = await res.json();
-				setData(json.data ?? []);
-				setPagination({
-					page: json.meta?.page ?? page,
-					pages: json.meta?.pages ?? 0,
-					total: json.meta?.total ?? 0,
-					limit: json.meta?.limit ?? 20,
-				});
-			} catch {
-				setData([]);
-			} finally {
-				setLoading(false);
-			}
-		},
-		[effectiveFilters, pagination.limit],
+	const fetchLogs = useCallback(
+		(page: number, limit: number) =>
+			apiClient.getList<AdminLog>("/api/admin/admin-logs", {
+				page,
+				limit,
+				action: effectiveFilters.action,
+				targetType: effectiveFilters.targetType,
+				adminId: effectiveFilters.adminId,
+				targetId: effectiveFilters.targetId,
+				startDate: effectiveFilters.startDate,
+				endDate: effectiveFilters.endDate,
+			}),
+		[effectiveFilters],
 	);
 
-	useEffect(() => {
-		fetchData(1);
-	}, [fetchData]);
-
-	const handlePageChange = useCallback((page: number) => fetchData(page), [fetchData]);
+	const { data, pagination, loading, fetchPage: handlePageChange } = useAdminList(fetchLogs);
 
 	const handleFilterChange = useCallback((key: string, value: string) => {
 		setFilters((prev) => ({ ...prev, [key]: value }));

@@ -29,9 +29,9 @@ import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
 import { AdminDataTable, type ColumnDef } from "@/components/admin/admin-data-table";
 import { AdminFilters, type FilterDef } from "@/components/admin/admin-filters";
 import { AdminMetrics } from "@/components/admin/admin-metrics";
-import { AdminPagination, type PaginationInfo } from "@/components/admin/admin-pagination";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { CensorWordCreateDialog } from "@/components/admin/censor-word-create-dialog";
-import { extractErrorMessage } from "@/lib/admin-error";
+import { apiClient } from "@/lib/api-client";
 import { censorActionVariant } from "@/viewmodels/admin/badges";
 import {
 	actionLabel,
@@ -45,6 +45,11 @@ import {
 	type TestContentResult,
 	updateCensorWord,
 } from "@/viewmodels/admin/censor-words";
+import {
+	useAdminConfirm,
+	useAdminList,
+	useDialogMutation,
+} from "@/viewmodels/admin/use-admin-crud";
 
 // ---------------------------------------------------------------------------
 // Filter definitions
@@ -59,71 +64,40 @@ const BATCH_ACTIONS: BatchAction[] = [{ key: "delete", label: "批量删除", va
 // ---------------------------------------------------------------------------
 
 export default function CensorWordsPage() {
-	const [data, setData] = useState<CensorWord[]>([]);
-	const [pagination, setPagination] = useState<PaginationInfo>({
-		page: 1,
-		pages: 0,
-		total: 0,
-		limit: 20,
-	});
-	const [loading, setLoading] = useState(true);
 	const [filters, setFilters] = useState<Record<string, string>>({ search: "" });
-	const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
-
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const [editWord, setEditWord] = useState<CensorWord | null>(null);
-	const [dialogLoading, setDialogLoading] = useState(false);
-	const [dialogError, setDialogError] = useState<string | null>(null);
-	const [confirmError, setConfirmError] = useState<string | null>(null);
-	useEffect(() => {
-		if (createDialogOpen || editWord) setDialogError(null);
-	}, [createDialogOpen, editWord]);
-	const [confirmDialog, setConfirmDialog] = useState<{
-		open: boolean;
-		title: string;
-		description: string;
-		variant: "default" | "destructive";
-		onConfirm: () => void;
-	}>({ open: false, title: "", description: "", variant: "default", onConfirm: () => {} });
-	const [confirmLoading, setConfirmLoading] = useState(false);
+	const dialogMutation = useDialogMutation();
+	const confirm = useAdminConfirm();
 
-	// Content test state
 	const [testInput, setTestInput] = useState("");
 	const [testResult, setTestResult] = useState<TestContentResult | null>(null);
 	const [testLoading, setTestLoading] = useState(false);
 
-	const fetchData = useCallback(
-		async (page = 1) => {
-			setLoading(true);
-			try {
-				const params = new URLSearchParams();
-				params.set("page", String(page));
-				params.set("limit", String(pagination.limit));
-				if (filters.search) params.set("find", filters.search);
+	useEffect(() => {
+		if (createDialogOpen || editWord) dialogMutation.clearError();
+	}, [createDialogOpen, editWord, dialogMutation.clearError]);
 
-				const res = await fetch(`/api/admin/censor-words?${params.toString()}`);
-				const json = await res.json();
-				setData(json.data ?? []);
-				setPagination({
-					page: json.meta?.page ?? page,
-					pages: json.meta?.pages ?? 0,
-					total: json.meta?.total ?? 0,
-					limit: json.meta?.limit ?? 20,
-				});
-			} catch {
-				setData([]);
-			} finally {
-				setLoading(false);
-			}
-		},
-		[filters, pagination.limit],
+	const fetchCensorWords = useCallback(
+		(page: number, limit: number) =>
+			apiClient.getList<CensorWord>("/api/admin/censor-words", {
+				page,
+				limit,
+				find: filters.search || undefined,
+			}),
+		[filters.search],
 	);
 
-	useEffect(() => {
-		fetchData(1);
-	}, [fetchData]);
-
-	const handlePageChange = useCallback((page: number) => fetchData(page), [fetchData]);
+	const {
+		data,
+		pagination,
+		loading,
+		selectedIds,
+		setSelectedIds,
+		clearSelection,
+		fetchPage: handlePageChange,
+		refresh,
+	} = useAdminList(fetchCensorWords);
 
 	const handleFilterChange = useCallback((key: string, value: string) => {
 		setFilters((prev) => ({ ...prev, [key]: value }));
@@ -134,92 +108,62 @@ export default function CensorWordsPage() {
 	}, []);
 
 	const handleCreate = useCallback(
-		async (data: CensorWordCreate) => {
-			setDialogLoading(true);
-			setDialogError(null);
-			try {
-				await createCensorWord(data);
+		async (payload: CensorWordCreate) => {
+			if (
+				await dialogMutation.run(() => createCensorWord(payload).then(() => {}), "创建敏感词失败")
+			) {
 				setCreateDialogOpen(false);
-				void fetchData(pagination.page);
-			} catch (err) {
-				setDialogError(extractErrorMessage(err, "创建敏感词失败"));
-			} finally {
-				setDialogLoading(false);
+				void refresh();
 			}
 		},
-		[fetchData, pagination.page],
+		[dialogMutation, refresh],
 	);
 
 	const handleEditSave = useCallback(
-		async (id: number, data: CensorWordUpdate) => {
-			setDialogLoading(true);
-			setDialogError(null);
-			try {
-				await updateCensorWord(id, data);
+		async (id: number, payload: CensorWordUpdate) => {
+			if (
+				await dialogMutation.run(
+					() => updateCensorWord(id, payload).then(() => {}),
+					"保存敏感词失败",
+				)
+			) {
 				setEditWord(null);
-				void fetchData(pagination.page);
-			} catch (err) {
-				setDialogError(extractErrorMessage(err, "保存敏感词失败"));
-			} finally {
-				setDialogLoading(false);
+				void refresh();
 			}
 		},
-		[fetchData, pagination.page],
+		[dialogMutation, refresh],
 	);
 
 	const handleDelete = useCallback(
-		(cw: CensorWord) => {
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+		(cw: CensorWord) =>
+			confirm.openConfirm({
 				title: "删除敏感词",
 				description: `删除敏感词「${cw.find}」？此操作不可撤销。`,
-				variant: "destructive",
+				errorFallback: "删除失败，请重试",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						await deleteCensorWord(cw.id);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						fetchData(pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "删除失败，请重试"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await deleteCensorWord(cw.id);
+					void refresh();
 				},
-			});
-		},
-		[fetchData, pagination.page],
+			}),
+		[confirm, refresh],
 	);
 
 	const handleBatchAction = useCallback(
 		(key: string) => {
 			const ids = Array.from(selectedIds).map(Number);
 			if (key !== "delete" || ids.length === 0) return;
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+			confirm.openConfirm({
 				title: "批量删除敏感词",
 				description: `将删除选中的 ${ids.length} 条敏感词规则，此操作不可撤销。`,
-				variant: "destructive",
+				errorFallback: "批量删除失败，请重试",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						await batchDeleteCensorWords(ids);
-						setSelectedIds(new Set());
-						setConfirmDialog((dialog) => ({ ...dialog, open: false }));
-						void fetchData(pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "批量删除失败，请重试"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await batchDeleteCensorWords(ids);
+					clearSelection();
+					void refresh();
 				},
 			});
 		},
-		[selectedIds, fetchData, pagination.page],
+		[selectedIds, confirm, clearSelection, refresh],
 	);
 
 	const handleTestContent = useCallback(async () => {
@@ -227,15 +171,12 @@ export default function CensorWordsPage() {
 		setTestLoading(true);
 		setTestResult(null);
 		try {
-			const res = await fetch("/api/admin/censor-words/test", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ content: testInput }),
+			const res = await apiClient.post<TestContentResult>("/api/admin/censor-words/test", {
+				content: testInput,
 			});
-			if (res.ok) {
-				const json = await res.json();
-				setTestResult(json.data ?? null);
-			}
+			setTestResult(res.data ?? null);
+		} catch {
+			// Preserve previous silent behavior on non-OK response
 		} finally {
 			setTestLoading(false);
 		}
@@ -449,22 +390,13 @@ export default function CensorWordsPage() {
 					}
 				}}
 				censorWord={editWord}
-				loading={dialogLoading}
-				error={dialogError}
+				loading={dialogMutation.loading}
+				error={dialogMutation.error}
 				onSave={handleCreate}
 				onUpdate={handleEditSave}
 			/>
 
-			<AdminConfirmDialog
-				open={confirmDialog.open}
-				onOpenChange={(open) => setConfirmDialog((d) => ({ ...d, open }))}
-				title={confirmDialog.title}
-				description={confirmDialog.description}
-				variant={confirmDialog.variant}
-				loading={confirmLoading}
-				error={confirmError}
-				onConfirm={confirmDialog.onConfirm}
-			/>
+			<AdminConfirmDialog {...confirm.dialogProps} />
 		</div>
 	);
 }

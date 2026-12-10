@@ -27,7 +27,7 @@ import {
 	Trash2,
 } from "@nocoo/basalt/icons";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { twMerge as cn } from "tailwind-merge";
 import { AdminBatchBar, type BatchAction } from "@/components/admin/admin-batch-bar";
 import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
@@ -35,19 +35,20 @@ import { AdminDataTable, type ColumnDef } from "@/components/admin/admin-data-ta
 import { AdminFilters, type FilterDef } from "@/components/admin/admin-filters";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import { AdminMetrics } from "@/components/admin/admin-metrics";
-import { AdminPagination, type PaginationInfo } from "@/components/admin/admin-pagination";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import {
 	AttachmentLightbox,
 	type AttachmentPreviewImage,
 } from "@/components/admin/attachment-lightbox";
 import { buildAttachmentColumns } from "@/components/admin/columns/attachment-columns";
-import { extractErrorMessage } from "@/lib/admin-error";
+import { apiClient } from "@/lib/api-client";
 import {
 	type Attachment,
 	batchDeleteAttachments,
 	deleteAttachment,
 	formatFileSize,
 } from "@/viewmodels/admin/attachments";
+import { useAdminConfirm, useAdminList } from "@/viewmodels/admin/use-admin-crud";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -210,92 +211,47 @@ function AttachmentGridItem({
 // ---------------------------------------------------------------------------
 
 export default function AttachmentsPage() {
-	const [data, setData] = useState<Attachment[]>([]);
-	const [pagination, setPagination] = useState<PaginationInfo>({
-		page: 1,
-		pages: 0,
-		total: 0,
-		limit: 100,
-	});
-	const [loading, setLoading] = useState(true);
-	const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 	const [viewMode, setViewMode] = useState<ViewMode>("grid");
 	const [filters, setFilters] = useState<Record<string, string>>({
 		search: "",
 		isImage: "",
 	});
-
-	// Lightbox state
 	const [lightboxOpen, setLightboxOpen] = useState(false);
 	const [lightboxIndex, setLightboxIndex] = useState(0);
+	const confirm = useAdminConfirm();
 
-	// Confirm dialog
-	const [confirmDialog, setConfirmDialog] = useState<{
-		open: boolean;
-		title: string;
-		description: string;
-		variant: "default" | "destructive";
-		requireInput?: string;
-		onConfirm: () => void;
-	}>({ open: false, title: "", description: "", variant: "default", onConfirm: () => {} });
-	const [confirmLoading, setConfirmLoading] = useState(false);
-	const [confirmError, setConfirmError] = useState<string | null>(null);
-	const [loadError, setLoadError] = useState<string | null>(null);
-
-	// -----------------------------------------------------------------------
-	// Data fetching
-	// -----------------------------------------------------------------------
-
-	const fetchData = useCallback(
-		async (page = 1) => {
-			setLoading(true);
-			setLoadError(null);
-			setSelectedIds(new Set());
-			try {
-				const params = new URLSearchParams();
-				params.set("page", String(page));
-				params.set("limit", String(pagination.limit));
-				if (filters.isImage) {
-					params.set("isImage", filters.isImage);
-				}
-
-				const res = await fetch(`/api/admin/attachments?${params.toString()}`);
-				if (!res.ok) throw new Error("附件加载失败，请稍后重试");
-				const json = await res.json();
-				let items: Attachment[] = json.data ?? [];
-
-				// Client-side search filter
-				if (filters.search) {
-					const q = filters.search.toLowerCase();
-					items = items.filter((a) => a.filename.toLowerCase().includes(q));
-				}
-
-				setData(items);
-				setPagination({
-					page: json.meta?.page ?? page,
-					pages: json.meta?.pages ?? 0,
-					total: json.meta?.total ?? 0,
-					limit: json.meta?.limit ?? 24,
-				});
-			} catch (err) {
-				setLoadError(extractErrorMessage(err, "附件加载失败"));
-				setData([]);
-			} finally {
-				setLoading(false);
+	const fetchAttachments = useCallback(
+		async (page: number, limit: number) => {
+			const res = await apiClient.getList<Attachment>("/api/admin/attachments", {
+				page,
+				limit,
+				isImage: filters.isImage || undefined,
+			});
+			let items = res.data ?? [];
+			if (filters.search) {
+				const q = filters.search.toLowerCase();
+				items = items.filter((a) => a.filename.toLowerCase().includes(q));
 			}
+			return { data: items, meta: res.meta };
 		},
-		[pagination.limit, filters.isImage, filters.search],
+		[filters.isImage, filters.search],
 	);
 
-	useEffect(() => {
-		fetchData(1);
-	}, [fetchData]);
-
-	// -----------------------------------------------------------------------
-	// Handlers
-	// -----------------------------------------------------------------------
-
-	const handlePageChange = useCallback((page: number) => fetchData(page), [fetchData]);
+	const {
+		data,
+		pagination,
+		loading,
+		error: loadError,
+		selectedIds,
+		setSelectedIds,
+		clearSelection,
+		fetchPage: handlePageChange,
+		refresh,
+	} = useAdminList(fetchAttachments, {
+		limit: 100,
+		clearSelectionOnFetch: true,
+		errorFallback: "附件加载失败",
+	});
 
 	const handleFilterChange = useCallback((key: string, value: string) => {
 		setFilters((prev) => ({ ...prev, [key]: value }));
@@ -305,79 +261,57 @@ export default function AttachmentsPage() {
 		setFilters({ search: "", isImage: "" });
 	}, []);
 
-	const handleSelect = useCallback((id: number, selected: boolean) => {
-		setSelectedIds((prev) => {
-			const next = new Set(prev);
-			if (selected) {
-				next.add(id);
-			} else {
-				next.delete(id);
-			}
-			return next;
-		});
-	}, []);
+	const handleSelect = useCallback(
+		(id: number, selected: boolean) => {
+			setSelectedIds((prev) => {
+				const next = new Set(prev);
+				if (selected) next.add(id);
+				else next.delete(id);
+				return next;
+			});
+		},
+		[setSelectedIds],
+	);
 
 	const handleSelectAll = useCallback(() => {
 		if (data.length > 0 && data.every((a) => selectedIds.has(a.id))) {
-			setSelectedIds(new Set());
+			clearSelection();
 		} else {
 			setSelectedIds(new Set(data.map((a) => a.id)));
 		}
-	}, [data, selectedIds]);
+	}, [data, selectedIds, clearSelection, setSelectedIds]);
 
 	const handleDelete = useCallback(
-		(attachment: Attachment) => {
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+		(attachment: Attachment) =>
+			confirm.openConfirm({
 				title: "删除附件",
 				description: `确定删除「${attachment.filename}」？此操作不可撤销。`,
-				variant: "destructive",
+				errorFallback: "删除附件失败",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					try {
-						await deleteAttachment(attachment.id);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						fetchData(pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "删除附件失败"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await deleteAttachment(attachment.id);
+					void refresh();
 				},
-			});
-		},
-		[fetchData, pagination.page],
+			}),
+		[confirm, refresh],
 	);
 
 	const handleBatchAction = useCallback(
 		(key: string) => {
-			const ids = Array.from(selectedIds);
+			const ids = Array.from(selectedIds).map(Number);
 			if (key !== "delete" || ids.length === 0) return;
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+			confirm.openConfirm({
 				title: "批量删除附件",
 				description: `将永久删除选中的 ${ids.length} 个附件。请输入 ok 以确认。`,
-				variant: "destructive",
 				requireInput: "ok",
+				errorFallback: "批量删除附件失败",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						await batchDeleteAttachments(ids);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						setSelectedIds(new Set());
-						fetchData(pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "批量删除附件失败"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await batchDeleteAttachments(ids);
+					clearSelection();
+					void refresh();
 				},
 			});
 		},
-		[selectedIds, fetchData, pagination.page],
+		[selectedIds, confirm, clearSelection, refresh],
 	);
 
 	const handlePreview = useCallback(
@@ -605,7 +539,7 @@ export default function AttachmentsPage() {
 							getRowId={(a) => a.id}
 							selectable
 							selectedIds={selectedIds}
-							onSelectionChange={(ids) => setSelectedIds(new Set(Array.from(ids, Number)))}
+							onSelectionChange={setSelectedIds}
 						/>
 					)}
 
@@ -616,15 +550,13 @@ export default function AttachmentsPage() {
 				</LayerCard.Footer>
 			</LayerCard>
 
-			{/* Batch action bar */}
 			<AdminBatchBar
 				selectedCount={selectedIds.size}
 				actions={BATCH_ACTIONS}
 				onAction={handleBatchAction}
-				onClear={() => setSelectedIds(new Set())}
+				onClear={clearSelection}
 			/>
 
-			{/* Lightbox */}
 			<AttachmentLightbox
 				images={lightboxImages}
 				initialIndex={lightboxIndex}
@@ -632,18 +564,7 @@ export default function AttachmentsPage() {
 				onClose={() => setLightboxOpen(false)}
 			/>
 
-			{/* Confirm dialog */}
-			<AdminConfirmDialog
-				open={confirmDialog.open}
-				onOpenChange={(open) => setConfirmDialog((d) => ({ ...d, open }))}
-				title={confirmDialog.title}
-				description={confirmDialog.description}
-				variant={confirmDialog.variant}
-				requireInput={confirmDialog.requireInput}
-				error={confirmError}
-				loading={confirmLoading}
-				onConfirm={confirmDialog.onConfirm}
-			/>
+			<AdminConfirmDialog {...confirm.dialogProps} />
 		</div>
 	);
 }

@@ -30,10 +30,10 @@ import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
 import { AdminDataTable, type ColumnDef } from "@/components/admin/admin-data-table";
 import { AdminFilters, type FilterDef } from "@/components/admin/admin-filters";
 import { AdminMetrics } from "@/components/admin/admin-metrics";
-import { AdminPagination, type PaginationInfo } from "@/components/admin/admin-pagination";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { IpBanCreateDialog } from "@/components/admin/ip-ban-create-dialog";
 import { IpLookupInline } from "@/components/admin/ip-lookup-inline";
-import { extractErrorMessage } from "@/lib/admin-error";
+import { apiClient } from "@/lib/api-client";
 import { ipBanExpiryVariant, ipBanStateVariant } from "@/viewmodels/admin/badges";
 import type { IpBan, IpBanCreate, IpBanUpdate, IpCheckResult } from "@/viewmodels/admin/ip-bans";
 import {
@@ -43,6 +43,11 @@ import {
 	formatExpiry,
 	updateIpBan,
 } from "@/viewmodels/admin/ip-bans";
+import {
+	useAdminConfirm,
+	useAdminList,
+	useDialogMutation,
+} from "@/viewmodels/admin/use-admin-crud";
 
 // ---------------------------------------------------------------------------
 // Filter definitions
@@ -57,80 +62,40 @@ const BATCH_ACTIONS: BatchAction[] = [{ key: "delete", label: "批量删除", va
 // ---------------------------------------------------------------------------
 
 export default function IpBansPage() {
-	const [data, setData] = useState<IpBan[]>([]);
-	const [pagination, setPagination] = useState<PaginationInfo>({
-		page: 1,
-		pages: 0,
-		total: 0,
-		limit: 20,
-	});
-	const [loading, setLoading] = useState(true);
-	const [filters, setFilters] = useState<Record<string, string>>({
-		ip: "",
-	});
-	const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
-
-	// Create/Edit dialog state
+	const [filters, setFilters] = useState<Record<string, string>>({ ip: "" });
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const [editBan, setEditBan] = useState<IpBan | null>(null);
-	const [dialogLoading, setDialogLoading] = useState(false);
-	const [dialogError, setDialogError] = useState<string | null>(null);
-	const [confirmError, setConfirmError] = useState<string | null>(null);
-	useEffect(() => {
-		if (createDialogOpen || editBan) setDialogError(null);
-	}, [createDialogOpen, editBan]);
+	const dialogMutation = useDialogMutation();
+	const confirm = useAdminConfirm();
 
-	// Confirm dialog state
-	const [confirmDialog, setConfirmDialog] = useState<{
-		open: boolean;
-		title: string;
-		description: string;
-		variant: "default" | "destructive";
-		onConfirm: () => void;
-	}>({ open: false, title: "", description: "", variant: "default", onConfirm: () => {} });
-	const [confirmLoading, setConfirmLoading] = useState(false);
-
-	// IP check tool state
 	const [checkIpValue, setCheckIpValue] = useState("");
 	const [checkResult, setCheckResult] = useState<IpCheckResult | null>(null);
 	const [checkLoading, setCheckLoading] = useState(false);
 
-	// ---------------------------------------------------------------------------
-	// Data fetching
-	// ---------------------------------------------------------------------------
+	useEffect(() => {
+		if (createDialogOpen || editBan) dialogMutation.clearError();
+	}, [createDialogOpen, editBan, dialogMutation.clearError]);
 
-	const fetchData = useCallback(
-		async (page = 1) => {
-			setLoading(true);
-			try {
-				const params = new URLSearchParams();
-				params.set("page", String(page));
-				params.set("limit", String(pagination.limit));
-				if (filters.ip) params.set("ip", filters.ip);
-
-				const res = await fetch(`/api/admin/ip-bans?${params.toString()}`);
-				const json = await res.json();
-				setData(json.data ?? []);
-				setPagination({
-					page: json.meta?.page ?? page,
-					pages: json.meta?.pages ?? 0,
-					total: json.meta?.total ?? 0,
-					limit: json.meta?.limit ?? 20,
-				});
-			} catch {
-				setData([]);
-			} finally {
-				setLoading(false);
-			}
-		},
-		[filters, pagination.limit],
+	const fetchIpBans = useCallback(
+		(page: number, limit: number) =>
+			apiClient.getList<IpBan>("/api/admin/ip-bans", {
+				page,
+				limit,
+				ip: filters.ip || undefined,
+			}),
+		[filters.ip],
 	);
 
-	useEffect(() => {
-		fetchData(1);
-	}, [fetchData]);
-
-	const handlePageChange = useCallback((page: number) => fetchData(page), [fetchData]);
+	const {
+		data,
+		pagination,
+		loading,
+		selectedIds,
+		setSelectedIds,
+		clearSelection,
+		fetchPage: handlePageChange,
+		refresh,
+	} = useAdminList(fetchIpBans);
 
 	const handleFilterChange = useCallback((key: string, value: string) => {
 		setFilters((prev) => ({ ...prev, [key]: value }));
@@ -140,125 +105,69 @@ export default function IpBansPage() {
 		setFilters({ ip: "" });
 	}, []);
 
-	// ---------------------------------------------------------------------------
-	// Create
-	// ---------------------------------------------------------------------------
-
 	const handleCreate = useCallback(
-		async (data: IpBanCreate) => {
-			setDialogLoading(true);
-			setDialogError(null);
-			try {
-				await createIpBan(data);
+		async (payload: IpBanCreate) => {
+			if (await dialogMutation.run(() => createIpBan(payload).then(() => {}), "创建 IP 封禁失败")) {
 				setCreateDialogOpen(false);
-				void fetchData(pagination.page);
-			} catch (err) {
-				setDialogError(extractErrorMessage(err, "创建 IP 封禁失败"));
-			} finally {
-				setDialogLoading(false);
+				void refresh();
 			}
 		},
-		[fetchData, pagination.page],
+		[dialogMutation, refresh],
 	);
-
-	// ---------------------------------------------------------------------------
-	// Edit
-	// ---------------------------------------------------------------------------
 
 	const handleUpdate = useCallback(
-		async (id: number, data: IpBanUpdate) => {
-			setDialogLoading(true);
-			setDialogError(null);
-			try {
-				await updateIpBan(id, data);
+		async (id: number, payload: IpBanUpdate) => {
+			if (
+				await dialogMutation.run(() => updateIpBan(id, payload).then(() => {}), "保存 IP 封禁失败")
+			) {
 				setEditBan(null);
-				void fetchData(pagination.page);
-			} catch (err) {
-				setDialogError(extractErrorMessage(err, "保存 IP 封禁失败"));
-			} finally {
-				setDialogLoading(false);
+				void refresh();
 			}
 		},
-		[fetchData, pagination.page],
+		[dialogMutation, refresh],
 	);
-
-	// ---------------------------------------------------------------------------
-	// Delete
-	// ---------------------------------------------------------------------------
 
 	const handleDelete = useCallback(
-		(ban: IpBan) => {
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+		(ban: IpBan) =>
+			confirm.openConfirm({
 				title: "删除 IP 封禁",
 				description: `移除对 ${ban.ip} 的封禁？此操作不可撤销。`,
-				variant: "destructive",
+				errorFallback: "删除失败，请重试",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						await deleteIpBan(ban.id);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						fetchData(pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "删除失败，请重试"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await deleteIpBan(ban.id);
+					void refresh();
 				},
-			});
-		},
-		[fetchData, pagination.page],
+			}),
+		[confirm, refresh],
 	);
-
-	// ---------------------------------------------------------------------------
-	// Batch actions
-	// ---------------------------------------------------------------------------
 
 	const handleBatchAction = useCallback(
 		(key: string) => {
 			const ids = Array.from(selectedIds).map(Number);
 			if (key !== "delete" || ids.length === 0) return;
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+			confirm.openConfirm({
 				title: "批量删除 IP 封禁",
 				description: `将删除选中的 ${ids.length} 条IP 封禁规则，此操作不可撤销。`,
-				variant: "destructive",
+				errorFallback: "批量删除失败，请重试",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						await batchDeleteIpBans(ids);
-						setSelectedIds(new Set());
-						setConfirmDialog((dialog) => ({ ...dialog, open: false }));
-						void fetchData(pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "批量删除失败，请重试"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await batchDeleteIpBans(ids);
+					clearSelection();
+					void refresh();
 				},
 			});
 		},
-		[selectedIds, fetchData, pagination.page],
+		[selectedIds, confirm, clearSelection, refresh],
 	);
-
-	// ---------------------------------------------------------------------------
-	// IP check tool
-	// ---------------------------------------------------------------------------
 
 	const handleCheckIp = useCallback(async () => {
 		if (!checkIpValue.trim()) return;
 		setCheckLoading(true);
 		setCheckResult(null);
 		try {
-			const res = await fetch(
-				`/api/admin/ip-bans/check-ip?ip=${encodeURIComponent(checkIpValue.trim())}`,
-			);
-			const json = await res.json();
-			setCheckResult(json.data ?? null);
+			const res = await apiClient.get<IpCheckResult>("/api/admin/ip-bans/check-ip", {
+				ip: checkIpValue.trim(),
+			});
+			setCheckResult(res.data ?? null);
 		} catch {
 			setCheckResult(null);
 		} finally {
@@ -489,35 +398,24 @@ export default function IpBansPage() {
 				onClear={() => setSelectedIds(new Set())}
 			/>
 
-			{/* Create dialog */}
 			<IpBanCreateDialog
 				open={createDialogOpen}
 				onOpenChange={setCreateDialogOpen}
-				loading={dialogLoading}
-				error={dialogError}
+				loading={dialogMutation.loading}
+				error={dialogMutation.error}
 				onCreate={handleCreate}
 			/>
 
-			{/* Edit dialog */}
 			<IpBanCreateDialog
 				open={editBan !== null}
 				onOpenChange={(open) => !open && setEditBan(null)}
 				ipBan={editBan}
-				loading={dialogLoading}
-				error={dialogError}
+				loading={dialogMutation.loading}
+				error={dialogMutation.error}
 				onUpdate={handleUpdate}
 			/>
 
-			<AdminConfirmDialog
-				open={confirmDialog.open}
-				onOpenChange={(open) => setConfirmDialog((d) => ({ ...d, open }))}
-				title={confirmDialog.title}
-				description={confirmDialog.description}
-				variant={confirmDialog.variant}
-				loading={confirmLoading}
-				error={confirmError}
-				onConfirm={confirmDialog.onConfirm}
-			/>
+			<AdminConfirmDialog {...confirm.dialogProps} />
 		</div>
 	);
 }

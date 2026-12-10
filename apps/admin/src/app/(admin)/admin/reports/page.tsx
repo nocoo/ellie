@@ -28,7 +28,7 @@ import {
 	Trash2,
 } from "@nocoo/basalt/icons";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { AdminBatchBar, type BatchAction } from "@/components/admin/admin-batch-bar";
 import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
 import { AdminDataTable, type ColumnDef } from "@/components/admin/admin-data-table";
@@ -36,7 +36,7 @@ import { AdminDialogContent } from "@/components/admin/admin-dialog-content";
 import { AdminFilters, type FilterDef } from "@/components/admin/admin-filters";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import { AdminMetrics } from "@/components/admin/admin-metrics";
-import { AdminPagination, type PaginationInfo } from "@/components/admin/admin-pagination";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import {
 	ADMIN_WIDE_DIALOG_BODY_CLASS,
 	ADMIN_WIDE_DIALOG_CONTENT_CLASS,
@@ -55,6 +55,7 @@ import {
 	TYPE_LABELS,
 	updateReportStatus,
 } from "@/viewmodels/admin/reports";
+import { useAdminConfirm, useAdminList } from "@/viewmodels/admin/use-admin-crud";
 
 // ---------------------------------------------------------------------------
 // Filter definitions
@@ -82,71 +83,34 @@ const BATCH_ACTIONS: BatchAction[] = [{ key: "delete", label: "批量删除", va
 // ---------------------------------------------------------------------------
 
 export default function ReportsPage() {
-	const [data, setData] = useState<Report[]>([]);
-	const [pagination, setPagination] = useState<PaginationInfo>({
-		page: 1,
-		pages: 0,
-		total: 0,
-		limit: 20,
-	});
-	const [loading, setLoading] = useState(true);
 	const [filters, setFilters] = useState<Record<string, string>>({ status: "", type: "" });
-	const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
-
-	// Confirm dialog state
-	const [confirmDialog, setConfirmDialog] = useState<{
-		open: boolean;
-		title: string;
-		description: string;
-		variant: "default" | "destructive";
-		onConfirm: () => void;
-	}>({ open: false, title: "", description: "", variant: "default", onConfirm: () => {} });
-	const [confirmLoading, setConfirmLoading] = useState(false);
-	const [confirmError, setConfirmError] = useState<string | null>(null);
+	const confirm = useAdminConfirm();
 	const [statusLoading, setStatusLoading] = useState(false);
 	const [statusError, setStatusError] = useState<string | null>(null);
-	const mutationLoading = confirmLoading || statusLoading;
-
-	// Detail dialog state
+	const mutationLoading = confirm.loading || statusLoading;
 	const [detailReport, setDetailReport] = useState<Report | null>(null);
 
-	// ---------------------------------------------------------------------------
-	// Data fetching
-	// ---------------------------------------------------------------------------
-
-	const fetchData = useCallback(
-		async (page = 1) => {
-			setLoading(true);
-			// Clear selection when data changes to prevent cross-page/filter batch operations
-			setSelectedIds(new Set());
-			try {
-				const result = await fetchReports({
-					page,
-					limit: pagination.limit,
-					status: (filters.status as "pending" | "resolved" | "dismissed") || undefined,
-					type: (filters.type as ReportType) || undefined,
-				});
-				setData(result.data);
-				setPagination({
-					page: result.meta.page,
-					pages: result.meta.pages,
-					total: result.meta.total,
-					limit: result.meta.limit,
-				});
-			} catch {
-				setData([]);
-			} finally {
-				setLoading(false);
-			}
-		},
-		[filters, pagination.limit],
+	const fetchReportsList = useCallback(
+		(page: number, limit: number) =>
+			fetchReports({
+				page,
+				limit,
+				status: (filters.status as "pending" | "resolved" | "dismissed") || undefined,
+				type: (filters.type as ReportType) || undefined,
+			}),
+		[filters.status, filters.type],
 	);
 
-	useEffect(() => {
-		fetchData(1);
-	}, [fetchData]);
-
-	const handlePageChange = useCallback((page: number) => fetchData(page), [fetchData]);
+	const {
+		data,
+		pagination,
+		loading,
+		selectedIds,
+		setSelectedIds,
+		clearSelection,
+		fetchPage: handlePageChange,
+		refresh,
+	} = useAdminList(fetchReportsList, { clearSelectionOnFetch: true });
 
 	const handleFilterChange = useCallback((key: string, value: string) => {
 		setFilters((prev) => ({ ...prev, [key]: value }));
@@ -156,10 +120,6 @@ export default function ReportsPage() {
 		setFilters({ status: "", type: "" });
 	}, []);
 
-	// ---------------------------------------------------------------------------
-	// Status update
-	// ---------------------------------------------------------------------------
-
 	const handleStatusChange = useCallback(
 		async (report: Report, newStatus: "resolved" | "dismissed") => {
 			if (mutationLoading) return;
@@ -168,48 +128,33 @@ export default function ReportsPage() {
 			try {
 				await updateReportStatus(report.id, newStatus);
 				setDetailReport((current) => (current?.id === report.id ? null : current));
-				await fetchData(pagination.page);
+				await refresh();
 			} catch (error) {
 				setStatusError(error instanceof Error ? error.message : "更新举报状态失败，请重试");
 			} finally {
 				setStatusLoading(false);
 			}
 		},
-		[fetchData, pagination.page, mutationLoading],
+		[refresh, mutationLoading],
 	);
-
-	// ---------------------------------------------------------------------------
-	// Delete
-	// ---------------------------------------------------------------------------
 
 	const confirmDelete = useCallback(
 		(ids: number[], batch = false) => {
 			if (ids.length === 0 || mutationLoading) return;
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+			confirm.openConfirm({
 				title: batch ? "批量删除举报" : "删除举报",
 				description: batch
 					? `确定要删除选中的 ${ids.length} 条举报吗？此操作不可撤销。`
 					: `确定要删除举报 #${ids[0]} 吗？此操作不可撤销。`,
-				variant: "destructive",
+				errorFallback: "删除举报失败，请重试",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						await batchDeleteReports(ids);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						setDetailReport((current) => (current && ids.includes(current.id) ? null : current));
-						await fetchData(pagination.page);
-					} catch (error) {
-						setConfirmError(error instanceof Error ? error.message : "删除举报失败，请重试");
-					} finally {
-						setConfirmLoading(false);
-					}
+					await batchDeleteReports(ids);
+					setDetailReport((current) => (current && ids.includes(current.id) ? null : current));
+					await refresh();
 				},
 			});
 		},
-		[fetchData, pagination.page, mutationLoading],
+		[confirm, refresh, mutationLoading],
 	);
 
 	// ---------------------------------------------------------------------------
@@ -429,7 +374,7 @@ export default function ReportsPage() {
 					<Button
 						variant="outline"
 						size="sm"
-						onClick={() => fetchData(pagination.page)}
+						onClick={() => void refresh()}
 						disabled={loading || mutationLoading}
 					>
 						<RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -491,19 +436,10 @@ export default function ReportsPage() {
 				disabled={mutationLoading}
 				actions={BATCH_ACTIONS}
 				onAction={handleBatchAction}
-				onClear={() => setSelectedIds(new Set())}
+				onClear={clearSelection}
 			/>
 
-			<AdminConfirmDialog
-				open={confirmDialog.open}
-				onOpenChange={(open) => setConfirmDialog((d) => ({ ...d, open }))}
-				title={confirmDialog.title}
-				description={confirmDialog.description}
-				variant={confirmDialog.variant}
-				loading={mutationLoading}
-				error={confirmError}
-				onConfirm={confirmDialog.onConfirm}
-			/>
+			<AdminConfirmDialog {...confirm.dialogProps} loading={mutationLoading} />
 
 			{/* Detail dialog */}
 			<Dialog

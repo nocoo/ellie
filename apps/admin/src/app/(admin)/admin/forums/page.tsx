@@ -51,6 +51,7 @@ import {
 	typeLabel,
 	updateForum,
 } from "@/viewmodels/admin/forums";
+import { useAdminConfirm, useDialogMutation } from "@/viewmodels/admin/use-admin-crud";
 
 // ---------------------------------------------------------------------------
 // Filter definitions
@@ -113,28 +114,13 @@ export default function ForumsPage() {
 		type: "",
 	});
 
-	// Dialog states
 	const [createOpen, setCreateOpen] = useState(false);
-	const [createLoading, setCreateLoading] = useState(false);
 	const [editForum, setEditForum] = useState<Forum | null>(null);
-	const [editLoading, setEditLoading] = useState(false);
 	const [mergeSource, setMergeSource] = useState<Forum | null>(null);
-	const [mergeLoading, setMergeLoading] = useState(false);
-	const [confirmDialog, setConfirmDialog] = useState<{
-		open: boolean;
-		title: string;
-		description: string;
-		variant: "default" | "destructive";
-		onConfirm: () => void;
-	}>({ open: false, title: "", description: "", variant: "default", onConfirm: () => {} });
-	const [confirmLoading, setConfirmLoading] = useState(false);
-
-	// Per-dialog inline error messages (cleared on dialog close / next attempt).
-	const [createError, setCreateError] = useState<string | null>(null);
-	const [editError, setEditError] = useState<string | null>(null);
-	const [confirmError, setConfirmError] = useState<string | null>(null);
-	const [mergeError, setMergeError] = useState<string | null>(null);
-	// Page-level banner for actions that don't open a dialog (e.g. visibility toggle).
+	const createMutation = useDialogMutation();
+	const editMutation = useDialogMutation();
+	const mergeMutation = useDialogMutation();
+	const confirm = useAdminConfirm();
 	const [pageMessage, setPageMessage] = useState<{
 		type: "success" | "error";
 		text: string;
@@ -197,36 +183,22 @@ export default function ForumsPage() {
 
 	const handleCreate = useCallback(
 		async (formData: ForumCreate) => {
-			setCreateLoading(true);
-			setCreateError(null);
-			try {
-				await createForum(formData);
+			if (await createMutation.run(() => createForum(formData).then(() => {}), "创建版块失败")) {
 				setCreateOpen(false);
-				fetchData();
-			} catch (err) {
-				setCreateError(extractErrorMessage(err, "创建版块失败"));
-			} finally {
-				setCreateLoading(false);
+				void fetchData();
 			}
 		},
-		[fetchData],
+		[createMutation, fetchData],
 	);
 
 	const handleEdit = useCallback(
 		async (id: number, data: ForumUpdate) => {
-			setEditLoading(true);
-			setEditError(null);
-			try {
-				await updateForum(id, data);
+			if (await editMutation.run(() => updateForum(id, data).then(() => {}), "保存版块失败")) {
 				setEditForum(null);
-				fetchData();
-			} catch (err) {
-				setEditError(extractErrorMessage(err, "保存版块失败"));
-			} finally {
-				setEditLoading(false);
+				void fetchData();
 			}
 		},
-		[fetchData],
+		[editMutation, fetchData],
 	);
 
 	const handleToggleStatus = useCallback(
@@ -235,7 +207,7 @@ export default function ForumsPage() {
 			const next = forum.status === 1 ? 0 : 1;
 			try {
 				await updateForum(forum.id, { status: next });
-				fetchData();
+				void fetchData();
 				setPageMessage({
 					type: "success",
 					text: next === 0 ? `已隐藏「${forum.name}」` : `已显示「${forum.name}」`,
@@ -251,47 +223,33 @@ export default function ForumsPage() {
 	);
 
 	const handleDelete = useCallback(
-		(forum: Forum) => {
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+		(forum: Forum) =>
+			confirm.openConfirm({
 				title: "删除版块",
 				description: `确定删除「${forum.name}」？该操作不可恢复。`,
-				variant: "destructive",
+				errorFallback: "删除版块失败",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						await deleteForum(forum.id);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						fetchData();
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "删除版块失败"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await deleteForum(forum.id);
+					void fetchData();
 				},
-			});
-		},
-		[fetchData],
+			}),
+		[confirm, fetchData],
 	);
 
 	const handleMerge = useCallback(
 		async (sourceId: number, targetId: number) => {
-			setMergeLoading(true);
-			setMergeError(null);
-			try {
-				await mergeForums(sourceId, targetId);
+			if (
+				await mergeMutation.run(
+					() => mergeForums(sourceId, targetId).then(() => {}),
+					"合并版块失败",
+				)
+			) {
 				setMergeSource(null);
-				fetchData();
+				void fetchData();
 				setPageMessage({ type: "success", text: "版块已合并" });
-			} catch (err) {
-				setMergeError(extractErrorMessage(err, "合并版块失败"));
-			} finally {
-				setMergeLoading(false);
 			}
 		},
-		[fetchData],
+		[mergeMutation, fetchData],
 	);
 
 	const columns: ColumnDef<ForumTreeNode>[] = [
@@ -516,17 +474,16 @@ export default function ForumsPage() {
 				</div>
 			</div>
 
-			{/* Dialogs */}
 			<ForumFormDialog
 				mode="create"
 				open={createOpen}
 				onOpenChange={(open) => {
 					setCreateOpen(open);
-					if (!open) setCreateError(null);
+					if (!open) createMutation.clearError();
 				}}
 				forums={rawData}
-				loading={createLoading}
-				error={createError}
+				loading={createMutation.loading}
+				error={createMutation.error}
 				onSave={handleCreate}
 			/>
 
@@ -536,13 +493,13 @@ export default function ForumsPage() {
 				onOpenChange={(open) => {
 					if (!open) {
 						setEditForum(null);
-						setEditError(null);
+						editMutation.clearError();
 					}
 				}}
 				forum={editForum}
 				forums={rawData}
-				loading={editLoading}
-				error={editError}
+				loading={editMutation.loading}
+				error={editMutation.error}
 				onSave={handleEdit}
 			/>
 
@@ -551,29 +508,17 @@ export default function ForumsPage() {
 				onOpenChange={(open) => {
 					if (!open) {
 						setMergeSource(null);
-						setMergeError(null);
+						mergeMutation.clearError();
 					}
 				}}
 				source={mergeSource}
 				forums={rawData}
-				loading={mergeLoading}
-				error={mergeError}
+				loading={mergeMutation.loading}
+				error={mergeMutation.error}
 				onMerge={handleMerge}
 			/>
 
-			<AdminConfirmDialog
-				open={confirmDialog.open}
-				onOpenChange={(open) => {
-					setConfirmDialog((d) => ({ ...d, open }));
-					if (!open) setConfirmError(null);
-				}}
-				title={confirmDialog.title}
-				description={confirmDialog.description}
-				variant={confirmDialog.variant}
-				loading={confirmLoading}
-				error={confirmError}
-				onConfirm={confirmDialog.onConfirm}
-			/>
+			<AdminConfirmDialog {...confirm.dialogProps} />
 		</div>
 	);
 }

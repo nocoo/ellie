@@ -38,6 +38,7 @@ import { buildPostColumns } from "@/components/admin/columns/post-columns";
 import { buildThreadColumns } from "@/components/admin/columns/thread-columns";
 import { buildUserColumns } from "@/components/admin/columns/user-columns";
 import { extractErrorMessage } from "@/lib/admin-error";
+import { apiClient } from "@/lib/api-client";
 import type { Attachment } from "@/viewmodels/admin/attachments";
 import type { Post } from "@/viewmodels/admin/posts";
 import {
@@ -52,11 +53,7 @@ import {
 	timeRangeToBounds,
 } from "@/viewmodels/admin/recent";
 import type { Thread } from "@/viewmodels/admin/threads";
-import type { User } from "@/viewmodels/admin/users";
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
+import { useAdminConfirm } from "@/viewmodels/admin/use-admin-crud";
 
 const ALL_TABS: TabKey[] = ["users", "threads", "posts", "attachments"];
 const TAB_ICONS = {
@@ -65,15 +62,24 @@ const TAB_ICONS = {
 	posts: MessageSquare,
 	attachments: Paperclip,
 };
-const DEFAULT_TAB: TabKey = "users";
-const DEFAULT_RANGE: TimeRange = "today";
+const TAB_EMPTY_MESSAGES: Record<TabKey, string> = {
+	users: "该时间段内无新注册用户",
+	threads: "该时间段内无新主题",
+	posts: "该时间段内无新回复",
+	attachments: "该时间段内无新附件",
+};
+const TAB_FETCHERS = {
+	users: fetchRecentUsers,
+	threads: fetchRecentThreads,
+	posts: fetchRecentPosts,
+	attachments: fetchRecentAttachments,
+};
 const PAGE_LIMIT = 20;
-
 const BATCH_ACTIONS: BatchAction[] = [{ key: "delete", label: "批量删除", variant: "destructive" }];
-
-// ---------------------------------------------------------------------------
-// Page wrapper (Suspense for useSearchParams if needed later)
-// ---------------------------------------------------------------------------
+const TIME_RANGE_OPTIONS = (Object.keys(TIME_RANGE_LABELS) as TimeRange[]).map((r) => ({
+	value: r,
+	label: TIME_RANGE_LABELS[r],
+}));
 
 export default function RecentPage() {
 	return (
@@ -93,25 +99,32 @@ export default function RecentPage() {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Main page
-// ---------------------------------------------------------------------------
+function TrashIconButton({ onClick, label }: { onClick: () => void; label: string }) {
+	return (
+		<Button
+			variant="ghost"
+			size="icon"
+			className="h-8 w-8 text-basalt-destructive hover:text-basalt-destructive"
+			aria-label={label}
+			title={label}
+			onClick={onClick}
+		>
+			<Trash2 className="h-4 w-4" />
+		</Button>
+	);
+}
 
 function RecentPageInner() {
-	const [timeRange, setTimeRange] = useState<TimeRange>(DEFAULT_RANGE);
+	const [timeRange, setTimeRange] = useState<TimeRange>("today");
 	const [customStart, setCustomStart] = useState("");
 	const [customEnd, setCustomEnd] = useState("");
-	const [activeTab, setActiveTab] = useState<TabKey>(DEFAULT_TAB);
-
-	// Counts from tabs actually opened in this time range.
+	const [activeTab, setActiveTab] = useState<TabKey>("users");
 	const [counts, setCounts] = useState<Record<TabKey, number | null>>({
 		users: null,
 		threads: null,
 		posts: null,
 		attachments: null,
 	});
-
-	// Tab data + pagination (per-tab state)
 	const [data, setData] = useState<unknown[]>([]);
 	const [pagination, setPagination] = useState<PaginationInfo>({
 		page: 1,
@@ -122,35 +135,18 @@ function RecentPageInner() {
 	const [loading, setLoading] = useState(true);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
-
-	// Confirm dialog
-	const [confirmDialog, setConfirmDialog] = useState<{
-		open: boolean;
-		title: string;
-		description: string;
-		variant: "default" | "destructive";
-		requireInput?: string;
-		onConfirm: () => void;
-	}>({ open: false, title: "", description: "", variant: "default", onConfirm: () => {} });
-	const [confirmLoading, setConfirmLoading] = useState(false);
-	const [confirmError, setConfirmError] = useState<string | null>(null);
-
-	// Lightbox for attachments
-	const [lightboxImages, setAttachmentPreviewImages] = useState<AttachmentPreviewImage[]>([]);
+	const [lightboxImages, setLightboxImages] = useState<AttachmentPreviewImage[]>([]);
 	const [lightboxIndex, setLightboxIndex] = useState(-1);
+	const confirm = useAdminConfirm();
 
-	// Resolve bounds from current range settings
-	const bounds = useMemo(() => {
-		return timeRangeToBounds(timeRange, customStart || undefined, customEnd || undefined);
-	}, [timeRange, customStart, customEnd]);
+	const bounds = useMemo(
+		() => timeRangeToBounds(timeRange, customStart || undefined, customEnd || undefined),
+		[timeRange, customStart, customEnd],
+	);
 
-	// Track latest fetch to avoid stale state
 	const fetchIdRef = useRef(0);
-
-	// Only the selected tab is loaded; its response supplies its count.
 	const countBounds = useRef(bounds);
 
-	// Fetch tab data
 	const fetchTabData = useCallback(
 		async (tab: TabKey, page: number) => {
 			const id = ++fetchIdRef.current;
@@ -162,25 +158,7 @@ function RecentPageInner() {
 			setLoadError(null);
 			setSelectedIds(new Set());
 			try {
-				const { min, max } = bounds;
-				let res: {
-					data: unknown[];
-					meta: { total: number; page: number; pages: number; limit: number };
-				};
-				switch (tab) {
-					case "users":
-						res = await fetchRecentUsers(min, max, page, PAGE_LIMIT);
-						break;
-					case "threads":
-						res = await fetchRecentThreads(min, max, page, PAGE_LIMIT);
-						break;
-					case "posts":
-						res = await fetchRecentPosts(min, max, page, PAGE_LIMIT);
-						break;
-					case "attachments":
-						res = await fetchRecentAttachments(min, max, page, PAGE_LIMIT);
-						break;
-				}
+				const res = await TAB_FETCHERS[tab](bounds.min, bounds.max, page, PAGE_LIMIT);
 				if (id !== fetchIdRef.current) return;
 				setData(res.data);
 				setCounts((prev) => ({ ...prev, [tab]: res.meta.total }));
@@ -202,165 +180,132 @@ function RecentPageInner() {
 		[bounds],
 	);
 
-	// Refetch on tab/range change
 	useEffect(() => {
-		fetchTabData(activeTab, 1);
+		void fetchTabData(activeTab, 1);
 	}, [fetchTabData, activeTab]);
 
 	const handlePageChange = useCallback(
-		(page: number) => fetchTabData(activeTab, page),
+		(page: number) => void fetchTabData(activeTab, page),
 		[fetchTabData, activeTab],
 	);
 
-	const handleTabChange = useCallback((tab: TabKey) => {
-		setActiveTab(tab);
-		setSelectedIds(new Set());
-	}, []);
-
-	// Delete handlers (thread / post / attachment)
-	const handleDeleteThread = useCallback(
-		(id: number, subject: string) => {
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
-				title: "删除主题",
-				description: `删除主题「${contentToText(subject)}」及其所有回复？此操作不可撤销。`,
-				variant: "destructive",
+	const confirmSingleDelete = useCallback(
+		(endpoint: string, title: string, description: string) =>
+			confirm.openConfirm({
+				title,
+				description,
+				errorFallback: "删除失败",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						const { apiClient } = await import("@/lib/api-client");
-						await apiClient.delete(`/api/admin/threads/${id}`);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						fetchTabData(activeTab, pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "删除失败"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await apiClient.delete(endpoint);
+					void fetchTabData(activeTab, pagination.page);
 				},
-			});
-		},
-		[fetchTabData, activeTab, pagination.page],
+			}),
+		[confirm, fetchTabData, activeTab, pagination.page],
 	);
 
-	const handleDeletePost = useCallback(
-		(id: number) => {
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
-				title: "删除回复",
-				description: "确定删除此回复？此操作不可撤销。",
-				variant: "destructive",
-				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						const { apiClient } = await import("@/lib/api-client");
-						await apiClient.delete(`/api/admin/posts/${id}`);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						fetchTabData(activeTab, pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "删除失败"));
-					} finally {
-						setConfirmLoading(false);
-					}
-				},
-			});
-		},
-		[fetchTabData, activeTab, pagination.page],
-	);
-
-	const handleDeleteAttachment = useCallback(
-		(id: number, filename: string) => {
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
-				title: "删除附件",
-				description: `删除附件「${filename}」？此操作不可撤销。`,
-				variant: "destructive",
-				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						const { apiClient } = await import("@/lib/api-client");
-						await apiClient.delete(`/api/admin/attachments/${id}`);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						fetchTabData(activeTab, pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "删除失败"));
-					} finally {
-						setConfirmLoading(false);
-					}
-				},
-			});
-		},
-		[fetchTabData, activeTab, pagination.page],
-	);
-
-	// Batch delete
 	const handleBatchAction = useCallback(
 		(key: string) => {
-			if (key !== "delete") return;
 			const ids = Array.from(selectedIds).map(Number);
-			if (ids.length === 0) return;
-
-			const entityLabel =
-				activeTab === "threads" ? "主题" : activeTab === "posts" ? "回复" : "附件";
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+			if (key !== "delete" || ids.length === 0 || activeTab === "users") return;
+			const entityLabel = TAB_LABELS[activeTab];
+			confirm.openConfirm({
 				title: `批量删除${entityLabel}`,
 				description: `将永久删除选中的 ${ids.length} 个${entityLabel}，此操作不可撤销。请输入 ok 以确认。`,
-				variant: "destructive",
 				requireInput: "ok",
+				errorFallback: "批量删除失败",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						const { apiClient } = await import("@/lib/api-client");
-						const endpoint =
-							activeTab === "threads"
-								? "/api/admin/threads/batch-delete"
-								: activeTab === "posts"
-									? "/api/admin/posts/batch-delete"
-									: "/api/admin/attachments/batch-delete";
-						await apiClient.post(endpoint, { ids });
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						setSelectedIds(new Set());
-						fetchTabData(activeTab, pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "批量删除失败"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await apiClient.post(`/api/admin/${activeTab}/batch-delete`, { ids });
+					setSelectedIds(new Set());
+					void fetchTabData(activeTab, pagination.page);
 				},
 			});
 		},
-		[selectedIds, activeTab, fetchTabData, pagination.page],
+		[selectedIds, activeTab, confirm, fetchTabData, pagination.page],
 	);
 
-	// Tab options with counts
-	const tabOptions = useMemo(
-		() =>
-			ALL_TABS.map((tab) => ({
-				value: tab,
-				label: `${TAB_LABELS[tab]} (${counts[tab] ?? "—"})`,
-			})),
-		[counts],
+	const handlePreviewAttachment = useCallback(
+		(attachment: Attachment) => {
+			const imageRows = (data as Attachment[]).filter((a) => a.isImage);
+			const idx = imageRows.findIndex((a) => a.id === attachment.id);
+			if (idx < 0) return;
+			setLightboxImages(
+				imageRows.map((a) => ({ src: getAttachmentUrl(a.filePath), alt: a.filename })),
+			);
+			setLightboxIndex(idx);
+		},
+		[data],
 	);
 
-	const timeRangeOptions = useMemo(
-		() =>
-			(Object.keys(TIME_RANGE_LABELS) as TimeRange[]).map((r) => ({
-				value: r,
-				label: TIME_RANGE_LABELS[r],
-			})),
-		[],
-	);
+	const columns = useMemo<ColumnDef<{ id: number }>[]>(() => {
+		if (activeTab === "users") {
+			return buildUserColumns({ variant: "compact" }) as unknown as ColumnDef<{ id: number }>[];
+		}
+		if (activeTab === "threads") {
+			return [
+				...buildThreadColumns({ variant: "compact" }),
+				{
+					key: "actions",
+					header: "",
+					cell: (row: Thread) => (
+						<TrashIconButton
+							label="删除主题"
+							onClick={() =>
+								confirmSingleDelete(
+									`/api/admin/threads/${row.id}`,
+									"删除主题",
+									`删除主题「${contentToText(row.subject)}」及其所有回复？此操作不可撤销。`,
+								)
+							}
+						/>
+					),
+					className: "w-auto whitespace-nowrap",
+				},
+			] as unknown as ColumnDef<{ id: number }>[];
+		}
+		if (activeTab === "posts") {
+			return [
+				...buildPostColumns(),
+				{
+					key: "actions",
+					header: "",
+					cell: (row: Post) => (
+						<TrashIconButton
+							label="删除回复"
+							onClick={() =>
+								confirmSingleDelete(
+									`/api/admin/posts/${row.id}`,
+									"删除回复",
+									"确定删除此回复？此操作不可撤销。",
+								)
+							}
+						/>
+					),
+					className: "w-auto whitespace-nowrap",
+				},
+			] as unknown as ColumnDef<{ id: number }>[];
+		}
+		return [
+			...buildAttachmentColumns({ onPreview: handlePreviewAttachment }),
+			{
+				key: "actions",
+				header: "",
+				cell: (row: Attachment) => (
+					<TrashIconButton
+						label="删除附件"
+						onClick={() =>
+							confirmSingleDelete(
+								`/api/admin/attachments/${row.id}`,
+								"删除附件",
+								`删除附件「${row.filename}」？此操作不可撤销。`,
+							)
+						}
+					/>
+				),
+				className: "w-auto whitespace-nowrap",
+			},
+		] as unknown as ColumnDef<{ id: number }>[];
+	}, [activeTab, confirmSingleDelete, handlePreviewAttachment]);
 
-	// Determine if current tab supports selection / batch delete
 	const isSelectable = activeTab !== "users";
 
 	return (
@@ -375,12 +320,11 @@ function RecentPageInner() {
 				description={`${TIME_RANGE_LABELS[timeRange]}新增内容概览 · 快速查看用户、主题、回复与附件`}
 			/>
 
-			{/* Time range selector */}
 			<LayerCard padding="sm" className="flex flex-wrap items-center gap-4">
 				<SegmentControl
 					value={timeRange}
 					onValueChange={(value) => setTimeRange(value as TimeRange)}
-					options={timeRangeOptions}
+					options={TIME_RANGE_OPTIONS}
 					legend="时间范围"
 				/>
 				{timeRange === "custom" && (
@@ -403,6 +347,7 @@ function RecentPageInner() {
 					</div>
 				)}
 			</LayerCard>
+
 			<AdminMetrics
 				label="所选时间范围概览"
 				items={ALL_TABS.map((tab) => ({
@@ -412,26 +357,29 @@ function RecentPageInner() {
 					hint: TIME_RANGE_LABELS[timeRange],
 				}))}
 			/>
+
 			{loadError && <AdminInlineMessage variant="error" text={loadError} />}
 
 			<Tabs
 				value={activeTab}
-				onValueChange={(value) => handleTabChange(value as TabKey)}
+				onValueChange={(value) => {
+					setActiveTab(value as TabKey);
+					setSelectedIds(new Set());
+				}}
 				className="space-y-4"
 			>
 				<TabsList aria-label="选择内容类型" className="max-w-full overflow-x-auto">
-					{tabOptions.map((option) => (
-						<TabsTrigger key={option.value} value={option.value}>
-							{(() => {
-								const Icon = TAB_ICONS[option.value];
-								return <Icon aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />;
-							})()}
-							{option.label}
-						</TabsTrigger>
-					))}
+					{ALL_TABS.map((tab) => {
+						const Icon = TAB_ICONS[tab];
+						return (
+							<TabsTrigger key={tab} value={tab}>
+								<Icon aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+								{`${TAB_LABELS[tab]} (${counts[tab] ?? "—"})`}
+							</TabsTrigger>
+						);
+					})}
 				</TabsList>
 
-				{/* Batch bar (for non-user tabs) */}
 				{isSelectable && selectedIds.size > 0 && (
 					<AdminBatchBar
 						selectedCount={selectedIds.size}
@@ -441,72 +389,25 @@ function RecentPageInner() {
 					/>
 				)}
 
-				{/* Tab content */}
 				<TabsContent value={activeTab}>
-					{activeTab === "users" && (
-						<UsersTab
-							data={data as User[]}
+					<LayerCard padding="none" className="overflow-hidden">
+						<AdminDataTable
+							columns={columns}
+							data={data as { id: number }[]}
+							getRowId={(row) => row.id}
+							selectable={isSelectable}
+							selectedIds={isSelectable ? selectedIds : undefined}
+							onSelectionChange={isSelectable ? setSelectedIds : undefined}
 							loading={loading}
-							pagination={pagination}
-							onPageChange={handlePageChange}
+							emptyMessage={TAB_EMPTY_MESSAGES[activeTab]}
 						/>
-					)}
-					{activeTab === "threads" && (
-						<ThreadsTab
-							data={data as Thread[]}
-							loading={loading}
-							pagination={pagination}
-							selectedIds={selectedIds}
-							onSelectionChange={setSelectedIds}
-							onPageChange={handlePageChange}
-							onDelete={handleDeleteThread}
-						/>
-					)}
-					{activeTab === "posts" && (
-						<PostsTab
-							data={data as Post[]}
-							loading={loading}
-							pagination={pagination}
-							selectedIds={selectedIds}
-							onSelectionChange={setSelectedIds}
-							onPageChange={handlePageChange}
-							onDelete={handleDeletePost}
-						/>
-					)}
-					{activeTab === "attachments" && (
-						<AttachmentsTab
-							data={data as Attachment[]}
-							loading={loading}
-							pagination={pagination}
-							selectedIds={selectedIds}
-							onSelectionChange={setSelectedIds}
-							onPageChange={handlePageChange}
-							onDelete={handleDeleteAttachment}
-							onPreview={(images, index) => {
-								setAttachmentPreviewImages(images);
-								setLightboxIndex(index);
-							}}
-						/>
-					)}
+						<AdminPagination pagination={pagination} onPageChange={handlePageChange} />
+					</LayerCard>
 				</TabsContent>
 			</Tabs>
 
-			{/* Confirm dialog */}
-			<AdminConfirmDialog
-				open={confirmDialog.open}
-				title={confirmDialog.title}
-				description={confirmDialog.description}
-				variant={confirmDialog.variant}
-				requireInput={confirmDialog.requireInput}
-				loading={confirmLoading}
-				error={confirmError}
-				onConfirm={confirmDialog.onConfirm}
-				onOpenChange={(open) => {
-					if (!open) setConfirmDialog((d) => ({ ...d, open: false }));
-				}}
-			/>
+			<AdminConfirmDialog {...confirm.dialogProps} />
 
-			{/* Lightbox */}
 			<AttachmentLightbox
 				open={lightboxIndex >= 0}
 				images={lightboxImages}
@@ -514,240 +415,5 @@ function RecentPageInner() {
 				onClose={() => setLightboxIndex(-1)}
 			/>
 		</div>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Users Tab
-// ---------------------------------------------------------------------------
-
-function UsersTab({
-	data,
-	loading,
-	pagination,
-	onPageChange,
-}: {
-	data: User[];
-	loading: boolean;
-	pagination: PaginationInfo;
-	onPageChange: (page: number) => void;
-}) {
-	// Compact preset — no writeGate opts, no onOpenDetail. The user cell
-	// falls back to a <Link> pointing at /admin/users/{id}, matching this
-	// tab's pre-extraction behaviour.
-	const columns = useMemo<ColumnDef<User>[]>(() => buildUserColumns({ variant: "compact" }), []);
-
-	return (
-		<LayerCard padding="none" className="overflow-hidden">
-			<AdminDataTable
-				columns={columns}
-				data={data}
-				getRowId={(row) => row.id}
-				loading={loading}
-				emptyMessage="该时间段内无新注册用户"
-			/>
-			<AdminPagination pagination={pagination} onPageChange={onPageChange} />
-		</LayerCard>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Threads Tab
-// ---------------------------------------------------------------------------
-
-function ThreadsTab({
-	data,
-	loading,
-	pagination,
-	selectedIds,
-	onSelectionChange,
-	onPageChange,
-	onDelete,
-}: {
-	data: Thread[];
-	loading: boolean;
-	pagination: PaginationInfo;
-	selectedIds: Set<string | number>;
-	onSelectionChange: (ids: Set<string | number>) => void;
-	onPageChange: (page: number) => void;
-	onDelete: (id: number, subject: string) => void;
-}) {
-	// Compact preset + trailing Trash2 actions column — this tab only
-	// exposes single-row delete (no edit / no lock toggle), so we splice
-	// the tail here rather than let the preset guess at every caller's
-	// action mix.
-	const columns = useMemo<ColumnDef<Thread>[]>(
-		() => [
-			...buildThreadColumns({ variant: "compact" }),
-			{
-				key: "actions",
-				header: "",
-				cell: (row) => (
-					<TrashIconButton onClick={() => onDelete(row.id, row.subject)} label="删除主题" />
-				),
-				className: "w-auto whitespace-nowrap",
-			},
-		],
-		[onDelete],
-	);
-
-	return (
-		<LayerCard padding="none" className="overflow-hidden">
-			<AdminDataTable
-				columns={columns}
-				data={data}
-				getRowId={(row) => row.id}
-				selectable
-				selectedIds={selectedIds}
-				onSelectionChange={onSelectionChange}
-				loading={loading}
-				emptyMessage="该时间段内无新主题"
-			/>
-			<AdminPagination pagination={pagination} onPageChange={onPageChange} />
-		</LayerCard>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Posts Tab
-// ---------------------------------------------------------------------------
-
-function PostsTab({
-	data,
-	loading,
-	pagination,
-	selectedIds,
-	onSelectionChange,
-	onPageChange,
-	onDelete,
-}: {
-	data: Post[];
-	loading: boolean;
-	pagination: PaginationInfo;
-	selectedIds: Set<string | number>;
-	onSelectionChange: (ids: Set<string | number>) => void;
-	onPageChange: (page: number) => void;
-	onDelete: (id: number) => void;
-}) {
-	const columns = useMemo<ColumnDef<Post>[]>(
-		() => [
-			...buildPostColumns(),
-			{
-				key: "actions",
-				header: "",
-				cell: (row) => <TrashIconButton onClick={() => onDelete(row.id)} label="删除回复" />,
-				className: "w-auto whitespace-nowrap",
-			},
-		],
-		[onDelete],
-	);
-
-	return (
-		<LayerCard padding="none" className="overflow-hidden">
-			<AdminDataTable
-				columns={columns}
-				data={data}
-				getRowId={(row) => row.id}
-				selectable
-				selectedIds={selectedIds}
-				onSelectionChange={onSelectionChange}
-				loading={loading}
-				emptyMessage="该时间段内无新回复"
-			/>
-			<AdminPagination pagination={pagination} onPageChange={onPageChange} />
-		</LayerCard>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Attachments Tab
-// ---------------------------------------------------------------------------
-
-function AttachmentsTab({
-	data,
-	loading,
-	pagination,
-	selectedIds,
-	onSelectionChange,
-	onPageChange,
-	onDelete,
-	onPreview,
-}: {
-	data: Attachment[];
-	loading: boolean;
-	pagination: PaginationInfo;
-	selectedIds: Set<string | number>;
-	onSelectionChange: (ids: Set<string | number>) => void;
-	onPageChange: (page: number) => void;
-	onDelete: (id: number, filename: string) => void;
-	onPreview: (images: AttachmentPreviewImage[], index: number) => void;
-}) {
-	const handlePreview = useCallback(
-		(attachment: Attachment) => {
-			const images = data
-				.filter((a) => a.isImage)
-				.map((a) => ({
-					src: getAttachmentUrl(a.filePath),
-					alt: a.filename,
-				}));
-			const idx = data.filter((a) => a.isImage).findIndex((a) => a.id === attachment.id);
-			if (idx >= 0) onPreview(images, idx);
-		},
-		[data, onPreview],
-	);
-
-	const columns = useMemo<ColumnDef<Attachment>[]>(
-		() => [
-			...buildAttachmentColumns({ onPreview: handlePreview }),
-			{
-				key: "actions",
-				header: "",
-				cell: (row) => (
-					<TrashIconButton onClick={() => onDelete(row.id, row.filename)} label="删除附件" />
-				),
-				className: "w-auto whitespace-nowrap",
-			},
-		],
-		[onDelete, handlePreview],
-	);
-
-	return (
-		<LayerCard padding="none" className="overflow-hidden">
-			<AdminDataTable
-				columns={columns}
-				data={data}
-				getRowId={(row) => row.id}
-				selectable
-				selectedIds={selectedIds}
-				onSelectionChange={onSelectionChange}
-				loading={loading}
-				emptyMessage="该时间段内无新附件"
-			/>
-			<AdminPagination pagination={pagination} onPageChange={onPageChange} />
-		</LayerCard>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Shared row-action button
-// ---------------------------------------------------------------------------
-
-/**
- * Recent's three deletable tabs (threads / posts / attachments) all use
- * an identical Trash2 icon button — extracted here so the tab bodies
- * don't repeat the destructive styling and aria wiring.
- */
-function TrashIconButton({ onClick, label }: { onClick: () => void; label: string }) {
-	return (
-		<Button
-			variant="ghost"
-			size="icon"
-			className="h-8 w-8 text-basalt-destructive hover:text-basalt-destructive"
-			aria-label={label}
-			title={label}
-			onClick={onClick}
-		>
-			<Trash2 className="h-4 w-4" />
-		</Button>
 	);
 }

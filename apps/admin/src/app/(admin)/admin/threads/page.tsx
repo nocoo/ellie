@@ -22,7 +22,7 @@ import { AdminDataTable, type ColumnDef } from "@/components/admin/admin-data-ta
 import { AdminFilters, type FilterDef } from "@/components/admin/admin-filters";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import { AdminMetrics } from "@/components/admin/admin-metrics";
-import { AdminPagination, type PaginationInfo } from "@/components/admin/admin-pagination";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { buildThreadColumns } from "@/components/admin/columns/thread-columns";
 import { ThreadBatchMoveDialog } from "@/components/admin/thread-batch-move-dialog";
 import { ThreadEditDialog } from "@/components/admin/thread-edit-dialog";
@@ -41,6 +41,11 @@ import {
 	type ThreadUpdate,
 	updateThread,
 } from "@/viewmodels/admin/threads";
+import {
+	useAdminConfirm,
+	useAdminList,
+	useDialogMutation,
+} from "@/viewmodels/admin/use-admin-crud";
 
 // ---------------------------------------------------------------------------
 // Filter definitions
@@ -159,113 +164,53 @@ export default function ThreadsPage() {
 }
 
 function ThreadsPageInner() {
-	// Phase H.3.1 — initial filter state is seeded from the URL query so
-	// inbound links (e.g. forum breadcrumb on the detail page →
-	// `/admin/threads?forumId=5`) apply the filter on first render. We
-	// read `useSearchParams()` ONCE during initial state — no useEffect
-	// loop. Subsequent filter changes are written back via `router.replace`.
 	const router = useRouter();
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 
-	const [data, setData] = useState<Thread[]>([]);
-	const [pagination, setPagination] = useState<PaginationInfo>({
-		page: 1,
-		pages: 0,
-		total: 0,
-		limit: 100,
-	});
-	const [loading, setLoading] = useState(true);
-	const [listError, setListError] = useState<string | null>(null);
 	const [filters, setFilters] = useState<Record<string, string>>(() => ({
 		...emptyThreadsListFilters(),
 		...parseThreadsListQuery(searchParams),
 	}));
-	const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
-
-	// Phase H.2 — flat forum list, fetched once on mount. Drives both the
-	// `forumId` filter dropdown and the row-level forum-name column. We
-	// don't block the table on this fetch (it just renders `#<id>` until
-	// the names arrive) — operators usually scan by subject, not forum.
 	const [forums, setForums] = useState<Forum[]>([]);
-
 	const [editThread, setEditThread] = useState<Thread | null>(null);
-	const [editLoading, setEditLoading] = useState(false);
-	const [confirmDialog, setConfirmDialog] = useState<{
-		open: boolean;
-		title: string;
-		description: string;
-		variant: "default" | "destructive";
-		requireInput?: string;
-		onConfirm: () => void;
-	}>({ open: false, title: "", description: "", variant: "default", onConfirm: () => {} });
-	const [confirmLoading, setConfirmLoading] = useState(false);
-
-	const [editError, setEditError] = useState<string | null>(null);
-	const [confirmError, setConfirmError] = useState<string | null>(null);
+	const editMutation = useDialogMutation();
+	const moveMutation = useDialogMutation();
+	const confirm = useAdminConfirm();
 	const [pageMessage, setPageMessage] = useState<{
 		type: "success" | "error";
 		text: string;
 	} | null>(null);
-
-	// Batch H1 — batch-move dialog state. Local to the page (no viewmodel
-	// hook for this page yet); error is in-dialog (per reviewer).
 	const [moveDialogOpen, setMoveDialogOpen] = useState(false);
-	const [moveLoading, setMoveLoading] = useState(false);
-	const [moveError, setMoveError] = useState<string | null>(null);
 
-	const fetchData = useCallback(
-		async (page = 1) => {
-			setLoading(true);
-			setListError(null);
-			try {
-				// Phase H.2 — route through the viewmodel so filter passthrough
-				// (incl. the boolean `highlighted` normalisation) is shared with
-				// every other caller. The page no longer hand-rolls the
-				// URLSearchParams encoding; that contract lives in
-				// `buildThreadSearchParams`.
-				const forumIdNum = filters.forumId ? Number(filters.forumId) : undefined;
-				const stickyNum = filters.sticky ? Number(filters.sticky) : undefined;
-				const digestNum = filters.digest ? Number(filters.digest) : undefined;
-				const closedNum = filters.closed ? Number(filters.closed) : undefined;
-				const highlightedNum: 0 | 1 | undefined =
-					filters.highlighted === "1" ? 1 : filters.highlighted === "0" ? 0 : undefined;
-				const res = await fetchThreads({
-					page,
-					limit: pagination.limit,
-					subject: filters.search || undefined,
-					authorName: filters.authorName || undefined,
-					forumId: forumIdNum,
-					sticky: stickyNum,
-					digest: digestNum,
-					closed: closedNum,
-					highlighted: highlightedNum,
-				});
-				setData(res.data ?? []);
-				setPagination({
-					page: res.meta?.page ?? page,
-					pages: res.meta?.pages ?? 0,
-					total: res.meta?.total ?? 0,
-					limit: res.meta?.limit ?? 100,
-				});
-			} catch (error) {
-				setData([]);
-				setListError(extractErrorMessage(error, "查询主题失败"));
-				setPagination((prev) => ({ ...prev, page: 1, total: 0, pages: 0 }));
-			} finally {
-				setLoading(false);
-			}
-		},
-		[filters, pagination.limit],
+	const fetchThreadsList = useCallback(
+		(page: number, limit: number) =>
+			fetchThreads({
+				page,
+				limit,
+				subject: filters.search || undefined,
+				authorName: filters.authorName || undefined,
+				forumId: filters.forumId ? Number(filters.forumId) : undefined,
+				sticky: filters.sticky ? Number(filters.sticky) : undefined,
+				digest: filters.digest ? Number(filters.digest) : undefined,
+				closed: filters.closed ? Number(filters.closed) : undefined,
+				highlighted: filters.highlighted === "1" ? 1 : filters.highlighted === "0" ? 0 : undefined,
+			}),
+		[filters],
 	);
 
-	useEffect(() => {
-		fetchData(1);
-	}, [fetchData]);
+	const {
+		data,
+		pagination,
+		loading,
+		error: listError,
+		selectedIds,
+		setSelectedIds,
+		clearSelection,
+		fetchPage: handlePageChange,
+		refresh,
+	} = useAdminList(fetchThreadsList, { limit: 100, errorFallback: "查询主题失败" });
 
-	// Forum list is independent of pagination/filter state — fetch once,
-	// silently fall back to an empty list if it fails (row column will
-	// show `#<id>` and the forum filter will only have the empty option).
 	useEffect(() => {
 		let cancelled = false;
 		fetchForums()
@@ -282,16 +227,9 @@ function ThreadsPageInner() {
 
 	const filterDefs = useMemo(() => buildFilters(forums), [forums]);
 
-	const handlePageChange = useCallback((page: number) => fetchData(page), [fetchData]);
-
-	// Phase H.3.1 — keep URL in sync with filter state. Done in the change
-	// handlers (not an effect) so there is no read-from-URL → set-state →
-	// write-URL cycle: the URL is purely an OUTPUT once mounted. We use
-	// `router.replace` so filter changes don't bloat back-button history.
 	const syncFiltersToUrl = useCallback(
 		(next: Record<string, string>) => {
-			const flat = buildThreadsListQuery(next);
-			const qs = new URLSearchParams(flat).toString();
+			const qs = new URLSearchParams(buildThreadsListQuery(next)).toString();
 			router.replace(qs ? `${pathname}?${qs}` : pathname);
 		},
 		[router, pathname],
@@ -316,45 +254,26 @@ function ThreadsPageInner() {
 
 	const handleEditSave = useCallback(
 		async (id: number, update: ThreadUpdate) => {
-			setEditLoading(true);
-			setEditError(null);
-			try {
-				await updateThread(id, update);
+			if (await editMutation.run(() => updateThread(id, update).then(() => {}), "保存主题失败")) {
 				setEditThread(null);
-				fetchData(pagination.page);
-			} catch (err) {
-				setEditError(extractErrorMessage(err, "保存主题失败"));
-			} finally {
-				setEditLoading(false);
+				void refresh();
 			}
 		},
-		[fetchData, pagination.page],
+		[editMutation, refresh],
 	);
 
 	const handleDelete = useCallback(
-		(thread: Thread) => {
-			setConfirmError(null);
-			setConfirmDialog({
-				open: true,
+		(thread: Thread) =>
+			confirm.openConfirm({
 				title: "删除主题",
 				description: `删除主题「${contentToText(thread.subject)}」及其所有回复？此操作不可撤销。`,
-				variant: "destructive",
+				errorFallback: "删除主题失败",
 				onConfirm: async () => {
-					setConfirmLoading(true);
-					setConfirmError(null);
-					try {
-						await deleteThread(thread.id);
-						setConfirmDialog((d) => ({ ...d, open: false }));
-						fetchData(pagination.page);
-					} catch (err) {
-						setConfirmError(extractErrorMessage(err, "删除主题失败"));
-					} finally {
-						setConfirmLoading(false);
-					}
+					await deleteThread(thread.id);
+					void refresh();
 				},
-			});
-		},
-		[fetchData, pagination.page],
+			}),
+		[confirm, refresh],
 	);
 
 	const handleToggleClose = useCallback(
@@ -363,7 +282,7 @@ function ThreadsPageInner() {
 			const next = thread.closed ? 0 : 1;
 			try {
 				await updateThread(thread.id, { closed: next });
-				fetchData(pagination.page);
+				void refresh();
 				setPageMessage({
 					type: "success",
 					text:
@@ -378,81 +297,56 @@ function ThreadsPageInner() {
 				});
 			}
 		},
-		[fetchData, pagination.page],
+		[refresh],
 	);
 
 	const handleBatchAction = useCallback(
-		async (key: string) => {
+		(key: string) => {
 			const ids = Array.from(selectedIds).map(Number);
 			if (ids.length === 0) return;
 			if (key === "delete") {
-				// Batch H2 — typed-confirm `ok` (matches users-page batch
-				// purge). Errors render in-dialog via confirmError.
-				setConfirmError(null);
-				setConfirmDialog({
-					open: true,
+				confirm.openConfirm({
 					title: "批量删除主题",
 					description: `将永久删除选中的 ${ids.length} 个主题及其全部回复，此操作不可撤销。请输入 ok 以确认。`,
-					variant: "destructive",
 					requireInput: "ok",
+					errorFallback: "批量删除主题失败",
 					onConfirm: async () => {
-						setConfirmLoading(true);
-						setConfirmError(null);
-						try {
-							const result = await batchDeleteThreads(ids);
-							setConfirmDialog((d) => ({ ...d, open: false }));
-							setSelectedIds(new Set());
-							fetchData(pagination.page);
-							setPageMessage({
-								type: "success",
-								text: `已删除 ${result.count} 个主题`,
-							});
-						} catch (err) {
-							setConfirmError(extractErrorMessage(err, "批量删除主题失败"));
-						} finally {
-							setConfirmLoading(false);
-						}
+						const result = await batchDeleteThreads(ids);
+						clearSelection();
+						void refresh();
+						setPageMessage({ type: "success", text: `已删除 ${result.count} 个主题` });
 					},
 				});
 				return;
 			}
 			if (key === "move") {
-				// Batch H1 — open the dedicated picker dialog. Selection is
-				// captured via state; the dialog reads selectedIds.size at
-				// render time so it always reflects the live count.
-				setMoveError(null);
+				moveMutation.clearError();
 				setMoveDialogOpen(true);
-				return;
 			}
 		},
-		[selectedIds, fetchData, pagination.page],
+		[selectedIds, confirm, clearSelection, refresh, moveMutation],
 	);
 
 	const handleMoveConfirm = useCallback(
 		async (forumId: number) => {
 			const ids = Array.from(selectedIds).map(Number);
 			if (ids.length === 0) {
-				setMoveError("未选择任何主题");
+				moveMutation.setError("未选择任何主题");
 				return;
 			}
-			setMoveLoading(true);
-			setMoveError(null);
-			try {
+			let movedCount = 0;
+			const ok = await moveMutation.run(async () => {
 				const result = await batchMoveThreads(ids, forumId);
+				movedCount = result.count;
+			}, "批量移动主题失败");
+			if (ok) {
 				setMoveDialogOpen(false);
-				setSelectedIds(new Set());
-				fetchData(pagination.page);
-				setPageMessage({
-					type: "success",
-					text: `已移动 ${result.count} 个主题到目标版块`,
-				});
-			} catch (err) {
-				setMoveError(extractErrorMessage(err, "批量移动主题失败"));
-			} finally {
-				setMoveLoading(false);
+				clearSelection();
+				void refresh();
+				setPageMessage({ type: "success", text: `已移动 ${movedCount} 个主题到目标版块` });
 			}
 		},
-		[selectedIds, fetchData, pagination.page],
+		[selectedIds, moveMutation, clearSelection, refresh],
 	);
 
 	const columns: ColumnDef<Thread>[] = [
@@ -575,7 +469,7 @@ function ThreadsPageInner() {
 				selectedCount={selectedIds.size}
 				actions={BATCH_ACTIONS}
 				onAction={handleBatchAction}
-				onClear={() => setSelectedIds(new Set())}
+				onClear={clearSelection}
 			/>
 
 			<ThreadEditDialog
@@ -583,39 +477,26 @@ function ThreadsPageInner() {
 				onOpenChange={(open) => {
 					if (!open) {
 						setEditThread(null);
-						setEditError(null);
+						editMutation.clearError();
 					}
 				}}
 				thread={editThread}
-				loading={editLoading}
-				error={editError}
+				loading={editMutation.loading}
+				error={editMutation.error}
 				onSave={handleEditSave}
 			/>
 
-			<AdminConfirmDialog
-				open={confirmDialog.open}
-				onOpenChange={(open) => {
-					setConfirmDialog((d) => ({ ...d, open }));
-					if (!open) setConfirmError(null);
-				}}
-				title={confirmDialog.title}
-				description={confirmDialog.description}
-				variant={confirmDialog.variant}
-				requireInput={confirmDialog.requireInput}
-				loading={confirmLoading}
-				error={confirmError}
-				onConfirm={confirmDialog.onConfirm}
-			/>
+			<AdminConfirmDialog {...confirm.dialogProps} />
 
 			<ThreadBatchMoveDialog
 				open={moveDialogOpen}
 				onOpenChange={(open) => {
 					setMoveDialogOpen(open);
-					if (!open) setMoveError(null);
+					if (!open) moveMutation.clearError();
 				}}
 				selectedCount={selectedIds.size}
-				loading={moveLoading}
-				error={moveError}
+				loading={moveMutation.loading}
+				error={moveMutation.error}
 				onConfirm={handleMoveConfirm}
 			/>
 		</div>

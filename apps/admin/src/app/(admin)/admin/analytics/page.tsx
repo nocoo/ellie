@@ -41,7 +41,7 @@ import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import { LoginTab } from "@/components/admin/analytics/tabs/login-tab";
 import { TrendTab } from "@/components/admin/analytics/tabs/trend-tab";
 import { StatCard } from "@/components/admin/stat-card";
-
+import { apiClient } from "@/lib/api-client";
 import { type AnalyticsOverview, parseOverview } from "@/viewmodels/admin/analytics";
 
 // ---------------------------------------------------------------------------
@@ -67,17 +67,6 @@ function parseTab(raw: string | null): AnalyticsTab {
 		return raw as AnalyticsTab;
 	}
 	return DEFAULT_TAB;
-}
-
-// ---------------------------------------------------------------------------
-// API
-// ---------------------------------------------------------------------------
-
-async function fetchJson<T>(url: string, parse: (raw: unknown) => T): Promise<T> {
-	const res = await fetch(url, { credentials: "include" });
-	if (!res.ok) throw new Error(`HTTP ${res.status}`);
-	const body = (await res.json()) as { data?: unknown };
-	return parse(body.data);
 }
 
 // ---------------------------------------------------------------------------
@@ -117,7 +106,8 @@ function AnalyticsPageInner(): React.JSX.Element {
 
 	const loadOverview = useCallback(async () => {
 		try {
-			setOverview(await fetchJson("/api/admin/analytics/overview", parseOverview));
+			const res = await apiClient.get<unknown>("/api/admin/analytics/overview");
+			setOverview(parseOverview(res.data));
 			setOverviewError(null);
 		} catch (e) {
 			setOverviewError(e instanceof Error ? e.message : "加载失败");

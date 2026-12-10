@@ -30,6 +30,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminMetrics } from "@/components/admin/admin-metrics";
 import { IpLookupInline } from "@/components/admin/ip-lookup-inline";
+import { apiClient } from "@/lib/api-client";
 import {
 	type LoginAttemptList,
 	metricShare,
@@ -38,25 +39,9 @@ import {
 	type TodayLoginsKpi,
 } from "@/viewmodels/admin/analytics";
 
-// ---------------------------------------------------------------------------
-// Fetch helpers
-// ---------------------------------------------------------------------------
-
-async function fetchJson<T>(url: string, parse: (raw: unknown) => T): Promise<T> {
-	const res = await fetch(url, { credentials: "include" });
-	if (!res.ok) throw new Error(`HTTP ${res.status}`);
-	const body = (await res.json()) as { data?: unknown };
-	return parse(body.data);
-}
-
-// ---------------------------------------------------------------------------
-// Display helpers
-// ---------------------------------------------------------------------------
-
 function formatTs(ts: number): string {
 	if (!ts) return "—";
-	const d = new Date(ts * 1000);
-	return d.toLocaleString("zh-CN", { hour12: false });
+	return new Date(ts * 1000).toLocaleString("zh-CN", { hour12: false });
 }
 
 // ---------------------------------------------------------------------------
@@ -81,7 +66,8 @@ export function LoginAttemptsPanel() {
 
 	const loadKpi = useCallback(async () => {
 		try {
-			setKpi(await fetchJson("/api/admin/analytics/today/logins", parseTodayLoginsKpi));
+			const res = await apiClient.get<unknown>("/api/admin/analytics/today/logins");
+			setKpi(parseTodayLoginsKpi(res.data));
 			setKpiError(null);
 		} catch (e) {
 			setKpiError(e instanceof Error ? e.message : "加载失败");
@@ -89,18 +75,14 @@ export function LoginAttemptsPanel() {
 	}, []);
 
 	const loadList = useCallback(async () => {
-		const params = new URLSearchParams();
-		params.set("page", String(page));
-		params.set("limit", String(PAGE_SIZE));
-		if (okFilter) params.set("ok", okFilter);
-		if (kindFilter) params.set("kind", kindFilter);
 		try {
-			setList(
-				await fetchJson(
-					`/api/admin/analytics/today/logins/list?${params.toString()}`,
-					parseLoginAttemptList,
-				),
-			);
+			const res = await apiClient.get<unknown>("/api/admin/analytics/today/logins/list", {
+				page,
+				limit: PAGE_SIZE,
+				ok: okFilter || undefined,
+				kind: kindFilter || undefined,
+			});
+			setList(parseLoginAttemptList(res.data));
 			setListError(null);
 		} catch (e) {
 			setListError(e instanceof Error ? e.message : "加载失败");
