@@ -1,6 +1,5 @@
 import { ForumType } from "@ellie/types";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
 	affectsForumDigest,
 	bumpThreadListGenAll,
@@ -247,10 +246,7 @@ const forumConfig: EntityConfig = {
 	},
 
 	async afterCreate(id, data, env, _origin, request) {
-		await Promise.all([
-			invalidateForumStructureV2(env),
-			invalidateAdminEntityCache(env, "forum_thread_types"),
-		]);
+		await invalidateForumStructureV2(env);
 		if (request) {
 			const description = typeof data.description === "string" ? data.description : "";
 			await writeAdminLog(env, resolveActor(request, env), {
@@ -309,7 +305,6 @@ const forumConfig: EntityConfig = {
 	},
 	async afterDelete(id, existing, env, _origin, request) {
 		await Promise.all([
-			invalidateAdminEntityCache(env, "forum_thread_types"),
 			invalidateForumStructureV2(env),
 			invalidateThreadListForForums(env, [id]),
 			invalidateRecommendedCache(env, id),
@@ -416,9 +411,6 @@ export const merge = async (request: Request, env: Env): Promise<Response> => {
 
 	await recalcForumMetadata(env, targetForumId);
 	const invalidations: Promise<unknown>[] = [
-		...["forums", "threads", "posts", "forum_thread_types"].map((resource) =>
-			invalidateAdminEntityCache(env, resource),
-		),
 		invalidateThreadReading(env, movedThreadIds, { posts: true }),
 		invalidateThreadListForForums(env, [sourceId, targetForumId]),
 		invalidateRecommendedCache(env, sourceId),
@@ -533,7 +525,6 @@ export const reorder = async (request: Request, env: Env): Promise<Response> => 
 
 	await Promise.all([
 		invalidateForumReorderV2(env),
-		changedRows.length > 0 ? invalidateAdminEntityCache(env, "forums") : Promise.resolve(),
 		changedRows.length > 0
 			? writeAdminLog(env, resolveActor(request, env), {
 					action: "forum.reorder",

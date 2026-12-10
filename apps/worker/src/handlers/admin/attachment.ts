@@ -1,4 +1,3 @@
-import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import { bumpPostAttachmentsGen } from "../../lib/cache/invalidate";
 import type { EntityConfig } from "../../lib/crud";
 import { createGetByIdHandler, createListHandler, createRemoveHandler } from "../../lib/crud";
@@ -30,10 +29,7 @@ const attachmentConfig: EntityConfig = {
 	canDelete: true,
 	batchDelete: true,
 	async afterDelete(_id, existing, env) {
-		await Promise.all([
-			bumpPostAttachmentsGen(env, existing.post_id as number),
-			invalidateAdminEntityCache(env, "users"),
-		]);
+		await bumpPostAttachmentsGen(env, existing.post_id as number);
 	},
 };
 
@@ -62,13 +58,11 @@ export const batchDelete = async (request: Request, env: Env) => {
 		.all<{ post_id: number }>();
 	if (!deleted.success) throw new Error("Attachment deletion failed");
 	if (deleted.results.length > 0) {
-		await Promise.all([
-			invalidateAdminEntityCache(env, "attachments"),
-			invalidateAdminEntityCache(env, "users"),
-			...[...new Set(deleted.results.map((row) => row.post_id))].map((postId) =>
+		await Promise.all(
+			[...new Set(deleted.results.map((row) => row.post_id))].map((postId) =>
 				bumpPostAttachmentsGen(env, postId),
 			),
-		]);
+		);
 	}
 	return jsonNoStoreResponse({ deleted: true, count: deleted.results.length }, origin);
 };

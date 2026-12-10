@@ -1,17 +1,10 @@
-import { getAdminReport } from "../../lib/cache/admin-report-read";
+import { loadStatsTotals } from "../../lib/admin-reports";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
 
-async function getStats(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+async function getStats(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
-	return jsonNoStoreResponse(
-		await getAdminReport(env, ctx, {
-			family: "admin:analytics",
-			scope: "admin",
-			params: { resource: "stats", operation: "totals" },
-		}),
-		origin,
-	);
+	return jsonNoStoreResponse(await loadStatsTotals(env), origin);
 }
 
 export const handleStats = getStats;

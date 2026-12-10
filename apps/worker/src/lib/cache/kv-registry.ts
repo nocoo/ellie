@@ -36,16 +36,7 @@ export interface KvFamilySpec {
 	pattern: string;
 	ttl: number | "sticky" | "variable";
 	tier?: CacheTier;
-	loader?:
-		| "reading"
-		| "peripheral"
-		| "forum"
-		| "ip"
-		| "admin"
-		| "catalog"
-		| "user"
-		| "private"
-		| "admin-report";
+	loader?: "reading" | "peripheral" | "forum" | "ip" | "catalog" | "user" | "private";
 	nameSensitivity: KvNameSensitivity;
 	valueSensitivity: KvValueSensitivity;
 	refresh: KvRefreshAction;
@@ -181,52 +172,12 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 				},
 			),
 	),
-	businessFamily(
-		"admin:display",
-		"后台查询展示",
-		"SHORT",
-		"admin-report",
-		"Static normalized administrative displays; operation checks stay authoritative.",
-	),
-	businessFamily(
-		"admin:analytics",
-		"后台统计与历史聚合",
-		"MEDIUM",
-		"admin-report",
-		"On-demand maintained totals, KPI snapshots and date-range aggregates; invalidated after completed recalibration.",
-		{ genKeys: ["stats:reports:gen"] },
-	),
-	...["admin:settings", "admin:users:staff", "admin:thread-types"].map((family) =>
-		businessFamily(
-			family,
-			family,
-			"SHORT",
-			"admin",
-			"Static administrative display; writes and authorization remain authoritative.",
-		),
-	),
 	genFamily(
 		"gen:pm:user",
 		"Mailbox generation",
 		"pm:user:gen:",
 		"pm:user:gen:<userId>",
 		"Per-user mailbox mutations; no credential data.",
-		{ valueSensitivity: "no-read" },
-	),
-	genFamily(
-		"gen:stats:reports",
-		"Report generation",
-		"stats:reports:gen",
-		"stats:reports:gen",
-		"Changed only after completed statistics recalibration.",
-		{ keyKind: "exact", valueSensitivity: "no-read" },
-	),
-	genFamily(
-		"gen:admin:entity",
-		"Admin entity generation",
-		"admin:entity:gen:",
-		"admin:entity:gen:<resource>",
-		"Scoped administrative resource mutation epoch.",
 		{ valueSensitivity: "no-read" },
 	),
 	businessFamily(
@@ -278,27 +229,6 @@ export const KV_REGISTRY: readonly KvFamilySpec[] = [
 		"user",
 		"User counters and check-in display; actual writes validate current rows.",
 		{ listPrefix: "user:stats:", pattern: "user:stats:<id>" },
-	),
-	businessFamily(
-		"admin:entity:count",
-		"后台筛选总数",
-		"HOUR",
-		"admin",
-		"Filter-only totals shared across pages and sorts; invalidated with administrative entity mutations.",
-	),
-	businessFamily(
-		"admin:entity:list",
-		"后台实体列表",
-		"SHORT",
-		"admin",
-		"Static admin entity configurations and normalized filters; Key B is checked on every request.",
-	),
-	businessFamily(
-		"admin:entity:detail",
-		"后台实体详情",
-		"SHORT",
-		"admin",
-		"Admin field projections only; credentials excluded. Writes always validate current D1 state.",
 	),
 	businessFamily(
 		"thread:entity",
@@ -699,7 +629,6 @@ export const KV_PUT_PREFIX_ALLOWLIST: readonly string[] = [
 	"digest:gen",
 	"thread:meta:gen:",
 	"post:list:gen:",
-	"admin:entity:gen:",
 ];
 
 export const KV_PUT_PREFIX_OUT_OF_SCOPE: readonly string[] = [];

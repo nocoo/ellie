@@ -1,15 +1,14 @@
-// Admin login-history endpoints (P4). KPI and masked list are SHORT display
-// snapshots. Raw IP reveal is intentionally absent here and must stay uncached.
+// Admin login-history endpoints (P4). Raw IP reveal is intentionally absent here.
 
 import {
-	getAdminReport,
 	LIST_PAGE_SIZE_DEFAULT,
 	LIST_PAGE_SIZE_MAX,
 	loadLoginsKpi,
+	loadLoginsList,
 	localTodayStart,
 	maskIp,
 	shanghaiDateLocal,
-} from "../../lib/cache/admin-report-read";
+} from "../../lib/admin-reports";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
 
@@ -38,38 +37,17 @@ function listFilters(url: URL) {
 	};
 }
 
-async function kpiHandler(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+async function kpiHandler(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
-	return jsonNoStoreResponse(
-		await getAdminReport(env, ctx, {
-			family: "admin:analytics",
-			scope: "admin",
-			params: {
-				resource: "logins",
-				operation: "kpi",
-				date: shanghaiDateLocal(Math.floor(Date.now() / 1000)),
-			},
-		}),
-		origin,
-	);
+	const date = shanghaiDateLocal(Math.floor(Date.now() / 1000));
+	return jsonNoStoreResponse(await loadLoginsKpi(env, date), origin);
 }
 
-async function listHandler(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+async function listHandler(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const filters = listFilters(new URL(request.url));
-	return jsonNoStoreResponse(
-		await getAdminReport(env, ctx, {
-			family: "admin:display",
-			scope: "admin",
-			params: {
-				resource: "logins",
-				operation: "list",
-				date: shanghaiDateLocal(Math.floor(Date.now() / 1000)),
-				...filters,
-			},
-		}),
-		origin,
-	);
+	const date = shanghaiDateLocal(Math.floor(Date.now() / 1000));
+	return jsonNoStoreResponse(await loadLoginsList(env, { date, ...filters }), origin);
 }
 
 export const getTodayLoginsKpi = kpiHandler;
@@ -78,7 +56,6 @@ export const getTodayLoginsList = listHandler;
 export const _internal = {
 	localTodayStart,
 	maskIp,
-	loadKpi: loadLoginsKpi,
 	LIST_PAGE_SIZE_MAX,
 	LIST_PAGE_SIZE_DEFAULT,
 };

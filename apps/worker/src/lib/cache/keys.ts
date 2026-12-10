@@ -19,12 +19,7 @@ export async function dataCacheKey(
 ): Promise<string> {
 	const ordered = (value: Record<string, unknown>) =>
 		Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
-	const avatarPayload =
-		family === "pm:entity" ||
-		family === "user:posting-preview" ||
-		family === "admin:users:staff" ||
-		(["admin:entity:list", "admin:entity:detail"].includes(family) &&
-			["users", "forums", "threads", "posts"].includes(String(params.entity)));
+	const avatarPayload = family === "pm:entity" || family === "user:posting-preview";
 	const dimensions = [family, ordered(params), scope, ordered(gens)];
 	if (avatarPayload) dimensions.push("avatar-path:v1");
 	const input = JSON.stringify(dimensions);
@@ -94,11 +89,4 @@ export function digestGenKey(): string {
 
 export function pmUserGenKey(userId: number): string {
 	return `pm:user:gen:${userId}`;
-}
-export function statsReportsGenKey(): string {
-	return "stats:reports:gen";
-}
-
-export function adminEntityGenKey(resource: string): string {
-	return `admin:entity:gen:${resource}`;
 }

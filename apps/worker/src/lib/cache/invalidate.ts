@@ -23,7 +23,6 @@ import {
 	postEntityGenKey,
 	postListGenKey,
 	recommendedGenKey,
-	statsReportsGenKey,
 	threadListGenAllKey,
 	threadListGenKey,
 	threadMetaGenKey,
@@ -208,7 +207,4 @@ export async function invalidateMessageUsers(env: Env, userIds: readonly number[
 		await Promise.all(
 			ids.slice(start, start + 50).map((id) => bumpResource(env, pmUserGenKey(id), "pm:list")),
 		);
-}
-export function invalidateStatisticsReports(env: Env): Promise<string> {
-	return bumpResource(env, statsReportsGenKey(), "admin:analytics");
 }

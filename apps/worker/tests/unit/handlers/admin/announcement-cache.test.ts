@@ -44,33 +44,26 @@ async function read(query: string) {
 	return response.json<{ data: { id: number; title: string }[]; meta: { total: number } }>();
 }
 
-describe("admin announcement cache", () => {
-	it("normalizes equivalent filters, performs no hot SQL, and expires at exactly 60 seconds", async () => {
+describe("admin announcement list filtering", () => {
+	it("normalizes equivalent filters and reads fresh D1 rows without KV", async () => {
 		expect((await read("active=true&forumId=1&limit=2")).data.map((row) => row.id)).toEqual([4, 2]);
 		expect(f.calls).toHaveLength(2);
-		const original = [...f.values.values()][0];
 		f.sqlite.exec("UPDATE announcements SET title = 'Changed' WHERE id = 4");
-		f.calls.length = 0;
-		vi.setSystemTime(Date.now() + 59_999);
-		expect((await read("page=1&limit=2&forumId=01&active=1")).data[0].title).toBe("Announcement 4");
-		expect(f.calls).toHaveLength(0);
-		expect([...f.values.values()][0]).toBe(original);
-		vi.setSystemTime(Date.now() + 1);
-		expect((await read("active=true&forumId=1&limit=2")).data[0].title).toBe("Changed");
-		expect(f.calls).toHaveLength(2);
+		expect((await read("page=1&limit=2&forumId=01&active=1")).data[0].title).toBe("Changed");
+		expect(f.env.KV.get).not.toHaveBeenCalled();
+		expect(f.env.KV.put).not.toHaveBeenCalled();
 	});
 	it.each([
 		["active=true&forumId=1&page=2&limit=2", [1], 3],
 		["active=true&forumId=10", [3, 1], 2],
 		["status=0&forumId=1", [7], 1],
 		["status=0&active=true", [], 0],
-	] as const)("keeps the %s query combination separate", async (query, ids, total) => {
-		await read("active=true&forumId=1&limit=2");
+	] as const)("keeps the %s query combination accurate", async (query, ids, total) => {
 		const response = await read(query);
 		expect(response.data.map((row) => row.id)).toEqual(ids);
 		expect(response.meta.total).toBe(total);
 	});
-	it("does not turn a failed SELECT into a cached empty list", async () => {
+	it("propagates a failed SELECT instead of returning an empty list", async () => {
 		f.state.queryError = true;
 		await expect(read("active=true&forumId=1")).rejects.toThrow("could not be loaded");
 		expect(f.values.size).toBe(0);

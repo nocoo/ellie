@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleStats } from "../../../../src/handlers/admin/stats";
-import { statsReportsGenKey } from "../../../../src/lib/cache/keys";
 import { createAdminRequest } from "../../../helpers";
 import { readingFixture } from "../../lib/cache/thread-cache-fixture";
 
@@ -61,28 +60,18 @@ describe("on-demand admin totals", () => {
 		expect(plan.some((row) => /SEARCH settings USING INDEX.*key=/.test(String(row.detail)))).toBe(
 			true,
 		);
-		expect(f.snapshots("admin:analytics")[0]).toMatchObject({
-			tier: "MEDIUM",
-			loadedAt: START,
-			expiresAt: START + 1_800_000,
-		});
+		expect(f.env.KV.get).not.toHaveBeenCalled();
+		expect(f.env.KV.put).not.toHaveBeenCalled();
 	});
 
-	it("stays warm past 60 seconds, reloads at 30 minutes, and observes completed calibration epochs", async () => {
+	it("reflects updated stored counters immediately from D1 without KV", async () => {
 		counter("stats.total_members", "10");
-		await read();
-		counter("stats.total_members", "20");
-		f.calls.length = 0;
-		vi.setSystemTime(START + 60_000);
 		expect((await (await read()).json()).data.users.total).toBe(10);
-		expect(f.calls).toHaveLength(0);
-		vi.setSystemTime(START + 1_800_000);
+		counter("stats.total_members", "20");
 		expect((await (await read()).json()).data.users.total).toBe(20);
-		expect(f.calls).toHaveLength(1);
-		counter("stats.total_members", "30");
-		await f.env.KV.put(statsReportsGenKey(), "completed-calibration");
-		expect((await (await read()).json()).data.users.total).toBe(30);
 		expect(f.calls).toHaveLength(2);
+		expect(f.env.KV.get).not.toHaveBeenCalled();
+		expect(f.env.KV.put).not.toHaveBeenCalled();
 	});
 
 	it("distinguishes a stored zero from an unavailable counter", async () => {
@@ -96,17 +85,15 @@ describe("on-demand admin totals", () => {
 	});
 
 	it.each(["", "12oops", "-1", "1.5", "9007199254740992"])(
-		"rejects malformed counter %j without caching it",
+		"rejects malformed counter %j",
 		async (value) => {
 			counter("stats.total_members", value);
 			await expect(read()).rejects.toThrow("Invalid stored statistics counter");
-			expect(f.snapshots("admin:analytics")).toHaveLength(0);
 		},
 	);
 
-	it("rejects unconfirmed reads without fabricating totals or filling a snapshot", async () => {
+	it("rejects unconfirmed reads without fabricating totals", async () => {
 		f.state.queryError = true;
 		await expect(read()).rejects.toThrow("Stored statistics could not be loaded");
-		expect(f.snapshots("admin:analytics")).toHaveLength(0);
 	});
 });

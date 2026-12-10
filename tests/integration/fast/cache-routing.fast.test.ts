@@ -1,7 +1,7 @@
 import "./_helpers/setup";
 
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
-import { statsReportsGenKey, threadMetaGenKey } from "../../../apps/worker/src/lib/cache/keys";
+import { threadMetaGenKey } from "../../../apps/worker/src/lib/cache/keys";
 import {
 	DAILY_STATISTICS_KEY,
 	refreshDailyStatistics,
@@ -265,7 +265,6 @@ describe("L2-fast: statistics calibration routing", () => {
 				expect((await response.json()).error.code).toBe("UNAUTHORIZED");
 			}
 			expect(counters()).toEqual(initialStats);
-			expect(await env.KV.get(statsReportsGenKey())).toBeNull();
 		},
 	);
 
@@ -343,7 +342,6 @@ describe("L2-fast: statistics calibration routing", () => {
 			],
 		});
 		expect(counters()).toEqual(initialStats);
-		expect(await env.KV.get(statsReportsGenKey())).toBeNull();
 	});
 
 	test("apply_real commits stored totals without rewriting the public base until explicit rebuild", async () => {
@@ -378,7 +376,6 @@ describe("L2-fast: statistics calibration routing", () => {
 			"stats.total_members": "4",
 			"stats.yesterday_posts": "20",
 		});
-		expect(await env.KV.get(statsReportsGenKey())).not.toBeNull();
 		const publicBeforeRebuild = await workerFetch(env, "/api/v1/stats", {
 			method: "GET",
 			headers: { "X-API-Key": env.API_KEY },
@@ -452,15 +449,12 @@ describe("L2-fast: statistics calibration routing", () => {
 		).toEqual({
 			value: "unchanged",
 		});
-		const generation = await env.KV.get(statsReportsGenKey());
-		expect(generation).not.toBeNull();
 		const noOp = await workerFetch(env, "/api/admin/stats/calibrate", {
 			method: "POST",
 			headers: { "X-API-Key": env.ADMIN_API_KEY, "Content-Type": "application/json" },
 			body: JSON.stringify({ action: "apply_offsets", offsets: { "stats.total_posts": 0 } }),
 		});
 		expect(noOp.status).toBe(200);
-		expect(await env.KV.get(statsReportsGenKey())).toBe(generation);
 	});
 
 	test.each([{ "stats.total_members": "100" }, { "routing.marker": 7 }])(
@@ -476,7 +470,6 @@ describe("L2-fast: statistics calibration routing", () => {
 			});
 			expect(response.status).toBe(400);
 			expect(counters()).toEqual(initialStats);
-			expect(await env.KV.get(statsReportsGenKey())).toBeNull();
 		},
 	);
 
@@ -519,7 +512,6 @@ describe("L2-fast: statistics calibration routing", () => {
 		expect(response.status).toBe(500);
 		expect(counters()).toEqual(initialStats);
 		expect(await env.KV.get(DAILY_STATISTICS_KEY, "json")).toEqual(dailyBefore);
-		expect(await env.KV.get(statsReportsGenKey())).toBeNull();
 		const publicAfter = await workerFetch(env, "/api/v1/stats", {
 			method: "GET",
 			headers: { "X-API-Key": env.API_KEY },

@@ -6,18 +6,6 @@ import {
 } from "../../../../src/handlers/admin/loginHistory";
 import { createAdminRequest, createMockKV, makeEnv } from "../../../helpers";
 
-function makeCtx() {
-	const promises: Promise<unknown>[] = [];
-	const ctx = {
-		waitUntil: vi.fn((p: Promise<unknown>) => {
-			promises.push(p);
-		}),
-		passThroughOnException: vi.fn(),
-		_promises: promises,
-	} as unknown as ExecutionContext & { _promises: Promise<unknown>[] };
-	return ctx;
-}
-
 function normalizeSql(s: string): string {
 	return s.replace(/\s+/g, " ").trim();
 }
@@ -122,12 +110,10 @@ describe("loginHistory — KPI handler", () => {
 			],
 		});
 		const env = makeEnv({ DB: db as unknown as D1Database, KV: createMockKV() });
-		const ctx = makeCtx();
 
 		const res = await getTodayLoginsKpi(
 			createAdminRequest("GET", "/api/admin/analytics/today/logins"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as { data: Record<string, number> };
@@ -179,19 +165,16 @@ describe("loginHistory — KPI handler", () => {
 			"analytics:today-logins": JSON.stringify({ totalAttempts: 999 }),
 		});
 		const env = makeEnv({ DB: db as unknown as D1Database, KV: kv });
-		const ctx = makeCtx();
 
 		const res = await getTodayLoginsKpi(
 			createAdminRequest("GET", "/api/admin/analytics/today/logins"),
 			env,
-			ctx,
 		);
-		await Promise.all(ctx._promises);
 
 		expect(res.status).toBe(200);
 		expect(res.headers.get("Cache-Control")).toBe("no-store, private");
-		expect(kv.get).toHaveBeenCalled();
-		expect(kv.put).toHaveBeenCalled();
+		expect(kv.get).not.toHaveBeenCalled();
+		expect(kv.put).not.toHaveBeenCalled();
 
 		expect(_internal as Record<string, unknown>).not.toHaveProperty("KPI_KV_KEY");
 		expect(_internal as Record<string, unknown>).not.toHaveProperty("KPI_FAMILY");
@@ -231,7 +214,7 @@ describe("loginHistory — KPI handler", () => {
 		expect(res.status).toBe(200);
 		const kpiCalls = db._calls.filter((c) => c.sql.includes("FROM login_history"));
 		expect(kpiCalls).toHaveLength(1);
-		expect(kv.put).toHaveBeenCalled();
+		expect(kv.put).not.toHaveBeenCalled();
 	});
 
 	it("defaults all KPI counters to 0 when D1 returns null row", async () => {

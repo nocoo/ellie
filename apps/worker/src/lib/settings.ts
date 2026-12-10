@@ -1,5 +1,3 @@
-import { dataCacheKey } from "./cache/keys";
-
 import { cacheDelete, cacheGetOrSet } from "./cache/wrap";
 import { confirmedBatch } from "./d1-write";
 import type { Env } from "./env";
@@ -172,8 +170,5 @@ export async function upsertSettings(env: Env, entries: Record<string, string>):
 	if (written.some((row) => row.meta?.changes !== 1))
 		throw new Error("Settings writes were not confirmed");
 
-	await Promise.all([
-		cacheDelete(env, SETTINGS_KEY, SETTINGS_FAMILY),
-		cacheDelete(env, await dataCacheKey("admin:settings", {}, "admin"), "admin:settings"),
-	]);
+	await cacheDelete(env, SETTINGS_KEY, SETTINGS_FAMILY);
 }

@@ -1,13 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readAdminEntity } from "../../../../src/lib/cache/admin-entity-read";
+import { list as listUsers } from "../../../../src/handlers/admin/user";
+import { createAdminRequest } from "../../../helpers";
 import { readingFixture } from "../../lib/cache/thread-cache-fixture";
 
 let fixture: ReturnType<typeof readingFixture>;
-const descriptor = {
-	family: "admin:entity:list",
-	params: { entity: "users", query: "limit=20&page=1" },
-	scope: "admin",
-};
 
 beforeEach(() => {
 	fixture = readingFixture();
@@ -33,29 +29,33 @@ describe("Admin user list count budget", () => {
 			if (/FROM (messages|attachments)\b/i.test(sql)) throw new Error("Unnecessary count query");
 			return prepare(sql);
 		});
-		const loaded = await readAdminEntity<{ items: Record<string, unknown>[] }>(
+		const res = await listUsers(
+			createAdminRequest("GET", "/api/admin/users?limit=20&page=1"),
 			fixture.env,
-			undefined,
-			descriptor,
 		);
-		expect(loaded.items).toHaveLength(5);
-		for (const user of loaded.items) {
+		expect(res.status).toBe(200);
+		const body = (await res.json()) as { data: Record<string, unknown>[] };
+		expect(body.data).toHaveLength(5);
+		for (const user of body.data) {
 			expect(user).not.toHaveProperty("messagesCount");
 			expect(user).not.toHaveProperty("attachmentsCount");
 		}
 		expect(fixture.calls).toHaveLength(2);
-		fixture.calls.length = 0;
-		expect(await readAdminEntity(fixture.env, undefined, descriptor)).toEqual(loaded);
-		expect(fixture.calls).toHaveLength(0);
-		expect(fixture.snapshots("admin:entity:list")).toHaveLength(1);
+		expect(fixture.env.KV.get).not.toHaveBeenCalled();
+		expect(fixture.env.KV.put).not.toHaveBeenCalled();
 	});
 
-	it("still rejects an unconfirmed user page rather than caching an empty list", async () => {
+	it("still rejects an unconfirmed user page rather than returning an empty list", async () => {
 		fixture.state.queryError = true;
-		await expect(readAdminEntity(fixture.env, undefined, descriptor)).rejects.toThrow();
-		expect(fixture.snapshots("admin:entity:list")).toHaveLength(0);
+		await expect(
+			listUsers(createAdminRequest("GET", "/api/admin/users?limit=20&page=1"), fixture.env),
+		).rejects.toThrow();
 		fixture.state.queryError = false;
-		const loaded = await readAdminEntity<{ items: unknown[] }>(fixture.env, undefined, descriptor);
-		expect(loaded.items).toHaveLength(5);
+		const res = await listUsers(
+			createAdminRequest("GET", "/api/admin/users?limit=20&page=1"),
+			fixture.env,
+		);
+		const body = (await res.json()) as { data: unknown[] };
+		expect(body.data).toHaveLength(5);
 	});
 });

@@ -1,11 +1,4 @@
 import { errorResponse } from "../middleware/error";
-import {
-	adminCountQuery,
-	adminListQuery,
-	invalidateAdminEntityCache,
-	readAdminEntity,
-	registerAdminEntity,
-} from "./cache/admin-entity-read";
 import { normalizeEmail } from "./email-verify";
 import type { Env } from "./env";
 import { parseBatchIds, parseIdFromPath } from "./parseId";
@@ -381,6 +374,82 @@ export interface AdminEntityList {
 	paginated: boolean;
 }
 
+function normalizedFilterValue(filter: FilterDef, raw: string): string | undefined {
+	if (filter.type === "email") return normalizeEmail(raw) || undefined;
+	if (filter.type === "prefix" || filter.type === "username")
+		return raw.trim().replace(/[A-Z]/g, (c) => c.toLowerCase()) || undefined;
+	if (filter.type === "range" || filter.parse === "int" || filter.parse === "float") {
+		const value = filter.parse === "float" ? Number.parseFloat(raw) : Number.parseInt(raw, 10);
+		return Number.isFinite(value) ? String(value) : undefined;
+	}
+	if (filter.parse === "boolean" || filter.type === "positive" || filter.type === "expr") {
+		if (raw === "true" || raw === "1") return "1";
+		if (raw === "false" || raw === "0") return "0";
+		return undefined;
+	}
+	return raw;
+}
+
+function adminFilterValues(filters: readonly FilterDef[], input: URLSearchParams) {
+	const values: Record<string, string> = {};
+	for (const filter of filters) {
+		const names =
+			filter.type === "range"
+				? [filter.minParam ?? `${filter.param}Min`, filter.maxParam ?? `${filter.param}Max`]
+				: [filter.param];
+		for (const name of names) {
+			const raw = input.get(name);
+			if (raw === null || raw === "") continue;
+			const value = normalizedFilterValue(filter, raw);
+			if (value !== undefined) values[name] = value;
+		}
+	}
+	return values;
+}
+
+function validateSearchScopes(config: EntityConfig, values: Record<string, string>) {
+	for (const filter of config.filters ?? []) {
+		if (!filter.scopeParams || !values[filter.param]) continue;
+		const scoped = filter.scopeParams.some((param) => {
+			const scope = config.filters?.find((f) => f.param === param);
+			return scope?.type === "username"
+				? !!values[param]
+				: Number.isSafeInteger(Number(values[param])) && Number(values[param]) > 0;
+		});
+		const dated = config.filters?.some((f) => {
+			if (!f.rangeIndex) return false;
+			const min = Number(values[f.minParam ?? `${f.param}Min`]);
+			const max = Number(values[f.maxParam ?? `${f.param}Max`] ?? Math.floor(Date.now() / 1000));
+			return min > 0 && max >= min && max - min <= 90 * 86400;
+		});
+		if (!scoped && !dated) throw new RangeError("SEARCH_SCOPE_REQUIRED");
+	}
+}
+
+export function adminListQuery(config: EntityConfig, input: URLSearchParams): string {
+	const values: Record<string, string> = {};
+	if (config.listPaginated !== false) {
+		const page = Number.parseInt(input.get("page") ?? "1", 10);
+		const rawLimit = Number.parseInt(input.get("limit") ?? "20", 10);
+		if (!Number.isSafeInteger(page) || page < 1 || !Number.isFinite(rawLimit))
+			throw new RangeError("Invalid pagination");
+		values.page = String(page);
+		values.limit = String(Math.min(Math.max(rawLimit, 1), 100));
+	}
+	const sort = input.get("sort");
+	if (sort && Object.hasOwn(config.allowedSorts ?? {}, sort)) values.sort = sort;
+	Object.assign(values, adminFilterValues(config.filters ?? [], input));
+	validateSearchScopes(config, values);
+	if (config.table === "announcements") {
+		if (["true", "1"].includes(input.get("active") ?? "")) values.active = "1";
+		const forumId = Number.parseInt(input.get("forumId") ?? "", 10);
+		if (Number.isSafeInteger(forumId) && forumId > 0) values.forumId = String(forumId);
+	}
+	return new URLSearchParams(
+		Object.entries(values).sort(([a], [b]) => a.localeCompare(b)),
+	).toString();
+}
+
 function entityListSql(config: EntityConfig, query: string) {
 	const url = new URL("https://cache.internal/");
 	url.search = query;
@@ -430,27 +499,13 @@ export async function loadEntityList(
 	config: EntityConfig,
 	env: Env,
 	query: string,
-	ctx?: ExecutionContext,
 ): Promise<AdminEntityList> {
 	const { url, whereClause, params, from, select, sort } = entityListSql(config, query);
 	const page = Number(url.searchParams.get("page") ?? 1);
 	const limit = Number(url.searchParams.get("limit") ?? 20);
 	const paginated = config.listPaginated !== false;
 	const [count, result] = await Promise.all([
-		paginated
-			? registerAdminEntity(config)
-				? readAdminEntity<number>(
-						env,
-						ctx,
-						{
-							family: "admin:entity:count",
-							scope: "admin",
-							params: { entity: config.table, query: adminCountQuery(config, url.searchParams) },
-						},
-						() => loadEntityCount(config, env, query),
-					)
-				: loadEntityCount(config, env, query)
-			: null,
+		paginated ? loadEntityCount(config, env, query) : null,
 		env.DB.prepare(
 			`SELECT ${select} FROM ${from} ${whereClause} ORDER BY ${sort}${paginated ? " LIMIT ? OFFSET ?" : ""}`,
 		)
@@ -502,8 +557,7 @@ export async function loadEntityDetail(
 }
 
 export function createListHandler(config: EntityConfig) {
-	const cached = registerAdminEntity(config);
-	return async (request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
+	return async (request: Request, env: Env): Promise<Response> => {
 		const origin = getOrigin(request);
 		let query: string;
 		try {
@@ -517,13 +571,7 @@ export function createListHandler(config: EntityConfig) {
 				origin,
 			);
 		}
-		const descriptor = {
-			family: "admin:entity:list",
-			params: { entity: config.table, query },
-			scope: "admin",
-		};
-		const loader = () => loadEntityList(config, env, query, ctx);
-		const data = cached ? await readAdminEntity(env, ctx, descriptor, loader) : await loader();
+		const data = await loadEntityList(config, env, query);
 		return data.paginated
 			? paginatedNoStoreResponse(data.items, data.total, data.page, data.limit, origin)
 			: jsonNoStoreResponse(data.items, origin);
@@ -531,18 +579,11 @@ export function createListHandler(config: EntityConfig) {
 }
 
 export function createGetByIdHandler(config: EntityConfig) {
-	const cached = registerAdminEntity(config);
-	return async (request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
+	return async (request: Request, env: Env): Promise<Response> => {
 		const origin = getOrigin(request);
 		const id = parseAndValidateId(request, config.entityName, origin);
 		if (id instanceof Response) return id;
-		const descriptor = {
-			family: "admin:entity:detail",
-			params: { entity: config.table, id },
-			scope: "admin",
-		};
-		const loader = () => loadEntityDetail(config, env, id);
-		const data = cached ? await readAdminEntity(env, ctx, descriptor, loader) : await loader();
+		const data = await loadEntityDetail(config, env, id);
 		if (data === null)
 			return errorResponse(config.notFoundCode ?? "NOT_FOUND", 404, undefined, origin);
 		return jsonNoStoreResponse(data, origin);
@@ -578,9 +619,8 @@ export function createCreateHandler(config: EntityConfig) {
 		if (!result.success) throw new Error("Entity creation was not confirmed");
 		const changes = result.meta.changes ?? 0;
 		const newId = result.meta.last_row_id;
-		if (changes > 0) {
-			if (config.afterCreate && newId) await config.afterCreate(newId, data, env, origin, request);
-			await invalidateAdminEntityCache(env, config.table);
+		if (changes > 0 && config.afterCreate && newId) {
+			await config.afterCreate(newId, data, env, origin, request);
 		}
 
 		const row = await fetchRow(env, config.table, config.columns, newId);
@@ -612,10 +652,8 @@ async function applyEntityUpdate(
 	if (!written.success) throw new Error("Entity update was not confirmed");
 
 	const changes = written.meta.changes ?? 0;
-	if (changes > 0) {
-		if (config.afterUpdate)
-			await config.afterUpdate(id, data, existingRecord, env, origin, request, body);
-		await invalidateAdminEntityCache(env, config.table);
+	if (changes > 0 && config.afterUpdate) {
+		await config.afterUpdate(id, data, existingRecord, env, origin, request, body);
 	}
 }
 
@@ -695,10 +733,8 @@ export function createRemoveHandler(config: EntityConfig) {
 		const written = await env.DB.prepare(`DELETE FROM ${config.table} WHERE id = ?`).bind(id).run();
 		if (!written.success) throw new Error("Entity deletion was not confirmed");
 		const changes = written.meta.changes ?? 0;
-		if (changes > 0) {
-			if (config.afterDelete)
-				await config.afterDelete(id, existing as Record<string, unknown>, env, origin, request);
-			await invalidateAdminEntityCache(env, config.table);
+		if (changes > 0 && config.afterDelete) {
+			await config.afterDelete(id, existing as Record<string, unknown>, env, origin, request);
 		}
 
 		return jsonNoStoreResponse({ deleted: changes > 0, id }, origin);
@@ -750,9 +786,8 @@ export function createBatchDeleteHandler(config: EntityConfig) {
 		);
 		const deletedRows = results.filter((row): row is Record<string, unknown> => row !== null);
 		const count = deletedRows.length;
-		if (count > 0) {
-			if (config.afterBatchDelete) await config.afterBatchDelete(deletedRows, env, origin, request);
-			await invalidateAdminEntityCache(env, config.table);
+		if (count > 0 && config.afterBatchDelete) {
+			await config.afterBatchDelete(deletedRows, env, origin, request);
 		}
 
 		return jsonNoStoreResponse({ deleted: true, count }, origin);

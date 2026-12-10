@@ -1,6 +1,8 @@
-import type { CacheDescriptor } from "@ellie/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readAdminEntity } from "../../../../src/lib/cache/admin-entity-read";
+import { list as listForums } from "../../../../src/handlers/admin/forum";
+import { list as listThreads } from "../../../../src/handlers/admin/thread";
+import { list as listUsers } from "../../../../src/handlers/admin/user";
+import { createAdminRequest } from "../../../helpers";
 import { readingFixture } from "./thread-cache-fixture";
 
 let f: ReturnType<typeof readingFixture>;
@@ -22,26 +24,30 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-type List = { items: Record<string, unknown>[]; total: number };
+const LIST_HANDLERS = {
+	forums: listForums,
+	threads: listThreads,
+	users: listUsers,
+} as const;
 
 describe("admin list statistics budgets", () => {
 	it.each([
 		{
-			entity: "forums",
+			entity: "forums" as const,
 			query: "",
 			sqls: 1,
 			id: 1,
 			expected: { threads: 7, posts: 9, lastPostAt: 100 },
 		},
 		{
-			entity: "threads",
+			entity: "threads" as const,
 			query: "limit=20&page=1",
 			sqls: 3,
 			id: 1,
 			expected: { replies: 8, lastPostAt: 100, lastPoster: "stored" },
 		},
 		{
-			entity: "users",
+			entity: "users" as const,
 			query: "limit=20&page=1",
 			sqls: 2,
 			id: 10,
@@ -50,13 +56,13 @@ describe("admin list statistics budgets", () => {
 	])(
 		"$entity reads maintained metadata without scanning related tables",
 		async ({ entity, query, sqls, id, expected }) => {
-			const descriptor: CacheDescriptor = {
-				family: "admin:entity:list",
-				scope: "admin",
-				params: { entity, query },
-			};
-			const result = await readAdminEntity<List>(f.env, undefined, descriptor);
-			const row = result.items.find((item) => item.id === id);
+			const res = await LIST_HANDLERS[entity](
+				createAdminRequest("GET", `/api/admin/${entity}${query ? `?${query}` : ""}`),
+				f.env,
+			);
+			expect(res.status).toBe(200);
+			const body = (await res.json()) as { data: Record<string, unknown>[] };
+			const row = body.data.find((item) => item.id === id);
 			expect(row).toMatchObject(expected);
 			expect(row).not.toHaveProperty("messagesCount");
 			expect(row).not.toHaveProperty("attachmentsCount");
@@ -71,17 +77,26 @@ describe("admin list statistics budgets", () => {
 				const plan = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${call.sql}`).all(...call.params);
 				expect(plan.some((step) => /CORRELATED/.test(String(step.detail)))).toBe(false);
 			}
-			f.calls.length = 0;
-			expect(await readAdminEntity(f.env, undefined, descriptor)).toEqual(result);
-			expect(f.calls).toHaveLength(0);
+			expect(f.env.KV.get).not.toHaveBeenCalled();
+			expect(f.env.KV.put).not.toHaveBeenCalled();
 		},
 	);
 });
 
 describe("narrow date list plans", () => {
 	it.each([
-		{ entity: "users", date: "reg_date", param: "regDate", index: "idx_users_reg_date" },
-		{ entity: "threads", date: "created_at", param: "createdAt", index: "idx_threads_created" },
+		{
+			entity: "users" as const,
+			date: "reg_date",
+			param: "regDate",
+			index: "idx_users_reg_date",
+		},
+		{
+			entity: "threads" as const,
+			date: "created_at",
+			param: "createdAt",
+			index: "idx_threads_created",
+		},
 	])(
 		"$entity seeks dates but preserves ID ordering and pagination",
 		async ({ entity, date, param, index }) => {
@@ -96,17 +111,17 @@ describe("narrow date list plans", () => {
 			f.sqlite.exec(
 				`UPDATE ${entity} SET ${date}=${now - 100} WHERE id=100; UPDATE ${entity} SET ${date}=${now - 200} WHERE id=101`,
 			);
-			const descriptor = {
-				family: "admin:entity:list",
-				scope: "admin",
-				params: { entity, query: `${param}Min=${now - 86400}&limit=1&page=1` },
+			const res = await LIST_HANDLERS[entity](
+				createAdminRequest("GET", `/api/admin/${entity}?${param}Min=${now - 86400}&limit=1&page=1`),
+				f.env,
+			);
+			expect(res.status).toBe(200);
+			const body = (await res.json()) as {
+				data: Record<string, unknown>[];
+				meta: { total: number };
 			};
-			descriptor.params.query = new URLSearchParams(
-				[...new URLSearchParams(descriptor.params.query)].sort(([a], [b]) => a.localeCompare(b)),
-			).toString();
-			const page = await readAdminEntity<List>(f.env, undefined, descriptor);
-			expect(page.total).toBe(2);
-			expect(page.items.map((row) => row.id)).toEqual([101]);
+			expect(body.meta.total).toBe(2);
+			expect(body.data.map((row) => row.id)).toEqual([101]);
 			for (const call of f.calls) {
 				const plan = f.sqlite
 					.prepare(`EXPLAIN QUERY PLAN ${call.sql}`)
@@ -128,9 +143,8 @@ describe("narrow date list plans", () => {
 					.all(...last.params)
 					.map((row) => row.id),
 			).toEqual([101]);
-			f.calls.length = 0;
-			await readAdminEntity(f.env, undefined, descriptor);
-			expect(f.calls).toHaveLength(0);
+			expect(f.env.KV.get).not.toHaveBeenCalled();
+			expect(f.env.KV.put).not.toHaveBeenCalled();
 		},
 	);
 });

@@ -1,6 +1,5 @@
-import type { CacheDescriptor } from "@ellie/types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getAdminReport, shanghaiStart } from "../../../../src/lib/cache/admin-report-read";
+import { loadAnalyticsForumDist, shanghaiStart } from "../../../../src/lib/admin-reports";
 import { readingFixture } from "./thread-cache-fixture";
 
 let f: ReturnType<typeof readingFixture>;
@@ -24,18 +23,10 @@ beforeEach(() => {
 afterEach(() => f.close());
 
 describe("admin forum distribution query budget", () => {
-	it.each(["7d", "30d", "90d"])(
+	it.each(["7d", "30d", "90d"] as const)(
 		"%s searches the time range before grouping forums",
 		async (range) => {
-			const d: CacheDescriptor = {
-				family: "admin:analytics",
-				scope: "admin",
-				params: { resource: "analytics", operation: "forum-dist", date: "2026-09-17", range },
-			};
-			const value = await getAdminReport<{
-				range: string;
-				rows: { forumId: number; forumName: string; posts: number }[];
-			}>(f.env, undefined, d);
+			const value = await loadAnalyticsForumDist(f.env, { date: "2026-09-17", range });
 			expect(f.calls).toHaveLength(1);
 			const call = f.calls[0];
 			const legacySql = call.sql.replace(" INDEXED BY idx_posts_created", "");

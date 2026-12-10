@@ -8,18 +8,6 @@ import {
 } from "../../../../src/handlers/admin/analytics";
 import { createAdminRequest, createMockKV, makeEnv } from "../../../helpers";
 
-function makeCtx() {
-	const promises: Promise<unknown>[] = [];
-	const ctx = {
-		waitUntil: vi.fn((p: Promise<unknown>) => {
-			promises.push(p);
-		}),
-		passThroughOnException: vi.fn(),
-		_promises: promises,
-	} as unknown as ExecutionContext & { _promises: Promise<unknown>[] };
-	return ctx;
-}
-
 function normalizeSql(s: string): string {
 	return s.replace(/\s+/g, " ").trim();
 }
@@ -141,11 +129,9 @@ describe("analytics — time helpers", () => {
 	it("rangeDays-via-loaders maps each token to the expected window size", async () => {
 		const db = makeMockDb({ canned: [{ results: [] }] });
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
 		const res = await getTrend(
 			createAdminRequest("GET", "/api/admin/analytics/trend?metric=users&range=90d"),
 			env,
-			ctx,
 		);
 		const body = (await res.json()) as { data: { series: unknown[] } };
 		expect(body.data.series).toHaveLength(90);
@@ -163,12 +149,7 @@ describe("analytics — Origin header", () => {
 			],
 		});
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
-		const res = await getOverview(
-			createAdminRequest("GET", "/api/admin/analytics/overview"),
-			env,
-			ctx,
-		);
+		const res = await getOverview(createAdminRequest("GET", "/api/admin/analytics/overview"), env);
 		expect(res.status).toBe(200);
 	});
 
@@ -182,23 +163,21 @@ describe("analytics — Origin header", () => {
 			],
 		});
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
 		const base = createAdminRequest("GET", "/api/admin/analytics/overview");
 		const headers = new Headers(base.headers);
 		headers.set("Origin", "https://admin.example.com");
 		const req = new Request(base.url, { method: base.method, headers });
-		const res = await getOverview(req, env, ctx);
+		const res = await getOverview(req, env);
 		expect(res.status).toBe(200);
 	});
 
 	it("error responses propagate Origin too", async () => {
 		const env = makeEnv();
-		const ctx = makeCtx();
 		const base = createAdminRequest("GET", "/api/admin/analytics/trend?metric=lol&range=7d");
 		const headers = new Headers(base.headers);
 		headers.set("Origin", "https://admin.example.com");
 		const req = new Request(base.url, { method: base.method, headers });
-		const res = await getTrend(req, env, ctx);
+		const res = await getTrend(req, env);
 		expect(res.status).toBe(400);
 	});
 });
@@ -214,12 +193,7 @@ describe("GET /api/admin/analytics/overview", () => {
 			],
 		});
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
-		const res = await getOverview(
-			createAdminRequest("GET", "/api/admin/analytics/overview"),
-			env,
-			ctx,
-		);
+		const res = await getOverview(createAdminRequest("GET", "/api/admin/analytics/overview"), env);
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as { data: { today: Record<string, number> } };
 		expect(body.data.today).toEqual({
@@ -259,18 +233,13 @@ describe("GET /api/admin/analytics/overview", () => {
 			],
 		});
 		const env = makeEnv({ DB: db, KV: kv });
-		const ctx = makeCtx();
-		const res = await getOverview(
-			createAdminRequest("GET", "/api/admin/analytics/overview"),
-			env,
-			ctx,
-		);
+		const res = await getOverview(createAdminRequest("GET", "/api/admin/analytics/overview"), env);
 		expect(res.status).toBe(200);
 		expect(db._calls).toHaveLength(4);
 		const body = (await res.json()) as { data: { today: { newUsers: number } } };
 		expect(body.data.today.newUsers).toBe(11);
-		expect(kv.get).toHaveBeenCalled();
-		expect(kv.put).toHaveBeenCalled();
+		expect(kv.get).not.toHaveBeenCalled();
+		expect(kv.put).not.toHaveBeenCalled();
 		expect(res.headers.get("Cache-Control")).toBe("no-store, private");
 	});
 });
@@ -278,11 +247,9 @@ describe("GET /api/admin/analytics/overview", () => {
 describe("GET /api/admin/analytics/trend", () => {
 	it("rejects unknown metric and range", async () => {
 		const env = makeEnv();
-		const ctx = makeCtx();
 		const r1 = await getTrend(
 			createAdminRequest("GET", "/api/admin/analytics/trend?metric=lolcat&range=7d"),
 			env,
-			ctx,
 		);
 		expect(r1.status).toBe(400);
 		const b1 = (await r1.json()) as { error: { code: string } };
@@ -291,7 +258,6 @@ describe("GET /api/admin/analytics/trend", () => {
 		const r2 = await getTrend(
 			createAdminRequest("GET", "/api/admin/analytics/trend?metric=users&range=999d"),
 			env,
-			ctx,
 		);
 		expect(r2.status).toBe(400);
 		const b2 = (await r2.json()) as { error: { code: string } };
@@ -305,11 +271,9 @@ describe("GET /api/admin/analytics/trend", () => {
 	])("pins SQL shape for metric=%s", async ({ metric, table, time }) => {
 		const db = makeMockDb({ canned: [{ results: [] }] });
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
 		const res = await getTrend(
 			createAdminRequest("GET", `/api/admin/analytics/trend?metric=${metric}&range=7d`),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(200);
 		expect(db._calls).toHaveLength(1);
@@ -325,11 +289,9 @@ describe("GET /api/admin/analytics/trend", () => {
 	it("pins SQL shape for metric=checkins against date_local (idx_checkin_history_date)", async () => {
 		const db = makeMockDb({ canned: [{ results: [] }] });
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
 		const res = await getTrend(
 			createAdminRequest("GET", "/api/admin/analytics/trend?metric=checkins&range=7d"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(200);
 		expect(db._calls).toHaveLength(1);
@@ -363,11 +325,9 @@ describe("GET /api/admin/analytics/trend", () => {
 			],
 		});
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
 		const res = await getTrend(
 			createAdminRequest("GET", "/api/admin/analytics/trend?metric=users&range=7d"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as {
@@ -389,16 +349,14 @@ describe("GET /api/admin/analytics/trend", () => {
 			}),
 		});
 		const env = makeEnv({ DB: db, KV: kv });
-		const ctx = makeCtx();
 		const res = await getTrend(
 			createAdminRequest("GET", "/api/admin/analytics/trend?metric=posts&range=30d"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(200);
 		expect(db._calls).toHaveLength(1);
-		expect(kv.get).toHaveBeenCalled();
-		expect(kv.put).toHaveBeenCalled();
+		expect(kv.get).not.toHaveBeenCalled();
+		expect(kv.put).not.toHaveBeenCalled();
 		expect(res.headers.get("Cache-Control")).toBe("no-store, private");
 	});
 });
@@ -416,11 +374,9 @@ describe("GET /api/admin/analytics/forum-dist", () => {
 			],
 		});
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
 		const res = await getForumDist(
 			createAdminRequest("GET", "/api/admin/analytics/forum-dist?range=7d"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as {
@@ -443,11 +399,9 @@ describe("GET /api/admin/analytics/forum-dist", () => {
 
 	it("rejects unknown range", async () => {
 		const env = makeEnv();
-		const ctx = makeCtx();
 		const res = await getForumDist(
 			createAdminRequest("GET", "/api/admin/analytics/forum-dist?range=bogus"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(400);
 		const b = (await res.json()) as { error: { code: string } };
@@ -459,11 +413,9 @@ describe("GET /api/admin/analytics/checkin", () => {
 	it("pins SQL shape against checkin_history (date_local index range)", async () => {
 		const db = makeMockDb({ canned: [{ results: [] }] });
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
 		const res = await getCheckinTrend(
 			createAdminRequest("GET", "/api/admin/analytics/checkin?range=90d"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(200);
 		const sql = normalizeSql(db._calls[0].sql);
@@ -482,11 +434,9 @@ describe("GET /api/admin/analytics/checkin", () => {
 
 	it("rejects unknown range", async () => {
 		const env = makeEnv();
-		const ctx = makeCtx();
 		const res = await getCheckinTrend(
 			createAdminRequest("GET", "/api/admin/analytics/checkin?range=bogus"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(400);
 		const b = (await res.json()) as { error: { code: string } };
@@ -502,16 +452,14 @@ describe("GET /api/admin/analytics/checkin", () => {
 			}),
 		});
 		const env = makeEnv({ DB: db, KV: kv });
-		const ctx = makeCtx();
 		const res = await getCheckinTrend(
 			createAdminRequest("GET", "/api/admin/analytics/checkin?range=7d"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(200);
 		expect(db._calls).toHaveLength(1);
-		expect(kv.get).toHaveBeenCalled();
-		expect(kv.put).toHaveBeenCalled();
+		expect(kv.get).not.toHaveBeenCalled();
+		expect(kv.put).not.toHaveBeenCalled();
 		expect(res.headers.get("Cache-Control")).toBe("no-store, private");
 	});
 });
@@ -527,11 +475,7 @@ describe("analytics — ctx=undefined fallback", () => {
 			],
 		});
 		const env = makeEnv({ DB: db });
-		const res = await getOverview(
-			createAdminRequest("GET", "/api/admin/analytics/overview"),
-			env,
-			undefined,
-		);
+		const res = await getOverview(createAdminRequest("GET", "/api/admin/analytics/overview"), env);
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as { data: { today: { newUsers: number } } };
 		expect(body.data.today.newUsers).toBe(1);
@@ -544,7 +488,6 @@ describe("analytics — ctx=undefined fallback", () => {
 		const res = await getTrend(
 			createAdminRequest("GET", "/api/admin/analytics/trend?metric=users&range=7d"),
 			env,
-			undefined,
 		);
 		expect(res.status).toBe(200);
 		expect(db._calls).toHaveLength(1);
@@ -556,7 +499,6 @@ describe("analytics — ctx=undefined fallback", () => {
 		const res = await getForumDist(
 			createAdminRequest("GET", "/api/admin/analytics/forum-dist?range=7d"),
 			env,
-			undefined,
 		);
 		expect(res.status).toBe(200);
 		expect(db._calls).toHaveLength(1);
@@ -568,7 +510,6 @@ describe("analytics — ctx=undefined fallback", () => {
 		const res = await getCheckinTrend(
 			createAdminRequest("GET", "/api/admin/analytics/checkin?range=30d"),
 			env,
-			undefined,
 		);
 		expect(res.status).toBe(200);
 		expect(db._calls).toHaveLength(1);
@@ -581,7 +522,6 @@ describe("analytics — range defaults", () => {
 			await getTrend(
 				createAdminRequest("GET", "/api/admin/analytics/trend?metric=users"),
 				makeEnv({ DB: makeMockDb({ canned: [{ results: [] }] }) }),
-				makeCtx(),
 			)
 		).json();
 		expect((body as { data: { series: unknown[] } }).data.series).toHaveLength(7);
@@ -590,11 +530,9 @@ describe("analytics — range defaults", () => {
 	it("forum-dist defaults to 7d and returns mapped rows even when empty", async () => {
 		const db = makeMockDb({ canned: [{ results: [] }] });
 		const env = makeEnv({ DB: db });
-		const ctx = makeCtx();
 		const res = await getForumDist(
 			createAdminRequest("GET", "/api/admin/analytics/forum-dist"),
 			env,
-			ctx,
 		);
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as { data: { range: string; rows: unknown[] } };
@@ -630,15 +568,14 @@ describe("analytics — KV bypass invariant", () => {
 			path: "/api/admin/analytics/checkin?range=7d",
 			canned: [{ results: [] }],
 		},
-	])("$path: writes the display cache and replies no-store", async ({ handler, path, canned }) => {
+	])("$path: bypasses KV and replies no-store", async ({ handler, path, canned }) => {
 		const kv = createMockKV();
 		const db = makeMockDb({ canned });
 		const env = makeEnv({ DB: db, KV: kv });
-		const ctx = makeCtx();
-		const res = await handler(createAdminRequest("GET", path), env, ctx);
+		const res = await handler(createAdminRequest("GET", path), env);
 		expect(res.status).toBe(200);
-		expect(kv.get).toHaveBeenCalled();
-		expect(kv.put).toHaveBeenCalled();
+		expect(kv.get).not.toHaveBeenCalled();
+		expect(kv.put).not.toHaveBeenCalled();
 		expect(res.headers.get("Cache-Control")).toBe("no-store, private");
 	});
 });

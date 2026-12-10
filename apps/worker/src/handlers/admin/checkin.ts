@@ -24,10 +24,9 @@
 // Phase E review thread): the admin reaches checkin state through the
 // user-detail page, not a separate dashboard.
 
-import type { CheckinHistoryEntry, UserCheckin } from "@ellie/types";
+import { loadUserCheckins } from "../../lib/admin-reports";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import { getAdminReport } from "../../lib/cache/admin-report-read";
-import { invalidateStatisticsReports, invalidateUserCaches } from "../../lib/cache/invalidate";
+import { invalidateUserCaches } from "../../lib/cache/invalidate";
 import { recomputeFromHistory } from "../../lib/checkinRecompute";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
@@ -91,11 +90,7 @@ async function ensureUser(
 
 const DEFAULT_RANGE_DAYS = 90;
 
-export const getUserCheckins = async (
-	request: Request,
-	env: Env,
-	ctx?: ExecutionContext,
-): Promise<Response> => {
+export const getUserCheckins = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const parsed = parseCheckinPath(request);
 	if (parsed?.tail !== "") {
@@ -131,18 +126,7 @@ export const getUserCheckins = async (
 		return errorResponse("INVALID_REQUEST", 400, { message: "from must be <= to" }, origin);
 	}
 
-	const data = await getAdminReport<{
-		userId: number;
-		username: string;
-		checkin: UserCheckin | null;
-		history: CheckinHistoryEntry[];
-		range: { from: string; to: string };
-		truncated: boolean;
-	} | null>(env, ctx, {
-		family: "admin:display",
-		scope: "admin",
-		params: { resource: "checkins", operation: "user", userId, from, to },
-	});
+	const data = await loadUserCheckins(env, { userId, from, to });
 	if (data === null) return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
 	return jsonNoStoreResponse({ ...data, username: guard.username }, origin);
 };
@@ -232,7 +216,7 @@ export const setCheckinDay = async (request: Request, env: Env): Promise<Respons
 			resultingStreakDays: result.streakDays,
 		},
 	});
-	await Promise.all([invalidateUserCaches(env, userId), invalidateStatisticsReports(env)]);
+	await invalidateUserCaches(env, userId);
 
 	return jsonNoStoreResponse(
 		{
@@ -312,7 +296,7 @@ export const setStreak = async (request: Request, env: Env): Promise<Response> =
 			streakDays,
 		},
 	});
-	await Promise.all([invalidateUserCaches(env, userId), invalidateStatisticsReports(env)]);
+	await invalidateUserCaches(env, userId);
 
 	return jsonNoStoreResponse(
 		{

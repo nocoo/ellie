@@ -8,7 +8,6 @@ import * as adminUser from "../../../../src/handlers/admin/user";
 import * as moderation from "../../../../src/handlers/moderation";
 import { getById as readPost } from "../../../../src/handlers/post";
 import {
-	adminEntityGenKey,
 	digestGenKey,
 	forumTreeGenKey,
 	postAttachmentsGenKey,
@@ -130,7 +129,7 @@ describe("real SQL mutation invalidation", () => {
 			]);
 			const response = await handler(request("PATCH", path, { content: "Edited body" }), f.env);
 			expect(response.status).toBe(200);
-			expectBumps([postEntityGenKey(2), adminEntityGenKey("posts")]);
+			expectBumps([postEntityGenKey(2)]);
 			expect((await getPostRows(f.env, undefined, [2], 1)).get(2)?.content).toBe("Edited body");
 			expect(
 				await Promise.all([
@@ -202,11 +201,9 @@ describe("real SQL mutation invalidation", () => {
 			const response = await handler(request("PATCH", path, body), f.env);
 			expect(response.status).toBe(200);
 			expectBumps([
-				adminEntityGenKey("threads"),
 				threadMetaGenKey(1),
 				recommendedGenKey(1),
-				...(field === "digest" ? [digestGenKey(), adminEntityGenKey("users")] : []),
-				...(field === "subject" ? [adminEntityGenKey("forums")] : []),
+				...(field === "digest" ? [digestGenKey()] : []),
 			]);
 			expect((await getThreadRows(f.env, undefined, [1])).get(1)?.[field]).toBe(value);
 			expect(
@@ -248,7 +245,6 @@ describe("real SQL mutation invalidation", () => {
 						);
 			expect(response.status).toBe(200);
 			expectBumps([
-				adminEntityGenKey("threads"),
 				threadMetaGenKey(1),
 				threadMetaGenKey(2),
 				threadMetaGenKey(3),
@@ -302,9 +298,6 @@ describe("real SQL mutation invalidation", () => {
 						);
 			expect(response.status).toBe(200);
 			expectBumps([
-				adminEntityGenKey("threads"),
-				adminEntityGenKey("posts"),
-				adminEntityGenKey("forums"),
 				threadMetaGenKey(1),
 				postListGenKey(1),
 				threadListGenKey(1),
@@ -352,11 +345,6 @@ describe("real SQL mutation invalidation", () => {
 			const response = await handler(request(method, path, body), f.env);
 			expect(response.status).toBe(200);
 			expectBumps([
-				adminEntityGenKey("threads"),
-				adminEntityGenKey("posts"),
-				adminEntityGenKey("forums"),
-				adminEntityGenKey("users"),
-				adminEntityGenKey("attachments"),
 				threadMetaGenKey(1),
 				postListGenKey(1),
 				threadListGenKey(1),
@@ -396,11 +384,6 @@ describe("real SQL mutation invalidation", () => {
 		);
 		expect((await response.json()).data.count).toBe(100);
 		expectBumps([
-			adminEntityGenKey("threads"),
-			adminEntityGenKey("posts"),
-			adminEntityGenKey("forums"),
-			adminEntityGenKey("users"),
-			adminEntityGenKey("attachments"),
 			...ids.flatMap((id) => [threadMetaGenKey(id), postListGenKey(id)]),
 			threadListGenKey(1),
 			threadListGenKey(2),
@@ -437,11 +420,6 @@ describe("real SQL mutation invalidation", () => {
 			const response = await handler(request(method, path, body), f.env);
 			expect(response.status).toBe(200);
 			expectBumps([
-				adminEntityGenKey("posts"),
-				adminEntityGenKey("threads"),
-				adminEntityGenKey("forums"),
-				adminEntityGenKey("users"),
-				adminEntityGenKey("attachments"),
 				postEntityGenKey(2),
 				postAttachmentsGenKey(2),
 				threadMetaGenKey(1),
@@ -483,11 +461,7 @@ describe("real SQL mutation invalidation", () => {
 				: await adminAttachment.remove(request("DELETE", "/api/admin/attachments/1"), f.env);
 			expect(response.status).toBe(200);
 			if (batch) expect((await response.json()).data.count).toBe(2);
-			expectBumps([
-				postAttachmentsGenKey(2),
-				adminEntityGenKey("attachments"),
-				adminEntityGenKey("users"),
-			]);
+			expectBumps([postAttachmentsGenKey(2)]);
 			expect(
 				(await getPostAttachments(f.env, undefined, [1, 2], 1)).get(2)?.map((row) => row.id),
 			).toEqual(batch ? [] : [2]);
@@ -526,9 +500,6 @@ describe("real SQL mutation invalidation", () => {
 			);
 			expect(response.status).toBe(200);
 			expectBumps([
-				adminEntityGenKey("threads"),
-				adminEntityGenKey("posts"),
-				adminEntityGenKey("forums"),
 				threadMetaGenKey(1),
 				postListGenKey(1),
 				threadListGenKey(1),
@@ -577,10 +548,6 @@ describe("real SQL mutation invalidation", () => {
 		}
 		expect((await merging).status).toBe(200);
 		expectBumps([
-			adminEntityGenKey("forums"),
-			adminEntityGenKey("threads"),
-			adminEntityGenKey("posts"),
-			adminEntityGenKey("forum_thread_types"),
 			threadMetaGenKey(1),
 			postListGenKey(1),
 			threadMetaGenKey(2),
@@ -613,7 +580,6 @@ describe("real SQL mutation invalidation", () => {
 			);
 			expect(response.status).toBe(200);
 			expectBumps([
-				adminEntityGenKey("forums"),
 				forumTreeGenKey(),
 				digestGenKey(),
 				threadListGenKey(1),
@@ -638,7 +604,7 @@ describe("real SQL mutation invalidation", () => {
 		expect(f.sqlite.prepare("SELECT display_order FROM forums WHERE id = 200").get()).toMatchObject(
 			{ display_order: 1 },
 		);
-		expectBumps([forumTreeGenKey(), adminEntityGenKey("forums")]);
+		expectBumps([forumTreeGenKey()]);
 	});
 
 	it("a failed deletion transaction neither removes content nor bumps generations", async () => {
@@ -719,11 +685,6 @@ describe("user content invalidation uses the deletion snapshot", () => {
 			expect(response.status).toBe(200);
 			const bumped = generations();
 			for (const k of [
-				adminEntityGenKey("users"),
-				adminEntityGenKey("threads"),
-				adminEntityGenKey("posts"),
-				adminEntityGenKey("forums"),
-				adminEntityGenKey("attachments"),
 				threadMetaGenKey(1),
 				postListGenKey(1),
 				threadMetaGenKey(2),
@@ -796,7 +757,7 @@ describe("user content invalidation uses the deletion snapshot", () => {
 			expect(f.sqlite.prepare("SELECT status FROM users WHERE id = 10").get()).toMatchObject({
 				status: to,
 			});
-			expectBumps([adminEntityGenKey("users")]);
+			expectBumps([]);
 		},
 	);
 
@@ -835,7 +796,7 @@ describe("user content invalidation uses the deletion snapshot", () => {
 			expect(
 				f.sqlite.prepare("SELECT threads, posts FROM users WHERE id = 10").get(),
 			).toMatchObject({ threads: 1, posts: 1 });
-			expectBumps([adminEntityGenKey("users")]);
+			expectBumps([]);
 		},
 	);
 });

@@ -13,7 +13,6 @@ import {
 	toForumSummaries,
 } from "../lib/cache/forum-read";
 import { invalidateForumUpdateV2 } from "../lib/cache/invalidate";
-import { dataCacheKey } from "../lib/cache/keys";
 import { cacheDelete } from "../lib/cache/wrap";
 import type { Env } from "../lib/env";
 import { parseIdFromPath, parsePathSegment } from "../lib/parseId";
@@ -25,14 +24,7 @@ import { moderationMiddleware, optionalAuthVerified } from "../middleware/auth";
 import { errorResponse } from "../middleware/error";
 
 export async function invalidateThreadTypesCache(env: Env, forumId: number): Promise<void> {
-	await Promise.all([
-		cacheDelete(env, `thread-types:${forumId}`, "thread-types"),
-		cacheDelete(
-			env,
-			await dataCacheKey("admin:thread-types", { forumId }, "admin"),
-			"admin:thread-types",
-		),
-	]);
+	await cacheDelete(env, `thread-types:${forumId}`, "thread-types");
 }
 
 export async function list(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

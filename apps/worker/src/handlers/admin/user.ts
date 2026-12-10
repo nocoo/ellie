@@ -6,11 +6,6 @@ import {
 	writeAdminLog,
 } from "../../lib/adminLog";
 import {
-	getAdminEntities,
-	invalidateAdminEntityCache,
-	readAdminEntity,
-} from "../../lib/cache/admin-entity-read";
-import {
 	bumpDigestGen,
 	bumpPostAttachmentsGen,
 	bumpThreadListGenAll,
@@ -19,7 +14,12 @@ import {
 	invalidateUserCaches,
 } from "../../lib/cache/invalidate";
 import type { EntityConfig } from "../../lib/crud";
-import { createListHandler, createUpdateHandler, RECENT_TIME_INDEX_FLOOR } from "../../lib/crud";
+import {
+	createListHandler,
+	createUpdateHandler,
+	loadEntityDetail,
+	RECENT_TIME_INDEX_FLOOR,
+} from "../../lib/crud";
 import { confirmedBatch, confirmedRun } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
 import { toUser } from "../../lib/mappers";
@@ -289,7 +289,7 @@ const userConfig: EntityConfig = {
 		return undefined;
 	},
 
-	afterUpdate: async (id, data, existing, env, _origin) => {
+	afterUpdate: async (id, data, _existing, env, _origin) => {
 		const cacheFields = [
 			"username",
 			"email",
@@ -331,11 +331,6 @@ const userConfig: EntityConfig = {
 		if (needsInvalidation) {
 			await invalidateUserCaches(env, id);
 		}
-		if (data.username !== undefined && data.username !== existing.username) {
-			await Promise.all(
-				["threads", "posts"].map((entity) => invalidateAdminEntityCache(env, entity)),
-			);
-		}
 	},
 };
 
@@ -360,7 +355,6 @@ const USER_CACHE_FAN_OUT_CHUNK = 50;
 async function invalidateUserCachesForIds(env: Env, ids: number[]): Promise<void> {
 	const unique = [...new Set(ids)];
 	if (unique.length === 0) return;
-	await invalidateAdminEntityCache(env, "users");
 	for (let i = 0; i < unique.length; i += USER_CACHE_FAN_OUT_CHUNK) {
 		const chunk = unique.slice(i, i + USER_CACHE_FAN_OUT_CHUNK);
 		await Promise.all(chunk.map((uid) => invalidateUserCaches(env, uid)));
@@ -382,22 +376,14 @@ export const list = createListHandler(userConfig);
 // Falls through to a non-enriched response on any KV failure (offline) so the
 // detail endpoint never breaks because of a soft-signal lookup.
 
-export const getById = async (
-	request: Request,
-	env: Env,
-	ctx?: ExecutionContext,
-): Promise<Response> => {
+export const getById = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const id = parsePathSegment(request, 0);
 	if (id === null) {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid user ID" }, origin);
 	}
 
-	const row = await readAdminEntity<User | null>(env, ctx, {
-		family: "admin:entity:detail",
-		params: { entity: "users", id },
-		scope: "admin",
-	});
+	const row = await loadEntityDetail(userConfig, env, id);
 	if (!row) {
 		return errorResponse("USER_NOT_FOUND", 404, undefined, origin);
 	}
@@ -435,14 +421,6 @@ function buildContentDeletionInvalidations(
 		...result.affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
 		invalidateUserCachesForIds(env, [userId, ...result.collateralAuthorIds]),
 	];
-	if (result.affectedThreadIds.length > 0) ops.push(invalidateAdminEntityCache(env, "threads"));
-	if (result.affectedForumIds.length > 0) ops.push(invalidateAdminEntityCache(env, "forums"));
-	if (result.postsDeleted > 0) {
-		ops.push(
-			invalidateAdminEntityCache(env, "posts"),
-			invalidateAdminEntityCache(env, "attachments"),
-		);
-	}
 	if (result.hadDigestThread) ops.push(bumpDigestGen(env));
 	if (result.hadGlobalThread) ops.push(bumpThreadListGenAll(env));
 	return ops;
@@ -957,11 +935,6 @@ export const purge = async (request: Request, env: Env): Promise<Response> => {
 		...pre.affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
 		invalidateUserCachesForIds(env, [id, ...pre.collateralAuthorDelta.keys()]),
 	];
-	if (pre.ownedThreadIds.length > 0 || pre.survivorThreadIds.length > 0)
-		purgeOps.push(invalidateAdminEntityCache(env, "threads"));
-	if (pre.affectedForumIds.length > 0) purgeOps.push(invalidateAdminEntityCache(env, "forums"));
-	if (pre.allDeletedPostIds.length > 0) purgeOps.push(invalidateAdminEntityCache(env, "posts"));
-	if (pre.attachmentCount > 0) purgeOps.push(invalidateAdminEntityCache(env, "attachments"));
 	if (pre.hadDigestThread) purgeOps.push(bumpDigestGen(env));
 	if (pre.hadGlobalThread) purgeOps.push(bumpThreadListGenAll(env));
 	const invalidations = await Promise.allSettled(purgeOps);
@@ -1000,11 +973,7 @@ export const purge = async (request: Request, env: Env): Promise<Response> => {
 
 const MAX_BATCH_FETCH = 100;
 
-export const batchFetch = async (
-	request: Request,
-	env: Env,
-	ctx?: ExecutionContext,
-): Promise<Response> => {
+export const batchFetch = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const url = new URL(request.url);
 	const raw = url.searchParams.get("ids");
@@ -1029,8 +998,26 @@ export const batchFetch = async (
 		);
 	}
 
-	const rows = await getAdminEntities<User>(env, ctx, "users", ids);
-	return jsonNoStoreResponse([...rows.values()], origin);
+	const uniqueIds = [...new Set(ids)];
+	const byId = new Map<number, User>();
+	for (let offset = 0; offset < uniqueIds.length; offset += 100) {
+		const chunk = uniqueIds.slice(offset, offset + 100);
+		const result = await env.DB.prepare(
+			`SELECT ${USER_COLUMNS} FROM users WHERE id IN (${chunk.map(() => "?").join(",")})`,
+		)
+			.bind(...chunk)
+			.all<Record<string, unknown>>();
+		if (!result.success) throw new Error("Admin users could not be loaded");
+		for (const row of result.results) {
+			const user = toUser(row);
+			byId.set(user.id, user);
+		}
+	}
+	const rows = uniqueIds.flatMap((id) => {
+		const user = byId.get(id);
+		return user ? [user] : [];
+	});
+	return jsonNoStoreResponse(rows, origin);
 };
 
 const MAX_BATCH_SIZE = 100;
@@ -1201,17 +1188,12 @@ export const batchRecalcCounters = async (request: Request, env: Env): Promise<R
 	return jsonNoStoreResponse({ updated: written.meta.changes }, origin);
 };
 
-export const listStaff = async (
-	request: Request,
-	env: Env,
-	ctx?: ExecutionContext,
-): Promise<Response> => {
+export const listStaff = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 
-	const rows = await readAdminEntity<User[]>(env, ctx, {
-		family: "admin:users:staff",
-		params: {},
-		scope: "admin",
-	});
-	return jsonNoStoreResponse(rows, origin);
+	const result = await env.DB.prepare(
+		`SELECT ${USER_COLUMNS} FROM users WHERE role > 0 ORDER BY role ASC, username ASC`,
+	).all<Record<string, unknown>>();
+	if (!result.success) throw new Error("Admin staff could not be loaded");
+	return jsonNoStoreResponse(result.results.map(toUser), origin);
 };

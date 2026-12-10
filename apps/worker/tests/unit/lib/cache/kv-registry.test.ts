@@ -81,6 +81,16 @@ describe("kv-registry — declarative invariants", () => {
 		"stats:today_date",
 		"user:mini:v2",
 		"settings:all:v2",
+		"admin:display",
+		"admin:analytics",
+		"admin:settings",
+		"admin:users:staff",
+		"admin:thread-types",
+		"admin:entity:count",
+		"admin:entity:list",
+		"admin:entity:detail",
+		"gen:stats:reports",
+		"gen:admin:entity",
 	])("does not register retired family %s", (family) => {
 		expect(KV_REGISTRY.some((entry) => entry.family === family)).toBe(false);
 	});

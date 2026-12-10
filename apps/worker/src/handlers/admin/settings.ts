@@ -1,5 +1,4 @@
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import { invalidateAdminEntityCache, readAdminEntity } from "../../lib/cache/admin-entity-read";
 import type { Env } from "../../lib/env";
 import { jsonNoStoreResponse } from "../../lib/response";
 import {
@@ -74,18 +73,12 @@ function validateEntryValue(key: string, value: string): ValidationResult {
 	return { valid: true };
 }
 
-export const loadAdminSettings = getSettingsDetailed;
-
-async function listSettings(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+async function listSettings(request: Request, env: Env): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const url = new URL(request.url);
 	const prefix = url.searchParams.get("prefix");
 
-	const all = await readAdminEntity<SettingsDetailMap>(env, ctx, {
-		family: "admin:settings",
-		params: {},
-		scope: "admin",
-	});
+	const all = await getSettingsDetailed(env);
 
 	if (prefix) {
 		const filtered: SettingsDetailMap = {};
@@ -162,20 +155,17 @@ async function bulkUpdateSettings(request: Request, env: Env): Promise<Response>
 	}
 
 	if (changedKeys.length > 0) {
-		await Promise.all([
-			writeAdminLog(env, resolveActor(request, env), {
-				action: "setting.update",
-				targetType: "setting",
-				targetId: null,
-				details: {
-					count: changedKeys.length,
-					changedKeys,
-					before: valuesBefore,
-					after: valuesAfter,
-				},
-			}),
-			invalidateAdminEntityCache(env, "settings"),
-		]);
+		await writeAdminLog(env, resolveActor(request, env), {
+			action: "setting.update",
+			targetType: "setting",
+			targetId: null,
+			details: {
+				count: changedKeys.length,
+				changedKeys,
+				before: valuesBefore,
+				after: valuesAfter,
+			},
+		});
 	}
 
 	return jsonNoStoreResponse({ updated: entries.length }, origin);

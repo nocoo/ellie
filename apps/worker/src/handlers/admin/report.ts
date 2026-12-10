@@ -1,5 +1,5 @@
+import { loadReportDetail, loadReportsList } from "../../lib/admin-reports";
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import { getAdminReport } from "../../lib/cache/admin-report-read";
 import type { EntityConfig } from "../../lib/crud";
 import { createBatchDeleteHandler } from "../../lib/crud";
 import type { Env } from "../../lib/env";
@@ -76,11 +76,7 @@ const reportConfig: EntityConfig = {
 	},
 };
 
-export const list = async (
-	request: Request,
-	env: Env,
-	ctx?: ExecutionContext,
-): Promise<Response> => {
+export const list = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const url = new URL(request.url);
 	const statusFilter = url.searchParams.get("status");
@@ -94,45 +90,26 @@ export const list = async (
 	if (page < 1 || Number.isNaN(page)) {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid page number" }, origin);
 	}
-	const data = await getAdminReport<{
-		items: unknown[];
-		total: number;
-		page: number;
-		limit: number;
-	}>(env, ctx, {
-		family: "admin:display",
-		scope: "admin",
-		params: {
-			resource: "reports",
-			operation: "list",
-			status:
-				statusFilter && ["pending", "resolved", "dismissed"].includes(statusFilter)
-					? statusFilter
-					: null,
-			type: typeFilter && ["thread", "post", "user"].includes(typeFilter) ? typeFilter : null,
-			reporterId: Number.isSafeInteger(reporterRaw) && reporterRaw > 0 ? reporterRaw : null,
-			page,
-			limit,
-		},
+	const data = await loadReportsList(env, {
+		status:
+			statusFilter && ["pending", "resolved", "dismissed"].includes(statusFilter)
+				? statusFilter
+				: null,
+		type: typeFilter && ["thread", "post", "user"].includes(typeFilter) ? typeFilter : null,
+		reporterId: Number.isSafeInteger(reporterRaw) && reporterRaw > 0 ? reporterRaw : null,
+		page,
+		limit,
 	});
 	return paginatedNoStoreResponse(data.items, data.total, data.page, data.limit, origin);
 };
 
-export const getById = async (
-	request: Request,
-	env: Env,
-	ctx?: ExecutionContext,
-): Promise<Response> => {
+export const getById = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const id = parseIdFromPath(request);
 	if (id === null || id <= 0) {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid report ID" }, origin);
 	}
-	const data = await getAdminReport<unknown>(env, ctx, {
-		family: "admin:display",
-		scope: "admin",
-		params: { resource: "reports", operation: "detail", id },
-	});
+	const data = await loadReportDetail(env, id);
 	if (data === null) return errorResponse("REPORT_NOT_FOUND", 404, undefined, origin);
 	return jsonNoStoreResponse(data, origin);
 };

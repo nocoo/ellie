@@ -1,4 +1,4 @@
-import { getAdminReport } from "../../lib/cache/admin-report-read";
+import { loadAdminLogsList } from "../../lib/admin-reports";
 import type { EntityConfig } from "../../lib/crud";
 import { createGetByIdHandler } from "../../lib/crud";
 import type { Env } from "../../lib/env";
@@ -46,11 +46,7 @@ const adminLogConfig: EntityConfig = {
 	batchDelete: false,
 };
 
-export const list = async (
-	request: Request,
-	env: Env,
-	ctx?: ExecutionContext,
-): Promise<Response> => {
+export const list = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const url = new URL(request.url);
 	const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
@@ -70,26 +66,15 @@ export const list = async (
 	if ((action && action.length > 128) || (targetType && targetType.length > 64)) {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid filter" }, origin);
 	}
-	const data = await getAdminReport<{
-		items: unknown[];
-		total: number;
-		page: number;
-		limit: number;
-	}>(env, ctx, {
-		family: "admin:display",
-		scope: "admin",
-		params: {
-			resource: "admin-logs",
-			operation: "list",
-			adminId: Number.isSafeInteger(adminId) && adminId > 0 ? adminId : null,
-			action: action || null,
-			targetType: targetType || null,
-			targetId: Number.isSafeInteger(targetId) && targetId > 0 ? targetId : null,
-			startDate: Number.isSafeInteger(startDate) && startDate >= 0 ? startDate : null,
-			endDate: Number.isSafeInteger(endDate) && endDate >= 0 ? endDate : null,
-			page,
-			limit,
-		},
+	const data = await loadAdminLogsList(env, {
+		adminId: Number.isSafeInteger(adminId) && adminId > 0 ? adminId : null,
+		action: action || null,
+		targetType: targetType || null,
+		targetId: Number.isSafeInteger(targetId) && targetId > 0 ? targetId : null,
+		startDate: Number.isSafeInteger(startDate) && startDate >= 0 ? startDate : null,
+		endDate: Number.isSafeInteger(endDate) && endDate >= 0 ? endDate : null,
+		page,
+		limit,
 	});
 	return paginatedNoStoreResponse(data.items, data.total, data.page, data.limit, origin);
 };

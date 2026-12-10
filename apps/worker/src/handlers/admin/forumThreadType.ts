@@ -1,5 +1,4 @@
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import { invalidateAdminEntityCache, readAdminEntity } from "../../lib/cache/admin-entity-read";
 import { bumpForumTreeGen, bumpThreadListGen } from "../../lib/cache/invalidate";
 import { confirmedBatch, confirmedRun } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
@@ -108,19 +107,11 @@ async function parseStrictBody<T extends Record<string, unknown>>(
 async function invalidateThreadTypeCaches(
 	env: Env,
 	forumId: number,
-	result: D1Result | D1Result[],
-	options: { bumpList?: boolean; extraAdmin?: string[]; catalogEnabled?: boolean } = {},
+	options: { bumpList?: boolean } = {},
 ): Promise<void> {
-	const { bumpList = true, extraAdmin = [], catalogEnabled = true } = options;
-	const rows = Array.isArray(result) ? result : [result];
-	const changed = rows.some((row) => (row.meta?.changes ?? 0) > 0);
+	const { bumpList = true } = options;
 	const ops: Promise<unknown>[] = [bumpForumTreeGen(env), invalidateThreadTypesCache(env, forumId)];
 	if (bumpList) ops.push(bumpThreadListGen(env, forumId));
-	if (catalogEnabled && changed) {
-		for (const resource of ["forum_thread_types", ...extraAdmin]) {
-			ops.push(invalidateAdminEntityCache(env, resource));
-		}
-	}
 	await Promise.all(ops);
 }
 
@@ -168,20 +159,12 @@ export async function loadAdminThreadTypes(env: Env, forumId: number) {
 	return { forumId, config: gateToConfig(forum), types: rows.results.map(rowToDto) };
 }
 
-export const list = async (
-	request: Request,
-	env: Env,
-	ctx?: ExecutionContext,
-): Promise<Response> => {
+export const list = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const forumId = parsePositiveId(request, 1, "Invalid forum ID", origin);
 	if (forumId instanceof Response) return forumId;
 
-	const data = await readAdminEntity<Awaited<ReturnType<typeof loadAdminThreadTypes>>>(env, ctx, {
-		family: "admin:thread-types",
-		params: { forumId },
-		scope: "admin",
-	});
+	const data = await loadAdminThreadTypes(env, forumId);
 	if (!data) return errorResponse("FORUM_NOT_FOUND", 404, undefined, origin);
 	return jsonNoStoreResponse(data, origin);
 };
@@ -284,7 +267,7 @@ export const create = async (request: Request, env: Env): Promise<Response> => {
 		);
 	}
 
-	await invalidateThreadTypeCaches(env, forumId, insertRes);
+	await invalidateThreadTypeCaches(env, forumId);
 
 	const created = await loadTypeRow(env, newId);
 	if (!created) {
@@ -425,10 +408,10 @@ export const update = async (request: Request, env: Env): Promise<Response> => {
 	if (sets.length === 0) return jsonNoStoreResponse(rowToDto(existing), origin);
 
 	binds.push(id);
-	const written = await confirmedRun(
+	await confirmedRun(
 		env.DB.prepare(`UPDATE forum_thread_types SET ${sets.join(", ")} WHERE id = ?`).bind(...binds),
 	);
-	await invalidateThreadTypeCaches(env, existing.forum_id, written, { bumpList: bumpsList });
+	await invalidateThreadTypeCaches(env, existing.forum_id, { bumpList: bumpsList });
 
 	const finalRow = (await loadTypeRow(env, id)) ?? existing;
 	await writeAdminLog(env, resolveActor(request, env), {
@@ -465,10 +448,10 @@ export const remove = async (request: Request, env: Env): Promise<Response> => {
 		// Soft-disable when referenced so legacy threads keep type_name resolution.
 		const wasEnabled = existing.enabled === 1;
 		if (wasEnabled) {
-			const written = await confirmedRun(
+			await confirmedRun(
 				env.DB.prepare("UPDATE forum_thread_types SET enabled = 0 WHERE id = ?").bind(id),
 			);
-			await invalidateThreadTypeCaches(env, existing.forum_id, written);
+			await invalidateThreadTypeCaches(env, existing.forum_id);
 		}
 		await writeAdminLog(env, resolveActor(request, env), {
 			action: "thread_type.delete",
@@ -487,10 +470,8 @@ export const remove = async (request: Request, env: Env): Promise<Response> => {
 		return jsonNoStoreResponse({ deleted: false, softDisabled: true, id, threadCount }, origin);
 	}
 
-	const written = await confirmedRun(
-		env.DB.prepare("DELETE FROM forum_thread_types WHERE id = ?").bind(id),
-	);
-	await invalidateThreadTypeCaches(env, existing.forum_id, written);
+	await confirmedRun(env.DB.prepare("DELETE FROM forum_thread_types WHERE id = ?").bind(id));
+	await invalidateThreadTypeCaches(env, existing.forum_id);
 	await writeAdminLog(env, resolveActor(request, env), {
 		action: "thread_type.delete",
 		targetType: "forum_thread_type",
@@ -559,8 +540,6 @@ export const reorder = async (request: Request, env: Env): Promise<Response> => 
 	if (!owned.success) throw new Error("Thread types could not be loaded");
 	const ownedRows = owned.results ?? [];
 	const ownedSet = new Set<number>(ownedRows.map((r) => r.id));
-	const orderById = new Map(ownedRows.map((r) => [r.id, r.display_order]));
-	const orderUnchanged = orderedIds.every((id, idx) => orderById.get(id) === idx);
 
 	if (orderedIds.length !== ownedSet.size) {
 		return errorResponse(
@@ -578,13 +557,13 @@ export const reorder = async (request: Request, env: Env): Promise<Response> => 
 		}
 	}
 
-	const batch = await confirmedBatch(
+	await confirmedBatch(
 		env,
 		orderedIds.map((id, idx) =>
 			env.DB.prepare("UPDATE forum_thread_types SET display_order = ? WHERE id = ?").bind(idx, id),
 		),
 	);
-	await invalidateThreadTypeCaches(env, forumId, batch, { catalogEnabled: !orderUnchanged });
+	await invalidateThreadTypeCaches(env, forumId);
 
 	await writeAdminLog(env, resolveActor(request, env), {
 		action: "thread_type.reorder",
@@ -657,10 +636,10 @@ export const updateConfig = async (request: Request, env: Env): Promise<Response
 	const changed = sets.length > 0;
 	if (changed) {
 		binds.push(forumId);
-		const written = await confirmedRun(
+		await confirmedRun(
 			env.DB.prepare(`UPDATE forums SET ${sets.join(", ")} WHERE id = ?`).bind(...binds),
 		);
-		await invalidateThreadTypeCaches(env, forumId, written, { extraAdmin: ["forums"] });
+		await invalidateThreadTypeCaches(env, forumId);
 	}
 
 	const after = (await loadForumGate(env, forumId)) ?? forum;

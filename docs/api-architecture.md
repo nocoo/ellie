@@ -313,7 +313,7 @@ The context accepts at most 1000 comments and 1 MiB of comment content for the c
 
 The v1.11.4 Admin statistics update keeps the Key B gate and the existing Next.js proxy routes. The dashboard requests statistics only after selecting **加载统计** (`/admin?statistics=1`); navigation links do not prefetch these reads.
 
-`GET /api/admin/stats` reads three existing `settings` counters in one indexed query, cached as `admin:analytics` / `MEDIUM` (1800 seconds). Its `data` payload is:
+`GET /api/admin/stats` reads three existing `settings` counters in one indexed D1 query. Its `data` payload is:
 
 ```ts
 {

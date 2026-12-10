@@ -1,7 +1,7 @@
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import { adminListQuery, readAdminEntity } from "../../lib/cache/admin-entity-read";
 import type { AdminEntityList, EntityConfig, FieldDef } from "../../lib/crud";
 import {
+	adminListQuery,
 	createBatchDeleteHandler,
 	createCreateHandler,
 	createGetByIdHandler,
@@ -258,11 +258,7 @@ export async function loadAdminAnnouncements(env: Env, query: string): Promise<A
 	};
 }
 
-export const list = async (
-	request: Request,
-	env: Env,
-	ctx?: ExecutionContext,
-): Promise<Response> => {
+export const list = async (request: Request, env: Env): Promise<Response> => {
 	const origin = request.headers.get("Origin") ?? undefined;
 	let query: string;
 	try {
@@ -270,11 +266,7 @@ export const list = async (
 	} catch {
 		return errorResponse("INVALID_REQUEST", 400, { message: "Invalid pagination" }, origin);
 	}
-	const data = await readAdminEntity<AdminEntityList>(env, ctx, {
-		family: "admin:entity:list",
-		params: { entity: "announcements", query },
-		scope: "admin",
-	});
+	const data = await loadAdminAnnouncements(env, query);
 
 	return paginatedNoStoreResponse(data.items, data.total, data.page, data.limit, origin);
 };

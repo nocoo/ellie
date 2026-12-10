@@ -1,5 +1,4 @@
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
 	bumpDigestGen,
 	bumpPostListGen,
@@ -231,7 +230,6 @@ const threadConfig: EntityConfig = {
 			await confirmedBatch(env, buildContentRecalcStatements(env, [id], forumIds));
 		}
 		const membershipChanged = movedForum || (newSticky !== undefined && newSticky !== prevSticky);
-		const digestChanged = data.digest !== undefined && data.digest !== (existing.digest as number);
 		const subjectChanged =
 			data.subject !== undefined && data.subject !== (existing.subject as string);
 		if (subjectChanged && !movedForum && !restored) await recalcForumMetadata(env, currentForumId);
@@ -243,11 +241,7 @@ const threadConfig: EntityConfig = {
 			...forumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
 		];
 		if (membershipChanged) ops.push(invalidateThreadListForForums(env, forumIds));
-		if (movedForum || restored)
-			ops.push(bumpPostListGen(env, id), invalidateAdminEntityCache(env, "posts"));
-		if (movedForum || restored || subjectChanged)
-			ops.push(invalidateAdminEntityCache(env, "forums"));
-		if (digestChanged) ops.push(invalidateAdminEntityCache(env, "users"));
+		if (movedForum || restored) ops.push(bumpPostListGen(env, id));
 		if (globalTransition) ops.push(bumpThreadListGenAll(env));
 		if (affectsDigest(existing.digest, data.digest, demotedThreads.length)) {
 			ops.push(bumpDigestGen(env));
@@ -335,9 +329,6 @@ export const remove = async (request: Request, env: Env): Promise<Response> => {
 		),
 	]);
 	const tail: Promise<unknown>[] = [
-		...["threads", "posts", "forums", "users", "attachments"].map((resource) =>
-			invalidateAdminEntityCache(env, resource),
-		),
 		bumpThreadMetaGen(env, id),
 		bumpPostListGen(env, id),
 		invalidateForumVolatileV2(env, threadRow.forum_id),
@@ -434,9 +425,6 @@ export const batchDelete = async (request: Request, env: Env): Promise<Response>
 
 	const hadDigestBatch = threadRows.some((t) => t.digest > 0);
 	const tailOps: Promise<unknown>[] = [
-		...["threads", "posts", "forums", "users", "attachments"].map((resource) =>
-			invalidateAdminEntityCache(env, resource),
-		),
 		invalidateThreadReading(env, existingIds, { posts: true }),
 		invalidateThreadListForForums(env, affectedForumIds),
 		...affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
@@ -527,7 +515,6 @@ export const batchMove = async (request: Request, env: Env): Promise<Response> =
 	]);
 
 	const invalidations: Promise<unknown>[] = [
-		...["threads", "posts", "forums"].map((resource) => invalidateAdminEntityCache(env, resource)),
 		invalidateThreadReading(
 			env,
 			movable.map((thread) => thread.id),

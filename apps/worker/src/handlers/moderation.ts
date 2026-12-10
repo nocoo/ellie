@@ -6,7 +6,6 @@ import {
 	canModerate,
 	canMoveThread,
 } from "@ellie/types";
-import { invalidateAdminEntityCache } from "../lib/cache/admin-entity-read";
 import {
 	bumpDigestGen,
 	bumpPostAttachmentsGen,
@@ -153,10 +152,7 @@ async function updateModUserStatus(env: Env, userId: number, status: -2 | -1 | 0
 		env.DB.prepare(`UPDATE users SET status = ${status} WHERE id = ?`).bind(userId),
 	);
 	if (written.meta.changes > 0) {
-		await Promise.all([
-			invalidateUserCaches(env, userId),
-			invalidateAdminEntityCache(env, "users"),
-		]);
+		await invalidateUserCaches(env, userId);
 	}
 }
 
@@ -212,7 +208,6 @@ export async function setSticky(request: Request, env: Env): Promise<Response> {
 	await confirmedBatch(env, writes);
 
 	const invalidations: Promise<unknown>[] = [
-		invalidateAdminEntityCache(env, "threads"),
 		invalidateThreadReading(env, [threadId], { posts: restored }),
 		invalidateThreadReading(
 			env,
@@ -221,12 +216,6 @@ export async function setSticky(request: Request, env: Env): Promise<Response> {
 		invalidateThreadListForForums(env, forumIds),
 		...forumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
 	];
-	if (restored) {
-		invalidations.push(
-			invalidateAdminEntityCache(env, "posts"),
-			invalidateAdminEntityCache(env, "forums"),
-		);
-	}
 	if ((prevRow?.digest ?? 0) > 0 || demotedThreads.length > 0) {
 		invalidations.push(bumpDigestGen(env));
 	}
@@ -258,8 +247,6 @@ export async function setDigest(request: Request, env: Env): Promise<Response> {
 			bumpThreadMetaGen(env, threadId),
 			bumpDigestGen(env),
 			invalidateRecommendedCache(env, thread.forumId),
-			invalidateAdminEntityCache(env, "threads"),
-			invalidateAdminEntityCache(env, "users"),
 		]);
 	}
 
@@ -284,7 +271,6 @@ export async function setClose(request: Request, env: Env): Promise<Response> {
 		await Promise.all([
 			bumpThreadMetaGen(env, threadId),
 			invalidateRecommendedCache(env, thread.forumId),
-			invalidateAdminEntityCache(env, "threads"),
 		]);
 	}
 
@@ -366,7 +352,6 @@ export async function moveThread(request: Request, env: Env): Promise<Response> 
 		recalcForumMetadata(env, targetForumId),
 	]);
 	const invalidations: Promise<unknown>[] = [
-		...["threads", "posts", "forums"].map((resource) => invalidateAdminEntityCache(env, resource)),
 		invalidateThreadReading(env, [id], { posts: true }),
 		invalidateThreadListForForums(env, [oldForumId, targetForumId]),
 		invalidateRecommendedCache(env, oldForumId),
@@ -427,9 +412,6 @@ export async function deletePost(request: Request, env: Env): Promise<Response> 
 		.first<{ sticky: number; digest: number }>();
 	await confirmedBatch(env, buildDeletePostStatements(env, [post]));
 	const invalidations: Promise<unknown>[] = [
-		...["posts", "threads", "forums", "users", "attachments"].map((resource) =>
-			invalidateAdminEntityCache(env, resource),
-		),
 		bumpPostEntityGen(env, id),
 		bumpPostAttachmentsGen(env, id),
 		invalidateThreadReading(env, [post.thread_id], { posts: true }),
@@ -501,7 +483,6 @@ export async function setHighlight(request: Request, env: Env): Promise<Response
 		await Promise.all([
 			bumpThreadMetaGen(env, id),
 			invalidateRecommendedCache(env, thread.forumId),
-			invalidateAdminEntityCache(env, "threads"),
 		]);
 	}
 
@@ -569,9 +550,6 @@ export async function deleteThread(request: Request, env: Env): Promise<Response
 	]);
 
 	const tail: Promise<unknown>[] = [
-		...["threads", "posts", "forums", "users", "attachments"].map((resource) =>
-			invalidateAdminEntityCache(env, resource),
-		),
 		invalidateThreadReading(env, [id], { posts: true }),
 		invalidateForumVolatileV2(env, thread.forum_id),
 		invalidateRecommendedCache(env, thread.forum_id),
@@ -620,7 +598,7 @@ export async function editPost(request: Request, env: Env): Promise<Response> {
 		env.DB.prepare("UPDATE posts SET content = ? WHERE id = ?").bind(content.trim(), id),
 	);
 	if (written.meta.changes > 0) {
-		await Promise.all([bumpPostEntityGen(env, id), invalidateAdminEntityCache(env, "posts")]);
+		await bumpPostEntityGen(env, id);
 	}
 
 	return jsonResponse({ id, updated: true }, origin);
@@ -805,17 +783,10 @@ export async function nukeUser(request: Request, env: Env): Promise<Response> {
 	});
 
 	const tail: Promise<unknown>[] = [
-		invalidateAdminEntityCache(env, "users"),
 		invalidateThreadReading(env, result.affectedThreadIds, { posts: true }),
 		invalidateThreadListForForums(env, result.affectedForumIds),
 		...result.affectedForumIds.map((forumId) => invalidateRecommendedCache(env, forumId)),
 	];
-	if (result.affectedThreadIds.length > 0) tail.push(invalidateAdminEntityCache(env, "threads"));
-	if (result.affectedForumIds.length > 0) tail.push(invalidateAdminEntityCache(env, "forums"));
-	if (result.postsDeleted > 0) tail.push(invalidateAdminEntityCache(env, "posts"));
-	if (result.postsDeleted > 0 || result.attachmentsDeleted > 0) {
-		tail.push(invalidateAdminEntityCache(env, "attachments"));
-	}
 	if (result.hadDigestThread) tail.push(bumpDigestGen(env));
 	if (result.hadGlobalThread) tail.push(bumpThreadListGenAll(env));
 	await Promise.all(tail);

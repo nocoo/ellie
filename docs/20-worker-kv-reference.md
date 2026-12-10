@@ -226,43 +226,43 @@ Next.js 到 Worker 的业务读取默认 `no-store`，请求内允许 React `cac
 | `lib/postImage.handleGetPostImage` | `/api/v1/post-images/:path` | 明确例外 | — | T10；带内容版本的不可变文件使用 HTTP 资源策略 |
 | `handlers/moderation.getUserStatus` | `/api/v1/moderation/users/:id/status` | 明确例外 | — | T9；操作面板读取当前封禁、禁言和角色 |
 | `handlers/moderation.getUserIpRecords` | `/api/v1/moderation/users/:id/ip-records` | 明确例外 | — | T9；保留现有空记录占位，目标与操作者权限仍实时校验 |
-| `handlers/admin/forumThreadType.list` | `/api/admin/forums/:id/thread-types` | 整份复用 | `admin:thread-types` | T5；管理范围内的完整配置 |
-| `handlers/admin/forum.list` | `/api/admin/forums` | 整份复用 | `admin:entity:list` | T5；管理权限，全部合法筛选分页 |
-| `handlers/admin/forum.getById` | `/api/admin/forums/:id` | 整份复用 | `admin:entity:detail` | T5；管理权限，详情字段白名单 |
-| `handlers/admin/thread.list` | `/api/admin/threads` | 整份复用 | `admin:entity:list` | T5；管理权限，全部合法筛选分页 |
-| `handlers/admin/thread.getById` | `/api/admin/threads/:id` | 整份复用 | `admin:entity:detail` | T5；管理权限，详情字段白名单 |
-| `handlers/admin/post.list` | `/api/admin/posts` | 整份复用 | `admin:entity:list` | T5；管理权限，全部合法筛选分页 |
-| `handlers/admin/post.getById` | `/api/admin/posts/:id` | 整份复用 | `admin:entity:detail` | T5；管理权限，详情字段白名单 |
-| `handlers/admin/user.batchFetch` | `/api/admin/users/batch` | 部分复用 | `admin:entity:detail` | T5；逐实体复用; retired online KV overlay |
-| `handlers/admin/user.listStaff` | `/api/admin/users/staff` | 整份复用 | `admin:users:staff` | T5；管理范围内的展示字段 |
-| `handlers/admin/user.list` | `/api/admin/users` | 部分复用 | `admin:entity:list` | T5；全部合法筛选分页; retired online KV overlay |
-| `handlers/admin/user.getById` | `/api/admin/users/:id` | 部分复用 | `admin:entity:detail` | T5；展示资料; retired online KV overlay |
+| `handlers/admin/forumThreadType.list` | `/api/admin/forums/:id/thread-types` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/forum.list` | `/api/admin/forums` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/forum.getById` | `/api/admin/forums/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/thread.list` | `/api/admin/threads` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/thread.getById` | `/api/admin/threads/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/post.list` | `/api/admin/posts` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/post.getById` | `/api/admin/posts/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/user.batchFetch` | `/api/admin/users/batch` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/user.listStaff` | `/api/admin/users/staff` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/user.list` | `/api/admin/users` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/user.getById` | `/api/admin/users/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
 | `handlers/admin/statistics.getStatsJob` | `/api/admin/statistics/job/:kind` | 明确例外 | — | T11；当前任务进度属于运行状态 |
-| `handlers/admin/analytics.getOverview` | `/api/admin/analytics/overview` | 整份复用 | `admin:analytics` | T6；按需读取的 MEDIUM 日期快照 |
-| `handlers/admin/analytics.getTrend` | `/api/admin/analytics/trend` | 整份复用 | `admin:analytics` | T6；完整时间范围，统计任务完成后切换报表版本 |
-| `handlers/admin/analytics.getForumDist` | `/api/admin/analytics/forum-dist` | 整份复用 | `admin:analytics` | T6；完整时间范围，统计任务完成后切换报表版本 |
-| `handlers/admin/analytics.getCheckinTrend` | `/api/admin/analytics/checkin` | 整份复用 | `admin:analytics` | T6；完整时间范围，统计任务完成后切换报表版本 |
-| `handlers/admin/loginHistory.getTodayLoginsKpi` | `/api/admin/analytics/today/logins` | 整份复用 | `admin:analytics` | T6；按需读取的 MEDIUM 日期快照，登录明细仍为 SHORT |
-| `handlers/admin/loginHistory.getTodayLoginsList` | `/api/admin/analytics/today/logins/list` | 整份复用 | `admin:display` | T6；规范化筛选、日期、分页；IP 按展示规则脱敏 |
+| `handlers/admin/analytics.getOverview` | `/api/admin/analytics/overview` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/analytics.getTrend` | `/api/admin/analytics/trend` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/analytics.getForumDist` | `/api/admin/analytics/forum-dist` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/analytics.getCheckinTrend` | `/api/admin/analytics/checkin` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/loginHistory.getTodayLoginsKpi` | `/api/admin/analytics/today/logins` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/loginHistory.getTodayLoginsList` | `/api/admin/analytics/today/logins/list` | 明确例外 | — | Low-QPS admin read queries D1 directly |
 | `handlers/admin/kv.overview` | `/api/admin/kv/overview` | 明确例外 | — | T7；读取最近一次管理员手动快照（`admin:kv:snapshot:v1`），不触发回源扫描 |
 | `handlers/admin/ip-lookup.lookup` | `/api/admin/ip-lookup` | 整份复用 | `ip-lookup` | T6；外部查询成本单独计算 |
-| `handlers/admin/attachment.list` | `/api/admin/attachments` | 整份复用 | `admin:entity:list` | T5；管理权限，全部合法筛选分页 |
-| `handlers/admin/attachment.getById` | `/api/admin/attachments/:id` | 整份复用 | `admin:entity:detail` | T5；管理权限，详情字段白名单 |
+| `handlers/admin/attachment.list` | `/api/admin/attachments` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/attachment.getById` | `/api/admin/attachments/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
 | `handlers/admin/ipBan.checkIp` | `/api/admin/ip-bans/check-ip` | 明确例外 | — | T9；当前 IP 封禁策略探测 |
-| `handlers/admin/ipBan.list` | `/api/admin/ip-bans` | 整份复用 | `admin:entity:list` | T5；管理权限，全部合法筛选分页 |
-| `handlers/admin/ipBan.getById` | `/api/admin/ip-bans/:id` | 整份复用 | `admin:entity:detail` | T5；管理权限，详情字段白名单 |
-| `handlers/admin/censorWord.list` | `/api/admin/censor-words` | 整份复用 | `admin:entity:list` | T5；管理权限，全部合法筛选分页 |
-| `handlers/admin/censorWord.getById` | `/api/admin/censor-words/:id` | 整份复用 | `admin:entity:detail` | T5；管理权限，详情字段白名单 |
-| `handlers/admin/stats.handleStats` | `/api/admin/stats` | 整份复用 | `admin:analytics` | T6；只读三个已有累计计数，缺失为 null，不执行全表 COUNT |
-| `handlers/admin/settings.list` | `/api/admin/settings` | 整份复用 | `admin:settings` | T5；管理范围下的设置值 |
+| `handlers/admin/ipBan.list` | `/api/admin/ip-bans` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/ipBan.getById` | `/api/admin/ip-bans/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/censorWord.list` | `/api/admin/censor-words` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/censorWord.getById` | `/api/admin/censor-words/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/stats.handleStats` | `/api/admin/stats` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/settings.list` | `/api/admin/settings` | 明确例外 | — | Low-QPS admin read queries D1 directly |
 | `handlers/admin/statsCalibrate.handleCalibrateGet` | `/api/admin/stats/calibrate` | 明确例外 | — | T11；显式统计校准的当前基线 |
-| `handlers/admin/report.list` | `/api/admin/reports` | 整份复用 | `admin:display` | T6；规范化筛选、日期、分页；IP 按展示规则脱敏 |
-| `handlers/admin/report.getById` | `/api/admin/reports/:id` | 整份复用 | `admin:display` | T6；规范化筛选、日期、分页；IP 按展示规则脱敏 |
-| `handlers/admin/adminLog.list` | `/api/admin/admin-logs` | 整份复用 | `admin:display` | T6；规范化筛选、日期、分页；IP 按展示规则脱敏 |
-| `handlers/admin/adminLog.getById` | `/api/admin/admin-logs/:id` | 整份复用 | `admin:entity:detail` | T5；管理权限与日志字段投影 |
-| `handlers/admin/announcement.list` | `/api/admin/announcements` | 整份复用 | `admin:entity:list` | T5；管理权限，全部合法筛选分页 |
-| `handlers/admin/announcement.getById` | `/api/admin/announcements/:id` | 整份复用 | `admin:entity:detail` | T5；管理权限，详情字段白名单 |
-| `handlers/admin/checkin.getUserCheckins` | `/api/admin/users/:id/checkins` | 整份复用 | `admin:display` | T6；规范化筛选、日期、分页；IP 按展示规则脱敏 |
+| `handlers/admin/report.list` | `/api/admin/reports` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/report.getById` | `/api/admin/reports/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/adminLog.list` | `/api/admin/admin-logs` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/adminLog.getById` | `/api/admin/admin-logs/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/announcement.list` | `/api/admin/announcements` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/announcement.getById` | `/api/admin/announcements/:id` | 明确例外 | — | Low-QPS admin read queries D1 directly |
+| `handlers/admin/checkin.getUserCheckins` | `/api/admin/users/:id/checkins` | 明确例外 | — | Low-QPS admin read queries D1 directly |
 
 ## 5. 写入与失效规则
 

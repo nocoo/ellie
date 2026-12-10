@@ -1,8 +1,6 @@
-import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
 	bumpThreadListGen,
 	bumpThreadListGenAll,
-	invalidateStatisticsReports,
 	invalidateThreadReading,
 } from "../../lib/cache/invalidate";
 import { cacheDelete } from "../../lib/cache/wrap";
@@ -234,15 +232,6 @@ export const forumsTicker: StatsJobTicker = {
 		const nextCursor = batch[batch.length - 1]?.id ?? prev.cursor;
 		return advanceCursorTick(prev, batch.length, batch.length, nextCursor, now);
 	},
-
-	finalize: async (env, payload) => {
-		if (payload.updated > 0) {
-			await Promise.all([
-				invalidateStatisticsReports(env),
-				invalidateAdminEntityCache(env, "forums"),
-			]);
-		}
-	},
 };
 
 export const recalcForums = createRecalcHandler(forumsTicker);
@@ -358,11 +347,7 @@ export const threadsTicker: StatsJobTicker = {
 	finalize: async (env, payload) => {
 		if (payload.updated === 0) return;
 		const forumId = parseForumIdParam((payload.params as { forumId?: unknown }).forumId);
-		await Promise.all([
-			invalidateStatisticsReports(env),
-			invalidateAdminEntityCache(env, "threads"),
-			forumId !== null ? bumpThreadListGen(env, forumId) : bumpThreadListGenAll(env),
-		]);
+		await (forumId !== null ? bumpThreadListGen(env, forumId) : bumpThreadListGenAll(env));
 	},
 };
 
@@ -438,15 +423,6 @@ export const usersTicker: StatsJobTicker = {
 		const nextCursor = batch[batch.length - 1]?.id ?? prev.cursor;
 		return advanceCursorTick(prev, batch.length, batch.length, nextCursor, now);
 	},
-
-	finalize: async (env, payload) => {
-		if (payload.updated > 0) {
-			await Promise.all([
-				invalidateStatisticsReports(env),
-				invalidateAdminEntityCache(env, "users"),
-			]);
-		}
-	},
 };
 
 export const recalcUsers = createRecalcHandler(usersTicker);
@@ -506,15 +482,6 @@ export const postForumsTicker: StatsJobTicker = {
 
 		const nextCursor = batch[batch.length - 1]?.id ?? prev.cursor;
 		return advanceCursorTick(prev, batch.length, mismatched.length, nextCursor, now);
-	},
-
-	finalize: async (env, payload) => {
-		if (payload.updated > 0) {
-			await Promise.all([
-				invalidateStatisticsReports(env),
-				invalidateAdminEntityCache(env, "posts"),
-			]);
-		}
 	},
 };
 

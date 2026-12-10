@@ -1,21 +1,20 @@
-import type { CacheDescriptor } from "@ellie/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getById as getForumById } from "../../../../src/handlers/admin/forum";
+import { getById as getPostById } from "../../../../src/handlers/admin/post";
 import {
 	forumsTicker,
 	postForumsTicker,
 	threadsTicker,
 	usersTicker,
 } from "../../../../src/handlers/admin/statistics";
-import { readAdminEntity } from "../../../../src/lib/cache/admin-entity-read";
 import {
-	adminEntityGenKey,
 	postListGenKey,
-	statsReportsGenKey,
 	threadListGenAllKey,
 	threadListGenKey,
 	threadMetaGenKey,
 } from "../../../../src/lib/cache/keys";
 import { readJob, type StatsJobTicker, tickJob, writeJob } from "../../../../src/lib/stats-job";
+import { createAdminRequest } from "../../../helpers";
 import { deferred, readingFixture } from "../../lib/cache/thread-cache-fixture";
 
 const tickers = [threadsTicker, usersTicker, forumsTicker, postForumsTicker];
@@ -179,10 +178,9 @@ describe.each(tickers)("real SQL $kind job cache invalidation", (ticker) => {
 		const result = await pending;
 		expect(result).toMatchObject({ code: "ok", advanced: true, payload: { status: "done" } });
 		expect(result.payload.updated).toBeGreaterThan(0);
-		expect(generations().filter((key) => key === statsReportsGenKey())).toHaveLength(1);
 	});
 
-	it("bumps reports only once at completion after multiple ticks", async () => {
+	it("does not re-run work or emit extra invalidations once done across multiple ticks", async () => {
 		seedWork();
 		await start(ticker, 1);
 		let done = false;
@@ -190,9 +188,6 @@ describe.each(tickers)("real SQL $kind job cache invalidation", (ticker) => {
 			const result = await tickJob(f.env, ticker, {});
 			expect(result.code).toBe("ok");
 			done = result.payload.status === "done";
-			expect(generations().filter((key) => key === statsReportsGenKey())).toHaveLength(
-				done ? 1 : 0,
-			);
 			if (done) break;
 		}
 		expect(done).toBe(true);
@@ -304,41 +299,40 @@ describe("derived values and precise invalidation scopes", () => {
 	it.each([
 		{
 			ticker: forumsTicker,
-			entity: "forums",
+			entity: "forums" as const,
+			handler: getForumById,
+			path: "/api/admin/forums/1",
 			before: { threads: 99, posts: 99 },
 			after: { threads: 3, posts: 1 },
 		},
-		{ ticker: postForumsTicker, entity: "posts", before: { forumId: 2 }, after: { forumId: 1 } },
-	])(
-		"completed $entity repair replaces a warm admin detail without waiting for TTL",
-		async (test) => {
-			seedWork();
-			const descriptor: CacheDescriptor = {
-				family: "admin:entity:detail",
-				params: { entity: test.entity, id: 1 },
-				scope: "admin",
-			};
-			expect(await readAdminEntity(f.env, undefined, descriptor)).toMatchObject(test.before);
-			const warmCalls = f.calls.length;
-			await readAdminEntity(f.env, undefined, descriptor);
-			expect(f.calls).toHaveLength(warmCalls);
-			if (test.entity === "forums") {
-				f.thread(4);
-				f.post(4, { thread_id: 4, is_first: 1 });
-				expect(await readAdminEntity(f.env, undefined, descriptor)).toMatchObject(test.before);
-			}
-			await start(test.ticker);
-			expect(await tickJob(f.env, test.ticker, {})).toMatchObject({
-				code: "ok",
-				payload: { status: "done" },
-			});
-			expect(await readAdminEntity(f.env, undefined, descriptor)).toMatchObject(test.after);
-			const refreshedCalls = f.calls.length;
-			await readAdminEntity(f.env, undefined, descriptor);
-			expect(f.calls).toHaveLength(refreshedCalls);
-			expect(generations().filter((key) => key === adminEntityGenKey(test.entity))).toHaveLength(1);
+		{
+			ticker: postForumsTicker,
+			entity: "posts" as const,
+			handler: getPostById,
+			path: "/api/admin/posts/1",
+			before: { forumId: 2 },
+			after: { forumId: 1 },
 		},
-	);
+	])("completed $entity repair is immediately visible on admin detail reads", async (test) => {
+		seedWork();
+		const read = async () =>
+			(
+				(await (await test.handler(createAdminRequest("GET", test.path), f.env)).json()) as {
+					data: Record<string, unknown>;
+				}
+			).data;
+		expect(await read()).toMatchObject(test.before);
+		if (test.entity === "forums") {
+			f.thread(4);
+			f.post(4, { thread_id: 4, is_first: 1 });
+		}
+		await start(test.ticker);
+		expect(await tickJob(f.env, test.ticker, {})).toMatchObject({
+			code: "ok",
+			payload: { status: "done" },
+		});
+		expect(await read()).toMatchObject(test.after);
+	});
 
 	it.each([1, null])(
 		"thread recalc preserves its captured forum scope %s and invalidates only confirmed batches",
@@ -367,13 +361,9 @@ describe("derived values and precise invalidation scopes", () => {
 				code: "ok",
 				payload: { status: "done", updated: forumId === null ? 3 : 2 },
 			});
-			expectEffects([
-				adminEntityGenKey("threads"),
-				statsReportsGenKey(),
-				...(forumId === null
-					? [threadMetaGenKey(3), threadListGenAllKey()]
-					: [threadListGenKey(1)]),
-			]);
+			expectEffects(
+				forumId === null ? [threadMetaGenKey(3), threadListGenAllKey()] : [threadListGenKey(1)],
+			);
 			expect(f.sqlite.prepare("SELECT replies FROM threads WHERE id = 3").get()?.replies).toBe(
 				forumId === null ? 0 : 99,
 			);
@@ -414,11 +404,11 @@ describe("derived values and precise invalidation scopes", () => {
 			code: "ok",
 			payload: { status: "done", updated: 2, lastBatchUpdated: 0 },
 		});
-		expectEffects([statsReportsGenKey(), adminEntityGenKey("users")]);
+		expectEffects([]);
 		expect(f.values.get("user:self:v2:30")).toBe("old self");
 	});
 
-	it("forum recalc updates real counters and last-thread ties, then publishes summary, reports and admin forums", async () => {
+	it("forum recalc updates real counters and last-thread ties", async () => {
 		seedWork();
 		await start(forumsTicker, 2);
 		expect(await tickJob(f.env, forumsTicker, {})).toMatchObject({
@@ -445,7 +435,7 @@ describe("derived values and precise invalidation scopes", () => {
 			threads: 0,
 			posts: 0,
 		});
-		expectEffects([statsReportsGenKey(), adminEntityGenKey("forums")]);
+		expectEffects([]);
 	});
 
 	it("post-forum repair deduplicates affected threads and their post epochs, preserving matched and orphan rows", async () => {
@@ -470,14 +460,7 @@ describe("derived values and precise invalidation scopes", () => {
 			[1, 2],
 			[1, 3],
 		]);
-		expectEffects([
-			adminEntityGenKey("posts"),
-			threadMetaGenKey(1),
-			postListGenKey(1),
-			threadMetaGenKey(2),
-			postListGenKey(2),
-			statsReportsGenKey(),
-		]);
+		expectEffects([threadMetaGenKey(1), postListGenKey(1), threadMetaGenKey(2), postListGenKey(2)]);
 	});
 
 	it("post-forum scans with only matched or orphan posts perform no writes or bumps", async () => {
@@ -523,28 +506,19 @@ it.each(tickers)(
 		expect(f.calls.some((call) => call.params.length === 90)).toBe(true);
 		switch (ticker.kind) {
 			case "threads":
-				expectEffects([
-					adminEntityGenKey("threads"),
-					...ids.map(threadMetaGenKey),
-					threadListGenAllKey(),
-					statsReportsGenKey(),
-				]);
+				expectEffects([...ids.map(threadMetaGenKey), threadListGenAllKey()]);
 				break;
 			case "users":
 				expectEffects(
-					[statsReportsGenKey(), adminEntityGenKey("users")],
+					[],
 					ids.flatMap((id) => [`user:stats:${id}`, `user:self:v2:${id}`]),
 				);
 				break;
 			case "forums":
-				expectEffects([statsReportsGenKey(), adminEntityGenKey("forums")]);
+				expectEffects([]);
 				break;
 			case "post-forums":
-				expectEffects([
-					adminEntityGenKey("posts"),
-					...ids.flatMap((id) => [threadMetaGenKey(id), postListGenKey(id)]),
-					statsReportsGenKey(),
-				]);
+				expectEffects(ids.flatMap((id) => [threadMetaGenKey(id), postListGenKey(id)]));
 				break;
 		}
 	},

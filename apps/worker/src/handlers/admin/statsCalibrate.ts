@@ -1,4 +1,3 @@
-import { invalidateStatisticsReports } from "../../lib/cache/invalidate";
 import { loadPublicStats } from "../../lib/cache/public-stats-read";
 import { confirmedBatch } from "../../lib/d1-write";
 import type { Env } from "../../lib/env";
@@ -96,7 +95,6 @@ async function writeCounters(env: Env, statements: D1PreparedStatement[]): Promi
 	if (written.some((row) => row.meta?.changes !== 1)) {
 		throw new Error("Statistics writes were not confirmed");
 	}
-	await invalidateStatisticsReports(env);
 }
 
 async function handleRunStats(env: Env, origin?: string): Promise<Response> {

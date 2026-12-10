@@ -3,7 +3,6 @@
 // Custom handler for batch-delete (skipped first-post IDs in response).
 
 import { resolveActor, writeAdminLog } from "../../lib/adminLog";
-import { invalidateAdminEntityCache } from "../../lib/cache/admin-entity-read";
 import {
 	bumpDigestGen,
 	bumpPostAttachmentsGen,
@@ -128,9 +127,6 @@ export const remove = async (request: Request, env: Env) => {
 		.first<{ sticky: number; digest: number }>();
 	await confirmedBatch(env, buildDeletePostStatements(env, [existing]));
 	const invalidations: Promise<unknown>[] = [
-		...["posts", "threads", "forums", "users", "attachments"].map((resource) =>
-			invalidateAdminEntityCache(env, resource),
-		),
 		bumpPostEntityGen(env, id),
 		bumpPostAttachmentsGen(env, id),
 		bumpPostListGen(env, existing.thread_id),
@@ -208,9 +204,6 @@ export const batchDelete = async (request: Request, env: Env) => {
 	await confirmedBatch(env, buildDeletePostStatements(env, deletable));
 
 	const invalidations: Promise<unknown>[] = [
-		...["posts", "threads", "forums", "users", "attachments"].map((resource) =>
-			invalidateAdminEntityCache(env, resource),
-		),
 		...deletable.flatMap((p) => [bumpPostEntityGen(env, p.id), bumpPostAttachmentsGen(env, p.id)]),
 		invalidateThreadReading(env, threadIds, { posts: true }),
 		invalidateThreadListForForums(env, affectedForumIds),
