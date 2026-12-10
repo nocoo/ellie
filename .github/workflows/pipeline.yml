@@ -31,7 +31,7 @@ jobs:
     secrets: inherit
 
   deploy-worker:
-    name: deploy-worker
+    name: "Deploy Worker"
     needs: [quality]
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
@@ -40,19 +40,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: nocoo/base-ci/.github/actions/setup-js@88a1b548af2b2243e4e5a6b0e9f083868a2f746f # v2026.26
+      - name: "D1: Preflight — Checkout"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "D1: Preflight — Setup JS"
+        uses: nocoo/base-ci/.github/actions/setup-js@88a1b548af2b2243e4e5a6b0e9f083868a2f746f # v2026.26
         with:
           package-manager: bun
           runtime-version: "1.4.4"
           node-version: "26.12.1"
           install-policy: project
-      - name: Apply D1 migrations and deploy Worker
+      - name: "D3: Migrate — Apply D1 migrations"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: bun run worker:deploy
-      - name: Verify live Worker health
+        run: bun run worker:migrate:prod
+      - name: "D4: Deploy — Deploy Worker"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: bun run --filter '@ellie/worker' deploy
+      - name: "D5: Verify — Verify live Worker health"
         run: |
           for i in 1 2 3 4 5; do
             if curl -fsS --max-time 15 https://ellie.worker.hexly.ai/api/live; then
