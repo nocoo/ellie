@@ -142,6 +142,7 @@ function decodeEntities(s: string): string {
 	});
 }
 
+// Strip C0/DEL char-by-char instead of a control-char regex to satisfy Biome noControlCharactersInRegex.
 function stripControlCharsForUrl(s: string): string {
 	let out = "";
 	for (let i = 0; i < s.length; i++) {
@@ -160,6 +161,7 @@ function isSafeUrl(rawValue: string): boolean {
 	const trimmed = decoded.trim();
 	if (trimmed === "") return false;
 	if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
+	// Reject protocol-relative // URLs so announcements cannot inherit an unexpected scheme/host.
 	if (trimmed.startsWith("//")) return false;
 	// Fragment-only / query-only — disallow; legacy content shouldn't
 	// rely on host-relative fragments and the value is rarely safe.

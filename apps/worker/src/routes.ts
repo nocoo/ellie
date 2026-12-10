@@ -273,6 +273,7 @@ export const API_REGEX_ROUTES: readonly RegexRoute[] = [
 		/^\/api\/v1\/moderation\/threads\/\d+\/highlight$/,
 		toEnv(moderation.setHighlight),
 	),
+	// Suffix regexes MUST precede bare /:id routes so DELETE /recommend never falls into deleteThread.
 	regex(
 		"POST",
 		/^\/api\/v1\/moderation\/threads\/\d+\/recommend$/,

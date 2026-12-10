@@ -620,7 +620,7 @@ describe("thread moderation handlers", () => {
 		}
 	});
 
-	it("deleteThread enforces ownership/role and purges FK children before posts and thread", async () => {
+	it("deleteThread enforces ownership/role for Mod", async () => {
 		const modOther = await makeModToken(3, 2);
 		const denied = await deleteThread(
 			modReq("DELETE", "/api/v1/moderation/threads/1", modOther),
@@ -651,7 +651,9 @@ describe("thread moderation handlers", () => {
 			}),
 		);
 		expect(selfOk.status).toBe(200);
+	});
 
+	it("regression: deleteThread purges attachments and post_comments before posts and thread (FK order)", async () => {
 		const adminToken = await makeModToken(1);
 		const { db, calls, batchCalls } = createMockDb({
 			firstResults: {
@@ -692,7 +694,7 @@ describe("thread moderation handlers", () => {
 });
 
 describe("post moderation handlers", () => {
-	it("deletePost blocks first post and Mod deleting others; allows Admin & self; enforces FK & recalc order", async () => {
+	it("deletePost blocks first post and Mod deleting others while allowing self-delete", async () => {
 		const adminToken = await makeModToken(1);
 		const firstRes = await deletePost(
 			modReq("DELETE", "/api/v1/moderation/posts/1", adminToken),
@@ -738,7 +740,10 @@ describe("post moderation handlers", () => {
 		);
 		expect(selfRes.status).toBe(200);
 		expect(selfDb.batchCalls.length).toBe(1);
+	});
 
+	it("regression: deletePost purges FK children before post delete and recalculates thread before forum", async () => {
+		const adminToken = await makeModToken(1);
 		const { db, calls, batchCalls } = createMockDb({
 			firstResults: {
 				[POST_DEL_SQL]: { id: 9, thread_id: 42, forum_id: 7, author_id: 10, is_first: 0 },

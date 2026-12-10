@@ -41,6 +41,7 @@ export function getShanghaiParts(date?: Date): ShanghaiParts {
 		year: map.year,
 		month: map.month,
 		day: map.day,
+		// Intl hour12:false can emit 24 at midnight; normalize to 0.
 		hour: map.hour === 24 ? 0 : map.hour,
 	};
 }

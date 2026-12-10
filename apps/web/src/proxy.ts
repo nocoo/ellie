@@ -130,6 +130,7 @@ export function clearRequireLoginCacheForTests(): void {
 	requireLoginSettingCache.clear();
 }
 
+// Derive redirect origin solely from req.nextUrl (never x-forwarded-host/proto) to prevent open redirects.
 export function buildRedirectUrl(req: NextRequest, pathname: string): URL {
 	return new URL(pathname, req.nextUrl.origin);
 }
@@ -168,10 +169,12 @@ export async function proxy(request: NextRequest) {
 		const threadLocation = threadLocationFromUrl(request.nextUrl);
 		if (threadLocation) requestHeaders.set(THREAD_LOCATION_HEADER, threadLocation);
 		else requestHeaders.delete(THREAD_LOCATION_HEADER);
+		// Mirror prefetch flag because Next.js strips Flight headers before server component headers().
 		requestHeaders.set(
 			"x-ellie-prefetch",
 			request.headers.get("next-router-prefetch") === "1" ? "1" : "0",
 		);
+		// Always overwrite/strip client-supplied x-forwarded-client-ip at the proxy trust boundary.
 		if (clientIp) {
 			requestHeaders.set("x-forwarded-client-ip", clientIp);
 		} else {

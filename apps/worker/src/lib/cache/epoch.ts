@@ -2,6 +2,7 @@ import type { Env } from "../env";
 
 /** Missing generations share a schema-scoped initial version; reads never seed KV. */
 export const INITIAL_CACHE_GENERATION = "0";
+// Sentinel recognized by wrap.ts to bypass both cache read and cache fill when KV fails.
 export const UNAVAILABLE_CACHE_GENERATION = "!unavailable";
 
 export async function getGen(env: Env, genKey: string): Promise<string> {

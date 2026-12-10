@@ -3,6 +3,7 @@ export interface ReadOnlyHeaders {
 }
 
 export interface ExtractClientIpOptions {
+	// Must stay false on apps without a proxy strip boundary (e.g. Admin) to prevent IP spoofing.
 	allowProxyHeader?: boolean;
 	allowXffInNonProd?: boolean;
 }

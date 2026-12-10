@@ -670,7 +670,7 @@ describe("createBatchDeleteHandler", () => {
 		expect((await res.json()).error.code).toBe("INVALID_BODY");
 	});
 
-	it("skips missing rows, skips beforeDelete-blocked ids, dedupes ids, and wires afterDelete/afterBatchDelete", async () => {
+	it("skips missing rows and beforeDelete-blocked ids and passes deleted rows to afterBatchDelete", async () => {
 		const rowsById = new Map([
 			[1, { id: 1, name: "A", some_value: 10 }],
 			[2, { id: 2, name: "B", some_value: 20 }],
@@ -688,9 +688,7 @@ describe("createBatchDeleteHandler", () => {
 				"SELECT * FROM test_items WHERE id": ([id]: unknown[]) => rowsById.get(Number(id)) ?? null,
 			},
 		});
-		const req = makeJsonRequest("/api/admin/test-items/batch-delete", {
-			ids: [1, 2, 3, 4, 1, "1"],
-		});
+		const req = makeJsonRequest("/api/admin/test-items/batch-delete", { ids: [1, 2, 3, 4] });
 		const res = await createBatchDeleteHandler(
 			makeTestConfig({ batchLimit: 10, beforeDelete, afterDelete, afterBatchDelete }),
 		)(req, makeEnv({ DB: db }));
@@ -706,6 +704,24 @@ describe("createBatchDeleteHandler", () => {
 			{ id: 3, name: "C", some_value: 30 },
 		]);
 		expect(afterBatchDelete.mock.calls[0]?.[3]).toBe(req);
+	});
+
+	it("regression: dedupes duplicate ids before parallel fan-out so afterDelete never double-decrements", async () => {
+		const beforeDelete = vi.fn(async () => undefined);
+		const afterDelete = vi.fn(async () => {});
+		const { db } = createMockDb({
+			firstResults: {
+				"SELECT * FROM test_items WHERE id": { id: 42, name: "X", some_value: 0 },
+			},
+		});
+		const res = await createBatchDeleteHandler(makeTestConfig({ beforeDelete, afterDelete }))(
+			makeJsonRequest("/api/admin/test-items/batch-delete", { ids: [42, 42, "42", 42] }),
+			makeEnv({ DB: db }),
+		);
+		expect(res.status).toBe(200);
+		expect((await res.json()).data).toEqual({ deleted: true, count: 1 });
+		expect(beforeDelete).toHaveBeenCalledTimes(1);
+		expect(afterDelete).toHaveBeenCalledTimes(1);
 	});
 });
 
