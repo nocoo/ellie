@@ -5,6 +5,7 @@ import { refreshDailyStatistics } from "./lib/daily-statistics";
 import { cleanupEmailVerificationState } from "./lib/email-verify";
 import type { CFRequest, Env } from "./lib/env";
 import { cleanupRefreshTokens } from "./lib/refresh-token";
+import { cleanupOrphanUploads } from "./lib/upload-objects";
 import { validateApiKey } from "./middleware/apiKey";
 import { configureAllowedOrigins, corsHeaders } from "./middleware/cors";
 import { errorResponse } from "./middleware/error";
@@ -104,6 +105,11 @@ export default {
 		ctx.waitUntil(
 			cleanupEmailVerificationState(env).catch((err) => {
 				console.warn("[cron] cleanupEmailVerificationState failed", err);
+			}),
+		);
+		ctx.waitUntil(
+			cleanupOrphanUploads(env).catch((err) => {
+				console.warn("[cron] cleanupOrphanUploads failed", err);
 			}),
 		);
 	},

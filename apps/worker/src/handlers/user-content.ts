@@ -15,6 +15,7 @@ import type { Env } from "../lib/env";
 import { parseIdFromPath } from "../lib/parseId";
 import { recalcForumMetadata, recalcThreadMetadata } from "../lib/recalcMetadata";
 import { jsonResponse } from "../lib/response";
+import { commitPendingPostImages, validatePostImagesForUser } from "../lib/upload-objects";
 import {
 	batchDecrementUserPosts,
 	decrementUserPosts,
@@ -199,9 +200,17 @@ export async function editMyPost(request: Request, env: Env): Promise<Response> 
 		return errorResponse("FORBIDDEN", 403, { message: "You can only edit your own posts" }, origin);
 	}
 
+	const trimmedContent = content.trim();
+	const now = Math.floor(Date.now() / 1000);
+	const imageCheck = await validatePostImagesForUser(env, trimmedContent, user.userId, now);
+	if (!imageCheck.ok) {
+		return errorResponse(imageCheck.code, imageCheck.status, undefined, origin);
+	}
+
 	await confirmedRun(
-		env.DB.prepare("UPDATE posts SET content = ? WHERE id = ?").bind(content.trim(), id),
+		env.DB.prepare("UPDATE posts SET content = ? WHERE id = ?").bind(trimmedContent, id),
 	);
+	await commitPendingPostImages(env, imageCheck.pendingKeys, user.userId, "post", id, now);
 	await bumpPostEntityGen(env, id);
 
 	return jsonResponse({ id, updated: true }, origin);

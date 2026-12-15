@@ -35,6 +35,7 @@ import { jsonListResponse, jsonResponse, paginatedResponse } from "../lib/respon
 import { withVerifiedEmail } from "../lib/routeHelpers";
 import { incrementStatsOnThreadCreate } from "../lib/stats-counter";
 import { coerceTypeIdInput, resolveAndValidateTypeId } from "../lib/threadType";
+import { commitPendingPostImages, validatePostImagesForUser } from "../lib/upload-objects";
 import { getUserProfiles } from "../lib/user-cache";
 import {
 	buildVisibilityContext,
@@ -382,14 +383,12 @@ export async function getById(
 	return jsonResponse(thread, origin);
 }
 
-export const create = withVerifiedEmail(async (request, env, user) => {
-	const origin = request.headers.get("Origin") ?? undefined;
-
-	const permissionResult = await checkPostingPermission(env, user, origin, "thread");
-	if (!permissionResult.allowed) {
-		return permissionResult.error;
-	}
-
+async function parseCreateThreadBody(
+	request: Request,
+	origin: string | undefined,
+): Promise<
+	Response | { forumId: number; subject: string; content: string; typeIdInput: number | null }
+> {
 	let body: Record<string, unknown>;
 	try {
 		body = (await request.json()) as Record<string, unknown>;
@@ -399,7 +398,7 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 
 	const forumId = typeof body.forumId === "number" ? body.forumId : undefined;
 	const subject = typeof body.subject === "string" ? body.subject : undefined;
-	let content = typeof body.content === "string" ? body.content : undefined;
+	const content = typeof body.content === "string" ? body.content : undefined;
 
 	if (typeof forumId !== "number" || Number.isNaN(forumId)) {
 		return errorResponse("INVALID_BODY", 400, { message: "forumId is required (number)" }, origin);
@@ -419,15 +418,31 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		return errorResponse("INVALID_BODY", 400, { message: "content is required" }, origin);
 	}
 
-	// Pre-parse `typeId` BEFORE censor / DB hits — a malformed typeId is a
-	// caller bug we can reject without spending any further resources.
-	// `coerceTypeIdInput` short-circuits null/undefined/"" to "absent" so
-	// older clients that omit typeId remain unaffected.
 	const typeIdParse = coerceTypeIdInput(body.typeId);
 	if (typeIdParse.kind === "invalid") {
 		return errorResponse("INVALID_BODY", 400, { message: typeIdParse.message }, origin);
 	}
-	const typeIdInput = typeIdParse.kind === "ok" ? typeIdParse.value : null;
+
+	return {
+		forumId,
+		subject,
+		content,
+		typeIdInput: typeIdParse.kind === "ok" ? typeIdParse.value : null,
+	};
+}
+
+export const create = withVerifiedEmail(async (request, env, user) => {
+	const origin = request.headers.get("Origin") ?? undefined;
+
+	const permissionResult = await checkPostingPermission(env, user, origin, "thread");
+	if (!permissionResult.allowed) {
+		return permissionResult.error;
+	}
+
+	const parsedBody = await parseCreateThreadBody(request, origin);
+	if (parsedBody instanceof Response) return parsedBody;
+	const { forumId, subject, typeIdInput } = parsedBody;
+	let { content } = parsedBody;
 
 	const [subjectCheck, contentCheck] = await Promise.all([
 		applyCensorFilter(subject.trim(), env),
@@ -438,6 +453,12 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	}
 	const filteredSubject = subjectCheck.content;
 	content = contentCheck.content;
+
+	const now = Math.floor(Date.now() / 1000);
+	const imageCheck = await validatePostImagesForUser(env, content, user.userId, now);
+	if (!imageCheck.ok) {
+		return errorResponse(imageCheck.code, imageCheck.status, undefined, origin);
+	}
 
 	const [forum, authorRow] = await Promise.all([
 		env.DB.prepare(
@@ -505,8 +526,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 
 	const authorName = authorRow?.username ?? `user_${user.userId}`;
 
-	const now = Math.floor(Date.now() / 1000);
-
 	const threadResult = await confirmedRun(
 		env.DB.prepare(
 			"INSERT INTO threads (forum_id, author_id, author_name, subject, created_at, last_post_at, last_poster, last_poster_id, replies, views, closed, sticky, digest, type_id, type_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)",
@@ -539,6 +558,7 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 		]),
 		env.DB.prepare("SELECT * FROM threads WHERE id = ?").bind(threadId).first(),
 	]);
+	await commitPendingPostImages(env, imageCheck.pendingKeys, user.userId, "thread", threadId, now);
 	await incrementStatsOnThreadCreate(env, forumId, insertTypeId).catch((error) =>
 		console.warn("[thread:create] stats counter increment failed", error),
 	);

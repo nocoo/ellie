@@ -22,6 +22,7 @@ import { jsonResponse } from "../lib/response";
 import { withVerifiedEmail } from "../lib/routeHelpers";
 import { getSetting } from "../lib/settings";
 import { incrementStatsOnPostCreate } from "../lib/stats-counter";
+import { commitPendingPostImages, validatePostImagesForUser } from "../lib/upload-objects";
 import { getUserProfiles } from "../lib/user-cache";
 import { isForumActive } from "../lib/visibility";
 import { optionalAuthVerified } from "../middleware/auth";
@@ -247,6 +248,12 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	}
 	content = censorResult.content;
 
+	const now = Math.floor(Date.now() / 1000);
+	const imageCheck = await validatePostImagesForUser(env, content, user.userId, now);
+	if (!imageCheck.ok) {
+		return errorResponse(imageCheck.code, imageCheck.status, undefined, origin);
+	}
+
 	const [thread, posResult, authorRow] = await Promise.all([
 		env.DB.prepare(
 			`SELECT t.id, t.forum_id, t.subject, t.replies, t.closed, t.sticky, f.name AS forum_name, f.status, f.visibility
@@ -304,8 +311,6 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	const nextPosition = (posResult?.maxPos ?? 0) + 1;
 	const authorName = authorRow?.username ?? `user_${user.userId}`;
 
-	const now = Math.floor(Date.now() / 1000);
-
 	const postResult = await env.DB.prepare(
 		"INSERT INTO posts (thread_id, forum_id, author_id, author_name, content, created_at, is_first, position) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
 	)
@@ -329,6 +334,8 @@ export const create = withVerifiedEmail(async (request, env, user) => {
 	]);
 	if (written.length !== 3 || written.some((result) => !result.success))
 		throw new Error("Post counters were not confirmed");
+
+	await commitPendingPostImages(env, imageCheck.pendingKeys, user.userId, "post", postId, now);
 
 	// Replies do not clear the current 60-second page/list/stat snapshots.
 	// The response below is the committed post for the writer's own view.

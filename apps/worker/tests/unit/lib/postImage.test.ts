@@ -7,15 +7,15 @@ import {
 	POST_IMAGE_PREFIX,
 	validatePostImageKey,
 } from "../../../src/lib/postImage";
-import { createMockR2 } from "../../helpers";
+import { createMockDb, createMockR2 } from "../../helpers";
 
 const VALID_UUID = "550e8400-e29b-41d4-a716-446655440000";
 
-function makeEnv(r2: R2Bucket): Env {
+function makeEnv(r2: R2Bucket, db: D1Database = createMockDb().db): Env {
 	return {
 		API_KEY: "k",
 		ADMIN_API_KEY: "k",
-		DB: {} as D1Database,
+		DB: db,
 		ENVIRONMENT: "test",
 		JWT_SECRET: "s",
 		KV: {} as KVNamespace,
@@ -141,12 +141,13 @@ describe("validatePostImageKey", () => {
 });
 
 describe("handlePostImageUpload", () => {
-	it("writes R2 with sniffed contentType and returns canonical url", async () => {
+	it("reserves pending D1 record, writes R2 with sniffed contentType, and returns canonical url", async () => {
 		const r2 = createMockR2();
-		const env = makeEnv(r2);
+		const { db, calls } = createMockDb();
+		const env = makeEnv(r2, db);
 		const data = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x01, 0x02]).buffer;
 
-		const res = await handlePostImageUpload(env, data, "image/jpeg");
+		const res = await handlePostImageUpload(env, 42, data, "image/jpeg");
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as {
 			data: { url: string; path: string; size: number; contentType: string };
@@ -159,16 +160,36 @@ describe("handlePostImageUpload", () => {
 
 		expect((r2 as any)._putCalls).toHaveLength(1);
 		expect((r2 as any)._putCalls[0].options.httpMetadata.contentType).toBe("image/jpeg");
+		const insertCall = calls.find((c) => c.sql.includes("INSERT INTO upload_objects"));
+		expect(insertCall).toBeDefined();
+		expect(insertCall?.params[1]).toBe(42);
+		expect(insertCall?.params[2]).toBe("post-image");
 	});
 
-	it("returns 500 on R2 failure", async () => {
+	it("returns 429 UPLOAD_QUOTA_EXCEEDED without touching R2 when reservation fails", async () => {
+		const r2 = createMockR2();
+		const { db } = createMockDb({
+			runResults: { "INSERT INTO upload_objects": { success: true, meta: { changes: 0 } } },
+		});
+		const env = makeEnv(r2, db);
+
+		const res = await handlePostImageUpload(env, 42, new ArrayBuffer(8), "image/png");
+		expect(res.status).toBe(429);
+		const body = (await res.json()) as { error: { code: string } };
+		expect(body.error.code).toBe("UPLOAD_QUOTA_EXCEEDED");
+		expect((r2 as any)._putCalls).toHaveLength(0);
+	});
+
+	it("returns 500 on R2 failure and deletes the pending reservation", async () => {
 		const r2 = createMockR2({ putError: new Error("boom") });
-		const env = makeEnv(r2);
-		const res = await handlePostImageUpload(env, new ArrayBuffer(8), "image/png");
+		const { db, calls } = createMockDb();
+		const env = makeEnv(r2, db);
+		const res = await handlePostImageUpload(env, 42, new ArrayBuffer(8), "image/png");
 		expect(res.status).toBe(500);
 		const body = (await res.json()) as { error: { code: string; details: { message: string } } };
 		expect(body.error.code).toBe("UPLOAD_FAILED");
 		expect(body.error.details.message).toBe("boom");
+		expect(calls.some((c) => c.sql.includes("DELETE FROM upload_objects"))).toBe(true);
 	});
 });
 

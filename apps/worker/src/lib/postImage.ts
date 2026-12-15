@@ -1,6 +1,7 @@
 import { errorResponse } from "../middleware/error";
 import type { Env } from "./env";
 import { jsonResponse } from "./response";
+import { deletePendingUploadRecord, reservePendingUpload } from "./upload-objects";
 
 const MIME_TO_EXT: Record<string, string> = {
 	"image/jpeg": "jpg",
@@ -61,17 +62,29 @@ export function validatePostImageKey(pathSuffix: string): { key: string; mime: s
 
 export async function handlePostImageUpload(
 	env: Env,
+	userId: number,
 	imageData: ArrayBuffer,
 	mimeType: string,
 	origin?: string,
 ): Promise<Response> {
 	const key = generatePostImagePath(mimeType);
+	const reserved = await reservePendingUpload(env, {
+		objectKey: key,
+		ownerUserId: userId,
+		purpose: "post-image",
+		sizeBytes: imageData.byteLength,
+		contentType: mimeType,
+	});
+	if (!reserved) {
+		return errorResponse("UPLOAD_QUOTA_EXCEEDED", 429, undefined, origin);
+	}
 
 	try {
 		await env.R2.put(key, imageData, {
 			httpMetadata: { contentType: mimeType },
 		});
 	} catch (err) {
+		await deletePendingUploadRecord(env, key).catch(() => {});
 		return errorResponse(
 			"UPLOAD_FAILED",
 			500,

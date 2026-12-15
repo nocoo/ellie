@@ -5,6 +5,12 @@ import { sniffImageType } from "./imageMagicBytes";
 import { handlePostImageUpload } from "./postImage";
 import { jsonResponse } from "./response";
 import { UPLOAD_CONFIGS } from "./upload-config";
+import {
+	commitAvatarUpload,
+	deletePendingUploadRecord,
+	reclaimReplacedAvatar,
+	reservePendingUpload,
+} from "./upload-objects";
 
 export function generateAvatarPath(mimeType: string): string {
 	const uuid = crypto.randomUUID();
@@ -96,7 +102,7 @@ export async function handleUpload(
 	}
 
 	if (purpose === "post-image") {
-		return handlePostImageUpload(env, arrayBuffer, sniffed, origin);
+		return handlePostImageUpload(env, userId, arrayBuffer, sniffed, origin);
 	}
 
 	// Unknown purpose that nonetheless passed the Object.hasOwn check —
@@ -116,7 +122,25 @@ async function handleAvatarUpload(
 	mimeType: string,
 	origin?: string,
 ): Promise<Response> {
+	const now = Math.floor(Date.now() / 1000);
 	const key = generateAvatarPath(mimeType);
+
+	const currentUser = await env.DB.prepare("SELECT avatar_path FROM users WHERE id = ?")
+		.bind(userId)
+		.first<{ avatar_path: string }>();
+	const oldAvatarPath = currentUser?.avatar_path ?? "";
+
+	const reserved = await reservePendingUpload(env, {
+		objectKey: key,
+		ownerUserId: userId,
+		purpose: "avatar",
+		sizeBytes: imageData.byteLength,
+		contentType: mimeType,
+		now,
+	});
+	if (!reserved) {
+		return errorResponse("UPLOAD_QUOTA_EXCEEDED", 429, undefined, origin);
+	}
 
 	try {
 		await env.R2.put(key, imageData, {
@@ -126,6 +150,7 @@ async function handleAvatarUpload(
 			},
 		});
 	} catch (err) {
+		await deletePendingUploadRecord(env, key).catch(() => {});
 		return errorResponse(
 			"UPLOAD_FAILED",
 			500,
@@ -138,8 +163,14 @@ async function handleAvatarUpload(
 		.bind(key, userId)
 		.run();
 
-	if (!saved.success || saved.meta.changes !== 1)
+	if (!saved.success || saved.meta.changes !== 1) {
+		await env.R2.delete(key).catch(() => {});
+		await deletePendingUploadRecord(env, key).catch(() => {});
 		throw new Error("Avatar mapping could not be saved");
+	}
+
+	await commitAvatarUpload(env, key, userId, now);
+	await reclaimReplacedAvatar(env, userId, oldAvatarPath, key, now);
 
 	ctx.waitUntil(invalidateUserCaches(env, userId));
 

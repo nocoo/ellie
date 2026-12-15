@@ -259,9 +259,31 @@ describe("handleUpload", () => {
 					),
 				).rejects.toThrow("Avatar mapping could not be saved");
 				expect(r2._putCalls).toHaveLength(1);
+				expect(r2.delete).toHaveBeenCalledWith(r2._putCalls[0].key);
 				expect(ctx.waitUntil).not.toHaveBeenCalled();
 			},
 		);
+
+		it("rejects avatar upload with 429 UPLOAD_QUOTA_EXCEEDED without touching R2 when quota is exhausted", async () => {
+			const r2 = createMockR2();
+			const { db } = createMockDb({
+				runResults: { "INSERT INTO upload_objects": { success: true, meta: { changes: 0 } } },
+			});
+			const env = createEnv({ R2: r2, DB: db });
+			const ctx = createMockCtx();
+
+			const response = await handleUpload(
+				createMultipartRequest({ file: createJpegFile(1000), purpose: "avatar" }),
+				env,
+				ctx,
+				42,
+			);
+			expect(response.status).toBe(429);
+			expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+				"UPLOAD_QUOTA_EXCEEDED",
+			);
+			expect(r2._putCalls).toHaveLength(0);
+		});
 
 		it("should upload PNG to R2 with correct MIME type and extension", async () => {
 			const r2 = createMockR2();
