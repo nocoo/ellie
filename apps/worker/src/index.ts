@@ -3,6 +3,7 @@ import { CacheLoadLimitError } from "./lib/cache/wrap";
 import { cleanupCapState } from "./lib/cap";
 import { refreshDailyStatistics } from "./lib/daily-statistics";
 import type { CFRequest, Env } from "./lib/env";
+import { cleanupRefreshTokens } from "./lib/refresh-token";
 import { validateApiKey } from "./middleware/apiKey";
 import { configureAllowedOrigins, corsHeaders } from "./middleware/cors";
 import { errorResponse } from "./middleware/error";
@@ -92,6 +93,11 @@ export default {
 		ctx.waitUntil(
 			cleanupCapState(env).catch((err) => {
 				console.warn("[cron] cleanupCapState failed", err);
+			}),
+		);
+		ctx.waitUntil(
+			cleanupRefreshTokens(env).catch((err) => {
+				console.warn("[cron] cleanupRefreshTokens failed", err);
 			}),
 		);
 	},

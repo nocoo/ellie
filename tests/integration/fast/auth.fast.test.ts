@@ -1,12 +1,17 @@
 import "./_helpers/setup";
 
 import { describe, expect, test } from "bun:test";
+import { hashPassword } from "../../../apps/worker/src/lib/password";
 import { createTestEnv, workerFetch } from "./_helpers/env";
 
-const post = (env: { API_KEY: string }, path: string, body: unknown) =>
+const post = (env: { API_KEY: string }, path: string, body: unknown, ip = "127.0.0.1") =>
 	workerFetch(env, path, {
 		method: "POST",
-		headers: { "Content-Type": "application/json", "X-API-Key": env.API_KEY },
+		headers: {
+			"Content-Type": "application/json",
+			"X-API-Key": env.API_KEY,
+			"CF-Connecting-IP": ip,
+		},
 		body: JSON.stringify(body),
 	});
 
@@ -70,6 +75,40 @@ describe("L2-fast: POST /api/v1/auth/refresh", () => {
 		const env = createTestEnv();
 		const res = await post(env, "/api/v1/auth/refresh", { refreshToken: "invalid-token" });
 		expect([400, 401]).toContain(res.status);
+	});
+
+	test("rotates atomically and revokes family on concurrent or sequential replay", async () => {
+		const env = createTestEnv();
+		const passwordHash = await hashPassword("secret-pass-123");
+		env._sqlite
+			.prepare(
+				"INSERT INTO users (id, username, email, email_normalized, password_hash, password_salt, role, status) VALUES (1, 'alice', 'alice@example.com', 'alice@example.com', ?, '', 0, 0)",
+			)
+			.run(passwordHash);
+
+		const loginRes = await post(env, "/api/v1/auth/login", {
+			username: "alice",
+			password: "secret-pass-123",
+		});
+		expect(loginRes.status).toBe(200);
+		const loginBody = (await loginRes.json()) as { data: { refreshToken: string } };
+		const t1 = loginBody.data.refreshToken;
+
+		const race = await Promise.all([
+			post(env, "/api/v1/auth/refresh", { refreshToken: t1 }),
+			post(env, "/api/v1/auth/refresh", { refreshToken: t1 }),
+			post(env, "/api/v1/auth/refresh", { refreshToken: t1 }),
+		]);
+		const ok = race.filter((r) => r.status === 200);
+		expect(ok.length).toBeLessThanOrEqual(1);
+
+		for (const winner of ok) {
+			const winnerBody = (await winner.json()) as { data: { refreshToken: string } };
+			const afterReplay = await post(env, "/api/v1/auth/refresh", {
+				refreshToken: winnerBody.data.refreshToken,
+			});
+			expect(afterReplay.status).toBe(401);
+		}
 	});
 });
 

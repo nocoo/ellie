@@ -154,8 +154,8 @@ describe("register", () => {
 		if (code) expect(((await res.json()) as { error: { code: string } }).error.code).toBe(code);
 	});
 
-	it("creates user, returns JWT + refreshToken, and stores KV entries on success", async () => {
-		const { env, putCalls } = makeRegEnv({ insertId: 42 });
+	it("creates user, returns JWT + refreshToken, persists refresh token in D1, and stores rate-limit in KV", async () => {
+		const { env, calls, putCalls } = makeRegEnv({ insertId: 42 });
 		const res = await register(
 			regReq(validBody({ username: "newuser", password: "mypassword", email: "new@example.com" })),
 			env,
@@ -171,7 +171,10 @@ describe("register", () => {
 		expect(body.data.token).toBeDefined();
 		expect(body.data.refreshToken).toBeDefined();
 		expect(body.data.user).toEqual({ userId: 42, username: "newuser", role: 0 });
-		expect(putCalls.find((c) => c.key.startsWith("refresh:"))?.value).toBe("42");
+		expect(putCalls.find((c) => c.key.startsWith("refresh:"))).toBeUndefined();
+		const tokenInsert = calls.find((c) => c.sql.includes("INSERT INTO refresh_tokens"));
+		expect(tokenInsert).toBeDefined();
+		expect(tokenInsert?.params[2]).toBe(42);
 		expect(putCalls.find((c) => c.key === "reg-ip:1.2.3.4")?.value).toBe("1");
 	});
 

@@ -213,7 +213,7 @@ describe("live overview handler", () => {
 });
 
 describe("monitor masking and boundary metadata", () => {
-	it("masks IP sample keys and hides names on hide families", async () => {
+	it("masks IP sample keys and leaves retired refresh keys out of monitor output", async () => {
 		const kv = createMockKV({
 			"login-ip:10.1.2.3": "1",
 			"refresh:abc": "tok",
@@ -222,9 +222,7 @@ describe("monitor masking and boundary metadata", () => {
 		const data = await loadMonitorOverview(env);
 		const login = data.families.find((row) => row.family === "login-ip");
 		expect(login?.sampleKeys.some((key) => key.includes("10.1") && key.includes("*.*"))).toBe(true);
-		const refresh = data.families.find((row) => row.family === "refresh");
-		expect(refresh?.sampleKeys).toEqual([]);
-		expect(refresh?.presence).toBe("sensitive-hidden");
+		expect(data.families.find((row) => row.family === "refresh")).toBeUndefined();
 	});
 
 	it("does not treat an exact miss past sibling scan as observed zero", async () => {
@@ -302,8 +300,6 @@ describe("monitor masking and boundary metadata", () => {
 		);
 		const throttle = data.families.find((row) => row.family === "email_verify");
 		expect(throttle?.sampleKeys[0]).toMatch(/^email_verify:u_[0-9a-f]{6}$/);
-		const refresh = data.families.find((row) => row.family === "refresh");
-		expect(refresh?.presence).toBe("absent");
-		expect(refresh?.actions.restriction).toBe("runtime-state");
+		expect(login?.actions.restriction).toBe("runtime-state");
 	});
 });

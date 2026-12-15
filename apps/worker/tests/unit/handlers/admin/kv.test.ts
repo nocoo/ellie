@@ -277,7 +277,7 @@ describe("admin/kv — refresh dispatcher", () => {
 			).status,
 		).toBe(400);
 		expect(
-			(await kv.refresh(refreshRequest({ family: "refresh", action: { kind: "none" } }), env))
+			(await kv.refresh(refreshRequest({ family: "login-ip", action: { kind: "none" } }), env))
 				.status,
 		).toBe(400);
 		expect(
@@ -363,11 +363,11 @@ describe("admin/kv — per-entry delete vs group invalidate", () => {
 	});
 
 	it("refuses runtime-state keys and rejects invalid delete inputs", async () => {
-		const env = makeEnv({ KV: createMockKV({ "refresh:supersecret": "1" }) });
+		const env = makeEnv({ KV: createMockKV({ "login-ip:10.0.0.1": "1" }) });
 		const refused = await kv.deleteEntry(
 			createAdminRequest("POST", "/api/admin/kv/delete", {
-				family: "refresh",
-				key: "refresh:supersecret",
+				family: "login-ip",
+				key: "login-ip:10.0.0.1",
 			}),
 			env,
 		);
@@ -375,7 +375,7 @@ describe("admin/kv — per-entry delete vs group invalidate", () => {
 		expect(((await refused.json()) as { data: { outcome: string } }).data.outcome).toBe(
 			"not-allowed",
 		);
-		expect(await env.KV.get("refresh:supersecret")).toBe("1");
+		expect(await env.KV.get("login-ip:10.0.0.1")).toBe("1");
 
 		expect(
 			(await kv.deleteEntry(createAdminRequest("POST", "/api/admin/kv/delete", {}), env)).status,

@@ -15,6 +15,13 @@ import { normalizeEmail } from "../lib/email-verify";
 import type { Env } from "../lib/env";
 import { createJwt } from "../lib/jwt";
 import { hashPassword, verifyDiscuzPassword, verifyPassword } from "../lib/password";
+import {
+	consumeRefreshToken,
+	issueRefreshToken,
+	issueRotatedRefreshToken,
+	revokeRefreshTokenByValue,
+	revokeRefreshTokenFamily,
+} from "../lib/refresh-token";
 import { jsonResponse } from "../lib/response";
 import { withAuthVerified } from "../lib/routeHelpers";
 import { incrementStatsOnUserRegister } from "../lib/stats-counter";
@@ -182,23 +189,13 @@ export async function login(request: Request, env: Env, ctx?: ExecutionContext):
 			return errorResponse("INVALID_CREDENTIALS", 401, undefined, origin);
 		}
 
-		// Login successful — fan out the post-verify side effects in parallel:
-		//   - clear rate-limit counter (KV)
-		//   - sign JWT (CPU)
-		//   - persist refresh token (KV)
-		//   - update last_login + last_ip (D1)
-		//   - (optional) silent password upgrade for legacy Discuz users (D1)
-		// They're all independent and don't gate the response shape.
-		const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
-		const refreshToken = crypto.randomUUID();
+		const now = Math.floor(Date.now() / 1000);
+		const exp = now + 7 * 24 * 60 * 60;
 
 		const sideEffects: Promise<unknown>[] = [
 			env.KV.delete(ipRateLimitKey),
-			env.KV.put(`refresh:${refreshToken}`, String(user.id), {
-				expirationTtl: 30 * 24 * 60 * 60,
-			}),
 			env.DB.prepare("UPDATE users SET last_login = ?, last_ip = ? WHERE id = ?")
-				.bind(Math.floor(Date.now() / 1000), ip, user.id)
+				.bind(now, ip, user.id)
 				.run()
 				.then(async (saved) => {
 					if (!saved.success) throw new Error("Login state could not be saved");
@@ -225,7 +222,12 @@ export async function login(request: Request, env: Env, ctx?: ExecutionContext):
 			},
 			env.JWT_SECRET,
 		);
-		const [token] = await Promise.all([tokenPromise, ...sideEffects]);
+		const refreshPromise = issueRefreshToken(env, user.id, now);
+		const [token, issuedRefresh] = await Promise.all([
+			tokenPromise,
+			refreshPromise,
+			...sideEffects,
+		]);
 
 		scheduleLoginHistory(
 			env,
@@ -236,7 +238,7 @@ export async function login(request: Request, env: Env, ctx?: ExecutionContext):
 		return jsonResponse(
 			{
 				token,
-				refreshToken,
+				refreshToken: issuedRefresh.token,
 				user: {
 					userId: user.id,
 					username: user.username,
@@ -260,42 +262,42 @@ export async function refresh(request: Request, env: Env): Promise<Response> {
 			return errorResponse("INVALID_REQUEST", 400, { message: "refreshToken is required" }, origin);
 		}
 
-		const userId = await env.KV.get(`refresh:${refreshToken}`);
-		if (!userId) {
+		const now = Math.floor(Date.now() / 1000);
+		const consumed = await consumeRefreshToken(env, refreshToken, now);
+		if (consumed.status !== "consumed") {
 			return errorResponse("INVALID_REFRESH_TOKEN", 401, undefined, origin);
 		}
 
-		const userIdNum = Number.parseInt(userId, 10);
 		const row = await env.DB.prepare("SELECT id, username, role, status FROM users WHERE id = ?")
-			.bind(userIdNum)
+			.bind(consumed.userId)
 			.first();
 
 		if (!row) {
-			await env.KV.delete(`refresh:${refreshToken}`);
+			await revokeRefreshTokenFamily(env, consumed.familyId, now);
 			return errorResponse("INVALID_REFRESH_TOKEN", 401, undefined, origin);
 		}
 
 		const user = row as { id: number; username: string; role: number; status: number };
 
 		if (user.status !== 0) {
-			await env.KV.delete(`refresh:${refreshToken}`);
+			await revokeRefreshTokenFamily(env, consumed.familyId, now);
 			return errorResponse("USER_BANNED", 403, undefined, origin);
 		}
 
-		const newRefreshToken = crypto.randomUUID();
-		const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
-		const [, , token] = await Promise.all([
-			env.KV.delete(`refresh:${refreshToken}`),
-			env.KV.put(`refresh:${newRefreshToken}`, String(user.id), {
-				expirationTtl: 30 * 24 * 60 * 60,
-			}),
+		const exp = now + 7 * 24 * 60 * 60;
+		const [rotated, token] = await Promise.all([
+			issueRotatedRefreshToken(env, consumed.tokenHash, consumed.familyId, user.id, now),
 			createJwt({ userId: user.id, role: user.role, exp }, env.JWT_SECRET),
 		]);
+
+		if (!rotated) {
+			return errorResponse("INVALID_REFRESH_TOKEN", 401, undefined, origin);
+		}
 
 		return jsonResponse(
 			{
 				token,
-				refreshToken: newRefreshToken,
+				refreshToken: rotated.token,
 				user: {
 					userId: user.id,
 					username: user.username,
@@ -319,7 +321,7 @@ export async function logout(request: Request, env: Env): Promise<Response> {
 			return errorResponse("INVALID_REQUEST", 400, { message: "refreshToken is required" }, origin);
 		}
 
-		await env.KV.delete(`refresh:${refreshToken}`);
+		await revokeRefreshTokenByValue(env, refreshToken);
 
 		return jsonResponse({ loggedOut: true }, origin);
 	} catch {
@@ -567,15 +569,12 @@ export async function register(
 			throw e;
 		}
 
-		const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
-		const token = await createJwt({ userId, role: 0, exp }, env.JWT_SECRET);
+		const exp = now + 7 * 24 * 60 * 60;
+		const [token, issuedRefresh] = await Promise.all([
+			createJwt({ userId, role: 0, exp }, env.JWT_SECRET),
+			issueRefreshToken(env, userId, now),
+		]);
 
-		const refreshToken = crypto.randomUUID();
-		await env.KV.put(`refresh:${refreshToken}`, String(userId), {
-			expirationTtl: 30 * 24 * 60 * 60,
-		});
-
-		// ── Increment IP rate limit counter ──
 		await env.KV.put(rateLimitKey, String(currentCount + 1), {
 			expirationTtl: 3600,
 		});
@@ -595,7 +594,7 @@ export async function register(
 		return jsonResponse(
 			{
 				token,
-				refreshToken,
+				refreshToken: issuedRefresh.token,
 				user: { userId, username, role: 0 } satisfies AuthUser,
 			},
 			origin,
