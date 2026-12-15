@@ -1,6 +1,8 @@
 import "./_helpers/setup";
 
 import { describe, expect, test } from "bun:test";
+import { computeCodeHmac } from "../../../apps/worker/src/lib/email-verify";
+import { createJwt } from "../../../apps/worker/src/lib/jwt";
 import { createTestEnv, workerFetch } from "./_helpers/env";
 
 const json = (env: { API_KEY: string }, method: string, path: string, body: unknown) =>
@@ -71,5 +73,65 @@ describe("L2-fast: DELETE /api/v1/me/threads/:id", () => {
 			headers: { "X-API-Key": env.API_KEY },
 		});
 		expect(res.status).toBe(401);
+	});
+});
+
+describe("L2-fast: POST /api/v1/users/me/email/verify", () => {
+	test("atomically enforces 5-attempt lockout under concurrent wrong codes", async () => {
+		const env = createTestEnv();
+		const now = Math.floor(Date.now() / 1000);
+		env._sqlite
+			.prepare(
+				"INSERT INTO users (id, username, email, email_normalized, role, status, email_verified_at) VALUES (7, 'alice', '', '', 0, 0, 0)",
+			)
+			.run();
+		const hmac = await computeCodeHmac(
+			env.EMAIL_VERIFY_HMAC_KEY as string,
+			7,
+			"alice@example.com",
+			"654321",
+		);
+		env._sqlite
+			.prepare(
+				"INSERT INTO email_verification_codes (user_id, code_hmac, pending_email, pending_email_normalized, attempts, expires_at, last_sent_at) VALUES (7, ?, 'alice@example.com', 'alice@example.com', 0, ?, ?)",
+			)
+			.run(hmac, now + 900, now);
+
+		const jwt = await createJwt({ userId: 7, role: 0, exp: now + 3600 }, env.JWT_SECRET);
+		const results = await Promise.all(
+			Array.from({ length: 8 }, (_, idx) =>
+				workerFetch(env, "/api/v1/users/me/email/verify", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						"X-API-Key": env.API_KEY,
+						Authorization: `Bearer ${jwt}`,
+					},
+					body: JSON.stringify({
+						email: "alice@example.com",
+						code: String(idx).padStart(6, "0"),
+					}),
+				}),
+			),
+		);
+		const codes = (await Promise.all(results.map((r) => r.json()))).map(
+			(b) => (b as { error: { code: string } }).error.code,
+		);
+		expect(codes.filter((c) => c === "CODE_INVALID")).toHaveLength(4);
+		expect(codes.filter((c) => c === "CODE_LOCKED")).toHaveLength(4);
+
+		const rightAfterLock = await workerFetch(env, "/api/v1/users/me/email/verify", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-API-Key": env.API_KEY,
+				Authorization: `Bearer ${jwt}`,
+			},
+			body: JSON.stringify({ email: "alice@example.com", code: "654321" }),
+		});
+		expect(rightAfterLock.status).toBe(403);
+		expect(((await rightAfterLock.json()) as { error: { code: string } }).error.code).toBe(
+			"CODE_LOCKED",
+		);
 	});
 });

@@ -1,42 +1,29 @@
-// Email verification primitives — code generation, HMAC, KV envelope.
-// Refs docs/17-email-verification.md §6.2, §7.2, §7.3.
-//
-// All values are isolated per-user under the KV key `email_verify:<userId>`.
-// Plaintext codes never touch storage; only the HMAC fingerprint is persisted.
+import { confirmedBatch, confirmedRun } from "./d1-write";
+import type { Env } from "./env";
 
 export const CODE_TTL_SECONDS = 900;
 export const RESEND_THROTTLE_SECONDS = 60;
 export const MAX_ATTEMPTS = 5;
 export const SEND_LOCK_TTL_SECONDS = 60;
 
-export interface CodeRecord {
+export interface EmailCodeInput {
+	userId: number;
 	codeHmac: string;
 	pendingEmail: string;
 	pendingEmailNormalized: string;
 	expiresAt: number;
-	attempts: number;
 	lastSentAt: number;
 }
 
-export function codeKvKey(userId: number): string {
-	return `email_verify:${userId}`;
-}
+export type VerifyEmailCodeResult =
+	| { status: "matched"; pendingEmail: string; pendingEmailNormalized: string }
+	| { status: "invalid"; attemptsRemaining: number }
+	| { status: "locked" }
+	| { status: "mismatch" }
+	| { status: "not_found" };
 
-export function sendLockKvKey(userId: number): string {
-	return `email_verify_lock:${userId}`;
-}
-
-/**
- * Generate a uniformly-distributed 6-digit numeric code.
- *
- * Uses rejection sampling on `Uint32` to avoid the modulo bias that
- * `crypto.getRandomValues(...) % 1_000_000` would introduce: 2^32 is not
- * an exact multiple of 1_000_000, so the naive approach skews the last
- * `(2^32 mod 1_000_000) ≈ 704_672` values. We discard samples in that
- * unfair tail and re-roll. Expected loops ≈ 1.0002 — effectively never
- * blocks, but distributionally clean.
- */
 export function generateCode(): string {
+	// Rejection sampling on Uint32 avoids modulo bias over 10^6.
 	const limit = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
 	const buf = new Uint32Array(1);
 	let n: number;
@@ -70,22 +57,6 @@ export async function computeCodeHmac(
 	return bytesToHex(new Uint8Array(sig));
 }
 
-/**
- * Constant-time string comparison.
- *
- * Both inputs MUST be hex strings of the same length (64 chars for SHA-256).
- * If lengths differ we still walk the longer string to avoid leaking length
- * via timing — but we always return `false` in that case.
- */
-export function constantTimeEqualHex(a: string, b: string): boolean {
-	const len = Math.max(a.length, b.length);
-	let diff = a.length ^ b.length;
-	for (let i = 0; i < len; i++) {
-		diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-	}
-	return diff === 0;
-}
-
 export function maskEmail(email: string): string {
 	const at = email.lastIndexOf("@");
 	if (at <= 0) return "***";
@@ -102,6 +73,180 @@ export function isValidEmail(email: string): boolean {
 
 export function normalizeEmail(email: string): string {
 	return email.trim().toLowerCase();
+}
+
+export async function getLastEmailCodeSentAt(env: Env, userId: number): Promise<number | null> {
+	const row = await env.DB.prepare(
+		"SELECT last_sent_at FROM email_verification_codes WHERE user_id = ?",
+	)
+		.bind(userId)
+		.first<{ last_sent_at: number }>();
+	return row ? row.last_sent_at : null;
+}
+
+export async function acquireEmailSendLock(
+	env: Env,
+	userId: number,
+	now: number,
+): Promise<boolean> {
+	const row = await env.DB.prepare(
+		`INSERT INTO email_verification_send_locks (user_id, expires_at)
+		 VALUES (?, ?)
+		 ON CONFLICT(user_id) DO UPDATE SET expires_at = excluded.expires_at
+		 WHERE email_verification_send_locks.expires_at <= ?
+		 RETURNING user_id`,
+	)
+		.bind(userId, now + SEND_LOCK_TTL_SECONDS, now)
+		.first<{ user_id: number }>();
+	return row !== null;
+}
+
+export async function releaseEmailSendLock(env: Env, userId: number): Promise<void> {
+	await confirmedRun(
+		env.DB.prepare("DELETE FROM email_verification_send_locks WHERE user_id = ?").bind(userId),
+	);
+}
+
+export async function saveEmailVerificationCodeAndReleaseLock(
+	env: Env,
+	input: EmailCodeInput,
+): Promise<void> {
+	await confirmedBatch(env, [
+		env.DB.prepare(
+			`INSERT INTO email_verification_codes (
+			   user_id, code_hmac, pending_email, pending_email_normalized,
+			   attempts, expires_at, last_sent_at, locked_at, consumed_at
+			 ) VALUES (?, ?, ?, ?, 0, ?, ?, NULL, NULL)
+			 ON CONFLICT(user_id) DO UPDATE SET
+			   code_hmac = excluded.code_hmac,
+			   pending_email = excluded.pending_email,
+			   pending_email_normalized = excluded.pending_email_normalized,
+			   attempts = 0,
+			   expires_at = excluded.expires_at,
+			   last_sent_at = excluded.last_sent_at,
+			   locked_at = NULL,
+			   consumed_at = NULL`,
+		).bind(
+			input.userId,
+			input.codeHmac,
+			input.pendingEmail,
+			input.pendingEmailNormalized,
+			input.expiresAt,
+			input.lastSentAt,
+		),
+		env.DB.prepare("DELETE FROM email_verification_send_locks WHERE user_id = ?").bind(
+			input.userId,
+		),
+	]);
+}
+
+export async function clearEmailVerificationState(env: Env, userId: number): Promise<void> {
+	await confirmedBatch(env, [
+		env.DB.prepare("DELETE FROM email_verification_codes WHERE user_id = ?").bind(userId),
+		env.DB.prepare("DELETE FROM email_verification_send_locks WHERE user_id = ?").bind(userId),
+	]);
+}
+
+export async function verifyAndConsumeEmailCode(
+	env: Env,
+	userId: number,
+	submittedEmailNormalized: string,
+	submittedHmac: string,
+	now: number,
+): Promise<VerifyEmailCodeResult> {
+	const matched = await env.DB.prepare(
+		`UPDATE email_verification_codes
+		 SET consumed_at = ?
+		 WHERE user_id = ?
+		   AND pending_email_normalized = ?
+		   AND code_hmac = ?
+		   AND consumed_at IS NULL
+		   AND locked_at IS NULL
+		   AND attempts < ?
+		   AND expires_at > ?
+		 RETURNING pending_email, pending_email_normalized`,
+	)
+		.bind(now, userId, submittedEmailNormalized, submittedHmac, MAX_ATTEMPTS, now)
+		.first<{ pending_email: string; pending_email_normalized: string }>();
+
+	if (matched) {
+		return {
+			status: "matched",
+			pendingEmail: matched.pending_email,
+			pendingEmailNormalized: matched.pending_email_normalized,
+		};
+	}
+
+	const failed = await env.DB.prepare(
+		`UPDATE email_verification_codes
+		 SET attempts = attempts + 1,
+		     locked_at = CASE WHEN attempts + 1 >= ? THEN ? ELSE NULL END
+		 WHERE user_id = ?
+		   AND pending_email_normalized = ?
+		   AND code_hmac != ?
+		   AND consumed_at IS NULL
+		   AND locked_at IS NULL
+		   AND attempts < ?
+		   AND expires_at > ?
+		 RETURNING attempts, locked_at`,
+	)
+		.bind(MAX_ATTEMPTS, now, userId, submittedEmailNormalized, submittedHmac, MAX_ATTEMPTS, now)
+		.first<{ attempts: number; locked_at: number | null }>();
+
+	if (failed) {
+		if (failed.locked_at !== null || failed.attempts >= MAX_ATTEMPTS) {
+			return { status: "locked" };
+		}
+		return { status: "invalid", attemptsRemaining: MAX_ATTEMPTS - failed.attempts };
+	}
+
+	const existing = await env.DB.prepare(
+		`SELECT pending_email_normalized, attempts, expires_at, locked_at, consumed_at
+		 FROM email_verification_codes
+		 WHERE user_id = ?`,
+	)
+		.bind(userId)
+		.first<{
+			pending_email_normalized: string;
+			attempts: number;
+			expires_at: number;
+			locked_at: number | null;
+			consumed_at: number | null;
+		}>();
+
+	if (!existing || existing.expires_at <= now || existing.consumed_at !== null) {
+		return { status: "not_found" };
+	}
+	if (existing.pending_email_normalized !== submittedEmailNormalized) {
+		return { status: "mismatch" };
+	}
+	if (existing.locked_at !== null || existing.attempts >= MAX_ATTEMPTS) {
+		return { status: "locked" };
+	}
+	return { status: "not_found" };
+}
+
+export async function unconsumeEmailCode(
+	env: Env,
+	userId: number,
+	consumedAt: number,
+): Promise<void> {
+	await confirmedRun(
+		env.DB.prepare(
+			"UPDATE email_verification_codes SET consumed_at = NULL WHERE user_id = ? AND consumed_at = ?",
+		).bind(userId, consumedAt),
+	);
+}
+
+export async function cleanupEmailVerificationState(
+	env: Env,
+	now = Math.floor(Date.now() / 1000),
+): Promise<number> {
+	const [codes, locks] = await confirmedBatch(env, [
+		env.DB.prepare("DELETE FROM email_verification_codes WHERE expires_at <= ?").bind(now),
+		env.DB.prepare("DELETE FROM email_verification_send_locks WHERE expires_at <= ?").bind(now),
+	]);
+	return Number(codes.meta.changes ?? 0) + Number(locks.meta.changes ?? 0);
 }
 
 function bytesToHex(bytes: Uint8Array): string {

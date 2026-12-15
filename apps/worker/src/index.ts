@@ -2,6 +2,7 @@ import { cleanupLoginHistory } from "./lib/analytics/loginHistory";
 import { CacheLoadLimitError } from "./lib/cache/wrap";
 import { cleanupCapState } from "./lib/cap";
 import { refreshDailyStatistics } from "./lib/daily-statistics";
+import { cleanupEmailVerificationState } from "./lib/email-verify";
 import type { CFRequest, Env } from "./lib/env";
 import { cleanupRefreshTokens } from "./lib/refresh-token";
 import { validateApiKey } from "./middleware/apiKey";
@@ -98,6 +99,11 @@ export default {
 		ctx.waitUntil(
 			cleanupRefreshTokens(env).catch((err) => {
 				console.warn("[cron] cleanupRefreshTokens failed", err);
+			}),
+		);
+		ctx.waitUntil(
+			cleanupEmailVerificationState(env).catch((err) => {
+				console.warn("[cron] cleanupEmailVerificationState failed", err);
 			}),
 		);
 	},

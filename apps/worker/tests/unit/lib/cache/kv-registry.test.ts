@@ -92,6 +92,8 @@ describe("kv-registry — declarative invariants", () => {
 		"gen:stats:reports",
 		"gen:admin:entity",
 		"refresh",
+		"email_verify",
+		"email_verify_lock",
 	])("does not register retired family %s", (family) => {
 		expect(KV_REGISTRY.some((entry) => entry.family === family)).toBe(false);
 	});

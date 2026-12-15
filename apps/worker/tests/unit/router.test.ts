@@ -236,6 +236,10 @@ vi.mock("../../src/lib/refresh-token", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../../src/lib/refresh-token")>();
 	return { ...actual, cleanupRefreshTokens: vi.fn(async () => 0) };
 });
+vi.mock("../../src/lib/email-verify", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../src/lib/email-verify")>();
+	return { ...actual, cleanupEmailVerificationState: vi.fn(async () => 0) };
+});
 vi.mock("../../src/handlers/internal/statisticsBatch", () => ({
 	statisticsBatchHandler: mockHandler(),
 }));
@@ -665,21 +669,24 @@ describe("router (src/index.ts)", () => {
 			const statsRollover = await import("../../src/lib/daily-statistics");
 			const cap = await import("../../src/lib/cap");
 			const refreshToken = await import("../../src/lib/refresh-token");
+			const emailVerify = await import("../../src/lib/email-verify");
 			(loginHistory.cleanupLoginHistory as ReturnType<typeof vi.fn>).mockClear();
 			(statsRollover.refreshDailyStatistics as ReturnType<typeof vi.fn>).mockClear();
 			(cap.cleanupCapState as ReturnType<typeof vi.fn>).mockClear();
 			(refreshToken.cleanupRefreshTokens as ReturnType<typeof vi.fn>).mockClear();
+			(emailVerify.cleanupEmailVerificationState as ReturnType<typeof vi.fn>).mockClear();
 			const env = makeEnv();
 			const ctx = makeCtx();
 			const event = { cron: "0 19 * * *" } as ScheduledEvent;
 
 			await worker.scheduled(event, env, ctx);
 
-			expect(ctx.waitUntil).toHaveBeenCalledTimes(4);
+			expect(ctx.waitUntil).toHaveBeenCalledTimes(5);
 			expect(statsRollover.refreshDailyStatistics).toHaveBeenCalledTimes(1);
 			expect(loginHistory.cleanupLoginHistory).toHaveBeenCalledTimes(1);
 			expect(cap.cleanupCapState).toHaveBeenCalledTimes(1);
 			expect(refreshToken.cleanupRefreshTokens).toHaveBeenCalledTimes(1);
+			expect(emailVerify.cleanupEmailVerificationState).toHaveBeenCalledTimes(1);
 		});
 
 		it("dispatches the 03:00 Asia/Shanghai cron to cleanupLoginHistory", async () => {
@@ -691,7 +698,7 @@ describe("router (src/index.ts)", () => {
 
 			await worker.scheduled(event, env, ctx);
 
-			expect(ctx.waitUntil).toHaveBeenCalledTimes(4);
+			expect(ctx.waitUntil).toHaveBeenCalledTimes(5);
 			expect(loginHistory.cleanupLoginHistory).toHaveBeenCalledTimes(1);
 		});
 

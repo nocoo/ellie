@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-	codeKvKey,
 	computeCodeHmac,
-	constantTimeEqualHex,
 	generateCode,
 	isValidEmail,
 	maskEmail,
@@ -17,7 +15,7 @@ describe("generateCode", () => {
 		}
 	});
 
-	it("distributes uniformly enough across the 10⁶ space (chi-square sanity)", () => {
+	it("distributes uniformly enough across the 10^6 space (chi-square sanity)", () => {
 		const buckets = new Array<number>(10).fill(0);
 		const N = 10_000;
 		for (let i = 0; i < N; i++) {
@@ -64,24 +62,6 @@ describe("computeCodeHmac", () => {
 	});
 });
 
-describe("constantTimeEqualHex", () => {
-	it("returns true for identical strings", () => {
-		expect(constantTimeEqualHex("abcdef", "abcdef")).toBe(true);
-	});
-
-	it("returns false for different equal-length strings", () => {
-		expect(constantTimeEqualHex("abcdef", "abcdee")).toBe(false);
-	});
-
-	it("returns false for different-length strings", () => {
-		expect(constantTimeEqualHex("abcdef", "abc")).toBe(false);
-	});
-
-	it("returns true for two empty strings", () => {
-		expect(constantTimeEqualHex("", "")).toBe(true);
-	});
-});
-
 describe("isValidEmail", () => {
 	it.each(["a@b.co", "user.name+tag@example.org", "x@y.zz"])("accepts %s", (s) =>
 		expect(isValidEmail(s)).toBe(true),
@@ -110,11 +90,5 @@ describe("maskEmail", () => {
 
 	it("returns *** when no @ is present", () => {
 		expect(maskEmail("oops")).toBe("***");
-	});
-});
-
-describe("codeKvKey", () => {
-	it("namespaces by user id", () => {
-		expect(codeKvKey(42)).toBe("email_verify:42");
 	});
 });

@@ -153,8 +153,8 @@ describe("monitor overview source read", () => {
 
 	it("lists metadata without singleton value GET and does not seed gens", async () => {
 		const kv = createMockKV({
-			"email_verify:1": JSON.stringify({ at: 1 }),
-			"email_verify:2": JSON.stringify({ at: 2 }),
+			"login-ip:10.1.2.3": "1",
+			"login-ip:10.1.2.4": "2",
 			"settings:all": JSON.stringify({ site: "x" }),
 		});
 		const env = makeEnv({ KV: kv });
@@ -164,11 +164,11 @@ describe("monitor overview source read", () => {
 		const settings = data.families.find((row) => row.family === "settings:all");
 		expect(settings?.count).toBe(1);
 		expect(settings?.footprint.kind).toBe("unknown");
-		const online = data.families.find((row) => row.family === "email_verify");
-		expect(online?.count).toBe(2);
-		expect(online?.sampleKeys.every((key) => key.startsWith("email_verify:u_"))).toBe(true);
+		const loginIp = data.families.find((row) => row.family === "login-ip");
+		expect(loginIp?.count).toBe(2);
+		expect(loginIp?.sampleKeys.every((key) => key.startsWith("login-ip:10.1."))).toBe(true);
 		expect(settings?.currentVersionCount).toBeNull();
-		expect(online?.currentVersionCount).toBeNull();
+		expect(loginIp?.currentVersionCount).toBeNull();
 		expect(settings?.expiredCount).toBeNull();
 	});
 
@@ -248,10 +248,10 @@ describe("monitor masking and boundary metadata", () => {
 	it("marks a capped prefix listing as at-least and never certifies generation from TTL", async () => {
 		const kv = createMockKV();
 		kv.list = vi.fn(async (opts: { prefix?: string } = {}) => {
-			if (opts.prefix === "email_verify:") {
+			if (opts.prefix === "login-ip:") {
 				return {
 					keys: Array.from({ length: 1000 }, (_, i) => ({
-						name: `email_verify:${i}`,
+						name: `login-ip:10.0.${Math.floor(i / 256)}.${i % 256}`,
 						metadata:
 							i === 0
 								? { contentUtf8Bytes: 8, expiresAt: 1, schemaVersion: 3 }
@@ -264,15 +264,15 @@ describe("monitor masking and boundary metadata", () => {
 			return { keys: [], list_complete: true, cursor: "" };
 		}) as unknown as KVNamespace["list"];
 		const data = await loadMonitorOverview(makeEnv({ KV: kv }));
-		const online = data.families.find((row) => row.family === "email_verify");
-		expect(online?.count).toBe(1000);
-		expect(online?.countKind).toBe("at-least");
-		expect(online?.truncated).toBe(true);
-		expect(online?.footprint).toEqual({ kind: "at-least", bytes: 8 });
-		expect(online?.expiredCount).toBeGreaterThan(0);
-		expect(online?.currentVersionCount).toBeNull();
-		expect(online?.presence).toBe("present");
-		expect(online?.actions.restriction).toBe("runtime-state");
+		const loginIp = data.families.find((row) => row.family === "login-ip");
+		expect(loginIp?.count).toBe(1000);
+		expect(loginIp?.countKind).toBe("at-least");
+		expect(loginIp?.truncated).toBe(true);
+		expect(loginIp?.footprint).toEqual({ kind: "at-least", bytes: 8 });
+		expect(loginIp?.expiredCount).toBeGreaterThan(0);
+		expect(loginIp?.currentVersionCount).toBeNull();
+		expect(loginIp?.presence).toBe("present");
+		expect(loginIp?.actions.restriction).toBe("runtime-state");
 	});
 
 	it("observes exact singleton bytes from list metadata without a value GET", async () => {
@@ -288,7 +288,7 @@ describe("monitor masking and boundary metadata", () => {
 		expect(settings?.currentVersionCount).toBeNull();
 	});
 
-	it("masks IPv6 suffixes and hashes user ids", async () => {
+	it("masks IPv6 suffixes and keeps retired email_verify out of overview", async () => {
 		const kv = createMockKV({
 			"login-ip:2001:db8:85a3:0:0:8a2e:370:7334": "1",
 			"email_verify:99": "1",
@@ -298,8 +298,7 @@ describe("monitor masking and boundary metadata", () => {
 		expect(login?.sampleKeys.some((key) => key.startsWith("login-ip:2001:db8:85a3:0::"))).toBe(
 			true,
 		);
-		const throttle = data.families.find((row) => row.family === "email_verify");
-		expect(throttle?.sampleKeys[0]).toMatch(/^email_verify:u_[0-9a-f]{6}$/);
+		expect(data.families.find((row) => row.family === "email_verify")).toBeUndefined();
 		expect(login?.actions.restriction).toBe("runtime-state");
 	});
 });

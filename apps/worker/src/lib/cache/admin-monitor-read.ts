@@ -103,12 +103,6 @@ function readListMetadata(entry: { metadata?: unknown; expiration?: number }): {
 	return { contentUtf8Bytes, expiresAt };
 }
 
-async function shortHash(input: string): Promise<string> {
-	const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-	const bytes = new Uint8Array(buf);
-	return `${bytes[0].toString(16).padStart(2, "0")}${bytes[1].toString(16).padStart(2, "0")}${bytes[2].toString(16).padStart(2, "0")}`;
-}
-
 function maskIpSuffix(suffix: string): string {
 	if (suffix.includes(".")) {
 		const parts = suffix.split(".");
@@ -133,9 +127,6 @@ export async function maskKeyName(key: string, family: KvFamilySpec): Promise<st
 		family.family === "chk-usr-ip"
 	) {
 		return `${family.listPrefix}${maskIpSuffix(suffix)}`;
-	}
-	if (family.family === "email_verify" || family.family === "email_verify_lock") {
-		return `${family.listPrefix}u_${await shortHash(suffix)}`;
 	}
 	return `${family.listPrefix}***`;
 }

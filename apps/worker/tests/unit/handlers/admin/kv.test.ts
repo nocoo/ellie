@@ -290,8 +290,8 @@ describe("admin/kv — overview and snapshot", () => {
 	it("returns empty overview before snapshot exists and captures on snapshot POST", async () => {
 		const env = makeEnv({
 			KV: createMockKV({
-				"email_verify:1": JSON.stringify({ at: 1 }),
-				"email_verify:2": JSON.stringify({ at: 2 }),
+				"login-ip:10.1.2.3": "1",
+				"login-ip:10.1.2.4": "2",
 			}),
 		});
 		const emptyRes = await kv.overview(createAdminRequest("GET", "/api/admin/kv/overview"), env);
@@ -326,9 +326,9 @@ describe("admin/kv — overview and snapshot", () => {
 		expect(settings?.presence).toBe("absent");
 		expect(settings?.countKind).toBe("observed");
 		expect(settings?.footprint).toEqual({ kind: "unknown", bytes: null });
-		const onlineRow = snapBody.data.families.find((f) => f.family === "email_verify");
-		expect(onlineRow?.count).toBe(2);
-		expect(onlineRow?.sampleKeys.every((k) => k.startsWith("email_verify:u_"))).toBe(true);
+		const loginRow = snapBody.data.families.find((f) => f.family === "login-ip");
+		expect(loginRow?.count).toBe(2);
+		expect(loginRow?.sampleKeys.every((k) => k.startsWith("login-ip:10.1."))).toBe(true);
 		const tree = snapBody.data.families.find((f) => f.family === "forum:tree:v2");
 		expect(tree?.currentGens?.[0].value).toBeNull();
 
