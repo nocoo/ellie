@@ -62,7 +62,9 @@ describe("forum summary query plan and row budget under high historical volume",
 
 		expect(
 			latestExplain.some((row) =>
-				row.detail.includes("SEARCH t USING INDEX idx_threads_forum_visible_created (forum_id=?)"),
+				/SEARCH t USING (?:COVERING )?INDEX idx_threads_forum_visible_created \(forum_id=\?\)/.test(
+					row.detail,
+				),
 			),
 		).toBe(true);
 		expect(latestExplain.some((row) => row.detail.includes("USE TEMP B-TREE"))).toBe(false);

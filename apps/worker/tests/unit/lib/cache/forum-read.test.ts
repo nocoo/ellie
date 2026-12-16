@@ -164,7 +164,7 @@ describe("forum origin budgets and pure rebuild", () => {
 
 		expect(
 			latestExplain.some((step) =>
-				step.detail.includes("SEARCH t USING INDEX idx_threads_forum_visible_created"),
+				/SEARCH t USING (?:COVERING )?INDEX idx_threads_forum_visible_created/.test(step.detail),
 			),
 		).toBe(true);
 		expect(latestExplain.some((step) => step.detail.includes("USE TEMP B-TREE FOR ORDER BY"))).toBe(
@@ -204,7 +204,7 @@ describe("forum origin budgets and pure rebuild", () => {
 			.all(...(topicCall?.params ?? [])) as { detail: string }[];
 		expect(
 			topicExplain.some((step) =>
-				step.detail.includes("SEARCH t USING INDEX idx_threads_forum_visible_created"),
+				/SEARCH t USING (?:COVERING )?INDEX idx_threads_forum_visible_created/.test(step.detail),
 			),
 		).toBe(true);
 		expect(topicExplain.some((step) => step.detail.includes("USE TEMP B-TREE FOR ORDER BY"))).toBe(
