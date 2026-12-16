@@ -21,6 +21,9 @@ describe("web nextConfig security headers", () => {
 		expect(csp).toContain("'wasm-unsafe-eval'");
 		expect(csp).toContain("worker-src 'self' blob:");
 		expect(csp).toContain("https://track-collect.nocoo.cloud");
+		expect(csp).toContain("https://cdn.jsdelivr.net/npm/@cap.js/");
+		const scriptSrcDirective = csp.split("; ").find((d) => d.startsWith("script-src ")) ?? "";
+		expect(scriptSrcDirective).not.toContain("cdn.jsdelivr.net");
 		expect(csp).toContain("frame-ancestors 'none'");
 		expect(csp).toContain("object-src 'none'");
 	});

@@ -12,6 +12,7 @@ function buildWebCsp(): string {
 	const connectSrc = [
 		"'self'",
 		"https://track-collect.nocoo.cloud",
+		"https://cdn.jsdelivr.net/npm/@cap.js/",
 		...(isDev ? ["ws:", "wss:"] : []),
 	];
 	return [
