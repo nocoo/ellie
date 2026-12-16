@@ -103,17 +103,48 @@ const ALLOWED_TAGS =
 	"p br hr span div strong b em i u s strike del ins sub sup small mark h1 h2 h3 h4 h5 h6 ul ol li a img table thead tbody tr th td blockquote pre code figure figcaption font center".split(
 		" ",
 	);
-const ALLOWED_ATTR =
-	"class id title lang dir aria-* href target rel src alt width height loading colspan rowspan scope color size face align valign border cellpadding cellspacing bgcolor style".split(
-		" ",
-	);
+const ALLOWED_ATTRIBUTES: Record<string, string[]> = {
+	"*": ["title", "lang", "dir", "style"],
+	a: ["href", "target", "rel"],
+	img: ["src", "alt", "width", "height", "loading", "align", "border"],
+	font: ["color", "size", "face"],
+	div: ["align"],
+	p: ["align"],
+	h1: ["align"],
+	h2: ["align"],
+	h3: ["align"],
+	h4: ["align"],
+	h5: ["align"],
+	h6: ["align"],
+	hr: ["width", "align"],
+	table: ["width", "align", "border", "cellpadding", "cellspacing", "bgcolor"],
+	thead: ["align", "valign", "bgcolor"],
+	tbody: ["align", "valign", "bgcolor"],
+	tr: ["align", "valign", "bgcolor"],
+	th: ["width", "height", "colspan", "rowspan", "scope", "align", "valign", "bgcolor"],
+	td: ["width", "height", "colspan", "rowspan", "scope", "align", "valign", "bgcolor"],
+};
+const ALLOWED_CLASSES: Record<string, string[]> = {
+	div: ["quote", "quote-header", "dz-edit-notice", "dz-hidden-content"],
+	span: ["quote-header"],
+	img: ["smiley"],
+};
 const NON_TEXT_TAGS =
 	"script style textarea option xmp iframe object svg math template noscript".split(" ");
+const INLINE_ALLOWED_TAGS = ["strong", "b", "em", "i", "u", "s", "font", "span", "a", "br"];
+const INLINE_ALLOWED_ATTRIBUTES: Record<string, string[]> = {
+	font: ["color"],
+	span: ["style"],
+	a: ["href", "title", "target", "rel"],
+};
+const SAFE_COLOR_RE =
+	/^(?:#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)|[a-z]{3,20})$/i;
 
 function sanitizeHtml(html: string): string {
 	return sanitize(html, {
 		allowedTags: ALLOWED_TAGS,
-		allowedAttributes: { "*": ALLOWED_ATTR },
+		allowedAttributes: ALLOWED_ATTRIBUTES,
+		allowedClasses: ALLOWED_CLASSES,
 		allowedSchemes: ["http", "https", "ftp", "mailto"],
 		allowedSchemesByTag: { img: ["http", "https"] },
 		allowedStyles: {
@@ -148,12 +179,63 @@ function sanitizeHtml(html: string): string {
 					attribs: {
 						...attribs,
 						src: `https://t.no.mt/static/image/smiley/grapeman/${grapeman[1]}.gif`,
-						class: [...new Set(`${attribs.class ?? ""} smiley`.trim().split(/\s+/))].join(" "),
+						class: "smiley",
 					},
 				};
 			},
 		},
 		nonTextTags: NON_TEXT_TAGS,
+	});
+}
+
+export function sanitizeInlineHtml(html: string | undefined | null): string {
+	if (!html) return "";
+
+	return sanitize(html, {
+		allowedTags: INLINE_ALLOWED_TAGS,
+		allowedAttributes: INLINE_ALLOWED_ATTRIBUTES,
+		allowedSchemes: ["http", "https", "mailto"],
+		allowProtocolRelative: false,
+		allowedStyles: {
+			span: {
+				color: [SAFE_COLOR_RE],
+			},
+		},
+		nonTextTags: NON_TEXT_TAGS,
+		transformTags: {
+			font: (tagName, attribs) => {
+				const nextAttribs = { ...attribs };
+				if (nextAttribs.color !== undefined) {
+					const trimmed = nextAttribs.color.trim();
+					if (SAFE_COLOR_RE.test(trimmed)) {
+						nextAttribs.color = trimmed;
+					} else {
+						delete nextAttribs.color;
+					}
+				}
+				return { tagName, attribs: nextAttribs };
+			},
+			a: (tagName, attribs) => {
+				const nextAttribs = { ...attribs };
+				const target =
+					nextAttribs.target === "_blank" || nextAttribs.target === "_self"
+						? nextAttribs.target
+						: "_blank";
+				nextAttribs.target = target;
+
+				if (!nextAttribs.rel) {
+					nextAttribs.rel = "nofollow noopener noreferrer";
+				} else if (target === "_blank") {
+					const tokens = nextAttribs.rel.trim().split(/\s+/).filter(Boolean);
+					if (!tokens.includes("noopener")) {
+						tokens.push("noopener");
+					}
+					nextAttribs.rel = tokens.join(" ");
+				}
+
+				return { tagName, attribs: nextAttribs };
+			},
+		},
 	});
 }
 

@@ -27,41 +27,54 @@ describe("sanitizeInlineHtml", () => {
 	});
 
 	test("keeps <br> tags", () => {
-		expect(sanitizeInlineHtml("line1<br>line2")).toBe("line1<br>line2");
-		expect(sanitizeInlineHtml("line1<br/>line2")).toBe("line1<br>line2");
-		expect(sanitizeInlineHtml("line1<br />line2")).toBe("line1<br>line2");
+		expect(sanitizeInlineHtml("line1<br>line2")).toBe("line1<br />line2");
+		expect(sanitizeInlineHtml("line1<br/>line2")).toBe("line1<br />line2");
+		expect(sanitizeInlineHtml("line1<br />line2")).toBe("line1<br />line2");
 	});
 
-	test("keeps <font color> with color attribute", () => {
+	test("keeps <font color> with safe color attribute", () => {
 		expect(sanitizeInlineHtml('<font color="red">text</font>')).toBe(
 			'<font color="red">text</font>',
 		);
 		expect(sanitizeInlineHtml('<font color="#ff0000">text</font>')).toBe(
 			'<font color="#ff0000">text</font>',
 		);
+		expect(sanitizeInlineHtml('<font color="rgb(255, 0, 0)">ok</font>')).toBe(
+			'<font color="rgb(255, 0, 0)">ok</font>',
+		);
+		expect(sanitizeInlineHtml('<font color="red;background:url(x)">x</font>')).toBe(
+			"<font>x</font>",
+		);
 	});
 
 	test("keeps <span style='color: ...'> for color styling", () => {
-		expect(sanitizeInlineHtml('<span style="color: red">text</span>')).toBe(
-			'<span style="color: red">text</span>',
+		expect(sanitizeInlineHtml('<span style="color: red">text</span>')).toMatch(
+			/^<span style="color:\s*red;?">text<\/span>$/,
 		);
-		expect(sanitizeInlineHtml('<span style="color: #f00;">text</span>')).toBe(
-			'<span style="color: #f00;">text</span>',
+		expect(sanitizeInlineHtml('<span style="color: #f00;">text</span>')).toMatch(
+			/^<span style="color:\s*#f00;?">text<\/span>$/,
 		);
 	});
 
 	test("keeps <a> with href, adds rel and target", () => {
 		const result = sanitizeInlineHtml('<a href="https://example.com">link</a>');
 		expect(result).toContain('href="https://example.com"');
-		expect(result).toContain('rel="nofollow noopener"');
+		expect(result).toContain("noopener");
 		expect(result).toContain('target="_blank"');
 		expect(result).toContain("link</a>");
 	});
 
-	test("keeps <a> with existing rel and target", () => {
-		const result = sanitizeInlineHtml('<a href="/foo" rel="noopener" target="_self">link</a>');
-		expect(result).toContain('rel="noopener"');
-		expect(result).toContain('target="_self"');
+	test("keeps <a> with existing rel and target and enforces noopener on _blank", () => {
+		const selfResult = sanitizeInlineHtml('<a href="/foo" rel="noopener" target="_self">link</a>');
+		expect(selfResult).toContain('href="/foo"');
+		expect(selfResult).toContain('rel="noopener"');
+		expect(selfResult).toContain('target="_self"');
+
+		const blankResult = sanitizeInlineHtml(
+			'<a href="https://example.com" target="_blank" rel="opener">x</a>',
+		);
+		expect(blankResult).toContain('target="_blank"');
+		expect(blankResult).toContain("noopener");
 	});
 
 	test("handles forum description with mixed HTML", () => {
@@ -70,8 +83,8 @@ describe("sanitizeInlineHtml", () => {
 		expect(result).toBe("同济之痒 <strong>[同济建设]</strong>同济人，同济事，同济快讯一览无遗。");
 	});
 
-	test("strips <script> tags but keeps content", () => {
-		expect(sanitizeInlineHtml("<script>alert(1)</script>")).toBe("alert(1)");
+	test("drops <script> tags and their content", () => {
+		expect(sanitizeInlineHtml("<script>alert(1)</script>")).toBe("");
 	});
 
 	test("strips <img> tags", () => {
@@ -106,19 +119,25 @@ describe("sanitizeInlineHtml", () => {
 		);
 	});
 
-	test("blocks javascript: in href", () => {
-		const result = sanitizeInlineHtml('<a href="javascript:alert(1)">xss</a>');
-		expect(result).not.toContain("javascript:");
+	test("blocks javascript:, data:, vbscript:, and protocol-relative URLs in href", () => {
+		expect(sanitizeInlineHtml('<a href="javascript:alert(1)">xss</a>')).not.toContain("href=");
+		expect(
+			sanitizeInlineHtml('<a href="data:text/html,<script>alert(1)</script>">xss</a>'),
+		).not.toContain("href=");
+		expect(sanitizeInlineHtml('<a href="vbscript:alert(1)">xss</a>')).not.toContain("href=");
+		expect(sanitizeInlineHtml('<a href="//evil.com/x">x</a>')).not.toContain("href=");
 	});
 
-	test("blocks data: in href", () => {
-		const result = sanitizeInlineHtml('<a href="data:text/html,<script>alert(1)</script>">xss</a>');
-		expect(result).not.toContain("data:");
-	});
+	test("blocks nested-tag and control/entity XSS bypass attempts", () => {
+		const nestedScript = sanitizeInlineHtml("<<script>script>alert(1)<</script>/script>");
+		expect(nestedScript).not.toContain("<script");
 
-	test("blocks vbscript: in href", () => {
-		const result = sanitizeInlineHtml('<a href="vbscript:alert(1)">xss</a>');
-		expect(result).not.toContain("vbscript:");
+		const nestedImg = sanitizeInlineHtml("<<div>img src=x onerror=alert(1)>");
+		expect(nestedImg).not.toContain("<img");
+
+		expect(sanitizeInlineHtml('<a href="java\tscript:alert(1)">xss</a>')).not.toContain("href=");
+		expect(sanitizeInlineHtml('<a href="\x01javascript:alert(1)">xss</a>')).not.toContain("href=");
+		expect(sanitizeInlineHtml('<a href="&#x6a;avascript:alert(1)">xss</a>')).not.toContain("href=");
 	});
 
 	test("escapes double quotes in single-quoted attribute values", () => {
@@ -135,6 +154,7 @@ describe("sanitizeInlineHtml", () => {
 	test("escapes quotes in font color attribute", () => {
 		const result = sanitizeInlineHtml(`<font color='red" onerror="alert(1)'>x</font>`);
 		expect(result).not.toMatch(/"\s+onerror\s*=/);
+		expect(result).toBe("<font>x</font>");
 	});
 
 	test("escapes quotes in href attribute", () => {

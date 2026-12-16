@@ -4,6 +4,7 @@ import {
 	cleanupLegacyBBCode,
 	renderContent,
 	rewriteLegacyUrls,
+	sanitizeInlineHtml,
 	transformEditNotices,
 } from "../src/content";
 
@@ -373,7 +374,8 @@ describe("historical grapeman images", () => {
 					`<img src="${origin}/static/image/smiley/grapeman/${file}" class="legacy" alt="grapeman">`,
 				);
 				expect(result).toContain(`src="https://t.no.mt/static/image/smiley/grapeman/${file}"`);
-				expect(result).toContain('class="legacy smiley"');
+				expect(result).toContain('class="smiley"');
+				expect(result).not.toContain("legacy");
 				expect(result).toContain('alt="grapeman"');
 			}
 		},
@@ -441,5 +443,44 @@ describe("legacy internal link rewriting", () => {
 		);
 		expect(first).toBe('<a href="/posts/8729611?tid=671274">章</a>');
 		expect(renderContent(first)).toBe(first);
+	});
+});
+
+describe("class, id, and aria-* restrictions", () => {
+	it("strips arbitrary class, id, and aria-* attributes while preserving whitelisted classes", () => {
+		const input = [
+			'<div class="quote fixed inset-0 z-50 bg-basalt-card" id="main-content" aria-hidden="true">',
+			'<span class="quote-header fixed">引用</span>',
+			'<p class="sr-only" id="fake-p" aria-label="fake">正文</p>',
+			'<div class="dz-edit-notice evil">编辑提示</div>',
+			'<div class="dz-hidden-content evil">隐藏内容</div>',
+			'<img src="https://t.no.mt/static/image/smiley/default/smile.gif" class="smiley fixed" id="sm1" aria-label="img" />',
+			"</div>",
+		].join("");
+		const result = renderContent(input);
+
+		expect(result).toContain('<div class="quote">');
+		expect(result).toContain('<span class="quote-header">引用</span>');
+		expect(result).toContain("<p>正文</p>");
+		expect(result).toContain('<div class="dz-edit-notice">编辑提示</div>');
+		expect(result).toContain('<div class="dz-hidden-content">隐藏内容</div>');
+		expect(result).toContain('class="smiley"');
+		expect(result).not.toMatch(/\b(?:id|aria-hidden|aria-label)=/);
+		expect(result).not.toMatch(/inset-0|z-50|bg-basalt-card|sr-only|\bevil\b|\bfixed\b/);
+	});
+});
+
+describe("sanitizeInlineHtml", () => {
+	it("handles nullish, safe inline tags, and XSS payloads", () => {
+		expect(sanitizeInlineHtml(null)).toBe("");
+		expect(sanitizeInlineHtml(undefined)).toBe("");
+		expect(sanitizeInlineHtml('<strong>ok</strong> <font color="#123456">c</font>')).toBe(
+			'<strong>ok</strong> <font color="#123456">c</font>',
+		);
+		expect(sanitizeInlineHtml("<<script>script>alert(1)<</script>/script>")).not.toContain(
+			"<script",
+		);
+		expect(sanitizeInlineHtml("<<div>img src=x onerror=alert(1)>")).not.toContain("<img");
+		expect(sanitizeInlineHtml('<a href="java\tscript:alert(1)">x</a>')).not.toContain("href=");
 	});
 });
