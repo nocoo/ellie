@@ -1,7 +1,10 @@
 import { PageHeader } from "@nocoo/basalt/components/page-header";
+import type { Metadata } from "next";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { fetchSettingsDetailed } from "@/viewmodels/admin/settings.server";
+
+export const metadata: Metadata = { title: "通用设置" };
 
 export default async function SettingsPage() {
 	let settings = null;

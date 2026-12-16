@@ -1,5 +1,6 @@
 "use client";
 
+import { isImeComposing } from "@ellie/shared";
 import { Button } from "@nocoo/basalt/components/button";
 import {
 	Dialog,
@@ -95,7 +96,7 @@ export function ThreadTitleEditDialog({
 						placeholder="输入新的主题标题"
 						disabled={submitting}
 						onKeyDown={(e) => {
-							if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+							if (e.key === "Enter" && !e.shiftKey && !isImeComposing(e.nativeEvent)) {
 								e.preventDefault();
 								handleSubmit();
 							}

@@ -25,7 +25,10 @@ function AppShellInner({ children }: { children: ReactNode }) {
 	const drawerId = useId();
 	const breadcrumbOverride = useBreadcrumbOverrideValue();
 	const breadcrumbs = breadcrumbsFromPathname(pathname);
-	const current = breadcrumbs.pop();
+	if (breadcrumbOverride && breadcrumbs.length > 0) {
+		const last = breadcrumbs[breadcrumbs.length - 1];
+		if (last) breadcrumbs[breadcrumbs.length - 1] = { ...last, label: breadcrumbOverride };
+	}
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close the drawer on navigation or a breakpoint change
 	useEffect(() => setMobileOpen(false), [pathname, isMobile]);
@@ -64,7 +67,6 @@ function AppShellInner({ children }: { children: ReactNode }) {
 					}
 					breadcrumbs={breadcrumbs}
 					breadcrumbsLabel="面包屑导航"
-					title={breadcrumbOverride ?? current?.label}
 					actions={<HeaderActions />}
 				/>
 				<div className="flex min-h-0 flex-1 flex-col px-basalt-space-lg pb-basalt-space-lg md:px-basalt-layout-sm md:pb-basalt-layout-sm">

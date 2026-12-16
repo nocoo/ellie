@@ -1,6 +1,6 @@
 "use client";
 
-import { formatNumber, SITE_ART } from "@ellie/shared";
+import { formatNumber, isImeComposing, SITE_ART } from "@ellie/shared";
 import { Button } from "@nocoo/basalt/components/button";
 import { Input } from "@nocoo/basalt/components/input";
 import { House, LogOut, Search } from "@nocoo/basalt/icons";
@@ -160,7 +160,7 @@ function SearchStatsBar({ vm }: { vm: HeaderViewModel }) {
 				event.ctrlKey ||
 				event.metaKey ||
 				event.altKey ||
-				event.isComposing ||
+				isImeComposing(event) ||
 				(target instanceof HTMLElement &&
 					(target.isContentEditable ||
 						target.closest(

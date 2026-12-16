@@ -188,26 +188,26 @@ export function DigestFiltersClient({
 			)}
 
 			{currentYear && (
-				<span className="inline-flex items-center gap-1 px-2 py-0.5 bg-basalt-primary/10 text-basalt-primary text-xs rounded-full">
+				<span className="inline-flex items-center gap-1 py-0.5 pl-2.5 pr-0.5 bg-basalt-primary/10 text-basalt-primary text-xs rounded-full">
 					{currentYear} 年
 					<button
 						type="button"
 						aria-label="清除年份筛选"
 						onClick={() => router.push(buildFilterUrl({ year: null }))}
-						className="hover:bg-basalt-primary/20 rounded-full p-0.5"
+						className="basalt-focus inline-flex size-6 items-center justify-center rounded-full hover:bg-basalt-primary/20"
 					>
 						<X className="h-3 w-3" />
 					</button>
 				</span>
 			)}
 			{currentForumName && (
-				<span className="inline-flex items-center gap-1 px-2 py-0.5 bg-basalt-primary/10 text-basalt-primary text-xs rounded-full">
+				<span className="inline-flex items-center gap-1 py-0.5 pl-2.5 pr-0.5 bg-basalt-primary/10 text-basalt-primary text-xs rounded-full">
 					{currentForumName}
 					<button
 						type="button"
 						aria-label="清除版块筛选"
 						onClick={handleClearForum}
-						className="hover:bg-basalt-primary/20 rounded-full p-0.5"
+						className="basalt-focus inline-flex size-6 items-center justify-center rounded-full hover:bg-basalt-primary/20"
 					>
 						<X className="h-3 w-3" />
 					</button>

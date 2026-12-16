@@ -1,5 +1,6 @@
 "use client";
 
+import { isImeComposing } from "@ellie/shared";
 import { Button, Dialog, DialogClose, DialogTitle, LayerCard, Separator } from "@nocoo/basalt";
 import { Loader } from "@nocoo/basalt/components/loader";
 import { ChevronLeft, ChevronRight, Download, X, ZoomIn, ZoomOut } from "@nocoo/basalt/icons";
@@ -68,7 +69,9 @@ function AttachmentViewer({
 			aria-describedby={undefined}
 			className="flex h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[1440px] flex-col gap-3 overflow-hidden p-3 sm:w-[calc(100vw-2rem)] md:p-5"
 			onKeyDown={(event) => {
-				if (event.altKey || event.ctrlKey || event.metaKey) return;
+				if (event.altKey || event.ctrlKey || event.metaKey || isImeComposing(event.nativeEvent)) {
+					return;
+				}
 				switch (event.key) {
 					case "ArrowLeft":
 						select(currentIndex - 1);

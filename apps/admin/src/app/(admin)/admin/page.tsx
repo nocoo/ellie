@@ -14,6 +14,7 @@ import {
 	ShieldBan,
 	Users,
 } from "@nocoo/basalt/icons";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -24,6 +25,8 @@ import { StatCard } from "@/components/admin/stat-card";
 import { resolveAdmin } from "@/lib/admin";
 import type { DashboardStats } from "@/viewmodels/admin/dashboard";
 import { fetchDashboardActivity, fetchDashboardStats } from "@/viewmodels/admin/dashboard.server";
+
+export const metadata: Metadata = { title: "仪表盘" };
 
 const QUICK_LINKS = [
 	{ href: "/admin/users", label: "管理用户", icon: Users },

@@ -1,5 +1,6 @@
 "use client";
 
+import { isImeComposing } from "@ellie/shared";
 import { Button } from "@nocoo/basalt/components/button";
 import { Input } from "@nocoo/basalt/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@nocoo/basalt/components/popover";
@@ -72,7 +73,7 @@ export function JumpToPage({ page, pages, basePath, extraParams }: JumpToPagePro
 						value={value}
 						onChange={(e) => setValue(e.target.value)}
 						onKeyDown={(e) => {
-							if (e.key === "Enter" && !e.nativeEvent.isComposing) handleGo();
+							if (e.key === "Enter" && !isImeComposing(e.nativeEvent)) handleGo();
 							if (e.key === "Escape") setOpen(false);
 						}}
 						className="h-7 w-14 px-1.5 text-center text-xs tabular-nums"

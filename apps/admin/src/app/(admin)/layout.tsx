@@ -6,7 +6,10 @@ import { AppShell } from "@/components/layout/app-shell";
 import { resolveAdmin } from "@/lib/admin";
 
 export const metadata: Metadata = {
-	title: "管理控制台 | Ellie Admin",
+	title: {
+		template: "%s | Ellie Admin",
+		default: "仪表盘 | Ellie Admin",
+	},
 };
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {

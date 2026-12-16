@@ -169,7 +169,7 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 				<PopoverTrigger asChild>
 					<button
 						type="button"
-						className="basalt-focus ml-auto inline-flex items-center gap-0.5 rounded text-basalt-primary hover:underline focus-visible:underline"
+						className="basalt-focus ml-auto inline-flex min-h-6 items-center gap-0.5 rounded px-1.5 text-basalt-primary hover:underline focus-visible:underline"
 						data-testid="post-rating-summary-toggle"
 					>
 						展开

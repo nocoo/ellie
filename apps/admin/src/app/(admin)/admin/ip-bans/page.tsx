@@ -1,5 +1,6 @@
 "use client";
 
+import { isImeComposing } from "@ellie/shared";
 import {
 	Badge,
 	Button,
@@ -318,7 +319,9 @@ export default function IpBansPage() {
 						placeholder="输入要检测的 IP 地址..."
 						value={checkIpValue}
 						onChange={(e) => setCheckIpValue(e.target.value)}
-						onKeyDown={(e) => e.key === "Enter" && handleCheckIp()}
+						onKeyDown={(e) => {
+							if (e.key === "Enter" && !isImeComposing(e.nativeEvent)) handleCheckIp();
+						}}
 						className="h-8 min-w-0 max-w-xs"
 					/>
 					<Button

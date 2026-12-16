@@ -1,11 +1,12 @@
+import { isImeComposing } from "@ellie/shared";
+
 export function handleSubmitShortcut(event: KeyboardEvent, submit: () => void): boolean {
 	if (
 		event.key !== "Enter" ||
 		(!event.ctrlKey && !event.metaKey) ||
 		event.altKey ||
 		event.shiftKey ||
-		event.isComposing ||
-		event.keyCode === 229
+		isImeComposing(event)
 	) {
 		return false;
 	}

@@ -245,7 +245,7 @@ export function PostComments({
 								setCommentGateBusy(false);
 							}
 						}}
-						className="text-xs text-forum-link hover:underline cursor-pointer disabled:opacity-50"
+						className="inline-flex min-h-6 items-center px-1.5 text-xs text-forum-link hover:underline cursor-pointer disabled:opacity-50"
 					>
 						+ 添加点评
 					</button>

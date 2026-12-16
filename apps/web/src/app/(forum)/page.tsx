@@ -8,7 +8,7 @@ import { HomeFooter } from "@/components/forum/home-footer";
 import { RecentShowcase } from "@/components/forum/recent-showcase";
 import { getCachedHomeContext } from "@/lib/forum-cache";
 import { buildHomeFooterViewModel } from "@/viewmodels/forum/footer";
-import { fetchPublicSettings } from "@/viewmodels/forum/settings.server";
+import { fetchPublicSettings, getStr } from "@/viewmodels/forum/settings.server";
 
 export default async function ForumHomePage() {
 	let tree: ForumTreeNode[] = [];
@@ -28,9 +28,11 @@ export default async function ForumHomePage() {
 	error = home.error;
 	const onlineStats = home.value?.stats;
 	const digestThreads = home.value?.digest ?? [];
+	const siteName = getStr(settings, "general.site.name", "Ellie");
 
 	return (
 		<div className="space-y-4">
+			<h1 className="sr-only">{siteName}</h1>
 			<nav
 				aria-label="版块分区"
 				className="flex min-w-0 items-center justify-between gap-2 text-xs"

@@ -1,5 +1,6 @@
 "use client";
 
+import { isImeComposing } from "@ellie/shared";
 import { Input } from "@nocoo/basalt/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@nocoo/basalt/components/popover";
 import {
@@ -173,7 +174,7 @@ function JumpPagePopover({
 						value={value}
 						onChange={(e) => setValue(e.target.value)}
 						onKeyDown={(e) => {
-							if (e.key === "Enter" && !e.nativeEvent.isComposing) handleGo();
+							if (e.key === "Enter" && !isImeComposing(e.nativeEvent)) handleGo();
 							if (e.key === "Escape") onOpenChange(false);
 						}}
 						className="h-7 w-14 px-1.5 text-xs text-center tabular-nums"
@@ -236,7 +237,7 @@ export function FloatingToolbar({
 		if (canJumpPage) keyActions.set("g", () => setJumpPageOpen((prev) => !prev));
 
 		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || e.isComposing || isInputTarget(e) || hasModifier(e)) return;
+			if (e.defaultPrevented || isImeComposing(e) || isInputTarget(e) || hasModifier(e)) return;
 			if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
 			const action = keyActions.get(e.key);
 			if (action) {

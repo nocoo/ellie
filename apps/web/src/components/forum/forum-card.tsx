@@ -63,7 +63,7 @@ function InlineModeratorChip({
 	const allNames = mods.map((m) => m.name).join("、");
 	return (
 		<span
-			className={`relative z-10 inline-flex h-[18px] max-w-[168px] shrink-0 items-center gap-1 overflow-hidden rounded-full border border-basalt-border/60 bg-basalt-muted/60 px-1.5 text-[11px] leading-4 text-basalt-muted-foreground${className ? ` ${className}` : ""}`}
+			className={`relative z-10 inline-flex min-h-6 max-w-[168px] shrink-0 items-center gap-1 rounded-full border border-basalt-border/60 bg-basalt-muted/60 px-2 py-0.5 text-[11px] leading-4 text-basalt-muted-foreground${className ? ` ${className}` : ""}`}
 			title={`版主：${allNames}`}
 			data-testid="forum-meta-版主"
 		>
@@ -72,7 +72,7 @@ function InlineModeratorChip({
 			{visible.map((mod, idx) => (
 				<span key={mod.id} className="inline-flex min-w-0 items-center gap-1">
 					{idx > 0 && <span className="text-basalt-muted-foreground/50">·</span>}
-					<UserPopover userId={mod.id}>
+					<UserPopover userId={mod.id} triggerClassName="inline-flex min-h-6 min-w-0 items-center">
 						<span className="cursor-pointer truncate hover:text-basalt-primary hover:underline">
 							{mod.name}
 						</span>
@@ -97,7 +97,7 @@ function CompactSubForumChips({ forums }: { forums: { id: number; name: string }
 					key={sub.id}
 					href={`/forums/${sub.id}`}
 					prefetch={false}
-					className="rounded bg-basalt-primary/10 px-1.5 py-px text-[11px] font-medium leading-4 whitespace-nowrap text-basalt-primary transition-colors hover:bg-basalt-primary/15"
+					className="inline-flex min-h-6 items-center rounded bg-basalt-primary/10 px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap text-basalt-primary transition-colors hover:bg-basalt-primary/15"
 				>
 					{sub.name}
 				</Link>

@@ -15,6 +15,7 @@ export {
 	type ReadOnlyHeaders,
 } from "./client-ip";
 export { isMutatingMethod, validateOriginForAllowed } from "./csrf";
+export { isImeComposing } from "./keyboard";
 
 export {
 	isCanonicalInternalHref,

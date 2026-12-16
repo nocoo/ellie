@@ -10,7 +10,10 @@ const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-	title: "ellie - 管理后台",
+	title: {
+		template: "%s | Ellie Admin",
+		default: "Ellie Admin",
+	},
 	description: "Ellie Admin Console",
 };
 

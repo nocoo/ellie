@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import { LinkListSettings } from "@/components/admin/link-list-settings";
 import { fetchSettingsDetailed } from "@/viewmodels/admin/settings.server";
+
+export const metadata: Metadata = { title: "友情链接" };
 
 export default async function FriendLinksPage() {
 	let initialValue = "[]";

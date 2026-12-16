@@ -58,7 +58,7 @@ function InlinePageLink({
 		<Link
 			href={getThreadPageUrl(threadId, item, returnTo)}
 			prefetch={false}
-			className="px-0.5 hover:text-basalt-primary transition-colors tabular-nums"
+			className="inline-flex min-h-6 min-w-6 items-center justify-center rounded px-1 hover:bg-basalt-accent/60 hover:text-basalt-primary transition-colors tabular-nums"
 		>
 			{item}
 		</Link>
