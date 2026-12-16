@@ -1,5 +1,35 @@
 import type { NextConfig } from "next";
 
+function buildWebCsp(): string {
+	const isDev = process.env.NODE_ENV !== "production";
+	const scriptSrc = [
+		"'self'",
+		"'unsafe-inline'",
+		"'wasm-unsafe-eval'",
+		"https://track-collect.nocoo.cloud",
+		...(isDev ? ["'unsafe-eval'"] : []),
+	];
+	const connectSrc = [
+		"'self'",
+		"https://track-collect.nocoo.cloud",
+		...(isDev ? ["ws:", "wss:"] : []),
+	];
+	return [
+		"default-src 'self'",
+		`script-src ${scriptSrc.join(" ")}`,
+		"style-src 'self' 'unsafe-inline'",
+		"img-src 'self' https: http: data: blob:",
+		"font-src 'self' data:",
+		`connect-src ${connectSrc.join(" ")}`,
+		"worker-src 'self' blob:",
+		"child-src 'self' blob:",
+		"object-src 'none'",
+		"base-uri 'self'",
+		"frame-ancestors 'none'",
+		"form-action 'self'",
+	].join("; ");
+}
+
 const nextConfig: NextConfig = {
 	output: "standalone",
 	// Keep prefetch headers visible to proxy before Next hides them from RSC.
@@ -16,7 +46,6 @@ const nextConfig: NextConfig = {
 		],
 	},
 
-	// Security headers
 	async headers() {
 		return [
 			{
@@ -27,29 +56,16 @@ const nextConfig: NextConfig = {
 				],
 			},
 			{
-				// Apply to all routes
 				source: "/:path*",
 				headers: [
-					{
-						key: "X-Frame-Options",
-						value: "DENY",
-					},
-					{
-						key: "X-Content-Type-Options",
-						value: "nosniff",
-					},
-					{
-						key: "Referrer-Policy",
-						value: "strict-origin-when-cross-origin",
-					},
-					{
-						key: "Permissions-Policy",
-						value: "camera=(), microphone=(), geolocation=()",
-					},
-					{
-						key: "X-XSS-Protection",
-						value: "1; mode=block",
-					},
+					{ key: "X-Frame-Options", value: "DENY" },
+					{ key: "X-Content-Type-Options", value: "nosniff" },
+					{ key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+					{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+					{ key: "Strict-Transport-Security", value: "max-age=31536000" },
+					{ key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+					{ key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+					{ key: "Content-Security-Policy", value: buildWebCsp() },
 				],
 			},
 		];
