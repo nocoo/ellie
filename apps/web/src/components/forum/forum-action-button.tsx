@@ -23,7 +23,7 @@ export function ForumActionButton({
 			onClick={onClick}
 			disabled={disabled || busy}
 			aria-busy={busy || undefined}
-			className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-basalt-ring focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+			className={`basalt-focus inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
 				variant === "destructive"
 					? "text-basalt-destructive/70 hover:text-basalt-destructive"
 					: "text-basalt-muted-foreground hover:bg-basalt-accent hover:text-basalt-foreground"

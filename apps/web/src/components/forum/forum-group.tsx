@@ -51,11 +51,7 @@ export function ForumGroup({ group }: { group: ForumTreeNode }) {
 								{group.children.length} 个版块
 							</span>
 							<CollapsibleTrigger asChild>
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									aria-label={`${collapsed ? "展开" : "收起"}${group.name}`}
-								>
+								<Button variant="ghost" size="icon-sm" aria-label={`切换${group.name}折叠状态`}>
 									<ChevronDown
 										className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${collapsed ? "-rotate-90" : ""}`}
 										aria-hidden="true"

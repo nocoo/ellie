@@ -251,7 +251,6 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 					<Button
 						type="button"
 						className="h-auto w-full justify-between gap-3 px-3 py-2 text-left"
-						aria-expanded={expanded}
 						variant="ghost"
 						size="sm"
 					>

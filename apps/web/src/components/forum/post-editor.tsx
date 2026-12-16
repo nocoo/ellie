@@ -268,7 +268,7 @@ export const PostEditor = forwardRef<PostEditorRef, PostEditorProps>(function Po
 		<Tabs
 			value={mode}
 			onValueChange={(value) => setMode(String(value))}
-			className="composer flex h-full min-h-0 flex-col gap-0 overflow-hidden rounded-xl border border-basalt-border bg-basalt-card transition-shadow focus-within:border-basalt-primary/40 focus-within:shadow-[0_0_0_3px_hsl(var(--basalt-primary)/0.06)]"
+			className="composer flex h-full min-h-0 flex-col gap-0 overflow-hidden rounded-xl border border-basalt-border bg-basalt-card transition-shadow focus-within:border-basalt-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-basalt-ring"
 		>
 			<div className="flex shrink-0 items-center justify-between gap-2 border-b border-basalt-border px-3 py-2">
 				<TabsList aria-label="编辑器模式" className="h-8">

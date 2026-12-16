@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@nocoo/basalt/components/button";
+import { Input } from "@nocoo/basalt/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@nocoo/basalt/components/popover";
 import { ChevronDown } from "@nocoo/basalt/icons";
 import { useRouter } from "next/navigation";
@@ -47,10 +48,10 @@ export function JumpToPage({ page, pages, basePath, extraParams }: JumpToPagePro
 			<PopoverTrigger asChild>
 				<button
 					type="button"
-					aria-label={`当前第 ${page} 页，共 ${pages} 页，点击快速跳页`}
+					aria-label={`${page} / ${pages} 页，点击快速跳页`}
 					title="点击快速跳页"
 					data-testid="jump-to-page-trigger"
-					className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-basalt-border bg-basalt-card px-2.5 text-xs font-medium text-basalt-muted-foreground tabular-nums transition-colors hover:border-basalt-border/80 hover:bg-basalt-accent/60 hover:text-basalt-foreground"
+					className="basalt-focus inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-basalt-border bg-basalt-card px-2.5 text-xs font-medium text-basalt-muted-foreground tabular-nums transition-colors hover:border-basalt-border/80 hover:bg-basalt-accent/60 hover:text-basalt-foreground"
 				>
 					<span>
 						{page} / {pages} 页
@@ -61,7 +62,7 @@ export function JumpToPage({ page, pages, basePath, extraParams }: JumpToPagePro
 			<PopoverContent side="bottom" align="end" sideOffset={6} className="w-auto p-2.5">
 				<div className="flex items-center gap-1.5 whitespace-nowrap">
 					<span className="text-xs text-basalt-muted-foreground">跳至第</span>
-					<input
+					<Input
 						ref={inputRef}
 						type="number"
 						min={1}
@@ -74,7 +75,7 @@ export function JumpToPage({ page, pages, basePath, extraParams }: JumpToPagePro
 							if (e.key === "Enter" && !e.nativeEvent.isComposing) handleGo();
 							if (e.key === "Escape") setOpen(false);
 						}}
-						className="h-7 w-14 rounded-md border border-basalt-border bg-basalt-background px-1.5 text-center text-xs tabular-nums outline-none focus:border-basalt-ring focus:ring-1 focus:ring-basalt-ring/50"
+						className="h-7 w-14 px-1.5 text-center text-xs tabular-nums"
 					/>
 					<span className="text-xs text-basalt-muted-foreground">页</span>
 					<Button size="sm" className="h-7 px-2.5 text-xs" onClick={handleGo}>

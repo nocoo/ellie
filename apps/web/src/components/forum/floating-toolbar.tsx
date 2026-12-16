@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@nocoo/basalt/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@nocoo/basalt/components/popover";
 import {
 	Tooltip,
@@ -72,7 +73,7 @@ function ToolbarButton({
 					onClick={disabled ? undefined : onClick}
 					disabled={disabled}
 					className={cn(
-						"inline-flex items-center justify-center size-10 rounded-xl transition-colors sm:size-8 sm:rounded-lg",
+						"basalt-focus inline-flex items-center justify-center size-10 rounded-xl transition-colors sm:size-8 sm:rounded-lg",
 						disabled
 							? "text-basalt-muted-foreground/40 cursor-not-allowed"
 							: "text-basalt-muted-foreground hover:text-basalt-foreground hover:bg-basalt-accent cursor-pointer",
@@ -147,7 +148,7 @@ function JumpPagePopover({
 						<button
 							type="button"
 							aria-label="跳页"
-							className="inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors text-basalt-muted-foreground hover:text-basalt-foreground hover:bg-basalt-accent cursor-pointer"
+							className="basalt-focus inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors text-basalt-muted-foreground hover:text-basalt-foreground hover:bg-basalt-accent cursor-pointer"
 						>
 							<Hash className="h-4 w-4" />
 						</button>
@@ -163,7 +164,7 @@ function JumpPagePopover({
 			<PopoverContent side="top" sideOffset={8} align="end" className="w-auto p-2">
 				<div className="flex items-center gap-1.5">
 					<span className="text-xs text-basalt-muted-foreground whitespace-nowrap">第</span>
-					<input
+					<Input
 						ref={inputRef}
 						type="number"
 						min={1}
@@ -175,14 +176,14 @@ function JumpPagePopover({
 							if (e.key === "Enter" && !e.nativeEvent.isComposing) handleGo();
 							if (e.key === "Escape") onOpenChange(false);
 						}}
-						className="h-7 w-14 rounded-md border border-basalt-border bg-basalt-background px-1.5 text-xs text-center tabular-nums outline-none focus:border-basalt-ring focus:ring-1 focus:ring-basalt-ring/50"
+						className="h-7 w-14 px-1.5 text-xs text-center tabular-nums"
 						placeholder={`1-${pages}`}
 					/>
 					<span className="text-xs text-basalt-muted-foreground">页</span>
 					<button
 						type="button"
 						onClick={handleGo}
-						className="inline-flex h-7 items-center rounded-md bg-basalt-primary px-2.5 text-xs font-medium text-basalt-primary-foreground hover:bg-basalt-primary/90 transition-colors cursor-pointer"
+						className="basalt-focus inline-flex h-7 items-center rounded-md bg-basalt-primary px-2.5 text-xs font-medium text-basalt-primary-foreground hover:bg-basalt-primary/90 transition-colors cursor-pointer"
 					>
 						跳转
 					</button>

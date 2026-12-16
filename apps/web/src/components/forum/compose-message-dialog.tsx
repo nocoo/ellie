@@ -148,7 +148,7 @@ function UserAutocomplete({
 
 			<Combobox.Portal container={portalContainer}>
 				<Combobox.Positioner sideOffset={6} className="z-50">
-					<Combobox.Popup className="max-h-64 w-(--anchor-width) overflow-y-auto rounded-xl border border-basalt-border bg-basalt-popover p-1 shadow-lg outline-none">
+					<Combobox.Popup className="basalt-focus max-h-64 w-(--anchor-width) overflow-y-auto rounded-xl border border-basalt-border bg-basalt-popover p-1 shadow-lg">
 						<Combobox.Empty className="px-3 py-3 text-sm text-basalt-muted-foreground">
 							{searchError ? (
 								<div role="alert" className="flex items-center justify-between gap-2">
@@ -174,7 +174,7 @@ function UserAutocomplete({
 								<Combobox.Item
 									key={user.id}
 									value={user}
-									className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm outline-none data-highlighted:bg-basalt-accent data-highlighted:text-basalt-accent-foreground"
+									className="basalt-focus basalt-focus-inset flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm data-highlighted:bg-basalt-accent data-highlighted:text-basalt-accent-foreground"
 								>
 									<User
 										className="h-4 w-4 shrink-0 text-basalt-muted-foreground"

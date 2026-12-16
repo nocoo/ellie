@@ -4,6 +4,8 @@ import { Button } from "@nocoo/basalt/components/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 } from "@nocoo/basalt/components/dropdown-menu";
 import { Input } from "@nocoo/basalt/components/input";
@@ -35,10 +37,6 @@ import {
 	Underline,
 	Undo2,
 } from "@nocoo/basalt/icons";
-import {
-	DropdownMenuRadioGroup,
-	DropdownMenuRadioItem,
-} from "@nocoo/basalt/primitives/dropdown-menu";
 import { type Editor, useEditorState } from "@tiptap/react";
 import { type FormEvent, type ReactNode, useCallback, useId, useState } from "react";
 import { UnifiedEmojiPicker } from "@/components/forum/unified-emoji-picker";
@@ -161,7 +159,6 @@ function LinkPopover({ editor, disabled }: { editor: Editor; disabled: boolean }
 							disabled={disabled}
 							variant="ghost"
 							size="icon-sm"
-							aria-pressed={isLinkActive}
 							className={cn(
 								"composer-tool",
 								isLinkActive && "bg-basalt-primary/10 text-basalt-primary",
@@ -259,6 +256,7 @@ export function PostEditorToolbar({
 			redo: editor.can().redo(),
 		}),
 	});
+	const blockLabel = active.block === "h2" ? "大标题" : active.block === "h3" ? "小标题" : "正文";
 	return (
 		<TooltipProvider delayDuration={350}>
 			<fieldset
@@ -272,7 +270,7 @@ export function PostEditorToolbar({
 							disabled={disabled}
 							variant="ghost"
 							size="sm"
-							aria-label="段落样式"
+							aria-label={`段落样式：${blockLabel}`}
 							className="gap-2 font-normal"
 						>
 							{active.block === "h2" ? (
@@ -282,7 +280,7 @@ export function PostEditorToolbar({
 							) : (
 								<Pilcrow className="size-4" />
 							)}
-							{active.block === "h2" ? "大标题" : active.block === "h3" ? "小标题" : "正文"}
+							{blockLabel}
 							<ChevronDown className="size-3.5 text-basalt-muted-foreground" />
 						</Button>
 					</DropdownMenuTrigger>
@@ -299,24 +297,15 @@ export function PostEditorToolbar({
 										.run();
 							}}
 						>
-							<DropdownMenuRadioItem
-								className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm outline-none"
-								value="p"
-							>
+							<DropdownMenuRadioItem value="p">
 								<Pilcrow />
 								正文
 							</DropdownMenuRadioItem>
-							<DropdownMenuRadioItem
-								className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm outline-none"
-								value="h2"
-							>
+							<DropdownMenuRadioItem value="h2">
 								<Heading2 />
 								大标题
 							</DropdownMenuRadioItem>
-							<DropdownMenuRadioItem
-								className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm outline-none"
-								value="h3"
-							>
+							<DropdownMenuRadioItem value="h3">
 								<Heading3 />
 								小标题
 							</DropdownMenuRadioItem>

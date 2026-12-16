@@ -20,11 +20,9 @@ export function ThreadTypeFilter({ forumId, types, activeTypeId }: ThreadTypeFil
 	if (types.length === 0) return null;
 
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: not a form control; <fieldset>/<legend> carries form/reset semantics we don't want here. This is a navigational group of links.
-		<div
+		<nav
 			className="flex flex-wrap items-center gap-2 rounded-xl border border-basalt-border bg-basalt-card p-3"
 			data-testid="thread-type-filter"
-			role="group"
 			aria-label="主题分类筛选"
 		>
 			<span className="text-xs text-basalt-muted-foreground">分类：</span>
@@ -41,7 +39,7 @@ export function ThreadTypeFilter({ forumId, types, activeTypeId }: ThreadTypeFil
 					label={t.name}
 				/>
 			))}
-		</div>
+		</nav>
 	);
 }
 
@@ -56,13 +54,9 @@ function Pill({ href, active, label }: PillProps) {
 		"h-7 px-3 text-xs",
 		active && "bg-basalt-primary text-basalt-primary-foreground hover:bg-basalt-primary/90",
 	);
-	return active ? (
-		<Button size="sm" className={className} disabled aria-pressed>
-			{label}
-		</Button>
-	) : (
-		<Button asChild variant="outline" size="sm" className={className} aria-pressed={false}>
-			<Link href={href} prefetch={false}>
+	return (
+		<Button asChild variant={active ? "default" : "outline"} size="sm" className={className}>
+			<Link href={href} prefetch={false} aria-current={active ? "page" : undefined}>
 				{label}
 			</Link>
 		</Button>

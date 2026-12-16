@@ -113,19 +113,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 									onValueChange={(value) => actions.setField("gender", Number(value))}
 									disabled={state.submitting}
 								>
-									<select
-										id="edit-gender"
-										className="sr-only"
-										value={state.form.gender}
-										onChange={(event) => actions.setField("gender", Number(event.target.value))}
-									>
-										{GENDER_OPTIONS.map((option) => (
-											<option key={option.value} value={option.value}>
-												{option.label}
-											</option>
-										))}
-									</select>
-									<SelectTrigger aria-label="打开性别选项">
+									<SelectTrigger id="edit-gender">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -216,19 +204,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 									onValueChange={(value) => actions.setField("graduateSchool", value)}
 									disabled={state.submitting}
 								>
-									<select
-										id="edit-school"
-										className="sr-only"
-										value={state.form.graduateSchool}
-										onChange={(event) => actions.setField("graduateSchool", event.target.value)}
-									>
-										{IDENTITY_OPTIONS.map((option) => (
-											<option key={option.value} value={option.value}>
-												{option.label}
-											</option>
-										))}
-									</select>
-									<SelectTrigger aria-label="打开身份类型选项">
+									<SelectTrigger id="edit-school">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -247,19 +223,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 									onValueChange={(value) => actions.setField("campus", value)}
 									disabled={state.submitting}
 								>
-									<select
-										id="edit-campus"
-										className="sr-only"
-										value={state.form.campus}
-										onChange={(event) => actions.setField("campus", event.target.value)}
-									>
-										{CAMPUS_OPTIONS.map((option) => (
-											<option key={option.value} value={option.value}>
-												{option.label}
-											</option>
-										))}
-									</select>
-									<SelectTrigger aria-label="打开校区选项">
+									<SelectTrigger id="edit-campus">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>

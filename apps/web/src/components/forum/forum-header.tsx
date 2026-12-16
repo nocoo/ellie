@@ -43,7 +43,7 @@ function TopBar({ vm }: { vm: HeaderViewModel }) {
 						viewerUserId={user.uid}
 						side="bottom"
 						align="end"
-						triggerClassName="inline-flex min-w-0 items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-basalt-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-basalt-ring sm:max-w-[320px] sm:px-3 sm:py-2"
+						triggerClassName="basalt-focus inline-flex min-w-0 items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-basalt-accent sm:max-w-[320px] sm:px-3 sm:py-2"
 					>
 						<TrackedUserAvatar
 							uid={user.uid}
@@ -210,8 +210,7 @@ function SearchStatsBar({ vm }: { vm: HeaderViewModel }) {
 					/>
 					<button
 						type="submit"
-						className="absolute right-1 top-1 flex h-7 items-center rounded-md px-2 text-xs font-medium text-basalt-primary hover:bg-basalt-primary/10"
-						aria-label="提交搜索"
+						className="basalt-focus absolute right-1 top-1 flex h-7 items-center rounded-md px-2 text-xs font-medium text-basalt-primary hover:bg-basalt-primary/10"
 					>
 						搜索
 					</button>

@@ -96,19 +96,12 @@ export function DigestFiltersClient({
 		<div className="flex flex-wrap items-center gap-2 mb-4 rounded-xl border border-basalt-border bg-basalt-muted/20 p-3">
 			<div className="w-[120px]">
 				<Select value={currentYear ? String(currentYear) : "all"} onValueChange={handleYearChange}>
-					<select
+					<SelectTrigger
 						id="digest-year"
-						className="sr-only"
-						value={currentYear ? String(currentYear) : "all"}
-						onChange={(event) => handleYearChange(event.target.value)}
+						aria-label="精华年份"
+						size="sm"
+						className="w-full text-xs"
 					>
-						{yearOptions.map((option) => (
-							<option key={option.value} value={option.value}>
-								{option.label}
-							</option>
-						))}
-					</select>
-					<SelectTrigger aria-label="打开精华年份选项" size="sm" className="w-full text-xs">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
@@ -126,7 +119,7 @@ export function DigestFiltersClient({
 					className={cn(
 						"inline-flex items-center justify-between gap-1 h-8 px-2.5 text-xs rounded-lg border border-basalt-input bg-transparent transition-colors",
 						"hover:bg-basalt-accent hover:text-basalt-accent-foreground",
-						"focus-visible:border-basalt-ring focus-visible:ring-3 focus-visible:ring-basalt-ring/50 outline-none",
+						"basalt-focus",
 						"min-w-[140px] max-w-[200px]",
 						!currentForumId && "text-basalt-muted-foreground",
 					)}

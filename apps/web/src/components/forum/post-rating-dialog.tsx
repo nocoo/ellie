@@ -242,7 +242,8 @@ export function PostRatingDialog({
 				<div className="min-h-0 overflow-y-auto overscroll-contain space-y-5 py-2">
 					<div className="space-y-2">
 						<div className="text-sm font-medium">维度</div>
-						<div className="inline-flex rounded-lg border border-basalt-input p-0.5" role="tablist">
+						<fieldset className="inline-flex rounded-lg border border-basalt-input p-0.5">
+							<legend className="sr-only">评分维度</legend>
 							{([RatingDimension.Coins, RatingDimension.Credits] as const).map((d) => {
 								const meta = dimensionMeta[d];
 								const Icon = meta.icon;
@@ -252,8 +253,7 @@ export function PostRatingDialog({
 									<button
 										key={d}
 										type="button"
-										role="tab"
-										aria-selected={active}
+										aria-pressed={active}
 										disabled={disabled || submitting}
 										onClick={() => handleDimensionSwitch(d)}
 										className={cn(
@@ -269,7 +269,7 @@ export function PostRatingDialog({
 									</button>
 								);
 							})}
-						</div>
+						</fieldset>
 					</div>
 
 					<div className="space-y-2">
@@ -323,22 +323,7 @@ export function PostRatingDialog({
 							理由
 						</label>
 						<Select value="" onValueChange={handleReasonPreset} disabled={submitting}>
-							<select
-								id={presetReasonId}
-								className="sr-only"
-								value=""
-								onChange={(event) => handleReasonPreset(event.target.value)}
-								disabled={submitting}
-								aria-label="选择预设理由"
-							>
-								<option value="">选择预设理由…</option>
-								{reasons.map((reason) => (
-									<option key={reason} value={reason}>
-										{reason}
-									</option>
-								))}
-							</select>
-							<SelectTrigger aria-label="展开预设理由">
+							<SelectTrigger id={presetReasonId} aria-label="选择预设理由">
 								<SelectValue placeholder="选择预设理由…" />
 							</SelectTrigger>
 							<SelectContent>

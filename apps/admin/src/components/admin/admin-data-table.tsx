@@ -116,7 +116,7 @@ export function AdminDataTable<T>({
 						const id = getRowId(row);
 						const isSelected = selectedIds.has(id);
 						return (
-							<TableRow key={id} aria-selected={selectable ? isSelected : undefined}>
+							<TableRow key={id} data-selected={selectable && isSelected ? "" : undefined}>
 								{selectable && (
 									<TableCell className="px-3 py-2 align-middle">
 										<Checkbox

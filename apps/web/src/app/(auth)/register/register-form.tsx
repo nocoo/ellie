@@ -398,20 +398,12 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 					身份类型
 				</Label>
 				<Select value={graduateSchool} onValueChange={setGraduateSchool} disabled={loading}>
-					<select
+					<SelectTrigger
 						id="reg-identity"
 						data-testid="reg-identity"
-						className="sr-only"
-						value={graduateSchool}
-						onChange={(event) => setGraduateSchool(event.target.value)}
+						size="lg"
+						className="h-11 min-w-0 text-base"
 					>
-						{IDENTITY_OPTIONS.map((option) => (
-							<option key={option.value} value={option.value}>
-								{option.label}
-							</option>
-						))}
-					</select>
-					<SelectTrigger aria-label="打开身份类型选项" size="lg" className="h-11 min-w-0 text-base">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
@@ -429,20 +421,12 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 					校区
 				</Label>
 				<Select value={campus} onValueChange={setCampus} disabled={loading}>
-					<select
+					<SelectTrigger
 						id="reg-campus"
 						data-testid="reg-campus"
-						className="sr-only"
-						value={campus}
-						onChange={(event) => setCampus(event.target.value)}
+						size="lg"
+						className="h-11 min-w-0 text-base"
 					>
-						{CAMPUS_OPTIONS.map((option) => (
-							<option key={option.value} value={option.value}>
-								{option.label}
-							</option>
-						))}
-					</select>
-					<SelectTrigger aria-label="打开校区选项" size="lg" className="h-11 min-w-0 text-base">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
@@ -468,20 +452,12 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 					onValueChange={(value) => setGender(Number(value))}
 					disabled={loading}
 				>
-					<select
+					<SelectTrigger
 						id="reg-gender"
 						data-testid="reg-gender"
-						className="sr-only"
-						value={gender}
-						onChange={(event) => setGender(Number(event.target.value))}
+						size="lg"
+						className="h-11 min-w-0 text-base"
 					>
-						{GENDER_OPTIONS.map((option) => (
-							<option key={option.value} value={option.value}>
-								{option.label}
-							</option>
-						))}
-					</select>
-					<SelectTrigger aria-label="打开性别选项" size="lg" className="h-11 min-w-0 text-base">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
