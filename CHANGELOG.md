@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-16
+
+### Security
+
+- Replace the single-pass regex sanitizer in `apps/web/src/lib/safe-html.ts` with a `sanitize-html`-backed `sanitizeInlineHtml` in `@ellie/shared/content`, blocking nested-tag and control/entity URL XSS bypasses.
+- Restrict forum post HTML rendering in `packages/shared/src/content.ts` to per-tag attributes and an explicit `allowedClasses` allowlist (`quote`, `quote-header`, `dz-edit-notice`, `dz-hidden-content`, `smiley`), stripping arbitrary `class`, `id`, and `aria-*` attributes.
+- Add `Content-Security-Policy` (including Cap.js WebAssembly/Worker and `@cap.js` CDN `connect-src` allowances on Web and Google OAuth `form-action` on Admin), `Strict-Transport-Security`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and full baseline security headers to both `apps/web` and `apps/admin`, removing deprecated `X-XSS-Protection`.
+- Harden Worker auth, email verification, and uploads with atomic D1 refresh-token rotation (`0066_refresh_tokens.sql`), atomic D1 verification-code lockout (`0067_email_verification_codes.sql`), and R2/D1 upload quota, ownership tracking, and orphan cleanup (`0068_upload_objects.sql`).
+
+### Fixed
+
+- Remove all 8 redundant `sr-only` native `<select>` elements inside Radix `<Select>` controls to eliminate double keyboard focus stops and conflicting `aria-label` values.
+- Fix ARIA and WCAG 2.5.3 violations across forum and admin controls (paragraph style and jump-to-page labels, collapsible/check-in state double-flips, illegal `aria-checked`/`aria-pressed`/`aria-selected` usages, and isolated `tablist` roles).
+- Restore high-contrast keyboard focus indicators across editor toolbar dropdowns, jump-to-page inputs, rating summary toggle, combobox items, and interactive triggers using `@nocoo/basalt` components and `.basalt-focus`.
+- Guard Enter-key and shortcut handlers across Web and Admin with a shared `isImeComposing` helper (`isComposing || keyCode === 229`) to prevent premature submission during Chinese/CJK IME composition.
+- Add per-route `<title>` metadata across all Admin pages and `/login`, eliminate duplicate `<h1>` elements in `AppShell` by keeping the current leaf in breadcrumbs and omitting `AppHeader.title`, and add an `sr-only` `<h1>` to the forum homepage.
+- Enlarge dense inline pagination links, moderator/subforum chips, filter clear buttons, and inline action buttons to meet the 24×24px minimum target size and remove fixed 18px height clipping.
+- Update Biome VCS ignore handling and Worker SQLite query-plan tests to accept `USING COVERING INDEX` on newer SQLite versions.
+
 ## [1.15.0] - 2026-12-10
 
 ### Changed
