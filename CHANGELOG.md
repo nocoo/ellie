@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.4] - 2026-12-19
+
+### Security
+
+- Bump `base-ci` pin to `v2026.27` and Node.js to `26.15.1` (CVE-2026-143945).
+
 ## [1.15.3] - 2026-12-18
 
 ### Changed
