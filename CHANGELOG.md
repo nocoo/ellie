@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.2] - 2026-12-18
+
+### Changed
+
+- Adopt `@nocoo/basalt` `LoginBadge`, `LoginProviderButton`, and `LoginScreen` components in `apps/admin` login page and upgrade `@nocoo/basalt` to `^3.6.5`.
+- Add unit tests for the Admin login page (`apps/admin/tests/unit/components/login-page.test.tsx`).
+
 ## [1.15.1] - 2026-12-16
 
 ### Security
