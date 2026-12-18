@@ -57,14 +57,11 @@ function LoginContent() {
 				title="管理控制台"
 				subtitle="登录以管理论坛"
 				error={errorMessage}
-				status="安全认证"
+				status="Google OAuth"
 			>
 				<form action={signInWithGoogle} className="w-full">
 					<GoogleSignInButton />
 				</form>
-				<p className="text-center text-basalt-xs text-basalt-muted-foreground">
-					仅授权管理员可访问。
-				</p>
 			</LoginBadge>
 		</LoginScreen>
 	);

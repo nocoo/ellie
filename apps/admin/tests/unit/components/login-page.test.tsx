@@ -41,8 +41,9 @@ describe("Admin LoginPage", () => {
 		expect(screen.getByText("登录以管理论坛")).toBeTruthy();
 		expect(screen.getByAltText("Ellie")).toBeTruthy();
 		expect(screen.getByRole("button", { name: "使用 Google 登录" })).toBeTruthy();
-		expect(screen.getByText("仅授权管理员可访问。")).toBeTruthy();
-		expect(screen.getByText("安全认证")).toBeTruthy();
+		expect(screen.queryByText("仅授权管理员可访问。")).toBeNull();
+		expect(screen.queryByText("安全认证")).toBeNull();
+		expect(screen.getByText("Google OAuth")).toBeTruthy();
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
