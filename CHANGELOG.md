@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.3] - 2026-12-18
+
+### Changed
+
+- Simplify `apps/admin` login card to the minimal Basalt `LoginBadge` spec: remove extra hint text and set `status="Google OAuth"`.
+- Update Admin login page unit tests to assert the minimal badge state.
+
 ## [1.15.2] - 2026-12-18
 
 ### Changed
