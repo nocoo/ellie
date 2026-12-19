@@ -210,12 +210,10 @@ async function makeEmailEnv(opts: EnvOpts = {}) {
 
 	const readCodeRow = () =>
 		(sqlite.prepare("SELECT * FROM email_verification_codes WHERE user_id = 7").get() as
-			| EmailCodeRow
-			| undefined) ?? null;
+			EmailCodeRow | undefined) ?? null;
 	const readLockRow = () =>
 		(sqlite.prepare("SELECT * FROM email_verification_send_locks WHERE user_id = 7").get() as
-			| { user_id: number; expires_at: number }
-			| undefined) ?? null;
+			{ user_id: number; expires_at: number } | undefined) ?? null;
 
 	return { env, kv, sqlite, calls, readCodeRow, readLockRow };
 }

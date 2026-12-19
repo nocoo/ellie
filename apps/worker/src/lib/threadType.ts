@@ -39,10 +39,7 @@ export type ThreadTypeResolution =
 	| { kind: "invalid"; reason: ThreadTypeInvalidReason; message: string };
 
 export type ThreadTypeInvalidReason =
-	| "missingForumId"
-	| "notInteger"
-	| "forumDisabled"
-	| "notFound";
+	"missingForumId" | "notInteger" | "forumDisabled" | "notFound";
 
 /**
  * Forum config slice the resolver needs. Caller normally has this on

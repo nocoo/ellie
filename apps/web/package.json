@@ -6,15 +6,16 @@
 		"dev": "next dev --turbopack -p 7031",
 		"build": "next build",
 		"start": "next start",
-		"test": "vitest run -c vitest.config.ts",
-		"test:unit": "vitest run -c vitest.config.ts",
+		"test": "bun test --isolate ./tests",
+		"test:unit": "bun test --isolate ./tests",
 		"test:integration": "bun test --preload ../../tests/integration/preload.ts ../../tests/integration/",
-		"test:coverage": "vitest run -c vitest.config.ts --coverage",
+		"test:coverage": "bun test --isolate --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage ./tests",
 		"test:e2e": "bunx playwright test -c ../../playwright.config.ts",
-		"typecheck": "tsc --noEmit",
-		"lint": "biome check --error-on-warnings .",
-		"lint:fix": "biome check --write .",
-		"format": "biome format --write ."
+		"typecheck": "bun check --no-script",
+		"lint": "bun lint --no-script --max-warnings=0",
+		"lint:fix": "bun lint --no-script --fix",
+		"format": "bun fmt --check --no-script",
+		"format:write": "bun fmt --no-script"
 	},
 	"dependencies": {
 		"@auth/core": "^0.41.3",
@@ -34,21 +35,16 @@
 		"tailwindcss": "^4.3.5"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.10",
 		"@playwright/test": "^1.65.2",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "^16.3.3",
-		"@types/bun": "1.4.5",
+		"@types/bun": "1.5.0",
 		"@types/node": "26.6.11",
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
-		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"server-only": "^0.0.1",
 		"typescript": "^7.0.2"
 	},
-	"trustedDependencies": [
-		"@biomejs/biome"
-	],
 	"overrides": {
 		"cookie": "^0.7.0"
 	}

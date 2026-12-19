@@ -26,8 +26,7 @@ function isValidNavLinksJson(value: string): boolean {
 }
 
 type ValidationResult =
-	| { valid: true }
-	| { valid: false; error: string; details?: Record<string, unknown> };
+	{ valid: true } | { valid: false; error: string; details?: Record<string, unknown> };
 
 function validateEntries(entries: [string, unknown][]): ValidationResult {
 	const unknownKeys = entries

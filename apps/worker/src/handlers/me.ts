@@ -81,8 +81,7 @@ function validateLength(
 }
 
 type ValidationResult =
-	| { success: true; fields: Record<string, unknown> }
-	| { success: false; error: Response };
+	{ success: true; fields: Record<string, unknown> } | { success: false; error: Response };
 
 function validateExtendedFields(
 	birthYear: number | undefined,

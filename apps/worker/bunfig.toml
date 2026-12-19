@@ -1,11 +1,14 @@
-[coverage]
-enabled = true
-include = ["src/**/*.ts"]
-exclude = [
-	"src/**/*.test.ts",
-	"src/**/*.spec.ts",
-	"node_modules/**"
+[test]
+preload = ["./tests/setup.ts"]
+coverageSkipTestFiles = true
+coverageReporter = ["text", "lcov"]
+coveragePathIgnorePatterns = [
+	"**/node_modules/**",
+	"**/*.d.ts",
+	"**/*.test.ts",
+	"**/tests/**",
+	"../../packages/**",
+	"src/test-support/d1-shim.ts",
+	"src/test-support/init-sql.ts",
+	"src/lib/cap-optional-stub.ts",
 ]
-
-[prettier]
-indentWidth = 2

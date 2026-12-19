@@ -308,8 +308,10 @@ export async function loadPostPage(env: Env, query: PostPageQuery): Promise<Post
 	const where = !last && cursorPosition !== null ? " AND position > ?" : "";
 	const bindings =
 		!last && cursorPosition !== null ? [threadId, cursorPosition, limit] : [threadId, limit];
-	const result = await env.DB.prepare(`SELECT id, position FROM posts
-		WHERE thread_id = ? AND invisible = 0${where} ORDER BY position${last ? " DESC" : ""} LIMIT ?`)
+	const result = await env.DB.prepare(
+		`SELECT id, position FROM posts
+		WHERE thread_id = ? AND invisible = 0${where} ORDER BY position${last ? " DESC" : ""} LIMIT ?`,
+	)
 		.bind(...bindings)
 		.all<PostPageMember>();
 	if (!result.success) throw new Error("Post page query failed");
@@ -518,8 +520,10 @@ export async function getRatingAggregates(
 }
 
 export async function loadRatingRows(env: Env, postId: number): Promise<ReadingRow[]> {
-	const result = await env.DB.prepare(`SELECT ${RATING_COLUMNS} FROM post_ratings
-		WHERE post_id = ? AND revoked_at = 0 ORDER BY created_at DESC LIMIT 200`)
+	const result = await env.DB.prepare(
+		`SELECT ${RATING_COLUMNS} FROM post_ratings
+		WHERE post_id = ? AND revoked_at = 0 ORDER BY created_at DESC LIMIT 200`,
+	)
 		.bind(postId)
 		.all<ReadingRow>();
 	if (!result.success) throw new Error("Rating query failed");
@@ -559,8 +563,10 @@ const ACCESS_COLUMNS = `t.id, t.forum_id, t.sticky, t.author_id, t.anonymous_aut
 
 /** Always authoritative. Never use entity snapshots to approve access. */
 export async function loadThreadAccess(env: Env, threadId: number): Promise<ThreadAccess | null> {
-	return env.DB.prepare(`SELECT ${ACCESS_COLUMNS} FROM threads t
-		JOIN forums f ON f.id = t.forum_id WHERE t.id = ?`)
+	return env.DB.prepare(
+		`SELECT ${ACCESS_COLUMNS} FROM threads t
+		JOIN forums f ON f.id = t.forum_id WHERE t.id = ?`,
+	)
 		.bind(threadId)
 		.first<ThreadAccess>();
 }
@@ -644,11 +650,12 @@ export async function loadPostAccessBatch(
 	const rows = new Map<number, PostAccess>();
 	for (let start = 0; start < unique.length; start += 99) {
 		const batch = unique.slice(start, start + 99);
-		const result =
-			await env.DB.prepare(`SELECT id, thread_id, invisible, anonymous, author_id FROM posts NOT INDEXED
-			WHERE id IN (${batch.map(() => "?").join(",")}) AND thread_id = ? AND invisible = 0`)
-				.bind(...batch, threadId)
-				.all<PostAccess>();
+		const result = await env.DB.prepare(
+			`SELECT id, thread_id, invisible, anonymous, author_id FROM posts NOT INDEXED
+			WHERE id IN (${batch.map(() => "?").join(",")}) AND thread_id = ? AND invisible = 0`,
+		)
+			.bind(...batch, threadId)
+			.all<PostAccess>();
 		if (!result.success) throw new Error("Post access query failed");
 		for (const row of result.results) rows.set(row.id, row);
 	}

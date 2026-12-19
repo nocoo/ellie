@@ -96,8 +96,7 @@ export interface ThreadDetailSnapshot {
 }
 
 export type ThreadDetailParseResult =
-	| { ok: true; value: ThreadDetailContextRequest }
-	| { ok: false; message: string };
+	{ ok: true; value: ThreadDetailContextRequest } | { ok: false; message: string };
 
 export function threadDetailSelection(
 	threadId: number,

@@ -82,7 +82,7 @@ function nextStep(mode: Mode, c: string, next: string): Step {
 export function stripCommentsAndStrings(src: string): string {
 	const out: string[] = [];
 	let mode: Mode = "code";
-	for (let i = 0; i < src.length; ) {
+	for (let i = 0; i < src.length;) {
 		const step = nextStep(mode, src[i], i + 1 < src.length ? src[i + 1] : "");
 		out.push(step.emit);
 		i += step.advance;

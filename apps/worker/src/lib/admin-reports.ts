@@ -263,14 +263,16 @@ export async function loadAnalyticsOverview(env: Env, date: string) {
 
 async function loadCheckinDailySeries(env: Env, endDate: string, days: number, nowSec: number) {
 	const startIso = dayLocalToIso(Math.floor((nowSec + OFFSET) / DAY) - (days - 1));
-	const rs = await env.DB.prepare(`
+	const rs = await env.DB.prepare(
+		`
 		SELECT date_local AS date_local,
 		       COUNT(*) AS count
 		FROM checkin_history
 		WHERE date_local >= ? AND date_local <= ?
 		GROUP BY date_local
 		ORDER BY date_local ASC
-	`)
+	`,
+	)
 		.bind(startIso, endDate)
 		.all<{ date_local: string; count: number }>();
 	return fillDailyByIso(requireAll(rs, "Checkin trend could not be loaded"), days, nowSec);
@@ -295,14 +297,16 @@ export async function loadAnalyticsTrend(
 	const cutoff = nowSec - (days - 1) * DAY;
 	const floor =
 		cutoff >= RECENT_TIME_INDEX_FLOOR ? `${column} >= ${RECENT_TIME_INDEX_FLOOR} AND ` : "";
-	const rs = await env.DB.prepare(`
+	const rs = await env.DB.prepare(
+		`
 		SELECT ((${column} + ${OFFSET}) / ${DAY}) AS day_local,
 		       COUNT(*) AS count
 		FROM ${table}
 		WHERE ${floor}${column} >= ?
 		GROUP BY day_local
 		ORDER BY day_local ASC
-	`)
+	`,
+	)
 		.bind(cutoff)
 		.all<{ day_local: number; count: number }>();
 	return {
@@ -320,7 +324,8 @@ export async function loadAnalyticsForumDist(
 	const nowSec = shanghaiStart(date);
 	const cutoff = nowSec - (rangeDays(range) - 1) * DAY;
 	const recent = cutoff >= RECENT_TIME_INDEX_FLOOR;
-	const rs = await env.DB.prepare(`
+	const rs = await env.DB.prepare(
+		`
 		SELECT p.forum_id  AS forum_id,
 		       COALESCE(f.name, '') AS forum_name,
 		       COUNT(*)    AS posts
@@ -331,7 +336,8 @@ export async function loadAnalyticsForumDist(
 		GROUP BY p.forum_id
 		ORDER BY posts DESC, p.forum_id ASC
 		LIMIT ?
-	`)
+	`,
+	)
 		.bind(cutoff, FORUM_DIST_LIMIT)
 		.all<{ forum_id: number; forum_name: string; posts: number }>();
 	return {

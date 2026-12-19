@@ -10,9 +10,9 @@
 		"deploy:check": "cf deploy --prebuilt --dry-run",
 		"cf:typegen": "cf workers types",
 		"tail": "cf observability tail --worker ellie",
-		"typecheck": "cf workers types && tsc --noEmit",
-		"test": "vitest run",
-		"test:coverage": "vitest run --coverage"
+		"typecheck": "cf workers types && bun check --no-script",
+		"test": "bun test --isolate --path-ignore-patterns '**/*.bun.test.ts' ./tests",
+		"test:coverage": "bun test --isolate --path-ignore-patterns '**/*.bun.test.ts' --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage ./tests"
 	},
 	"dependencies": {
 		"@cloudflare/workers-types": "5.20261201.1",
@@ -22,12 +22,10 @@
 		"crypto-js": "^4.2.0"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.10",
 		"@cloudflare/vite-plugin": "2.0.0",
 		"@types/crypto-js": "^4.2.2",
-		"bun-types": "1.4.5",
+		"bun-types": "1.5.0",
 		"cf": "1.0.0",
-		"typescript": "^7.0.2",
 		"vite": "8.4.1"
 	}
 }

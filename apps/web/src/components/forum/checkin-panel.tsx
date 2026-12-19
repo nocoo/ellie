@@ -173,7 +173,9 @@ export function CheckinPanel({ initial }: CheckinPanelProps) {
 								<p className="inline-flex items-center gap-2 rounded-full bg-basalt-primary/10 px-4 py-2 text-sm">
 									<Coins className="size-4 text-basalt-primary" aria-hidden="true" />
 									获得{" "}
-									<strong className="font-semibold text-basalt-primary">{result.reward}</strong>{" "}
+									<strong className="font-semibold text-basalt-primary">
+										{result.reward}
+									</strong>{" "}
 									同钱
 								</p>
 							)}

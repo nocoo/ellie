@@ -44,4 +44,4 @@ if [ ! -f "apps/worker/.cloudflare/types/index.d.ts" ]; then
   (cd apps/worker && bunx cf workers types)
 fi
 
-exec bunx tsc --build
+exec bun check --no-script -b

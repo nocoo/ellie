@@ -155,8 +155,10 @@ describe("thread-list SQL plans and pagination", () => {
 		expect(explain(previous)).not.toContain("(sticky,last_post_at)");
 		expect(explain(captured)).not.toContain("USE TEMP B-TREE FOR ORDER BY");
 		const earlier = f.sqlite
-			.prepare(`SELECT COUNT(*) AS total FROM threads
-			WHERE forum_id = 1 AND sticky >= 0 AND sticky != 2 AND last_post_at > ?`)
+			.prepare(
+				`SELECT COUNT(*) AS total FROM threads
+			WHERE forum_id = 1 AND sticky >= 0 AND sticky != 2 AND last_post_at > ?`,
+			)
 			.get(2500);
 		expect(earlier?.total).toBeGreaterThan(25_000);
 	}, 15_000);
@@ -171,9 +173,11 @@ describe("thread-list SQL plans and pagination", () => {
 			const where =
 				typeId === null ? "(t.forum_id = ? OR t.sticky = 2)" : "t.forum_id = ? AND t.type_id = ?";
 			const expected: ThreadListMember[] = f.sqlite
-				.prepare(`SELECT t.id, t.sticky, t.last_post_at FROM threads t
+				.prepare(
+					`SELECT t.id, t.sticky, t.last_post_at FROM threads t
 					JOIN forums f ON f.id = t.forum_id WHERE f.status = 1 AND ${where} AND t.sticky >= 0
-					ORDER BY CASE WHEN t.sticky = 2 THEN 4 ELSE t.sticky END DESC, t.last_post_at DESC, t.id DESC`)
+					ORDER BY CASE WHEN t.sticky = 2 THEN 4 ELSE t.sticky END DESC, t.last_post_at DESC, t.id DESC`,
+				)
 				.all(...(typeId === null ? [1] : [1, typeId]))
 				.map((row) => ({
 					id: Number(row.id),

@@ -2,9 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-type DatabaseSyncCtor = new (
-	path: string,
-) => {
+type DatabaseSyncCtor = new (path: string) => {
 	exec(sql: string): void;
 	prepare(sql: string): {
 		all(...params: unknown[]): unknown[];
@@ -42,9 +40,9 @@ function tableExists(db: Db, name: string): boolean {
 }
 
 function indexSql(db: Db, name: string): string | null {
-	const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND name=?").get(name) as
-		| { sql?: string }
-		| undefined;
+	const row = db
+		.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND name=?")
+		.get(name) as { sql?: string } | undefined;
 	return row?.sql ?? null;
 }
 

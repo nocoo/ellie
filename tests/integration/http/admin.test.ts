@@ -727,8 +727,7 @@ describe("L2: Worker Admin API", () => {
 
 			try {
 				let hit:
-					| { id: number; action: string; targetId: number | null; targetType: string }
-					| undefined;
+					{ id: number; action: string; targetId: number | null; targetType: string } | undefined;
 				for (let i = 0; i < 5 && !hit; i++) {
 					const res = await adminGet("/api/admin/admin-logs?action=user.ban&limit=10");
 					expect(res.status).toBe(200);
@@ -805,8 +804,7 @@ describe("L2: Worker Admin API", () => {
 				expect(patchRes.status).toBe(200);
 
 				let hit:
-					| { id: number; action: string; targetId: number | null; targetType: string }
-					| undefined;
+					{ id: number; action: string; targetId: number | null; targetType: string } | undefined;
 				for (let i = 0; i < 5 && !hit; i++) {
 					const res = await adminGet("/api/admin/admin-logs?action=report.resolve&limit=10");
 					expect(res.status).toBe(200);
@@ -849,8 +847,7 @@ describe("L2: Worker Admin API", () => {
 				expect(patchRes.status).toBe(200);
 
 				let hit:
-					| { id: number; action: string; targetId: number | null; targetType: string }
-					| undefined;
+					{ id: number; action: string; targetId: number | null; targetType: string } | undefined;
 				for (let i = 0; i < 5 && !hit; i++) {
 					const res = await adminGet("/api/admin/admin-logs?action=thread.update&limit=10");
 					expect(res.status).toBe(200);
@@ -952,8 +949,7 @@ describe("L2: Worker Admin API", () => {
 
 			try {
 				let createHit:
-					| { id: number; action: string; targetId: number | null; targetType: string }
-					| undefined;
+					{ id: number; action: string; targetId: number | null; targetType: string } | undefined;
 				for (let i = 0; i < 5 && !createHit; i++) {
 					const res = await adminGet("/api/admin/admin-logs?action=ip_ban.create&limit=10");
 					expect(res.status).toBe(200);
@@ -978,8 +974,7 @@ describe("L2: Worker Admin API", () => {
 			}
 
 			let deleteHit:
-				| { id: number; action: string; targetId: number | null; targetType: string }
-				| undefined;
+				{ id: number; action: string; targetId: number | null; targetType: string } | undefined;
 			for (let i = 0; i < 5 && !deleteHit; i++) {
 				const res = await adminGet("/api/admin/admin-logs?action=ip_ban.delete&limit=10");
 				expect(res.status).toBe(200);

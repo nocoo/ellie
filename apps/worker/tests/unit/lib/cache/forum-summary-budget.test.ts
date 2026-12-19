@@ -17,12 +17,14 @@ describe("forum summary query plan and row budget under high historical volume",
 		const cutoff = shanghaiTodayStartUnix();
 
 		f.sqlite
-			.prepare(`WITH RECURSIVE historical(n) AS (
+			.prepare(
+				`WITH RECURSIVE historical(n) AS (
 				SELECT 1 UNION ALL SELECT n + 1 FROM historical WHERE n < 10000
 			) INSERT INTO threads (id, forum_id, author_id, author_name, subject, created_at,
 				last_post_at, last_poster_id, last_poster, sticky)
 			SELECT 10000 + n, 1, 10, 'alice', 'Historical', ? + (n % 1000),
-				? + (n % 1000), 20, 'bob', 0 FROM historical`)
+				? + (n % 1000), 20, 'bob', 0 FROM historical`,
+			)
 			.run(cutoff - 100_000, cutoff - 100_000);
 
 		for (let i = 1; i <= 5; i++) {

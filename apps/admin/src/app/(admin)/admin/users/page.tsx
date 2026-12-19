@@ -285,8 +285,8 @@ export default function UsersPage() {
 					defaultOpen={ADVANCED_FILTERS.some((filter) =>
 						Boolean(
 							state.filters[filter.key] ||
-								state.filters[`${filter.key}Min`] ||
-								state.filters[`${filter.key}Max`],
+							state.filters[`${filter.key}Min`] ||
+							state.filters[`${filter.key}Max`],
 						),
 					)}
 				>

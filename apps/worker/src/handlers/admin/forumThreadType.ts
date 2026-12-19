@@ -302,9 +302,7 @@ const ALLOWED_UPDATE_KEYS = new Set(["name", "displayOrder", "icon", "moderatorO
 type UpdateFieldKey = "name" | "displayOrder" | "icon" | "moderatorOnly" | "enabled";
 
 type FieldOutcome =
-	| { errorMessage: string }
-	| { skip: true }
-	| { column: string; bind: unknown; bumpsList: boolean };
+	{ errorMessage: string } | { skip: true } | { column: string; bind: unknown; bumpsList: boolean };
 
 const updateHandlers: Record<
 	UpdateFieldKey,

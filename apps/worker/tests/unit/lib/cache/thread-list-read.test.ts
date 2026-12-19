@@ -61,8 +61,10 @@ describe("all thread-list memberships", () => {
 		"caches first/deep pages at legal limit %i with original ordering",
 		async (limit) => {
 			const expected = f.sqlite
-				.prepare(`SELECT id FROM threads t WHERE (forum_id = 1 OR sticky = 2) AND sticky >= 0
-			ORDER BY CASE WHEN sticky = 2 THEN 4 ELSE sticky END DESC, last_post_at DESC, id DESC`)
+				.prepare(
+					`SELECT id FROM threads t WHERE (forum_id = 1 OR sticky = 2) AND sticky >= 0
+			ORDER BY CASE WHEN sticky = 2 THEN 4 ELSE sticky END DESC, last_post_at DESC, id DESC`,
+				)
 				.all()
 				.map((row) => Number(row.id));
 			for (const page of [1, 2, 3, 30]) {

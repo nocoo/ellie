@@ -13,14 +13,13 @@
 		"./content.css": "./src/content.css"
 	},
 	"scripts": {
-		"typecheck": "tsc --noEmit"
+		"typecheck": "bun check --no-script"
 	},
 	"dependencies": {
 		"entities": "9.0.0",
 		"sanitize-html": "2.18.2"
 	},
 	"devDependencies": {
-		"@types/sanitize-html": "^2.16.2",
-		"typescript": "^7.0.2"
+		"@types/sanitize-html": "^2.16.2"
 	}
 }

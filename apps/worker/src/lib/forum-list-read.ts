@@ -391,7 +391,8 @@ async function loadConfiguration(
 }
 
 async function loadScopedForums(env: Env, ids: number[]): Promise<ForumAuthorityRow[]> {
-	const result = await env.DB.prepare(`WITH RECURSIVE authority AS (
+	const result = await env.DB.prepare(
+		`WITH RECURSIVE authority AS (
 		SELECT id, parent_id, status, visibility, display_order, type,
 			CASE WHEN length(moderator_ids) <= ${MAX_MODERATOR_IDS_LENGTH} THEN moderator_ids ELSE NULL END AS moderator_ids
 		FROM forums WHERE id IN (SELECT value FROM json_each(?))
@@ -400,7 +401,8 @@ async function loadScopedForums(env: Env, ids: number[]): Promise<ForumAuthority
 			CASE WHEN length(f.moderator_ids) <= ${MAX_MODERATOR_IDS_LENGTH} THEN f.moderator_ids ELSE NULL END
 		FROM forums f JOIN authority a ON f.id = a.parent_id
 		LIMIT ${FORUM_LIST_AUTHORITY_LIMIT}
-	) SELECT * FROM authority ORDER BY id`)
+	) SELECT * FROM authority ORDER BY id`,
+	)
 		.bind(JSON.stringify([...new Set(ids)]))
 		.all<ForumAuthorityRow>();
 	if (!result.success) throw new Error("Forum authority could not be loaded");

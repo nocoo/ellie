@@ -1,14 +1,7 @@
 import { CACHE_TTL_SECONDS, type CacheTier } from "@ellie/types";
 
 export type KvCategory =
-	| "cache"
-	| "gen"
-	| "session"
-	| "rate-limit"
-	| "stats"
-	| "sticky-stats"
-	| "snapshot"
-	| "throttle";
+	"cache" | "gen" | "session" | "rate-limit" | "stats" | "sticky-stats" | "snapshot" | "throttle";
 
 export type KvStatus = "shipped";
 export type KvNameSensitivity = "public" | "mask" | "hide";

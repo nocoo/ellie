@@ -24,18 +24,16 @@ vi.mock("@/lib/forum-cache", async (original) => ({
 import { forumApi } from "@/lib/forum-api";
 
 let { getCachedForumNames } = await import("@/lib/forum-cache");
-let { getForumTitle, getThreadTitle, getUserTitle } = await import(
-	"@/viewmodels/forum/title.server"
-);
+let { getForumTitle, getThreadTitle, getUserTitle } =
+	await import("@/viewmodels/forum/title.server");
 
 const mockForumApi = forumApi as any;
 beforeEach(async () => {
 	vi.resetAllMocks();
 	vi.resetModules();
 	({ getCachedForumNames } = await import("@/lib/forum-cache"));
-	({ getForumTitle, getThreadTitle, getUserTitle } = await import(
-		"@/viewmodels/forum/title.server"
-	));
+	({ getForumTitle, getThreadTitle, getUserTitle } =
+		await import("@/viewmodels/forum/title.server"));
 });
 
 describe("getThreadTitle", () => {

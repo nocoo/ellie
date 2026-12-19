@@ -353,15 +353,13 @@ describe("lossy statistics buffer", () => {
 	});
 
 	it("accounts rejected and uncertain views without retrying them", async () => {
-		const send = vi.fn(
-			async (body: StatisticsBatchRequest): Promise<StatisticsBatchResult> => ({
-				views: body.views.map((item, i) => ({
-					...item,
-					status: i === 0 ? "rejected" : "unconfirmed",
-				})),
-				activities: [],
-			}),
-		);
+		const send = vi.fn(async (body: StatisticsBatchRequest): Promise<StatisticsBatchResult> => ({
+			views: body.views.map((item, i) => ({
+				...item,
+				status: i === 0 ? "rejected" : "unconfirmed",
+			})),
+			activities: [],
+		}));
 		const runtime = new MemoryRuntime({ send });
 		runtime.recordView(1);
 		runtime.recordView(2);

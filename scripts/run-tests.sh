@@ -1,26 +1,13 @@
 #!/usr/bin/env bash
-# Run vitest and bun:test in parallel; aggregate exit codes.
+# Run all L1 unit tests via bun test and aggregate exit codes.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-vlog=$(mktemp); blog=$(mktemp)
-trap 'rm -f "$vlog" "$blog"' EXIT
-
-node_modules/.bin/vitest run --no-color --silent=passed-only >"$vlog" 2>&1 &
-v=$!
-# bun:sqlite-bound migration safety tests run on the bun runner —
-# vitest cannot import bun:sqlite.
-bun test \
-  "$PWD/tests/unit/migration-safety.test.ts" \
-  >"$blog" 2>&1 &
-b=$!
-
-wait "$v"; ve=$?
-wait "$b"; be=$?
-
-cat "$vlog"; echo; cat "$blog"
-
-if [ "$ve" -ne 0 ] || [ "$be" -ne 0 ]; then
-  echo "FAIL vitest=$ve bun=$be" >&2
-  exit 1
-fi
+rc=0
+bun run test:worker || rc=1
+bun run test:web || rc=1
+bun run test:admin || rc=1
+bun run test:shared || rc=1
+bun run test:types || rc=1
+bun run test:root || rc=1
+exit "$rc"

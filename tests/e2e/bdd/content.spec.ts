@@ -63,83 +63,82 @@ test.describe("Feature: Forum Content", () => {
 		await expect(postContent).toContainText("E2E test content");
 	});
 
-	test.describe
-		.serial("Post CRUD", () => {
-			test("Given I am logged in on a thread, When I open the reply dialog, type content, and submit, Then my reply appears on the last page of the thread", async ({
-				page,
-				loginAs,
-			}) => {
-				await loginAs("e2etest");
-				const threadPage = new ThreadPage(page);
-				await threadPage.goto(THREAD_FOR_POST_CRUD);
+	test.describe.serial("Post CRUD", () => {
+		test("Given I am logged in on a thread, When I open the reply dialog, type content, and submit, Then my reply appears on the last page of the thread", async ({
+			page,
+			loginAs,
+		}) => {
+			await loginAs("e2etest");
+			const threadPage = new ThreadPage(page);
+			await threadPage.goto(THREAD_FOR_POST_CRUD);
 
-				await threadPage.replyButton.click();
-				await expect(threadPage.replyDialog).toBeVisible();
+			await threadPage.replyButton.click();
+			await expect(threadPage.replyDialog).toBeVisible();
 
-				const uniqueReply = `E2E Reply ${Date.now()}`;
-				const editor = threadPage.replyDialog.locator(".ProseMirror[contenteditable='true']");
-				await expect(editor).toBeVisible();
-				await editor.click();
-				await page.keyboard.type(uniqueReply);
+			const uniqueReply = `E2E Reply ${Date.now()}`;
+			const editor = threadPage.replyDialog.locator(".ProseMirror[contenteditable='true']");
+			await expect(editor).toBeVisible();
+			await editor.click();
+			await page.keyboard.type(uniqueReply);
 
-				const submitBtn = threadPage.replyDialog.getByRole("button", { name: /发送回复/ });
-				await submitBtn.click();
-				await expect(threadPage.replyDialog).not.toBeVisible({ timeout: 15_000 });
+			const submitBtn = threadPage.replyDialog.getByRole("button", { name: /发送回复/ });
+			await submitBtn.click();
+			await expect(threadPage.replyDialog).not.toBeVisible({ timeout: 15_000 });
 
-				await page.goto(`/threads/${THREAD_FOR_POST_CRUD}?last=1`);
-				await page.waitForLoadState("networkidle");
-				await expect(page.getByText(uniqueReply).first()).toBeVisible({ timeout: 10_000 });
-			});
-
-			test("Given my reply exists on the last page of the thread, When I edit it and then delete it, Then the edit saves and post count decreases", async ({
-				page,
-				loginAs,
-			}) => {
-				await loginAs("e2etest");
-				const threadPage = new ThreadPage(page);
-				await page.goto(`/threads/${THREAD_FOR_POST_CRUD}?last=1`);
-				await page.waitForLoadState("networkidle");
-
-				const editButtons = page.locator('button:has-text("编辑"):visible');
-				const editCount = await editButtons.count();
-				// biome-ignore lint/suspicious/noSkippedTests: depends on PR-01 reply being authored by e2etest
-				test.skip(editCount === 0, "No editable posts found (PR-01 reply missing)");
-
-				await editButtons.last().click();
-				const dialog = page.locator('[role="dialog"]:visible');
-				await expect(dialog).toBeVisible();
-				await expect(dialog.getByText("编辑回复")).toBeVisible();
-
-				const editor = dialog.locator(".ProseMirror[contenteditable='true']");
-				await expect(editor).toBeVisible();
-				await editor.click();
-				await page.keyboard.press("Meta+A");
-				await page.keyboard.type(`Edited E2E Reply ${Date.now()}`);
-
-				const submitBtn = dialog.locator('button:has-text("保存"), button:has-text("提交")');
-				if (await submitBtn.isVisible()) {
-					await submitBtn.click();
-				}
-				await expect(dialog).not.toBeVisible({ timeout: 15_000 });
-
-				const deleteButtons = page.locator('button:has-text("删除"):visible');
-				const deleteCount = await deleteButtons.count();
-				// biome-ignore lint/suspicious/noSkippedTests: depends on PR-01 reply still existing
-				test.skip(deleteCount === 0, "No deletable posts found (PR-01 reply missing)");
-
-				const postCountBefore = await threadPage.postCards.count();
-				await deleteButtons.last().click();
-				const confirmDialog = page
-					.locator('[role="alertdialog"]:visible, [role="dialog"]:visible')
-					.first();
-				await expect(confirmDialog).toBeVisible();
-				await confirmDialog.getByRole("button", { name: "删除" }).click();
-				await expect(confirmDialog).not.toBeVisible({ timeout: 15_000 });
-
-				await page.goto(`/threads/${THREAD_FOR_POST_CRUD}?last=1`);
-				await page.waitForLoadState("networkidle");
-				const postCountAfter = await threadPage.postCards.count();
-				expect(postCountAfter).toBeLessThan(postCountBefore);
-			});
+			await page.goto(`/threads/${THREAD_FOR_POST_CRUD}?last=1`);
+			await page.waitForLoadState("networkidle");
+			await expect(page.getByText(uniqueReply).first()).toBeVisible({ timeout: 10_000 });
 		});
+
+		test("Given my reply exists on the last page of the thread, When I edit it and then delete it, Then the edit saves and post count decreases", async ({
+			page,
+			loginAs,
+		}) => {
+			await loginAs("e2etest");
+			const threadPage = new ThreadPage(page);
+			await page.goto(`/threads/${THREAD_FOR_POST_CRUD}?last=1`);
+			await page.waitForLoadState("networkidle");
+
+			const editButtons = page.locator('button:has-text("编辑"):visible');
+			const editCount = await editButtons.count();
+			// biome-ignore lint/suspicious/noSkippedTests: depends on PR-01 reply being authored by e2etest
+			test.skip(editCount === 0, "No editable posts found (PR-01 reply missing)");
+
+			await editButtons.last().click();
+			const dialog = page.locator('[role="dialog"]:visible');
+			await expect(dialog).toBeVisible();
+			await expect(dialog.getByText("编辑回复")).toBeVisible();
+
+			const editor = dialog.locator(".ProseMirror[contenteditable='true']");
+			await expect(editor).toBeVisible();
+			await editor.click();
+			await page.keyboard.press("Meta+A");
+			await page.keyboard.type(`Edited E2E Reply ${Date.now()}`);
+
+			const submitBtn = dialog.locator('button:has-text("保存"), button:has-text("提交")');
+			if (await submitBtn.isVisible()) {
+				await submitBtn.click();
+			}
+			await expect(dialog).not.toBeVisible({ timeout: 15_000 });
+
+			const deleteButtons = page.locator('button:has-text("删除"):visible');
+			const deleteCount = await deleteButtons.count();
+			// biome-ignore lint/suspicious/noSkippedTests: depends on PR-01 reply still existing
+			test.skip(deleteCount === 0, "No deletable posts found (PR-01 reply missing)");
+
+			const postCountBefore = await threadPage.postCards.count();
+			await deleteButtons.last().click();
+			const confirmDialog = page
+				.locator('[role="alertdialog"]:visible, [role="dialog"]:visible')
+				.first();
+			await expect(confirmDialog).toBeVisible();
+			await confirmDialog.getByRole("button", { name: "删除" }).click();
+			await expect(confirmDialog).not.toBeVisible({ timeout: 15_000 });
+
+			await page.goto(`/threads/${THREAD_FOR_POST_CRUD}?last=1`);
+			await page.waitForLoadState("networkidle");
+			const postCountAfter = await threadPage.postCards.count();
+			expect(postCountAfter).toBeLessThan(postCountBefore);
+		});
+	});
 });

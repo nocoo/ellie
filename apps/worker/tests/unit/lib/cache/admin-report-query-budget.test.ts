@@ -10,13 +10,15 @@ beforeEach(() => {
 	f.sqlite.exec("PRAGMA foreign_keys = OFF");
 	const start = shanghaiStart("2026-09-17");
 	f.sqlite
-		.prepare(`WITH RECURSIVE rows(n) AS (
+		.prepare(
+			`WITH RECURSIVE rows(n) AS (
 			SELECT 1 UNION ALL SELECT n + 1 FROM rows WHERE n < 10200
 		) INSERT INTO posts (id, thread_id, forum_id, author_id, author_name,
 			content, created_at, position)
 		SELECT n, 1, CASE WHEN n % 5 = 0 THEN 999 ELSE n % 5 END,
 			10, 'author', 'reply', ? - CASE WHEN n <= 10000 THEN 365 * 86400
-			ELSE (n % 100) * 86400 END, n FROM rows`)
+			ELSE (n % 100) * 86400 END, n FROM rows`,
+		)
 		.run(start);
 	f.sqlite.exec("PRAGMA foreign_keys = ON");
 });

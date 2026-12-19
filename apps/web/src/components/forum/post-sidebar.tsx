@@ -63,7 +63,7 @@ export function PostSidebar({
 	const checkinDays = author ? formatCheckinDays(author.checkin?.totalDays) : null;
 	const hasIdentity = Boolean(
 		author &&
-			(checkinLevel || checkinDays || author.campus || author.groupTitle || author.customTitle),
+		(checkinLevel || checkinDays || author.campus || author.groupTitle || author.customTitle),
 	);
 
 	return (

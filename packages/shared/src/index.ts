@@ -9,11 +9,7 @@ export {
 	getStaticImageUrl,
 	getUserAvatarUrl,
 } from "./cdn";
-export {
-	type ExtractClientIpOptions,
-	extractClientIp,
-	type ReadOnlyHeaders,
-} from "./client-ip";
+export { type ExtractClientIpOptions, extractClientIp, type ReadOnlyHeaders } from "./client-ip";
 export { isMutatingMethod, validateOriginForAllowed } from "./csrf";
 export { isImeComposing } from "./keyboard";
 

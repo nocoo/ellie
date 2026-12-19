@@ -101,8 +101,7 @@ export interface StatisticsBatchErrorEnvelope {
 }
 
 export type StatisticsBatchParseResult<T> =
-	| { ok: true; value: T }
-	| { ok: false; error: StatisticsBatchError };
+	{ ok: true; value: T } | { ok: false; error: StatisticsBatchError };
 
 export function statisticsBatchError(
 	code: StatisticsBatchErrorCode,

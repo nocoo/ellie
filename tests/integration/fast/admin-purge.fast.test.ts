@@ -52,12 +52,14 @@ function seedContent(counts = { threads: 151, replies: 120, collateral: 1 }) {
 		).run(id, tid, pid, author);
 	}
 	db.query("INSERT INTO forum_recommended_threads VALUES (7, 1, 1, 99), (7, 900, 1, 99)").run();
-	db.query(`
+	db.query(
+		`
 		INSERT INTO messages (id, sender_id, sender_name, receiver_id, receiver_name, content, created_at)
 		VALUES (1, 42, 'target', 99, 'survivor', 'outgoing', 1),
 		       (2, 99, 'survivor', 42, 'target', 'incoming', 1),
 		       (3, 99, 'survivor', 99, 'survivor', 'preserved', 1)
-	`).run();
+	`,
+	).run();
 	db.query(
 		"INSERT INTO reports (type, target_id, reporter_id, created_at) VALUES ('user', 42, 99, 1)",
 	).run();

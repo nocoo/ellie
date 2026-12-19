@@ -555,11 +555,13 @@ export const batchRecalcCounters = async (request: Request, env: Env): Promise<R
 	// One statement keeps the whole update atomic and avoids a 1000-ID
 	// parameter list or a 1000-statement transaction.
 	const [written] = await confirmedBatch(env, [
-		env.DB.prepare(`UPDATE users SET
+		env.DB.prepare(
+			`UPDATE users SET
 				threads = (SELECT COUNT(*) FROM threads WHERE author_id = users.id),
 				posts = (SELECT COUNT(*) FROM posts WHERE author_id = users.id),
 				digest_posts = (SELECT COUNT(*) FROM threads WHERE author_id = users.id AND digest > 0)
-				WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(userIds)),
+				WHERE id IN (SELECT value FROM json_each(?))`,
+		).bind(JSON.stringify(userIds)),
 	]);
 
 	// docs/20 §5: per-id user cache invalidation. Chunked

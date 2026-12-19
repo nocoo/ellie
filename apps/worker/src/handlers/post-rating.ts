@@ -504,8 +504,7 @@ async function createRating(
 	if (batchResults.length !== statements.length || batchResults.some((result) => !result.success))
 		throw new Error("Rating write was not confirmed");
 	const ratingInsertMeta = batchResults[0]?.meta as
-		| { changes?: number; last_row_id?: number }
-		| undefined;
+		{ changes?: number; last_row_id?: number } | undefined;
 	if (!ratingInsertMeta || (ratingInsertMeta.changes ?? 0) === 0) {
 		return errorResponse(
 			"RATING_DAILY_LIMIT",

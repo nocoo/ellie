@@ -1,13 +1,6 @@
-#!/bin/bash
-# Pre-commit — L1 (and Ellie lanes) against the Git index snapshot.
-# Husky runs hooks via "sh -e"; re-exec under bash for parallel stages.
-if [ -z "$_ELLIE_HOOK_BASH" ]; then export _ELLIE_HOOK_BASH=1; exec bash "$0" "$@"; fi
-
-# Exports index → temp dir, symlinks installed deps, runs full L1 every commit
-# (no extension-based skips). Stages align with package.json gates; L2 stays in
-# pre-commit for speed regression coverage — update pre-push when semantics move.
-
-set -o pipefail
+#!/usr/bin/env bash
+# Native pre-commit hook — staged fmt/lint, snapshot typecheck + L1 unit, and gitleaks.
+set -uo pipefail
 
 command -v git >/dev/null 2>&1 || {
 	echo "pre-commit: git is required" >&2
@@ -42,11 +35,13 @@ trap "exit 130" INT
 trap "exit 143" TERM
 trap "exit 129" HUP
 
-# gitleaks reads the commit index — run before stripping Git hook env.
-gitleaks protect --staged --no-banner --redact
+# Run staged secret scan, formatting, and lint before stripping Git hook env.
+gitleaks git --staged --no-banner --redact || exit $?
+bun fmt --staged --no-script || exit $?
+bun lint --staged --no-script --max-warnings=0 || exit $?
 
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/ellie-index-XXXXXX")
-git checkout-index --all --prefix="$snapshot/"
+git checkout-index --all --force --prefix="$snapshot/"
 repo=$(git rev-parse --show-toplevel)
 
 if [ ! -d "$repo/node_modules" ]; then
@@ -75,10 +70,8 @@ link_node_modules_tree() {
 }
 
 link_node_modules_tree "$snapshot" "$repo"
-
 mkdir -p "$snapshot/.cache"
 
-# Optional local Worker secrets (ignored paths — use worktree copy when present).
 if [ -e "$repo/.dev.vars" ]; then
 	ln -sfn "$repo/.dev.vars" "$snapshot/.dev.vars"
 fi
@@ -87,7 +80,6 @@ if [ -e "$repo/apps/worker/.dev.vars" ]; then
 	ln -sfn "$repo/apps/worker/.dev.vars" "$snapshot/apps/worker/.dev.vars"
 fi
 
-# Next route types: only reuse worktree .next when index matches worktree for that app.
 for app in apps/web apps/admin; do
 	if [ ! -d "$snapshot/$app/src/app" ]; then
 		continue
@@ -100,6 +92,11 @@ for app in apps/web apps/admin; do
 		fi
 	fi
 done
+
+if [ -d "$repo/apps/worker/.cloudflare/types" ] && git diff --quiet -- apps/worker/cloudflare.config.ts; then
+	mkdir -p "$snapshot/apps/worker/.cloudflare"
+	ln -sfn "$repo/apps/worker/.cloudflare/types" "$snapshot/apps/worker/.cloudflare/types"
+fi
 
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
@@ -132,13 +129,8 @@ wait_stage() {
 	fi
 }
 
-# Full L1 every commit — no staged-extension fast paths.
 run_bg typecheck bun run typecheck
-run_bg lint       bun run lint
-run_bg unit       bun run test:coverage
-run_bg l2         bun run test:l2
+run_bg unit      bun run test:unit
 
 wait_stage typecheck
-wait_stage lint
 wait_stage unit
-wait_stage l2

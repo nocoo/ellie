@@ -20,16 +20,20 @@ Nested `apps/web/AGENTS.md` and `apps/admin/AGENTS.md` hold Next.js-generated ru
 - **Boundary tests**: Test SQL generation and authorization at both the Next.js proxy and Worker boundaries.
 - **Shanghai dates**: Use `Intl.DateTimeFormat.formatToParts()` with explicit UTC arithmetic for Shanghai date boundaries; never locale-string round trips.
 - **Release & CD**: `main` push or `deploy=true` runs `quality` -> `deploy-worker` -> Docker `deploy`; sync versions ([docs](docs/26-agent-development.md)).
-- **Clean commit units**: Wait for pre-commit hooks (`lint-staged`) to finish and confirm clean `git status` before starting the next edit.
+- **Clean commit units**: Wait for `.githooks/pre-commit` (`core.hooksPath .githooks`) to finish and confirm clean `git status` before starting the next edit. L2 stays in `.githooks/pre-push` and CI `L3`.
 - **Local-only test isolation**: Tests use local SQLite/KV/R2 with per-run state, markers, and guarded cleanup; remote `-test` resources are decommissioned.
 
 ## Quality Exceptions
 
-Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml); `quality / Z1: Gate` required on `main` via [pipeline.yml](.github/workflows/pipeline.yml)).
+Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml); `quality / Z1: Gate` required on `main` via [pipeline.yml](.github/workflows/pipeline.yml)) on Bun 1.5.0 native tooling (`bun check`, `bun lint`, `bun fmt`, `bun test`) and `nocoo/base-ci` `v2026.28`.
 
-- `L2 Runtime`: `N/A` (Worker unit tests run in Vitest; HTTP and in-process SQLite verified in `L3`).
+- `typescript` stays in root, `apps/web`, and `apps/admin` `devDependencies` because `next build` checks for `typescript/lib/typescript.js` (`verify-typescript-setup.js`); `S1` runs `bun check --no-script -b` after `next typegen` and `cf workers types` (which needs Node `>=22.18.0`).
+- `tsconfig.json` project references cover `apps/web`, `apps/worker`, and `packages/types` only (`apps/admin` and `packages/shared` are checked independently; `packages/shared` lacks `@types/node` for `process`).
+- `bun lint` / `bun fmt` gaps vs Biome: no `css/*`, `html/*`, `performance/noDelete`, or `security/noSecrets` (covered by G1 `gitleaks`). `no-empty` allows empty catches (`allowEmptyCatch = true`), `no-useless-assignment` is off, and 4 pre-existing `react-hooks/exhaustive-deps` warnings are scoped off in `bunfig.toml` (`censor-words/page.tsx`, `ip-bans/page.tsx`, `use-admin-crud.ts`, `messages-page.tsx`). `bun fmt` ignores `assets/**`, Markdown, TOML, YAML, SQL, and workflows.
+- `L2 Runtime`: `N/A` (Worker unit tests run in `bun test`; HTTP and in-process SQLite verified in `L3`).
 - `L4` splits into Web 1/2, Web 2/2, and Admin Chromium suites (currently boots `next dev` via `run-l3*.ts` rather than consuming `B1` artifacts); `G2` scans `bun.lock`.
-- `L1` enforces `test:coverage` (>=90% stmts/lines/funcs, >=85% branches; excl. `src/components/**`, `src/app/**`) + root Vitest & `bun:sqlite` tests.
+- `L1` runs `bun test` with `base-ci` `bun-test` (`lcov_gate.ts`, aggregate `>=90%` lines/functions; excl. `src/components/**`, `src/app/**`). Bun LCOV emits no `BRF`/`BRH` branch records (branch threshold N/A), ignores `/* v8 ignore */`, and omits unimported files (caught by `source-globs`). Pure type/re-export files (`apps/worker/src/entry.ts`, `apps/worker/src/lib/env.ts`, `packages/shared/src/viewmodels/breadcrumbs.ts`) are excluded; `apps/web` currently has 2 unimported files (`src/lib/forum-announcement-api.ts`, `src/viewmodels/forum/profile-options.ts`).
+- `test.only` exits `0` in `bun test` and is blocked by `bun lint` `bun:test/no-focused-tests`. `apps/web/tests/setup.ts` mocks `server-only`.
 - `P1 Package`: splits into Docker `deps` smoke (sharing `ellie-web` BuildKit cache) and Worker `cf build && cf deploy --prebuilt --dry-run` (`.cloudflare/output`).
 
 ## Resources & Isolation

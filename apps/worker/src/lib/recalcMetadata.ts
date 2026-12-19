@@ -19,7 +19,8 @@ export function buildContentRecalcStatements(
 	const statements: D1PreparedStatement[] = [];
 	if (threadIds.length) {
 		statements.push(
-			env.DB.prepare(`
+			env.DB.prepare(
+				`
 			WITH latest AS (
 				SELECT t.id AS thread_id,
 				       COALESCE(p.created_at, t.created_at) AS posted_at,
@@ -37,12 +38,14 @@ export function buildContentRecalcStatements(
 				(last_post_at, last_poster, last_poster_id, anonymous_last_poster) =
 				(SELECT posted_at, poster, poster_id, anonymous FROM latest WHERE thread_id = threads.id)
 			WHERE id IN (SELECT thread_id FROM latest)
-		`).bind(JSON.stringify(threadIds)),
+		`,
+			).bind(JSON.stringify(threadIds)),
 		);
 	}
 	if (forumIds.length) {
 		statements.push(
-			env.DB.prepare(`
+			env.DB.prepare(
+				`
 			WITH latest AS (
 				SELECT f.id AS forum_id, t.id AS thread_id, t.last_post_at, t.last_poster, t.last_poster_id, t.subject
 				FROM forums f LEFT JOIN threads t ON t.id = (
@@ -59,7 +62,8 @@ export function buildContentRecalcStatements(
 				(SELECT COALESCE(thread_id, 0), COALESCE(last_post_at, 0), COALESCE(last_poster, ''),
 				        COALESCE(last_poster_id, 0), COALESCE(subject, '') FROM latest WHERE forum_id = forums.id)
 			WHERE id IN (SELECT forum_id FROM latest)
-		`).bind(JSON.stringify(forumIds)),
+		`,
+			).bind(JSON.stringify(forumIds)),
 		);
 	}
 	return statements;

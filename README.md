@@ -29,7 +29,7 @@ Ellie 是同济网论坛使用的社区系统。读者可以浏览版块、主�
 
 ## 开发
 
-准备 Node.js 26+ 和 Bun；仓库的 `packageManager` 指定 Bun 1.4.4。以下步骤用于全新 checkout：
+准备 Node.js 26+ 和 Bun；仓库的 `packageManager` 指定 Bun 1.5.0。以下步骤用于全新 checkout：
 
 ```bash
 git clone https://github.com/nocoo/ellie.git

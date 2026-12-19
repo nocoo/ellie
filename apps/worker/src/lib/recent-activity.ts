@@ -111,7 +111,8 @@ export async function refreshRecentActivity(
 	env: Env,
 	now = Math.floor(Date.now() / 1000),
 ): Promise<number[]> {
-	const result = await env.DB.prepare(`WITH older AS (
+	const result = await env.DB.prepare(
+		`WITH older AS (
 		SELECT id, forum_id, subject, last_post_at, replies
 		FROM threads INDEXED BY idx_threads_latest
 		WHERE last_post_at > 0 AND last_post_at <= ? AND sticky >= 0
@@ -125,7 +126,8 @@ export async function refreshRecentActivity(
 		SELECT t.id AS id, t.forum_id AS forumId, f.name AS forumName,
 		t.subject, t.last_post_at AS lastPostAt, t.replies
 		FROM older t JOIN forums f ON f.id = t.forum_id
-		ORDER BY lastPostAt DESC, id DESC`)
+		ORDER BY lastPostAt DESC, id DESC`,
+	)
 		.bind(now - DAY, CANDIDATE_LIMIT, now - DAY, now)
 		.all<HomeRecentCandidate>();
 	if (!result.success) throw new Error("Recent activity refresh failed");

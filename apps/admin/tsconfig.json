@@ -34,5 +34,5 @@
 		".next/dev/types/**/*.ts",
 		".next/dev/dev/types/**/*.ts"
 	],
-	"exclude": ["node_modules", "dist", "vitest.config.ts", "tests"]
+	"exclude": ["node_modules", "dist", "tests"]
 }

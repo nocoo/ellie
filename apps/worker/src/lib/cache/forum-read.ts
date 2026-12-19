@@ -383,9 +383,7 @@ export function mergeTreeAndSummary(
 }
 
 export type ForumMetaResult =
-	| { kind: "ok"; forum: Forum }
-	| { kind: "notFound" }
-	| { kind: "forbidden" };
+	{ kind: "ok"; forum: Forum } | { kind: "notFound" } | { kind: "forbidden" };
 export async function getForumMetaV2(
 	env: Env,
 	ctx: ExecutionContext | undefined,

@@ -271,9 +271,11 @@ export async function loadCatalogPage(env: Env, d: CacheDescriptor): Promise<Cat
 	validateCatalogDescriptor(d);
 	const p = d.params;
 	if (d.family === "recommended:threads") {
-		const result = await env.DB.prepare(`SELECT r.thread_id AS id, r.recommended_at AS recommendedAt
+		const result = await env.DB.prepare(
+			`SELECT r.thread_id AS id, r.recommended_at AS recommendedAt
    FROM forum_recommended_threads r CROSS JOIN threads t ON t.id = r.thread_id AND t.forum_id = r.forum_id
-   WHERE r.forum_id = ? AND ${threadVisible("t")} ORDER BY r.thread_id DESC LIMIT 6`)
+   WHERE r.forum_id = ? AND ${threadVisible("t")} ORDER BY r.thread_id DESC LIMIT 6`,
+		)
 			.bind(p.forumId)
 			.all<CatalogMember>();
 		if (!result.success) throw new Error("Recommendations could not be loaded");
@@ -352,10 +354,11 @@ export async function loadCatalogPage(env: Env, d: CacheDescriptor): Promise<Cat
 }
 
 export async function loadDigestGroups(env: Env): Promise<DigestGroup[]> {
-	const result =
-		await env.DB.prepare(`SELECT t.forum_id AS forumId, CAST(strftime('%Y', t.created_at, 'unixepoch') AS INTEGER) AS year,
+	const result = await env.DB.prepare(
+		`SELECT t.forum_id AS forumId, CAST(strftime('%Y', t.created_at, 'unixepoch') AS INTEGER) AS year,
   t.digest, COUNT(*) AS count FROM threads t WHERE t.digest > 0 AND ${threadVisible("t")}
-  GROUP BY t.forum_id, year, t.digest`).all<DigestGroup>();
+  GROUP BY t.forum_id, year, t.digest`,
+	).all<DigestGroup>();
 	if (!result.success) throw new Error("Digest aggregates could not be loaded");
 	return result.results;
 }

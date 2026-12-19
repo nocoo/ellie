@@ -218,9 +218,11 @@ export async function rebuildThreadListCache(
 			: p.typeId === null
 				? [p.cursorSticky, p.cursorTime, p.cursorId]
 				: [p.cursorSticky, p.cursorSticky, p.cursorTime, p.cursorTime, p.cursorId];
-	const rows = await env.DB.prepare(`SELECT t.id, t.sticky, t.last_post_at FROM ${from}
+	const rows = await env.DB.prepare(
+		`SELECT t.id, t.sticky, t.last_post_at FROM ${from}
 			WHERE ${where}${cursor}
-			ORDER BY ${rank} DESC, t.last_post_at DESC, t.id DESC LIMIT ? OFFSET ?`)
+			ORDER BY ${rank} DESC, t.last_post_at DESC, t.id DESC LIMIT ? OFFSET ?`,
+	)
 		.bind(...bindings, ...cursorBindings, p.limit, p.offset)
 		.all<ThreadListMember>();
 	if (!rows.success) throw new Error("Thread-list query failed");

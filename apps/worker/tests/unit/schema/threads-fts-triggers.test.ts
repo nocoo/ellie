@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-type DatabaseSyncCtor = new (
-	path: string,
-) => {
+type DatabaseSyncCtor = new (path: string) => {
 	exec(sql: string): void;
 	prepare(sql: string): { all(...params: unknown[]): unknown[] };
 	close(): void;

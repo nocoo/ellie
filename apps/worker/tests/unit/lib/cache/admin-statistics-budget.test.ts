@@ -102,10 +102,12 @@ describe("narrow date list plans", () => {
 		async ({ entity, date, param, index }) => {
 			const now = Math.floor(Date.now() / 1000);
 			if (entity === "users") {
-				f.sqlite.exec(`WITH RECURSIVE n(id) AS (VALUES (100) UNION ALL SELECT id+1 FROM n WHERE id<10100)
+				f.sqlite
+					.exec(`WITH RECURSIVE n(id) AS (VALUES (100) UNION ALL SELECT id+1 FROM n WHERE id<10100)
 			INSERT INTO users(id,username,reg_date) SELECT id,'history-'||id,100 FROM n`);
 			} else {
-				f.sqlite.exec(`WITH RECURSIVE n(id) AS (VALUES (100) UNION ALL SELECT id+1 FROM n WHERE id<10100)
+				f.sqlite
+					.exec(`WITH RECURSIVE n(id) AS (VALUES (100) UNION ALL SELECT id+1 FROM n WHERE id<10100)
 			INSERT INTO threads(id,forum_id,author_id,subject,created_at) SELECT id,1,10,'history',100 FROM n`);
 			}
 			f.sqlite.exec(

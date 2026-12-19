@@ -85,8 +85,7 @@ export async function correctPendingEmailAddress(
 function fromUploadOutcome<T>(
 	parser: (status: number, body: unknown) => T,
 	outcome:
-		| { ok: true; status: number; body: unknown }
-		| { ok: false; status: number; body: unknown },
+		{ ok: true; status: number; body: unknown } | { ok: false; status: number; body: unknown },
 ): T {
 	return parser(outcome.status, outcome.body);
 }

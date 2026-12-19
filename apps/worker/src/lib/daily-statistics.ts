@@ -83,11 +83,13 @@ export async function refreshDailyStatistics(env: Env, now = Date.now()): Promis
 			posts: number;
 		}>(),
 		!previous || affected.size > 0
-			? env.DB.prepare(`SELECT forum_id, type_id, COUNT(*) AS threads,
+			? env.DB.prepare(
+					`SELECT forum_id, type_id, COUNT(*) AS threads,
 			SUM(CASE WHEN sticky != 2 THEN 1 ELSE 0 END) AS local_threads,
 			SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS today_threads
 			FROM threads INDEXED BY idx_threads_forum WHERE ${previous ? "forum_id IN (SELECT value FROM json_each(?)) AND" : ""}
-			sticky >= 0 GROUP BY forum_id, type_id`)
+			sticky >= 0 GROUP BY forum_id, type_id`,
+				)
 					.bind(start, start + 86_400, ...(previous ? [JSON.stringify([...affected])] : []))
 					.all<{
 						forum_id: number;
@@ -97,10 +99,12 @@ export async function refreshDailyStatistics(env: Env, now = Date.now()): Promis
 						today_threads: number;
 					}>()
 			: { success: true, results: [] },
-		env.DB.prepare(`SELECT
+		env.DB.prepare(
+			`SELECT
 			COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS today,
 			COALESCE(SUM(CASE WHEN created_at < ? THEN 1 ELSE 0 END), 0) AS yesterday
-			FROM posts${start - 86_400 >= RECENT_TIME_INDEX_FLOOR ? ` INDEXED BY idx_posts_created WHERE created_at >= ${RECENT_TIME_INDEX_FLOOR} AND` : " WHERE"} created_at >= ? AND created_at < ?`)
+			FROM posts${start - 86_400 >= RECENT_TIME_INDEX_FLOOR ? ` INDEXED BY idx_posts_created WHERE created_at >= ${RECENT_TIME_INDEX_FLOOR} AND` : " WHERE"} created_at >= ? AND created_at < ?`,
+		)
 			.bind(start, start, start - 86_400, start + 86_400)
 			.all<{ today: number; yesterday: number }>(),
 		env.DB.prepare(

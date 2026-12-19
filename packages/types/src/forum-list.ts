@@ -60,8 +60,7 @@ export interface ForumListContextData {
 }
 
 export type ForumListParseResult =
-	| { ok: true; value: ForumListContextRequest }
-	| { ok: false; message: string };
+	{ ok: true; value: ForumListContextRequest } | { ok: false; message: string };
 
 const REQUEST_KEYS = [
 	"forumId",

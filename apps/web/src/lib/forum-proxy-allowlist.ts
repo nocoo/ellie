@@ -1,12 +1,7 @@
 export type ForumProxyMethod = "GET" | "POST" | "PATCH" | "DELETE";
 export type ForumProxyAuthMode = "required" | "optional" | "none" | "patch";
 export type ForumProxyBodyMode =
-	| "json"
-	| "empty"
-	| "none"
-	| "email-correct"
-	| "email-request-code"
-	| "email-verify";
+	"json" | "empty" | "none" | "email-correct" | "email-request-code" | "email-verify";
 export type ForumProxyQueryMode = "passthrough" | "none" | readonly string[];
 export type ForumProxyValidateMode = "post-comments" | "post-locate" | "user-id";
 export type ForumProxyInvalidateMode =

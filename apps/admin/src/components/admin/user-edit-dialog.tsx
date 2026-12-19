@@ -158,8 +158,7 @@ function fromUser(u: User): FormState {
 }
 
 type FormAction =
-	| { type: "set"; field: keyof FormState; value: string | number }
-	| { type: "reset"; user: User };
+	{ type: "set"; field: keyof FormState; value: string | number } | { type: "reset"; user: User };
 
 function reducer(state: FormState, action: FormAction): FormState {
 	return action.type === "set" ? { ...state, [action.field]: action.value } : fromUser(action.user);

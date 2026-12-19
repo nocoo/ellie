@@ -14,8 +14,7 @@ import type { ChildProcess } from "node:child_process";
 import { killTree, spawnDetached } from "./process-tree";
 
 export type GuardedPlaywrightResult =
-	| { kind: "exit"; code: number }
-	| { kind: "worker-aborted"; reason: string };
+	{ kind: "exit"; code: number } | { kind: "worker-aborted"; reason: string };
 
 export type GuardedPlaywrightOptions = {
 	args: string[];

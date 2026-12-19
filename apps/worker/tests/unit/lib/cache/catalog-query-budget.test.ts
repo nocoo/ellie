@@ -53,33 +53,41 @@ describe("catalog query plan budget", () => {
 	beforeEach(() => {
 		f = readingFixture();
 		f.sqlite
-			.prepare(`WITH RECURSIVE historical(n) AS (
+			.prepare(
+				`WITH RECURSIVE historical(n) AS (
 				SELECT 1 UNION ALL SELECT n + 1 FROM historical WHERE n < 10000
 			) INSERT INTO threads (id, forum_id, author_id, author_name, subject, created_at,
 				last_post_at, last_poster_id, last_poster, sticky, digest)
-			SELECT 100000 + n, 1, 10, 'alice', 'Historical', n, n, 20, 'bob', 0, 0 FROM historical`)
+			SELECT 100000 + n, 1, 10, 'alice', 'Historical', n, n, 20, 'bob', 0, 0 FROM historical`,
+			)
 			.run();
 		f.sqlite
-			.prepare(`WITH RECURSIVE recs(n) AS (
+			.prepare(
+				`WITH RECURSIVE recs(n) AS (
 				SELECT 1 UNION ALL SELECT n + 1 FROM recs WHERE n < 20
 			) INSERT INTO threads (id, forum_id, author_id, author_name, subject, created_at,
 				last_post_at, last_poster_id, last_poster, sticky, digest)
 			SELECT 200000 + n, 1, 10, 'alice', 'Recommended ' || n, 200000 + n, 200000 + n, 20, 'bob', 0, 0
-			FROM recs`)
+			FROM recs`,
+			)
 			.run();
 		f.sqlite
-			.prepare(`WITH RECURSIVE recs(n) AS (
+			.prepare(
+				`WITH RECURSIVE recs(n) AS (
 				SELECT 1 UNION ALL SELECT n + 1 FROM recs WHERE n < 20
 			) INSERT INTO forum_recommended_threads (forum_id, thread_id, recommended_at, recommended_by)
-			SELECT 1, 200000 + n, 300000 + n, 1 FROM recs`)
+			SELECT 1, 200000 + n, 300000 + n, 1 FROM recs`,
+			)
 			.run();
 		f.sqlite
-			.prepare(`WITH RECURSIVE digests(n) AS (
+			.prepare(
+				`WITH RECURSIVE digests(n) AS (
 				SELECT 1 UNION ALL SELECT n + 1 FROM digests WHERE n < 450
 			) INSERT INTO threads (id, forum_id, author_id, author_name, subject, created_at,
 				last_post_at, last_poster_id, last_poster, sticky, digest)
 			SELECT 300000 + n, 1, 10, 'alice', 'Digest ' || n, 1_711_540_800 + n,
-				400000 + n, 20, 'bob', 0, 1 + ((n - 1) % 3) FROM digests`)
+				400000 + n, 20, 'bob', 0, 1 + ((n - 1) % 3) FROM digests`,
+			)
 			.run();
 		f.thread(400001, {
 			forum_id: 2,

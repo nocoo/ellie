@@ -83,8 +83,7 @@ export interface MemoryCacheErrorEnvelope {
 export type MemoryCacheMutationResponse = MemoryCacheDataEnvelope<{ ok: true }>;
 
 export type MemoryCacheParseResult<T> =
-	| { ok: true; value: T }
-	| { ok: false; error: MemoryCacheError };
+	{ ok: true; value: T } | { ok: false; error: MemoryCacheError };
 
 export function isMemoryCacheFamilyId(value: string): value is MemoryCacheFamilyId {
 	return (MEMORY_CACHE_FAMILIES as readonly string[]).includes(value);
