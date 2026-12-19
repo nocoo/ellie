@@ -5,7 +5,7 @@
 #   docker build --build-arg APP=admin -t ellie-admin .
 
 ARG APP=web
-ARG BUN_STABLE_IMAGE=oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d
+ARG BUN_STABLE_IMAGE=oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8
 
 # ── Stage 1: Dependencies ──────────────────────────────────────────
 FROM ${BUN_STABLE_IMAGE} AS deps
