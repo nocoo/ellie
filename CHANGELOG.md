@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.5] - 2026-12-19
+
+### Changed
+
+- Migrate repository linting, formatting, and unit tests from Biome, Vitest, Husky, and lint-staged to Bun 1.5.0 native tooling (`bun lint`, `bun fmt`, `bun test`, `bun check`) and native `.githooks`, updating `nocoo/base-ci` pin to `v2026.28` and bumping `@types/bun` and `bun-types` to `1.5.0`.
+- Bump Docker base image to `oven/bun:1.5.0` and update Dockerfile unit test assertions.
+
+### Added
+
+- Add unit tests for forum announcement API client and profile options ViewModel.
+
 ## [1.15.4] - 2026-12-19
 
 ### Security
