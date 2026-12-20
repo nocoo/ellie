@@ -208,15 +208,6 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at INTEGER NOT NULL
 );
 
--- Test marker table (D1 isolation verification)
--- Used by L2/L3 tests to verify they're running against test DB, not production.
-CREATE TABLE IF NOT EXISTS _test_marker (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
-
-INSERT OR REPLACE INTO _test_marker (key, value) VALUES ('env', 'test');
-
 -- ============================================================================
 -- Indexes
 -- ============================================================================
