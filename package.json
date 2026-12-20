@@ -83,7 +83,7 @@
 		"bun": ">=1.0"
 	},
 	"dependencies": {
-		"@base-ui/react": "1.9.0",
+		"@base-ui/react": "1.10.0",
 		"@cap.js/widget": "0.1.69",
 		"@cloudflare/workers-types": "5.20261201.1",
 		"tailwind-merge": "3.7.3"
