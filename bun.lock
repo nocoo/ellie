@@ -97,7 +97,7 @@
         "@cloudflare/workers-types": "5.20261201.1",
         "@ellie/shared": "workspace:*",
         "@ellie/types": "workspace:*",
-        "capjs-core": "0.1.23",
+        "capjs-core": "0.1.26",
         "crypto-js": "^4.2.0",
       },
       "devDependencies": {
@@ -769,7 +769,7 @@
 
     "caniuse-lite": ["caniuse-lite@1.0.30001826", "", {}, "sha512-wTB+9tIbLro/BCXwLuNV1meHE4L9dS6dArMDwgYfNBPMYScqClHyGunhkCSDtHhe/69Xl0sHlKgBVZ+fNsYtWA=="],
 
-    "capjs-core": ["capjs-core@0.1.23", "", { "dependencies": { "esbuild": "^0.28.0" }, "optionalDependencies": { "javascript-obfuscator": "^4.2.2" } }, "sha512-bYsvOaxTfD8U1G3Wv4mL4uC+3A7Khyce76HyG9KwZX1lPEVXe3mCtz5GXnMrjqEvl59qkOIl0fL8KPgUiQhAZA=="],
+    "capjs-core": ["capjs-core@0.1.26", "", { "dependencies": { "esbuild": "^0.28.0" }, "optionalDependencies": { "javascript-obfuscator": "^4.2.2" } }, "sha512-BVtbWM7wpzTQopBWpcH+7TBqABS+CMNNU57vodKW1kB/gDdN5jHXjX75ft8907gAy3RFC4t34QaowS6XCCxviA=="],
 
     "cf": ["cf@1.0.0", "", { "dependencies": { "@cloudflare/build-output-utils": "^1.0.0", "@cloudflare/config": "^1.0.0", "@cloudflare/runtime-types": "^1.0.0", "miniflare": "^5.20261207.0" }, "bin": { "cf": "./bin/cf", "cloudflare": "./bin/cf" } }, "sha512-sTyJsNgozO6yHI7l5U1pNdshUXbiHB/bsY7RgPp2Nxx5d3tAkKkyV25+Ql5bXIRw30y5ucX1UY+Sy5qCihmyFg=="],
 
