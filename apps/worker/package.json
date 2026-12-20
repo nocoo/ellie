@@ -22,7 +22,7 @@
 		"crypto-js": "^4.2.0"
 	},
 	"devDependencies": {
-		"@cloudflare/vite-plugin": "2.0.0",
+		"@cloudflare/vite-plugin": "2.2.0",
 		"@types/crypto-js": "^4.2.2",
 		"bun-types": "1.5.0",
 		"cf": "1.0.0",
