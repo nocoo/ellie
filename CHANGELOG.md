@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.6] - 2026-12-20
+
+### Changed
+
+- Upgrade @nocoo/basalt to 3.7.0 in apps/admin and apps/web
+
+### Fixed
+
+- Move _test_marker out of init migration
+
 ## [1.15.5] - 2026-12-19
 
 ### Changed
