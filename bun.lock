@@ -17,7 +17,7 @@
         "@emoji-mart/react": "^1.1.1",
         "@playwright/test": "^1.65.2",
         "@tiptap/extension-character-count": "3.35.3",
-        "@tiptap/extension-image": "3.35.2",
+        "@tiptap/extension-image": "3.35.3",
         "@tiptap/extension-placeholder": "3.35.2",
         "@tiptap/pm": "3.35.3",
         "@tiptap/react": "3.35.2",
@@ -607,7 +607,7 @@
 
     "@tiptap/extension-horizontal-rule": ["@tiptap/extension-horizontal-rule@3.35.2", "", { "peerDependencies": { "@tiptap/core": "3.35.2", "@tiptap/pm": "3.35.2" } }, "sha512-/MdHcSstsVQssg5PMm+DowEoak/fFx5+H6SJag8QBIvdpoXj1qo4lfaA0dXBtKanxkPrUwij+HVSzRSQXwxxeQ=="],
 
-    "@tiptap/extension-image": ["@tiptap/extension-image@3.35.2", "", { "peerDependencies": { "@tiptap/core": "3.35.2" } }, "sha512-hVquKEgsKPaRU+ySu+GoEH6FYZrQ5BjT7TXQiWQWuSXFYg4G19wKUj9y4FyH0VrefUQ9HVoUphCLUdIZPGLvrw=="],
+    "@tiptap/extension-image": ["@tiptap/extension-image@3.35.3", "", { "peerDependencies": { "@tiptap/core": "3.35.3" } }, "sha512-7nEwvMGTmLEkhTHP0SVLhL8e8uS0VIFjbNcE6YUhif96tOS95AVYitlyqBb0LB7Inl8f7Juhm6hzSTvZr5c3+g=="],
 
     "@tiptap/extension-italic": ["@tiptap/extension-italic@3.35.2", "", { "peerDependencies": { "@tiptap/core": "3.35.2" } }, "sha512-YwYqP23v/5+vwvIqWndu50RiU/ICBSuR0J+UAi+U8PxthqVXxOgDwF4Bq6DoyfnRrP8ijHSD79ph7NgQ5NX1KQ=="],
 

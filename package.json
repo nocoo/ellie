@@ -66,7 +66,7 @@
 		"@emoji-mart/react": "^1.1.1",
 		"@playwright/test": "^1.65.2",
 		"@tiptap/extension-character-count": "3.35.3",
-		"@tiptap/extension-image": "3.35.2",
+		"@tiptap/extension-image": "3.35.3",
 		"@tiptap/extension-placeholder": "3.35.2",
 		"@tiptap/pm": "3.35.3",
 		"@tiptap/react": "3.35.2",
