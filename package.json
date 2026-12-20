@@ -64,18 +64,18 @@
 		"@ellie/types": "workspace:*",
 		"@emoji-mart/data": "^1.2.1",
 		"@emoji-mart/react": "^1.1.1",
-		"@playwright/test": "^1.65.2",
-		"@tiptap/extension-character-count": "3.35.2",
-		"@tiptap/extension-image": "3.35.2",
-		"@tiptap/extension-placeholder": "3.35.2",
-		"@tiptap/pm": "3.35.2",
-		"@tiptap/react": "3.35.2",
-		"@tiptap/starter-kit": "3.35.2",
+		"@playwright/test": "1.66.1",
+		"@tiptap/extension-character-count": "3.35.3",
+		"@tiptap/extension-image": "3.35.3",
+		"@tiptap/extension-placeholder": "3.35.3",
+		"@tiptap/pm": "3.35.3",
+		"@tiptap/react": "3.35.3",
+		"@tiptap/starter-kit": "3.35.3",
 		"@types/bun": "1.5.0",
-		"@types/node": "26.6.11",
-		"cf": "1.0.0",
+		"@types/node": "26.6.12",
+		"cf": "1.2.0",
 		"happy-dom": "21.0.4",
-		"typescript": "^7.0.2"
+		"typescript": "7.1.2"
 	},
 	"packageManager": "bun@1.5.0",
 	"engines": {
@@ -83,9 +83,9 @@
 		"bun": ">=1.0"
 	},
 	"dependencies": {
-		"@base-ui/react": "1.9.0",
-		"@cap.js/widget": "0.1.65",
-		"@cloudflare/workers-types": "5.20261201.1",
+		"@base-ui/react": "1.10.0",
+		"@cap.js/widget": "0.1.69",
+		"@cloudflare/workers-types": "5.20261217.1",
 		"tailwind-merge": "3.7.3"
 	},
 	"overrides": {
@@ -93,7 +93,7 @@
 		"react-dom": "19.3.1",
 		"@tiptap/core": "3.33.0",
 		"@tiptap/extensions": "3.33.0",
-		"@tiptap/pm": "3.35.2",
+		"@tiptap/pm": "3.35.3",
 		"baseline-browser-mapping": "2.11.21",
 		"brace-expansion": "^5.0.6",
 		"cookie": "^0.7.2",
@@ -111,7 +111,7 @@
 		"source-map-js": "1.2.2",
 		"tailwind-merge": "3.7.3",
 		"undici": "7.30.1",
-		"vite": "8.4.1",
+		"vite": "8.4.4",
 		"ws": "^8.21.0"
 	}
 }
