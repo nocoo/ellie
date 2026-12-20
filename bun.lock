@@ -6,7 +6,7 @@
       "name": "ellie-monorepo",
       "dependencies": {
         "@base-ui/react": "1.9.0",
-        "@cap.js/widget": "0.1.65",
+        "@cap.js/widget": "0.1.69",
         "@cloudflare/workers-types": "5.20261201.1",
         "tailwind-merge": "3.7.3",
       },
@@ -64,7 +64,7 @@
       "dependencies": {
         "@auth/core": "^0.41.3",
         "@base-ui/react": "1.9.0",
-        "@cap.js/widget": "0.1.65",
+        "@cap.js/widget": "0.1.69",
         "@ellie/shared": "workspace:*",
         "@ellie/types": "workspace:*",
         "@nocoo/basalt": "^3.7.0",
@@ -165,7 +165,7 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
-    "@cap.js/widget": ["@cap.js/widget@0.1.65", "", {}, "sha512-LjCHN9ReSxihytuuGgfW9JSYNdSpbLQnwtlRHxzheVvjFKH1kGdsDigJKQ9N6yD6mXMNc48Hs9p2jNFpHEDhTg=="],
+    "@cap.js/widget": ["@cap.js/widget@0.1.69", "", {}, "sha512-W5diKA1UdMwNc6x3ssdU4d2JT2kC6csU2WsHzf5CUZxOkOrIfXlSH/HciNOQZuUxQ1zaX1nwNgdTWVlgWzYvKA=="],
 
     "@cloudflare/build-output-utils": ["@cloudflare/build-output-utils@1.0.0", "", { "dependencies": { "@cloudflare/config": "1.0.0" } }, "sha512-xhImRDZSyBr1KqzxipIo325NjysfaX9NMEqVX6FQmUc9N5iYb5U6zwv9IBigngzZNDgUCl0fbH3eHjjENUtGnA=="],
 
