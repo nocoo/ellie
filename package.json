@@ -1,5 +1,5 @@
 {
-	"name": "ellie-monorepo",
+	"name": "ellie",
 	"version": "1.15.6",
 	"private": true,
 	"type": "module",
