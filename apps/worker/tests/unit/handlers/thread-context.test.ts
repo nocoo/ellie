@@ -635,14 +635,14 @@ describe("POST /api/v1/threads/context", () => {
 	});
 
 	it.each([
-		{ value: "{}", headers: { "content-type": "text/plain" } },
-		{ value: "x".repeat(4097), headers: {} },
-		{ value: "{}", headers: { "content-length": "4097" } },
-		{ value: "{}", headers: { "content-length": "invalid" } },
-		{ value: "{", headers: {} },
-		{ value: null, headers: {} },
-		{ value: "{}", headers: {} },
-	])("rejects malformed transport input %j", async ({ value, headers }) => {
+		{ label: "wrong content-type", value: "{}", headers: { "content-type": "text/plain" } },
+		{ label: "oversized body (4097 bytes)", value: "x".repeat(4097), headers: {} },
+		{ label: "oversized content-length", value: "{}", headers: { "content-length": "4097" } },
+		{ label: "invalid content-length", value: "{}", headers: { "content-length": "invalid" } },
+		{ label: "malformed json", value: "{", headers: {} },
+		{ label: "null body", value: null, headers: {} },
+		{ label: "empty object", value: "{}", headers: {} },
+	])("rejects malformed transport input: $label", async ({ value, headers }) => {
 		open();
 		const request = new Request("https://api.example.com/api/v1/threads/context", {
 			method: "POST",

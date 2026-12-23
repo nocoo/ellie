@@ -25,7 +25,7 @@ Nested `apps/web/AGENTS.md` and `apps/admin/AGENTS.md` hold Next.js-generated ru
 
 ## Quality Exceptions
 
-Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml); `quality / Z1: Gate` required on `main` via [pipeline.yml](.github/workflows/pipeline.yml)) on Bun 1.5.0 native tooling (`bun check`, `bun lint`, `bun fmt`, `bun test`) and `nocoo/base-ci` `v2026.28`.
+Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml); `quality / Z1: Gate` required on `main` via [pipeline.yml](.github/workflows/pipeline.yml)) on Bun 1.5.0 native tooling (`bun check`, `bun lint`, `bun fmt`, `bun test`) and `nocoo/base-ci` `v2026.29`.
 
 - `typescript` stays in root, `apps/web`, and `apps/admin` `devDependencies` because `next build` checks for `typescript/lib/typescript.js` (`verify-typescript-setup.js`); `S1` runs `bun check --no-script -b` after `next typegen` and `cf workers types` (which needs Node `>=22.18.0`).
 - `tsconfig.json` project references cover `apps/web`, `apps/worker`, and `packages/types` only (`apps/admin` and `packages/shared` are checked independently; `packages/shared` lacks `@types/node` for `process`).

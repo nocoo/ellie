@@ -13,9 +13,10 @@ describe("Docker build runtimes", () => {
 		expect(dockerfile.match(/FROM \$\{BUN_STABLE_IMAGE\}/g)).toHaveLength(2);
 		expect(dockerfile).toContain("FROM deps AS builder");
 
-		const installs = dockerfile.match(/RUN bun install --frozen-lockfile/g) ?? [];
+		const installPattern = /RUN (?:--mount=[^\n]+ \\\n\s+)?bun install --frozen-lockfile/g;
+		const installs = dockerfile.match(installPattern) ?? [];
 		expect(installs).toHaveLength(1);
-		const stableInstall = dockerfile.indexOf("RUN bun install --frozen-lockfile");
+		const stableInstall = dockerfile.search(installPattern);
 		const appBuild = dockerfile.indexOf("bun run build:admin");
 
 		expect(stableInstall).toBeGreaterThan(-1);

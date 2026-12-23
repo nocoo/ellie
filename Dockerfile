@@ -19,17 +19,23 @@ COPY apps/worker/package.json ./apps/worker/
 COPY packages/types/package.json ./packages/types/
 COPY packages/shared/package.json ./packages/shared/
 
-RUN bun install --frozen-lockfile
+RUN --mount=type=cache,id=ellie-bun-cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
 
 # ── Stage 2: Build ─────────────────────────────────────────────────
 FROM deps AS builder
 ARG APP
 WORKDIR /app
 
-COPY . .
-
 # Fail fast if APP is not web or admin
 RUN case "$APP" in web|admin) ;; *) echo "ERROR: APP must be 'web' or 'admin', got '$APP'" >&2; exit 1;; esac
+
+# Copy only shared workspace packages and target app so unrelated changes
+# (e.g. apps/worker or the sibling Next.js app) do not bust build cache.
+COPY package.json tsconfig.json ./
+COPY packages/types ./packages/types
+COPY packages/shared ./packages/shared
+COPY apps/${APP} ./apps/${APP}
 
 # Build-time placeholders only for libs that read env at module-init
 # (next-auth). Real secrets are injected at runtime via container env.
