@@ -607,19 +607,22 @@ describe("POST /api/v1/forums/context", () => {
 	});
 
 	it.each([
-		["{}", { "content-type": "text/plain" }],
-		["{}", { "content-length": "invalid" }],
-		["{}", { "content-length": "262145" }],
-		["x".repeat(262145), {}],
-	] as const)("rejects invalid or oversized transport before D1: %j", async (body, headers) => {
-		open();
-		const response = await forumListContext(post(body, headers), f.env);
-		expect(response.status).toBe(400);
-		expect(response.headers.get("cache-control")).toContain("no-store");
-		expect((await response.json()).error.code).toBe("INVALID_REQUEST");
-		expect(f.calls).toHaveLength(0);
-		expect(f.calls.some((call) => call.sql.includes("COUNT(*)"))).toBe(false);
-	});
+		["wrong content-type", "{}", { "content-type": "text/plain" }],
+		["invalid content-length", "{}", { "content-length": "invalid" }],
+		["oversized content-length", "{}", { "content-length": "262145" }],
+		["oversized body (262145 bytes)", "x".repeat(262145), {}],
+	] as const)(
+		"rejects invalid or oversized transport before D1: %s",
+		async (_label, body, headers) => {
+			open();
+			const response = await forumListContext(post(body, headers), f.env);
+			expect(response.status).toBe(400);
+			expect(response.headers.get("cache-control")).toContain("no-store");
+			expect((await response.json()).error.code).toBe("INVALID_REQUEST");
+			expect(f.calls).toHaveLength(0);
+			expect(f.calls.some((call) => call.sql.includes("COUNT(*)"))).toBe(false);
+		},
+	);
 
 	it("shares one revision between members in the same bucket", async () => {
 		open();
