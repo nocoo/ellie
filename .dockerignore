@@ -18,3 +18,10 @@ docs
 AGENTS.md
 apps/*/AGENTS.md
 packages/cli-rs
+.githooks
+.cloudflare
+scripts
+assets
+logo.png
+apps/*/tests
+packages/*/tests
