@@ -42,6 +42,10 @@ output/
 apps/web/.env.test
 .dev.vars
 
+# Certificates & keys
+*.pem
+*.key
+
 # Next.js generated
 next-env.d.ts
 
