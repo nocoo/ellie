@@ -36,6 +36,7 @@ import {
 	DialogTitle,
 } from "@nocoo/basalt/components/dialog";
 import { Input } from "@nocoo/basalt/components/input";
+import { SegmentControl } from "@nocoo/basalt/components/segment-control";
 import {
 	Select,
 	SelectContent,
@@ -242,34 +243,28 @@ export function PostRatingDialog({
 				<div className="min-h-0 overflow-y-auto overscroll-contain space-y-5 py-2">
 					<div className="space-y-2">
 						<div className="text-sm font-medium">维度</div>
-						<fieldset className="inline-flex rounded-lg border border-basalt-input p-0.5">
-							<legend className="sr-only">评分维度</legend>
-							{([RatingDimension.Coins, RatingDimension.Credits] as const).map((d) => {
+						<SegmentControl
+							appearance="surface"
+							fullWidth
+							aria-label="评分维度"
+							disabled={submitting}
+							value={String(dimension)}
+							onValueChange={(v) => handleDimensionSwitch(Number(v) as RatingDimension)}
+							options={([RatingDimension.Coins, RatingDimension.Credits] as const).map((d) => {
 								const meta = dimensionMeta[d];
 								const Icon = meta.icon;
-								const active = d === dimension;
-								const disabled = d === RatingDimension.Credits && !canRateCredits;
-								return (
-									<button
-										key={d}
-										type="button"
-										aria-pressed={active}
-										disabled={disabled || submitting}
-										onClick={() => handleDimensionSwitch(d)}
-										className={cn(
-											"flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors",
-											active
-												? "bg-basalt-primary text-basalt-primary-foreground"
-												: "text-basalt-muted-foreground hover:text-basalt-foreground",
-											disabled && "opacity-50 cursor-not-allowed",
-										)}
-									>
-										<Icon className="h-3.5 w-3.5" aria-hidden="true" />
-										{meta.label}
-									</button>
-								);
+								return {
+									value: String(d),
+									disabled: d === RatingDimension.Credits && !canRateCredits,
+									label: (
+										<span className="inline-flex items-center gap-1.5">
+											<Icon className="h-3.5 w-3.5" aria-hidden="true" />
+											{meta.label}
+										</span>
+									),
+								};
 							})}
-						</fieldset>
+						/>
 					</div>
 
 					<div className="space-y-2">
@@ -281,23 +276,20 @@ export function PostRatingDialog({
 								每次 ±{bounds.min} 至 ±{bounds.max}
 							</span>
 						</div>
-						<div className="flex flex-wrap gap-1.5">
+						<div className="flex flex-wrap gap-2">
 							{presets.map((n) => (
-								<button
+								<Button
 									key={n}
 									type="button"
+									variant="outline"
+									size="sm"
 									disabled={submitting}
 									aria-pressed={parsedScore === n}
 									onClick={() => handlePresetClick(n)}
-									className={cn(
-										"px-2.5 py-1 rounded-md border text-sm transition-colors min-w-[3rem]",
-										parsedScore === n
-											? "border-basalt-primary bg-basalt-primary/10 text-basalt-foreground"
-											: "border-basalt-border hover:border-basalt-primary/50",
-									)}
+									className="min-w-12 tabular-nums"
 								>
 									{n > 0 ? `+${n}` : n}
-								</button>
+								</Button>
 							))}
 						</div>
 						<Input

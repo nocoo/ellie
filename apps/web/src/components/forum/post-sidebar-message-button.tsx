@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@nocoo/basalt/components/button";
 import { Mail } from "@nocoo/basalt/icons";
 import { useState } from "react";
 import { ComposeMessageDialog } from "@/components/forum/compose-message-dialog";
@@ -15,17 +16,19 @@ export function PostSidebarMessageButton({ userId, username }: PostSidebarMessag
 
 	return (
 		<>
-			<button
+			<Button
 				type="button"
+				variant="outline"
+				size="sm"
 				onClick={async () => {
 					if (await writeGatePreflight(null, "message")) return;
 					setOpen(true);
 				}}
-				className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-basalt-border/70 bg-basalt-card/80 px-2.5 py-1.5 text-xs font-medium text-basalt-muted-foreground transition-colors hover:border-basalt-primary/40 hover:text-basalt-primary"
+				className="w-full text-basalt-muted-foreground hover:text-basalt-primary"
 			>
 				<Mail className="size-3.5 shrink-0" aria-hidden="true" />
 				发站内信
-			</button>
+			</Button>
 			<ComposeMessageDialog
 				open={open}
 				onOpenChange={setOpen}

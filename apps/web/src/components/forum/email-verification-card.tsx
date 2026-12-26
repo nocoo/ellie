@@ -371,13 +371,15 @@ function EmailVerificationForm({
 				)}
 
 				{showCorrection && !isConfigError && (
-					<div className="rounded-md border border-amber-300/60 bg-amber-50/60 p-3 text-amber-900 text-xs dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+					<div className="rounded-basalt-md border border-basalt-warning/40 bg-basalt-warning-tint p-3 text-basalt-warning text-xs">
 						{!correctionOpen ? (
 							<div className="flex flex-wrap items-center justify-between gap-2">
 								<span>注册邮箱写错了？验证前可以纠错一次。</span>
-								<button
+								<Button
 									type="button"
-									className="underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-100"
+									variant="link"
+									size="sm"
+									className="h-auto p-0 text-xs text-basalt-warning underline"
 									onClick={() => {
 										setCorrectionOpen(true);
 										setCorrectionEmail(initialEmail);
@@ -385,14 +387,11 @@ function EmailVerificationForm({
 									}}
 								>
 									纠错一次
-								</button>
+								</Button>
 							</div>
 						) : (
 							<div className="flex flex-col gap-2">
-								<Label
-									htmlFor="correction-email"
-									className="text-xs text-amber-900 dark:text-amber-200"
-								>
+								<Label htmlFor="correction-email" className="text-xs text-basalt-warning">
 									正确的邮箱地址
 								</Label>
 								<Input
@@ -405,7 +404,7 @@ function EmailVerificationForm({
 									placeholder="you@example.com"
 								/>
 								{correctionError && (
-									<div role="alert" className="text-basalt-destructive">
+									<div role="alert" className="text-basalt-danger">
 										{correctionError}
 									</div>
 								)}
@@ -479,7 +478,7 @@ function EmailVerificationForm({
 						/>
 						<div className="flex flex-wrap items-center gap-3 text-xs text-basalt-muted-foreground">
 							{codeExpired ? (
-								<span className="text-basalt-destructive">验证码已过期，请重新发送</span>
+								<span className="text-basalt-danger">验证码已过期，请重新发送</span>
 							) : (
 								<span>有效期剩余 {formatCountdown(codeExpiryLeft)}</span>
 							)}
@@ -488,13 +487,15 @@ function EmailVerificationForm({
 							)}
 						</div>
 						{resendCooldownLeft === 0 && !isBusy && (
-							<button
+							<Button
 								type="button"
-								className="self-start text-xs text-basalt-muted-foreground underline underline-offset-2 hover:text-basalt-foreground"
+								variant="link"
+								size="sm"
+								className="h-auto self-start p-0 text-xs text-basalt-muted-foreground underline hover:text-basalt-foreground"
 								onClick={handleChangeEmail}
 							>
 								没收到？修改邮箱
-							</button>
+							</Button>
 						)}
 					</div>
 				)}

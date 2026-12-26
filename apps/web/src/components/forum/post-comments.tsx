@@ -190,15 +190,17 @@ export function PostComments({
 	);
 
 	const loadErrorAlert = commentLoadError ? (
-		<div role="alert" className="py-1.5 text-xs text-basalt-destructive">
+		<div role="alert" className="py-2 text-xs text-basalt-danger">
 			{commentLoadError === "too_large" ? "点评数据过多，无法一次加载" : "点评加载失败"}
-			<button
+			<Button
 				type="button"
+				variant="link"
+				size="sm"
 				onClick={() => router.refresh()}
-				className="ml-2 text-forum-link hover:underline"
+				className="ml-2 h-auto p-0 text-xs"
 			>
 				刷新重试
-			</button>
+			</Button>
 		</div>
 	) : null;
 
@@ -223,14 +225,16 @@ export function PostComments({
 	return (
 		<div className="border-t border-dashed border-basalt-border">
 			{loadErrorAlert}
-			<div className="flex items-center justify-between px-3 py-1.5 bg-basalt-muted/30">
+			<div className="flex items-center justify-between px-3 py-2 bg-basalt-muted/30">
 				<span className="text-xs text-basalt-muted-foreground font-medium flex items-center gap-1">
 					<MessageCircle className="h-3.5 w-3.5" />
 					点评
 				</span>
 				{!threadClosed && isLoggedIn && (
-					<button
+					<Button
 						type="button"
+						variant="link"
+						size="sm"
 						disabled={commentGateBusy}
 						aria-busy={commentGateBusy}
 						onClick={async () => {
@@ -245,16 +249,16 @@ export function PostComments({
 								setCommentGateBusy(false);
 							}
 						}}
-						className="inline-flex min-h-6 items-center px-1.5 text-xs text-forum-link hover:underline cursor-pointer disabled:opacity-50"
+						className="h-auto px-2 py-0 text-xs"
 					>
 						+ 添加点评
-					</button>
+					</Button>
 				)}
 			</div>
 
 			<div className="divide-y divide-basalt-border/50">
 				{visibleComments.map((comment) => (
-					<div key={comment.id} className="px-3 py-1.5 flex items-center gap-2 text-xs">
+					<div key={comment.id} className="px-3 py-2 flex items-center gap-2 text-xs">
 						<Link href={`/users/${comment.authorId}`} prefetch={false} className="flex-shrink-0">
 							<ForumAvatar
 								userId={comment.authorId}
@@ -282,13 +286,15 @@ export function PostComments({
 			</div>
 
 			{hasMore && (
-				<button
+				<Button
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setExpanded(!expanded)}
-					className="w-full text-center text-xs text-forum-link hover:underline py-1.5 bg-basalt-muted/30 cursor-pointer"
+					className="w-full text-xs text-forum-link"
 				>
 					{expanded ? "收起" : `查看全部 ${comments.length} 条点评`}
-				</button>
+				</Button>
 			)}
 
 			<CommentDialog

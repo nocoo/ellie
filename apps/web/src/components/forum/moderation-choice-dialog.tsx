@@ -11,7 +11,6 @@ import {
 } from "@nocoo/basalt/components/dialog";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
 
 export interface ModerationChoiceOption<T> {
 	value: T;
@@ -65,18 +64,15 @@ export function ModerationChoiceDialog<T>({
 
 				<div className="min-h-0 overflow-y-auto overscroll-contain space-y-2 py-2">
 					{options.map((option, idx) => (
-						<button
+						<Button
 							// biome-ignore lint/suspicious/noArrayIndexKey: static options array
 							key={idx}
 							type="button"
+							variant="outline"
+							size="tile"
 							disabled={loading}
 							aria-pressed={selected === option.value}
-							className={cn(
-								"w-full flex items-center gap-3 p-3 rounded-lg border transition-colors text-left",
-								selected === option.value
-									? "border-basalt-primary bg-basalt-primary/5"
-									: "border-basalt-border hover:border-basalt-primary/50",
-							)}
+							className="h-auto w-full flex-row items-center justify-start gap-3 text-left font-normal"
 							onClick={() => setSelected(option.value)}
 						>
 							{option.icon}
@@ -84,7 +80,7 @@ export function ModerationChoiceDialog<T>({
 								<div className="font-medium">{option.label}</div>
 								<div className="text-sm text-basalt-muted-foreground">{option.description}</div>
 							</div>
-						</button>
+						</Button>
 					))}
 				</div>
 

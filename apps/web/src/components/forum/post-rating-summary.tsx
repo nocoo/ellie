@@ -167,14 +167,16 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 			)}
 			<Popover open={open} onOpenChange={handleOpenChange}>
 				<PopoverTrigger asChild>
-					<button
+					<Button
 						type="button"
-						className="basalt-focus ml-auto inline-flex min-h-6 items-center gap-0.5 rounded px-1.5 text-basalt-primary hover:underline focus-visible:underline"
+						variant="ghost"
+						size="sm"
+						className="ml-auto text-basalt-primary"
 						data-testid="post-rating-summary-toggle"
 					>
 						展开
 						<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-					</button>
+					</Button>
 				</PopoverTrigger>
 				<PopoverContent className="w-80 max-h-96 overflow-auto" align="end" side="top">
 					{detail.loading && (

@@ -56,13 +56,15 @@ export function UnifiedEmojiPicker({ onSelect, disabled = false }: UnifiedEmojiP
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<PopoverTrigger asChild disabled={disabled}>
-						<button
+						<Button
 							type="button"
+							variant="ghost"
+							size="icon-sm"
 							aria-label="插入表情"
-							className="inline-flex h-8 w-8 items-center justify-center rounded hover:bg-basalt-muted text-basalt-muted-foreground hover:text-basalt-foreground transition-colors shrink-0"
+							className="shrink-0 text-basalt-muted-foreground hover:text-basalt-foreground"
 						>
 							<Smile className="h-4 w-4" />
-						</button>
+						</Button>
 					</PopoverTrigger>
 				</TooltipTrigger>
 				<TooltipContent>插入表情</TooltipContent>
@@ -77,7 +79,7 @@ export function UnifiedEmojiPicker({ onSelect, disabled = false }: UnifiedEmojiP
 						<TabsTrigger
 							value="forum"
 							onClick={() => setTab("forum")}
-							className="rounded-none border-b-2 data-active:border-b-primary after:bottom-0"
+							className="rounded-basalt-none border-b-2 data-active:border-b-basalt-primary after:bottom-0"
 						>
 							<MessageCircle aria-hidden="true" />
 							论坛
@@ -85,7 +87,7 @@ export function UnifiedEmojiPicker({ onSelect, disabled = false }: UnifiedEmojiP
 						<TabsTrigger
 							value="unicode"
 							onClick={() => setTab("unicode")}
-							className="rounded-none border-b-2 data-active:border-b-primary after:bottom-0"
+							className="rounded-basalt-none border-b-2 data-active:border-b-basalt-primary after:bottom-0"
 						>
 							<Smile aria-hidden="true" />
 							Emoji

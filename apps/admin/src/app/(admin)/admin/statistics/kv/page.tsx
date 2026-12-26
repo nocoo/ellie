@@ -5,6 +5,13 @@ import { Loader } from "@nocoo/basalt/components/loader";
 import { PageHeader } from "@nocoo/basalt/components/page-header";
 import { SectionRule } from "@nocoo/basalt/components/section-rule";
 import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@nocoo/basalt/components/select";
+import {
 	Table,
 	TableBody,
 	TableCell,
@@ -423,18 +430,18 @@ export default function AdminKvMonitorPage() {
 
 			<LayerCard padding="sm" className="space-y-3">
 				<div className="grid gap-3 md:grid-cols-[240px_1fr_auto]">
-					<select
-						aria-label="选择目标缓存家族"
-						value={deleteFamily}
-						onChange={(e) => setDeleteFamily(e.target.value)}
-						className="h-9 rounded-md border border-basalt-border bg-basalt-surface px-3 text-sm"
-					>
-						{deletableFamilies.map((row) => (
-							<option key={row.family} value={row.family}>
-								{row.family}
-							</option>
-						))}
-					</select>
+					<Select value={deleteFamily} onValueChange={setDeleteFamily}>
+						<SelectTrigger aria-label="选择目标缓存家族" className="w-full">
+							<SelectValue placeholder="选择目标缓存家族" />
+						</SelectTrigger>
+						<SelectContent>
+							{deletableFamilies.map((row) => (
+								<SelectItem key={row.family} value={row.family}>
+									{row.family}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 					<Input
 						aria-label="精确 KV 键名"
 						placeholder="输入完整 KV 键名（例如 settings:all 或 forum:tree:v2:anon:g1）"

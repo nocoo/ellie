@@ -206,14 +206,16 @@ function SearchStatsBar({ vm }: { vm: HeaderViewModel }) {
 						minLength={2}
 						aria-label="搜索主题"
 						placeholder="搜索主题，发现更多讨论"
-						className="h-9 bg-basalt-muted/50 pl-9 pr-14 text-sm"
+						className="pl-9 pr-14"
 					/>
-					<button
+					<Button
 						type="submit"
-						className="basalt-focus absolute right-1 top-1 flex h-7 items-center rounded-md px-2 text-xs font-medium text-basalt-primary hover:bg-basalt-primary/10"
+						variant="ghost"
+						size="sm"
+						className="absolute right-1 top-1/2 -translate-y-1/2 text-basalt-primary"
 					>
 						搜索
-					</button>
+					</Button>
 				</form>
 			</search>
 			<dl className="hidden items-center gap-4 text-xs tabular-nums md:flex lg:gap-6">

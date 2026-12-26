@@ -1,3 +1,4 @@
+import { Button } from "@nocoo/basalt/components/button";
 import { Loader2, type LucideIcon } from "@nocoo/basalt/icons";
 
 interface ForumActionButtonProps {
@@ -18,16 +19,18 @@ export function ForumActionButton({
 	variant = "default",
 }: ForumActionButtonProps) {
 	return (
-		<button
+		<Button
 			type="button"
+			variant="ghost"
+			size="sm"
 			onClick={onClick}
 			disabled={disabled || busy}
 			aria-busy={busy || undefined}
-			className={`basalt-focus inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+			className={
 				variant === "destructive"
-					? "text-basalt-destructive/70 hover:text-basalt-destructive"
-					: "text-basalt-muted-foreground hover:bg-basalt-accent hover:text-basalt-foreground"
-			}`}
+					? "text-basalt-danger/80 hover:text-basalt-danger"
+					: "text-basalt-muted-foreground hover:text-basalt-foreground"
+			}
 		>
 			{busy ? (
 				<Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -35,6 +38,6 @@ export function ForumActionButton({
 				<Icon className="h-3.5 w-3.5" aria-hidden="true" />
 			)}
 			<span>{label}</span>
-		</button>
+		</Button>
 	);
 }

@@ -47,21 +47,23 @@ export function JumpToPage({ page, pages, basePath, extraParams }: JumpToPagePro
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="sm"
 					aria-label={`${page} / ${pages} 页，点击快速跳页`}
 					title="点击快速跳页"
 					data-testid="jump-to-page-trigger"
-					className="basalt-focus inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-basalt-border bg-basalt-card px-2.5 text-xs font-medium text-basalt-muted-foreground tabular-nums transition-colors hover:border-basalt-border/80 hover:bg-basalt-accent/60 hover:text-basalt-foreground"
+					className="shrink-0 tabular-nums text-basalt-muted-foreground"
 				>
 					<span>
 						{page} / {pages} 页
 					</span>
 					<ChevronDown className="size-3.5 opacity-70" aria-hidden="true" />
-				</button>
+				</Button>
 			</PopoverTrigger>
-			<PopoverContent side="bottom" align="end" sideOffset={6} className="w-auto p-2.5">
-				<div className="flex items-center gap-1.5 whitespace-nowrap">
+			<PopoverContent side="bottom" align="end" sideOffset={6} className="w-auto p-3">
+				<div className="flex items-center gap-2 whitespace-nowrap">
 					<span className="text-xs text-basalt-muted-foreground">跳至第</span>
 					<Input
 						ref={inputRef}
@@ -76,10 +78,11 @@ export function JumpToPage({ page, pages, basePath, extraParams }: JumpToPagePro
 							if (e.key === "Enter" && !isImeComposing(e.nativeEvent)) handleGo();
 							if (e.key === "Escape") setOpen(false);
 						}}
-						className="h-7 w-14 px-1.5 text-center text-xs tabular-nums"
+						size="sm"
+						className="w-16 text-center tabular-nums"
 					/>
 					<span className="text-xs text-basalt-muted-foreground">页</span>
-					<Button size="sm" className="h-7 px-2.5 text-xs" onClick={handleGo}>
+					<Button size="sm" onClick={handleGo}>
 						跳转
 					</Button>
 				</div>

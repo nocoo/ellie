@@ -186,17 +186,18 @@ export function UserPopover({
 						<div className="px-4 py-3 border-t border-basalt-border/50 flex items-center justify-between gap-2">
 							<div className="flex items-center gap-1">
 								{!isSelf && (
-									<button
+									<Button
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={async () => {
 											if (await writeGatePreflight(null, "message")) return;
 											router.push(`/messages?to=${user.id}`);
 										}}
-										className="inline-flex items-center justify-center h-6 px-2 rounded-lg text-xs font-medium gap-1 hover:bg-basalt-muted transition-colors"
 									>
 										<Mail className="h-3.5 w-3.5" />
 										发站内信
-									</button>
+									</Button>
 								)}
 
 								{canManageUsers && !isSelf && (

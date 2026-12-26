@@ -1,7 +1,9 @@
 "use client";
 
 import { isImeComposing } from "@ellie/shared";
+import { Button } from "@nocoo/basalt/components/button";
 import { Input } from "@nocoo/basalt/components/input";
+import { Kbd } from "@nocoo/basalt/components/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@nocoo/basalt/components/popover";
 import {
 	Tooltip,
@@ -68,29 +70,21 @@ function ToolbarButton({
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>
-				<button
+				<Button
 					type="button"
+					variant="ghost"
+					size="icon-sm"
 					aria-label={label}
 					onClick={disabled ? undefined : onClick}
 					disabled={disabled}
-					className={cn(
-						"basalt-focus inline-flex items-center justify-center size-10 rounded-xl transition-colors sm:size-8 sm:rounded-lg",
-						disabled
-							? "text-basalt-muted-foreground/40 cursor-not-allowed"
-							: "text-basalt-muted-foreground hover:text-basalt-foreground hover:bg-basalt-accent cursor-pointer",
-						className,
-					)}
+					className={cn("text-basalt-muted-foreground hover:text-basalt-foreground", className)}
 				>
 					{children}
-				</button>
+				</Button>
 			</TooltipTrigger>
 			<TooltipContent side="top">
 				{label}
-				{shortcut && (
-					<kbd className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded bg-basalt-background/20 px-1 font-mono text-xs">
-						{shortcut}
-					</kbd>
-				)}
+				{shortcut && <Kbd className="ml-2">{shortcut}</Kbd>}
 			</TooltipContent>
 		</Tooltip>
 	);
@@ -146,24 +140,24 @@ function JumpPagePopover({
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<PopoverTrigger asChild>
-						<button
+						<Button
 							type="button"
+							variant="ghost"
+							size="icon-sm"
 							aria-label="跳页"
-							className="basalt-focus inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors text-basalt-muted-foreground hover:text-basalt-foreground hover:bg-basalt-accent cursor-pointer"
+							className="text-basalt-muted-foreground hover:text-basalt-foreground"
 						>
 							<Hash className="h-4 w-4" />
-						</button>
+						</Button>
 					</PopoverTrigger>
 				</TooltipTrigger>
 				<TooltipContent side="top">
 					跳页
-					<kbd className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded bg-basalt-background/20 px-1 font-mono text-xs">
-						g
-					</kbd>
+					<Kbd className="ml-2">g</Kbd>
 				</TooltipContent>
 			</Tooltip>
 			<PopoverContent side="top" sideOffset={8} align="end" className="w-auto p-2">
-				<div className="flex items-center gap-1.5">
+				<div className="flex items-center gap-2">
 					<span className="text-xs text-basalt-muted-foreground whitespace-nowrap">第</span>
 					<Input
 						ref={inputRef}
@@ -177,17 +171,14 @@ function JumpPagePopover({
 							if (e.key === "Enter" && !isImeComposing(e.nativeEvent)) handleGo();
 							if (e.key === "Escape") onOpenChange(false);
 						}}
-						className="h-7 w-14 px-1.5 text-xs text-center tabular-nums"
+						size="sm"
+						className="w-16 text-center tabular-nums"
 						placeholder={`1-${pages}`}
 					/>
 					<span className="text-xs text-basalt-muted-foreground">页</span>
-					<button
-						type="button"
-						onClick={handleGo}
-						className="basalt-focus inline-flex h-7 items-center rounded-md bg-basalt-primary px-2.5 text-xs font-medium text-basalt-primary-foreground hover:bg-basalt-primary/90 transition-colors cursor-pointer"
-					>
+					<Button type="button" size="sm" onClick={handleGo}>
 						跳转
-					</button>
+					</Button>
 				</div>
 			</PopoverContent>
 		</Popover>
@@ -257,7 +248,7 @@ export function FloatingToolbar({
 			<TooltipProvider delayDuration={300}>
 				<fieldset
 					aria-label="阅读工具"
-					className="flex items-center gap-0.5 rounded-2xl bg-basalt-card/95 backdrop-blur-sm border border-basalt-border shadow-lg px-1 py-1 sm:rounded-xl"
+					className="flex items-center gap-1 rounded-basalt-lg border border-basalt-border bg-basalt-popover p-1 shadow-basalt-floating"
 				>
 					<ToolbarButton
 						onClick={scrollToTop}

@@ -324,22 +324,18 @@ export function ReportDialog({
 							</div>
 							<div className="space-y-2 pl-6">
 								{REPORT_REASONS.map((reason) => (
-									<button
+									<Button
 										key={reason}
 										type="button"
-										className={cn(
-											"w-full flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors text-left text-sm",
-											step.reason === reason
-												? "border-basalt-primary bg-basalt-primary/5"
-												: "border-basalt-border hover:border-basalt-primary/50",
-										)}
+										variant="outline"
+										className="h-auto w-full justify-start gap-3 py-2 text-left font-normal"
 										onClick={() => handleReasonSelect(reason)}
 										disabled={submitting || success}
 										aria-pressed={step.reason === reason}
 									>
 										<div
 											className={cn(
-												"h-4 w-4 rounded-full border-2 flex items-center justify-center",
+												"h-4 w-4 shrink-0 rounded-full border-2 flex items-center justify-center",
 												step.reason === reason
 													? "border-basalt-primary bg-basalt-primary"
 													: "border-basalt-muted-foreground/50",
@@ -350,7 +346,7 @@ export function ReportDialog({
 											)}
 										</div>
 										<span>{reason}</span>
-									</button>
+									</Button>
 								))}
 							</div>
 						</div>

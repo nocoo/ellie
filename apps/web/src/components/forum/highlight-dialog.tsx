@@ -90,30 +90,32 @@ export function HighlightDialog({
 					<div>
 						<div className="text-sm font-medium mb-2">颜色</div>
 						<div className="flex flex-wrap gap-2">
-							{PRESET_COLORS.map((item) => (
-								<button
-									key={item.color ?? "none"}
-									type="button"
-									disabled={loading}
-									aria-label={item.label}
-									aria-pressed={selectedColor === item.color}
-									className={cn(
-										"w-9 h-9 rounded-full border-2 transition-colors disabled:opacity-50",
-										selectedColor === item.color
-											? "border-basalt-primary ring-2 ring-basalt-primary/30"
-											: "border-basalt-border hover:border-basalt-primary/50",
-									)}
-									style={{
-										backgroundColor: item.color || "transparent",
-									}}
-									onClick={() => setSelectedColor(item.color)}
-									title={item.label}
-								>
-									{item.color === null && (
-										<span className="text-xs text-basalt-muted-foreground">无</span>
-									)}
-								</button>
-							))}
+							{PRESET_COLORS.map((item) => {
+								const isSelected = selectedColor === item.color;
+								return (
+									<Button
+										key={item.color ?? "none"}
+										type="button"
+										variant="outline"
+										size="icon"
+										disabled={loading}
+										aria-label={item.label}
+										aria-pressed={isSelected}
+										className={cn(
+											isSelected && "outline-2 outline-offset-2 outline-basalt-primary",
+										)}
+										style={item.color ? { backgroundColor: item.color } : undefined}
+										onClick={() => setSelectedColor(item.color)}
+										title={item.label}
+									>
+										{item.color === null ? (
+											<span className="text-xs text-basalt-muted-foreground">无</span>
+										) : isSelected ? (
+											<span className="sr-only">已选择</span>
+										) : null}
+									</Button>
+								);
+							})}
 						</div>
 					</div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@nocoo/basalt/components/button";
+import { FilterChip } from "@nocoo/basalt/components/filter-bar";
 import { Input } from "@nocoo/basalt/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@nocoo/basalt/components/popover";
 import {
@@ -93,15 +94,10 @@ export function DigestFiltersClient({
 	const hasActiveFilters = currentYear || currentForumId;
 
 	return (
-		<div className="flex flex-wrap items-center gap-2 mb-4 rounded-xl border border-basalt-border bg-basalt-muted/20 p-3">
-			<div className="w-[120px]">
+		<div className="mb-4 flex flex-wrap items-center gap-2 rounded-basalt-lg border border-basalt-border bg-basalt-muted/20 p-3">
+			<div className="w-32">
 				<Select value={currentYear ? String(currentYear) : "all"} onValueChange={handleYearChange}>
-					<SelectTrigger
-						id="digest-year"
-						aria-label="精华年份"
-						size="sm"
-						className="w-full text-xs"
-					>
+					<SelectTrigger id="digest-year" aria-label="精华年份" size="sm" className="w-full">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
@@ -115,59 +111,61 @@ export function DigestFiltersClient({
 			</div>
 
 			<Popover open={forumOpen} onOpenChange={setForumOpen}>
-				<PopoverTrigger
-					className={cn(
-						"inline-flex items-center justify-between gap-1 h-8 px-2.5 text-xs rounded-lg border border-basalt-input bg-transparent transition-colors",
-						"hover:bg-basalt-accent hover:text-basalt-accent-foreground",
-						"basalt-focus",
-						"min-w-[140px] max-w-[200px]",
-						!currentForumId && "text-basalt-muted-foreground",
-					)}
-				>
-					<span className="truncate">{currentForumName || "选择版块"}</span>
-					<ChevronsUpDown className="h-3 w-3 shrink-0 opacity-50" />
+				<PopoverTrigger asChild>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						className={cn(
+							"min-w-36 max-w-52 justify-between font-normal",
+							!currentForumId && "text-basalt-muted-foreground",
+						)}
+					>
+						<span className="truncate">{currentForumName || "选择版块"}</span>
+						<ChevronsUpDown className="h-3 w-3 shrink-0 opacity-50" />
+					</Button>
 				</PopoverTrigger>
-				<PopoverContent align="start" className="w-[260px] p-2">
+				<PopoverContent align="start" className="w-64 p-2">
 					<div className="relative mb-2">
-						<Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-basalt-muted-foreground" />
+						<Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-basalt-muted-foreground" />
 						<Input
 							type="text"
 							placeholder="搜索版块..."
 							aria-label="搜索版块"
 							value={forumSearch}
 							onChange={(e) => setForumSearch(e.target.value)}
-							className="h-8 pl-8 text-xs"
+							size="sm"
+							className="pl-8"
 							autoFocus
 						/>
 					</div>
 
-					<div className="max-h-[240px] overflow-y-auto">
+					<div className="max-h-60 overflow-y-auto">
 						{filteredForums.length === 0 ? (
 							<div className="py-4 text-center text-xs text-basalt-muted-foreground">
 								未找到版块
 							</div>
 						) : (
-							<div className="space-y-0.5">
+							<div className="space-y-1">
 								{filteredForums.map((forum) => (
-									<button
+									<Button
 										key={forum.id}
 										type="button"
+										variant="ghost"
+										size="sm"
+										aria-pressed={currentForumId === forum.id}
 										onClick={() => handleForumSelect(forum.id)}
-										className={cn(
-											"flex items-center w-full px-2 py-1.5 text-xs rounded-md transition-colors",
-											"hover:bg-basalt-accent hover:text-basalt-accent-foreground",
-											currentForumId === forum.id && "bg-basalt-accent",
-										)}
+										className="w-full justify-start font-normal"
 									>
 										<Check
 											className={cn(
-												"mr-2 h-3.5 w-3.5 shrink-0",
+												"mr-1 h-3.5 w-3.5 shrink-0",
 												currentForumId === forum.id ? "opacity-100" : "opacity-0",
 											)}
 										/>
 										<span className="truncate flex-1 text-left">{forum.name}</span>
 										<span className="text-basalt-muted-foreground ml-1">({forum.digestCount})</span>
-									</button>
+									</Button>
 								))}
 							</div>
 						)}
@@ -179,39 +177,29 @@ export function DigestFiltersClient({
 				<Button
 					variant="ghost"
 					size="sm"
-					className="h-8 px-2 text-xs text-basalt-muted-foreground hover:text-basalt-foreground"
+					className="text-basalt-muted-foreground hover:text-basalt-foreground"
 					onClick={handleClearAll}
 				>
-					<X className="h-3 w-3 mr-1" />
+					<X className="h-3 w-3" />
 					清除筛选
 				</Button>
 			)}
 
 			{currentYear && (
-				<span className="inline-flex items-center gap-1 py-0.5 pl-2.5 pr-0.5 bg-basalt-primary/10 text-basalt-primary text-xs rounded-full">
-					{currentYear} 年
-					<button
-						type="button"
-						aria-label="清除年份筛选"
-						onClick={() => router.push(buildFilterUrl({ year: null }))}
-						className="basalt-focus inline-flex size-6 items-center justify-center rounded-full hover:bg-basalt-primary/20"
-					>
-						<X className="h-3 w-3" />
-					</button>
-				</span>
+				<FilterChip
+					label="年份"
+					value={`${currentYear} 年`}
+					removeLabel="清除年份筛选"
+					onRemove={() => router.push(buildFilterUrl({ year: null }))}
+				/>
 			)}
 			{currentForumName && (
-				<span className="inline-flex items-center gap-1 py-0.5 pl-2.5 pr-0.5 bg-basalt-primary/10 text-basalt-primary text-xs rounded-full">
-					{currentForumName}
-					<button
-						type="button"
-						aria-label="清除版块筛选"
-						onClick={handleClearForum}
-						className="basalt-focus inline-flex size-6 items-center justify-center rounded-full hover:bg-basalt-primary/20"
-					>
-						<X className="h-3 w-3" />
-					</button>
-				</span>
+				<FilterChip
+					label="版块"
+					value={currentForumName}
+					removeLabel="清除版块筛选"
+					onRemove={handleClearForum}
+				/>
 			)}
 		</div>
 	);

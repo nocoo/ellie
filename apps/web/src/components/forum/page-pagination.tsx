@@ -1,4 +1,5 @@
 import { formatNumber, generatePageNumbers } from "@ellie/shared";
+import { Button } from "@nocoo/basalt/components/button";
 import { ChevronLeft, ChevronRight } from "@nocoo/basalt/icons";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -16,15 +17,6 @@ export interface PagePaginationProps {
 	extraParams?: Record<string, string>;
 	className?: string;
 }
-
-const PAGE_BTN_BASE =
-	"inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-basalt-border bg-basalt-card px-2 text-xs font-medium text-basalt-foreground tabular-nums transition-colors hover:bg-basalt-accent/60 hover:text-basalt-primary";
-
-const ICON_BTN_BASE =
-	"inline-flex size-8 items-center justify-center rounded-lg border border-basalt-border bg-basalt-card text-basalt-foreground transition-colors hover:bg-basalt-accent/60 hover:text-basalt-primary";
-
-const ICON_BTN_DISABLED =
-	"inline-flex size-8 items-center justify-center rounded-lg border border-basalt-border bg-basalt-card/60 text-basalt-muted-foreground/40 cursor-not-allowed";
 
 export function PagePagination({
 	page,
@@ -60,18 +52,15 @@ export function PagePagination({
 		>
 			<div className="flex flex-wrap items-center gap-1">
 				{page > 1 ? (
-					<Link
-						href={href(page - 1)}
-						prefetch={false}
-						aria-label="上一页"
-						className={ICON_BTN_BASE}
-					>
-						<ChevronLeft className="size-4" aria-hidden="true" />
-					</Link>
+					<Button asChild variant="outline" size="icon-sm">
+						<Link href={href(page - 1)} prefetch={false} aria-label="上一页">
+							<ChevronLeft className="size-4" aria-hidden="true" />
+						</Link>
+					</Button>
 				) : (
-					<button type="button" disabled aria-label="上一页" className={ICON_BTN_DISABLED}>
+					<Button type="button" variant="outline" size="icon-sm" disabled aria-label="上一页">
 						<ChevronLeft className="size-4" aria-hidden="true" />
-					</button>
+					</Button>
 				)}
 
 				{items.map((item, i) =>
@@ -87,30 +76,29 @@ export function PagePagination({
 							key={item}
 							aria-current="page"
 							data-testid="pagination-current-page"
-							className="inline-flex h-8 min-w-8 items-center justify-center rounded-lg bg-basalt-primary px-2.5 text-xs font-semibold text-basalt-primary-foreground shadow-xs tabular-nums"
+							className="inline-flex h-7 min-w-7 items-center justify-center rounded-basalt-sm bg-basalt-primary px-2 text-xs font-semibold text-basalt-primary-foreground shadow-basalt-solid tabular-nums"
 						>
 							{item}
 						</span>
 					) : (
-						<Link key={item} href={href(item)} prefetch={false} className={PAGE_BTN_BASE}>
-							{item}
-						</Link>
+						<Button key={item} asChild variant="outline" size="sm" className="min-w-7 tabular-nums">
+							<Link href={href(item)} prefetch={false}>
+								{item}
+							</Link>
+						</Button>
 					),
 				)}
 
 				{page < pages ? (
-					<Link
-						href={href(page + 1)}
-						prefetch={false}
-						aria-label="下一页"
-						className={ICON_BTN_BASE}
-					>
-						<ChevronRight className="size-4" aria-hidden="true" />
-					</Link>
+					<Button asChild variant="outline" size="icon-sm">
+						<Link href={href(page + 1)} prefetch={false} aria-label="下一页">
+							<ChevronRight className="size-4" aria-hidden="true" />
+						</Link>
+					</Button>
 				) : (
-					<button type="button" disabled aria-label="下一页" className={ICON_BTN_DISABLED}>
+					<Button type="button" variant="outline" size="icon-sm" disabled aria-label="下一页">
 						<ChevronRight className="size-4" aria-hidden="true" />
-					</button>
+					</Button>
 				)}
 			</div>
 

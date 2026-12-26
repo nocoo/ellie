@@ -76,17 +76,13 @@ export function MoveDialog({
 
 			return (
 				<div key={node.id}>
-					<button
+					<Button
 						type="button"
+						variant="ghost"
 						disabled={!canSelect || loading}
-						aria-pressed={selected === node.id}
+						aria-pressed={canSelect && selected === node.id}
 						className={cn(
-							"w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors text-left",
-							canSelect &&
-								selected === node.id &&
-								"bg-basalt-primary/10 border border-basalt-primary",
-							canSelect && selected !== node.id && "hover:bg-basalt-muted",
-							!canSelect && "opacity-50 cursor-not-allowed",
+							"h-auto w-full justify-start text-left font-normal",
 							isCurrent && "bg-basalt-muted",
 						)}
 						style={{ paddingLeft: `${depth * 16 + 12}px` }}
@@ -103,7 +99,7 @@ export function MoveDialog({
 						{isCurrent && (
 							<span className="shrink-0 text-xs text-basalt-muted-foreground">当前</span>
 						)}
-					</button>
+					</Button>
 					{node.children && node.children.length > 0 && renderTree(node.children, depth + 1)}
 				</div>
 			);
