@@ -99,7 +99,7 @@ describe("ForumPanel & ForumCard (alignment, heritage icon, 11px meta, stretched
 		expect(html).toContain('data-testid="forum-stats-posts"');
 		expect(html).toContain("251,340");
 		expect(html).toContain('data-testid="forum-meta-版主"');
-		expect(html).toContain("text-[11px]");
+		expect(html).toContain("text-basalt-xs");
 		expect(html).not.toContain("text-2xs");
 		expect(html).toContain("Dons");
 		expect(html).toContain("猫七之翼");

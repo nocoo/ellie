@@ -91,7 +91,7 @@ export function ReplyDialog({
 					{state.error && <DialogErrorBanner message={state.error} />}
 
 					{quotedContent && quotedAuthor && (
-						<div className="mx-5 mt-4 rounded-lg border border-basalt-border/60 bg-basalt-muted/30 p-3">
+						<div className="mx-5 mt-4 rounded-basalt-md border border-basalt-border/60 bg-basalt-muted/30 p-3">
 							<p className="text-xs text-basalt-muted-foreground mb-1">
 								引用 {quotedAuthor} 的内容：
 							</p>

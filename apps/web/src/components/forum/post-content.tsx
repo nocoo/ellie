@@ -78,7 +78,7 @@ export function PostContent({
 				   onto the signature line; long posts still auto-expand
 				   because min-height never caps content. */}
 				<article
-					className="forum-content mt-4 prose prose-sm max-w-none text-[15px] leading-7 text-basalt-foreground whitespace-pre-line min-h-[80px] break-words [overflow-wrap:anywhere] [&_img]:max-w-full [&_img]:h-auto [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&>*:first-child]:mt-0"
+					className="forum-content mt-4 prose prose-sm max-w-none text-basalt-lg leading-7 text-basalt-foreground whitespace-pre-line min-h-20 break-words [overflow-wrap:anywhere] [&_img]:max-w-full [&_img]:h-auto [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&>*:first-child]:mt-0"
 					suppressHydrationWarning
 				>
 					{/* biome-ignore lint/security/noDangerouslySetInnerHtml: Pre-sanitized forum post HTML. */}
@@ -86,14 +86,14 @@ export function PostContent({
 				</article>
 
 				{post.attachments.length > 0 && (
-					<div className="mt-3 space-y-1.5">
+					<div className="mt-3 space-y-2">
 						{post.attachments.map((att) => {
 							const attachmentUrl = getAttachmentUrl(att.filePath);
 							const thumbUrl = att.hasThumb ? getAttachmentThumbUrl(att.filePath) : attachmentUrl;
 							return (
 								<div
 									key={att.id}
-									className="flex items-center gap-2 rounded-lg bg-basalt-background p-2 text-xs"
+									className="flex items-center gap-2 rounded-basalt-md bg-basalt-background p-2 text-xs"
 								>
 									{att.isImage ? (
 										<a href={attachmentUrl} target="_blank" rel="noopener noreferrer">

@@ -29,7 +29,7 @@ export function buildThreadColumns(opts: BuildThreadColumnsOpts): ColumnDef<Thre
 		cell: (row) => {
 			const subject = contentToText(row.subject);
 			return (
-				<div className="flex max-w-[min(28vw,26rem)] min-w-48 flex-col gap-0.5">
+				<div className="flex max-w-[min(28vw,26rem)] min-w-48 flex-col gap-1">
 					<Link
 						href={`/admin/threads/${row.id}`}
 						className="truncate font-medium text-basalt-foreground hover:underline"
@@ -37,7 +37,7 @@ export function buildThreadColumns(opts: BuildThreadColumnsOpts): ColumnDef<Thre
 					>
 						{subject}
 					</Link>
-					<span className="truncate text-[11px] text-basalt-muted-foreground">
+					<span className="truncate text-basalt-xs text-basalt-muted-foreground">
 						#{row.id}
 						{row.typeName ? ` · ${row.typeName}` : ""}
 					</span>
@@ -120,7 +120,7 @@ export function buildThreadColumns(opts: BuildThreadColumnsOpts): ColumnDef<Thre
 			if (!row.lastPostAt) return <span className="text-basalt-muted-foreground">—</span>;
 			const date = formatDate(row.lastPostAt);
 			return (
-				<div className="flex flex-col gap-0.5 text-sm">
+				<div className="flex flex-col gap-1 text-sm">
 					<span>{date}</span>
 					{row.lastPoster && (
 						<span className="text-xs text-basalt-muted-foreground">

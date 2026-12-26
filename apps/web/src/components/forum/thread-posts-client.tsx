@@ -134,11 +134,11 @@ export function ThreadPostsClient({
 		<>
 			{(showReply || pagination) && (
 				<div
-					className="flex flex-wrap items-center justify-between gap-3 py-0.5"
+					className="flex flex-wrap items-center justify-between gap-3 py-1"
 					data-testid="thread-toolbar-top"
 				>
 					{showReply ? (
-						<Button size="sm" onClick={handleQuickReply} className="h-8 gap-1.5 px-3 text-xs">
+						<Button size="sm" onClick={handleQuickReply} className="h-8 gap-2 px-3 text-xs">
 							<MessageSquarePlus className="size-3.5" aria-hidden="true" />
 							回复
 						</Button>
@@ -168,12 +168,12 @@ export function ThreadPostsClient({
 			})}
 
 			<div
-				className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-basalt-border bg-basalt-card px-3.5 py-2.5"
+				className="flex flex-wrap items-center justify-between gap-3 rounded-basalt-lg border border-basalt-border bg-basalt-card px-4 py-3"
 				data-testid="thread-toolbar-bottom"
 			>
 				<div className="flex flex-wrap items-center gap-2">
 					{showReply && (
-						<Button size="sm" onClick={handleQuickReply} className="h-8 gap-1.5 px-3 text-xs">
+						<Button size="sm" onClick={handleQuickReply} className="h-8 gap-2 px-3 text-xs">
 							<MessageSquarePlus className="size-3.5" aria-hidden="true" />
 							回复
 						</Button>
@@ -182,7 +182,7 @@ export function ThreadPostsClient({
 						asChild
 						variant="outline"
 						size="sm"
-						className="h-8 gap-1.5 px-2.5 text-xs text-basalt-muted-foreground hover:text-basalt-foreground"
+						className="h-8 gap-2 px-3 text-xs text-basalt-muted-foreground hover:text-basalt-foreground"
 					>
 						<Link href={resolvedBackHref} prefetch={false}>
 							<Undo2 className="size-3.5" aria-hidden="true" />

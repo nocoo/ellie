@@ -29,7 +29,7 @@ export function ThreadInlinePages({
 	const items = getInlinePageItems(pageCount);
 
 	return (
-		<span className="inline-flex items-center gap-0.5 shrink-0 text-xs text-basalt-muted-foreground">
+		<span className="inline-flex items-center gap-1 shrink-0 text-xs text-basalt-muted-foreground">
 			{items.map((item, i) => (
 				<InlinePageLink
 					key={itemKey(item, i)}
@@ -52,7 +52,7 @@ function InlinePageLink({
 	returnTo?: string;
 }) {
 	if (item === "ellipsis") {
-		return <span className="px-0.5 select-none">...</span>;
+		return <span className="px-1 select-none">...</span>;
 	}
 	return (
 		<Link

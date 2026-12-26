@@ -53,11 +53,11 @@ export function ThreadItem({ item, postsPerPage, returnTo }: ThreadItemProps) {
 			data-testid="thread-item"
 		>
 			<div className="hidden sm:flex items-center">
-				<div className="flex w-9 shrink-0 items-center justify-center pl-2.5">
+				<div className="flex w-9 shrink-0 items-center justify-center pl-3">
 					<ThreadRowIcon iconSrc={iconSrc} isGlobalAnnouncement={isGlobalAnnouncement} />
 				</div>
 
-				<div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5 px-2.5 py-2.5 leading-5">
+				<div className="min-w-0 flex-1 flex flex-wrap items-center gap-2 px-3 py-3 leading-5">
 					{badges.length > 0 && (
 						<span className="inline-flex shrink-0 items-center gap-1">
 							<ThreadBadgeList badges={badges} digestLevel={thread.digest} />
@@ -74,7 +74,7 @@ export function ThreadItem({ item, postsPerPage, returnTo }: ThreadItemProps) {
 					{digestSrc && <DigestIcon level={thread.digest} />}
 					{thread.recommends > 0 && (
 						<span
-							className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-basalt-danger tabular-nums"
+							className="inline-flex shrink-0 items-center gap-1 text-basalt-xs font-semibold text-basalt-danger tabular-nums"
 							title={`${formatNumber(thread.recommends)} 次推荐`}
 						>
 							<Heart className="size-3 fill-current" aria-hidden="true" />
@@ -119,14 +119,14 @@ export function ThreadItem({ item, postsPerPage, returnTo }: ThreadItemProps) {
 				/>
 			</div>
 
-			<div className="sm:hidden px-3 py-3 space-y-1.5">
+			<div className="sm:hidden px-3 py-3 space-y-2">
 				<div className="flex items-start gap-2">
 					<ThreadRowIcon
 						iconSrc={iconSrc}
 						isGlobalAnnouncement={isGlobalAnnouncement}
-						extraClass="mt-0.5 shrink-0"
+						extraClass="mt-1 shrink-0"
 					/>
-					<div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5 leading-5">
+					<div className="min-w-0 flex-1 flex flex-wrap items-center gap-2 leading-5">
 						{badges.length > 0 && (
 							<span className="inline-flex shrink-0 items-center gap-1">
 								<ThreadBadgeList badges={badges} digestLevel={thread.digest} />

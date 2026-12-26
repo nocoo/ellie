@@ -176,7 +176,7 @@ export function ThreadBatchMoveDialog({
 				</div>
 
 				{target && (
-					<div className="rounded-lg border border-basalt-border p-3 text-xs">
+					<div className="rounded-basalt-md border border-basalt-border p-3 text-xs">
 						<p className="flex items-center gap-2 font-medium">
 							<FolderOpen aria-hidden="true" className="h-4 w-4 shrink-0 text-basalt-primary" />
 							<span className="break-all">{target.name}</span>

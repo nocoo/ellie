@@ -68,7 +68,7 @@ export function MessageBadgeIcon() {
 			<Link
 				href="/messages"
 				prefetch={false}
-				className="relative flex h-8 w-8 items-center justify-center rounded-md text-basalt-muted-foreground hover:bg-basalt-accent hover:text-basalt-foreground transition-colors"
+				className="relative flex h-8 w-8 items-center justify-center rounded-basalt-sm text-basalt-muted-foreground hover:bg-basalt-accent hover:text-basalt-foreground transition-colors"
 				aria-label="站内信"
 			>
 				<Mail className="pointer-events-none h-4 w-4" aria-hidden="true" strokeWidth={1.5} />

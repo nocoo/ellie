@@ -78,7 +78,7 @@ export function UserWritePermissionCard({ user }: UserWritePermissionCardProps) 
 					<>
 						{error && (
 							<p className="flex items-start gap-2 text-xs text-basalt-muted-foreground">
-								<AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+								<AlertCircle className="mt-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
 								<span>{error}。以下按默认设置预览，需重新加载后确认实际权限。</span>
 							</p>
 						)}

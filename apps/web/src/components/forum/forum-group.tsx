@@ -23,7 +23,7 @@ export function ForumGroup({ group }: { group: ForumTreeNode }) {
 			open={!collapsed}
 			onOpenChange={(open) => setCollapsed(!open)}
 			id={`forum-group-${group.id}`}
-			className="scroll-mt-4 overflow-hidden rounded-xl border border-basalt-border bg-basalt-card"
+			className="scroll-mt-4 overflow-hidden rounded-basalt-lg border border-basalt-border bg-basalt-card"
 		>
 			<section>
 				<div className="flex items-center gap-3 bg-basalt-muted/40 px-4 py-3">
@@ -41,7 +41,7 @@ export function ForumGroup({ group }: { group: ForumTreeNode }) {
 						{group.description && (
 							<SafeHtml
 								html={group.description}
-								className="mt-0.5 line-clamp-2 text-xs text-basalt-muted-foreground"
+								className="mt-1 line-clamp-2 text-xs text-basalt-muted-foreground"
 							/>
 						)}
 					</div>

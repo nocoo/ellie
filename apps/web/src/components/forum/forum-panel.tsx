@@ -29,7 +29,7 @@ export function ForumPanel({
 			))}
 			{needsGridTailSpacer(forums.length) && (
 				<div
-					className="hidden min-h-[66px] bg-basalt-card sm:block"
+					className="hidden min-h-16 bg-basalt-card sm:block"
 					aria-hidden="true"
 					data-testid="forum-grid-spacer"
 				/>

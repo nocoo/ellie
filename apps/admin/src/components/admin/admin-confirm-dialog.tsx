@@ -70,12 +70,12 @@ export function AdminConfirmDialog({
 						{variant === "destructive" ? (
 							<TriangleAlert
 								aria-hidden="true"
-								className="mt-0.5 h-4 w-4 shrink-0 text-basalt-danger"
+								className="mt-1 h-4 w-4 shrink-0 text-basalt-danger"
 							/>
 						) : (
 							<CircleCheck
 								aria-hidden="true"
-								className="mt-0.5 h-4 w-4 shrink-0 text-basalt-primary"
+								className="mt-1 h-4 w-4 shrink-0 text-basalt-primary"
 							/>
 						)}
 						<span className="break-words">{title}</span>

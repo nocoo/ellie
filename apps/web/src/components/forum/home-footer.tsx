@@ -12,8 +12,8 @@ function OnlineStatsBar({ vm }: { vm: HomeFooterViewModel }) {
 	const s = vm.onlineStats;
 
 	return (
-		<div className="flex items-start gap-3 rounded-xl border border-basalt-border bg-basalt-card px-4 py-3">
-			<Activity className="mt-0.5 size-4 shrink-0 text-basalt-success" aria-hidden="true" />
+		<div className="flex items-start gap-3 rounded-basalt-lg border border-basalt-border bg-basalt-card px-4 py-3">
+			<Activity className="mt-1 size-4 shrink-0 text-basalt-success" aria-hidden="true" />
 
 			<p
 				className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm text-basalt-muted-foreground"
@@ -31,7 +31,7 @@ function FriendLinksSection({ vm }: { vm: HomeFooterViewModel }) {
 	}
 
 	return (
-		<div className="rounded-xl border border-basalt-border bg-basalt-card overflow-hidden">
+		<div className="rounded-basalt-lg border border-basalt-border bg-basalt-card overflow-hidden">
 			<div className="flex items-center gap-3 border-b border-basalt-border bg-basalt-muted/40 px-4 py-3">
 				<ForumLogo height={28} />
 				<div className="flex-1 min-w-0">

@@ -147,7 +147,7 @@ export function HighlightDialog({
 
 					<div>
 						<div className="text-sm font-medium mb-2">预览</div>
-						<div className="p-3 rounded-lg border border-basalt-border bg-basalt-muted/30">
+						<div className="p-3 rounded-basalt-md border border-basalt-border bg-basalt-muted/30">
 							<span style={previewStyle}>这是一个示例标题</span>
 						</div>
 					</div>

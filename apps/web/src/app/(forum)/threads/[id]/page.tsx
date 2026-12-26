@@ -240,11 +240,11 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 				}
 			>
 				<div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-basalt-muted-foreground tabular-nums">
-					<span className="inline-flex items-center gap-1.5">
+					<span className="inline-flex items-center gap-2">
 						<Eye className="size-4" aria-hidden="true" />
 						{formatNumber(thread.views)} 次查看
 					</span>
-					<span className="inline-flex items-center gap-1.5">
+					<span className="inline-flex items-center gap-2">
 						<MessageCircle className="size-4" aria-hidden="true" />
 						{formatNumber(thread.replies)} 条回复
 					</span>
@@ -252,7 +252,7 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 						<Link
 							prefetch={false}
 							href={getThreadPageUrl(thread.id, threadPages, validReturnTo ?? undefined)}
-							className="inline-flex items-center gap-1.5 hover:text-basalt-primary"
+							className="inline-flex items-center gap-2 hover:text-basalt-primary"
 						>
 							<Clock3 className="size-4" aria-hidden="true" />
 							<span>

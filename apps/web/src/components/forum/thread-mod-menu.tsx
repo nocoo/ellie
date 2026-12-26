@@ -57,7 +57,7 @@ interface ThreadModMenuProps {
 
 function StatusPill({ children }: { children: string }) {
 	return (
-		<span className="ml-auto rounded-full bg-basalt-primary/10 px-1.5 py-0.5 text-[11px] font-medium leading-none text-basalt-primary">
+		<span className="ml-auto rounded-full bg-basalt-primary/10 px-2 py-1 text-basalt-xs font-medium leading-none text-basalt-primary">
 			{children}
 		</span>
 	);
@@ -239,7 +239,7 @@ export function ThreadModMenu({
 						size="sm"
 						disabled={loading}
 						data-testid="thread-mod-menu-trigger"
-						className="h-8 gap-1.5 px-2.5 text-xs text-basalt-muted-foreground hover:text-basalt-foreground"
+						className="h-8 gap-2 px-3 text-xs text-basalt-muted-foreground hover:text-basalt-foreground"
 					>
 						<Shield className="size-3.5" aria-hidden="true" />
 						<span>管理{canManageThread && activeCount > 0 ? ` (${activeCount})` : ""}</span>
@@ -247,10 +247,10 @@ export function ThreadModMenu({
 					</Button>
 				</DropdownMenuTrigger>
 
-				<DropdownMenuContent align="end" className="min-w-[208px]">
+				<DropdownMenuContent align="end" className="min-w-52">
 					{canManageThread && (
 						<>
-							<div className="px-2 py-1 text-[11px] font-medium text-basalt-muted-foreground">
+							<div className="px-2 py-1 text-basalt-xs font-medium text-basalt-muted-foreground">
 								展示与推荐
 							</div>
 							<DropdownMenuItem onClick={() => setStickyDialogOpen(true)} disabled={loading}>
@@ -284,7 +284,7 @@ export function ThreadModMenu({
 
 					{hasUpperSection && (
 						<>
-							<div className="px-2 py-1 text-[11px] font-medium text-basalt-muted-foreground">
+							<div className="px-2 py-1 text-basalt-xs font-medium text-basalt-muted-foreground">
 								流转与状态
 							</div>
 							{canManageThread && (

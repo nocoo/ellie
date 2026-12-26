@@ -21,7 +21,7 @@ export function ThreadTypeFilter({ forumId, types, activeTypeId }: ThreadTypeFil
 
 	return (
 		<nav
-			className="flex flex-wrap items-center gap-2 rounded-xl border border-basalt-border bg-basalt-card p-3"
+			className="flex flex-wrap items-center gap-2 rounded-basalt-lg border border-basalt-border bg-basalt-card p-3"
 			data-testid="thread-type-filter"
 			aria-label="主题分类筛选"
 		>

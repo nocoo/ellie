@@ -87,7 +87,7 @@ export function AdminDataTable<T>({
 
 	return (
 		<section
-			className="min-w-0 overflow-x-auto rounded-[inherit] focus-visible:outline-2 focus-visible:outline-basalt-ring"
+			className="min-w-0 overflow-x-auto rounded-basalt-inherit focus-visible:outline-2 focus-visible:outline-basalt-ring"
 			aria-label={`${label}滚动区域`}
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: this scroll region needs keyboard access
 			tabIndex={0}

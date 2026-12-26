@@ -95,7 +95,7 @@ export function AdminLogDetailDialog({ open, onOpenChange, log }: AdminLogDetail
 							</DescriptionList.Item>
 						</DescriptionList>
 
-						<div className="grid gap-1.5">
+						<div className="grid gap-2">
 							<span className="text-xs font-medium uppercase tracking-wider text-basalt-muted-foreground">
 								详细记录
 								{parsed && !parsed.ok && (

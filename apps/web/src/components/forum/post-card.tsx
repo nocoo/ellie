@@ -52,8 +52,8 @@ interface PostCardProps {
 function MobileHeaderAvatar({ post }: { post: EnrichedPost }) {
 	if (post.authorId === 0 && post.anonymous === 1) {
 		return (
-			<Avatar className="h-8 w-8 rounded-sm shadow-[0_0_2px_rgba(0,0,0,0.15)] dark:shadow-[0_0_2px_rgba(255,255,255,0.10)]">
-				<AvatarFallback className="text-xs rounded-sm bg-basalt-muted p-0 overflow-hidden">
+			<Avatar className="h-8 w-8 rounded-basalt-xs shadow-basalt-control">
+				<AvatarFallback className="text-xs rounded-basalt-xs bg-basalt-muted p-0 overflow-hidden">
 					<img src={FALLBACK_URL} alt="匿名" className="h-full w-full object-cover" />
 				</AvatarFallback>
 			</Avatar>
@@ -67,7 +67,7 @@ function MobileHeaderAvatar({ post }: { post: EnrichedPost }) {
 					userName={post.author.username}
 					avatarPath={post.authorAvatarPath}
 					size="md"
-					className="shadow-[0_0_2px_rgba(0,0,0,0.15)] dark:shadow-[0_0_2px_rgba(255,255,255,0.10)]"
+					shadow
 				/>
 			</Link>
 		);
@@ -78,7 +78,7 @@ function MobileHeaderAvatar({ post }: { post: EnrichedPost }) {
 			userName={post.authorName || "未知用户"}
 			avatarPath={post.authorAvatarPath}
 			size="md"
-			className="shadow-[0_0_2px_rgba(0,0,0,0.15)] dark:shadow-[0_0_2px_rgba(255,255,255,0.10)]"
+			shadow
 		/>
 	);
 }
@@ -231,7 +231,7 @@ export function PostCard({
 	return (
 		<div
 			id={`post-${post.id}`}
-			className="scroll-mt-4 overflow-hidden rounded-xl border border-basalt-border bg-basalt-card"
+			className="scroll-mt-4 overflow-hidden rounded-basalt-lg border border-basalt-border bg-basalt-card"
 		>
 			<div className="md:flex">
 				<div className="hidden md:flex">

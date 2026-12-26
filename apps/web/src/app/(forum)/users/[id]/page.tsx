@@ -123,7 +123,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 
 			<ProfileHero user={data.user} />
 
-			<div className="grid grid-cols-5 divide-x divide-basalt-border overflow-hidden rounded-2xl border border-basalt-border bg-basalt-card">
+			<div className="grid grid-cols-5 divide-x divide-basalt-border overflow-hidden rounded-basalt-lg border border-basalt-border bg-basalt-card">
 				{stats.map(({ label, value, icon: Icon, href }) => {
 					const content = (
 						<>
@@ -134,7 +134,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 							<span className="text-xs text-basalt-muted-foreground">{label}</span>
 						</>
 					);
-					const className = "flex min-w-0 flex-col items-center gap-1.5 px-1 py-4";
+					const className = "flex min-w-0 flex-col items-center gap-2 px-1 py-4";
 					return href ? (
 						<Link
 							prefetch={false}
@@ -166,7 +166,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 							return active ? (
 								<span
 									key={t.key}
-									className="inline-flex h-9 items-center rounded-lg bg-basalt-primary/10 px-3 text-sm font-semibold text-basalt-primary"
+									className="inline-flex h-9 items-center rounded-basalt-md bg-basalt-primary/10 px-3 text-sm font-semibold text-basalt-primary"
 									aria-current="page"
 									data-testid="user-profile-tab-active"
 								>
@@ -177,7 +177,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 									prefetch={false}
 									key={t.key}
 									href={`/users/${userId}?tab=${t.key}`}
-									className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-basalt-muted-foreground hover:bg-basalt-muted hover:text-basalt-foreground transition-colors"
+									className="inline-flex h-9 items-center rounded-basalt-md px-3 text-sm font-medium text-basalt-muted-foreground hover:bg-basalt-muted hover:text-basalt-foreground transition-colors"
 									data-testid="user-profile-tab-inactive"
 								>
 									{label}

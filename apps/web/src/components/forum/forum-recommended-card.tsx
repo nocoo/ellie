@@ -10,7 +10,7 @@ export function ForumRecommendedCard({ threads }: ForumRecommendedCardProps) {
 	if (threads.length === 0) return null;
 
 	return (
-		<div className="mt-3 rounded-sm border border-basalt-border bg-basalt-card/60 p-3">
+		<div className="mt-3 rounded-basalt-xs border border-basalt-border bg-basalt-card/60 p-3">
 			<div className="flex items-center gap-2 text-sm font-medium text-basalt-foreground">
 				<ThumbsUp className="h-4 w-4 text-basalt-primary" />
 				推荐主题

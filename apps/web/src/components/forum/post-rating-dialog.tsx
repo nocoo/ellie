@@ -257,7 +257,7 @@ export function PostRatingDialog({
 									value: String(d),
 									disabled: d === RatingDimension.Credits && !canRateCredits,
 									label: (
-										<span className="inline-flex items-center gap-1.5">
+										<span className="inline-flex items-center gap-2">
 											<Icon className="h-3.5 w-3.5" aria-hidden="true" />
 											{meta.label}
 										</span>
@@ -365,7 +365,7 @@ export function PostRatingDialog({
 					{error && (
 						<div
 							role="alert"
-							className="rounded-lg bg-basalt-danger-tint text-basalt-danger text-sm p-2.5"
+							className="rounded-basalt-md bg-basalt-danger-tint text-basalt-danger text-sm p-3"
 						>
 							{error}
 						</div>

@@ -66,7 +66,7 @@ export function ForumDistChart({ rows, limit = 12 }: ForumDistChartProps) {
 						<LabelList
 							dataKey="posts"
 							position="right"
-							className="fill-basalt-muted-foreground text-[10px]"
+							className="fill-basalt-muted-foreground text-basalt-xs"
 							formatter={(value) =>
 								typeof value === "number" ? formatNumber(value) : String(value)
 							}

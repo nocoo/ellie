@@ -90,7 +90,7 @@ function RecalcCard({ config }: { config: CardConfig }) {
 			<LayerCard.Header className="flex-col items-stretch gap-3">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-basalt-primary/10 text-basalt-primary">
+						<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-basalt-md bg-basalt-primary/10 text-basalt-primary">
 							{config.icon}
 						</div>
 						<h2 className="text-base font-medium">{config.title}</h2>
@@ -142,7 +142,7 @@ function RecalcCard({ config }: { config: CardConfig }) {
 								</div>
 							))}
 						</dl>
-						<div className="flex flex-wrap items-center gap-1.5 text-xs text-basalt-muted-foreground">
+						<div className="flex flex-wrap items-center gap-2 text-xs text-basalt-muted-foreground">
 							<Clock3 aria-hidden="true" className="h-3.5 w-3.5" />
 							最近更新 · {formatTickTime(snapshot.lastTickAt)}
 						</div>

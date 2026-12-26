@@ -60,7 +60,7 @@ export function UserModActionDialog({
 				{message && (
 					<div
 						className={cn(
-							"text-sm px-3 py-2 rounded-md",
+							"text-sm px-3 py-2 rounded-basalt-sm",
 							message.type === "success"
 								? "bg-basalt-success/15 text-basalt-success dark:bg-basalt-success/20"
 								: "bg-basalt-danger-tint text-basalt-danger",
@@ -103,7 +103,7 @@ export function UserModActionDropdown({
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-			<DropdownMenuContent align={align} side={side} className="min-w-[160px]">
+			<DropdownMenuContent align={align} side={side} className="min-w-40">
 				{userIsMuted ? (
 					<DropdownMenuItem onClick={() => onAction("unmute")}>
 						<VolumeX className="h-4 w-4" />

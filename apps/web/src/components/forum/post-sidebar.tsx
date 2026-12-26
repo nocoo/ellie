@@ -22,7 +22,7 @@ interface PostSidebarProps {
 }
 
 const SIDEBAR_SHELL_CLASS =
-	"w-48 shrink-0 bg-forum-sidebar-bg/70 border-r border-basalt-border p-4 flex flex-col items-center";
+	"w-47 shrink-0 bg-forum-sidebar-bg/70 border-r border-basalt-border p-4 flex flex-col items-center";
 
 function SidebarStatCell({ label, value }: { label: string; value: number }) {
 	const exact = formatNumber(value);

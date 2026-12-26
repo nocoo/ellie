@@ -70,7 +70,7 @@ export function PostActionBar({
 
 	return (
 		<div
-			className="flex items-center justify-between gap-1 overflow-x-auto whitespace-nowrap border-t border-basalt-border bg-basalt-muted/30 px-2 py-1.5 text-xs text-basalt-muted-foreground sm:flex-wrap sm:overflow-visible"
+			className="flex items-center justify-between gap-1 overflow-x-auto whitespace-nowrap border-t border-basalt-border bg-basalt-muted/30 px-2 py-2 text-xs text-basalt-muted-foreground sm:flex-wrap sm:overflow-visible"
 			data-testid="post-action-bar"
 		>
 			<div className="flex shrink-0 items-center gap-1 sm:shrink sm:flex-wrap">

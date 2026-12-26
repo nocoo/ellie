@@ -54,12 +54,12 @@ export function TrackedUserAvatar({
 		<Avatar
 			className={cn(
 				sizeClasses[size],
-				"rounded-sm after:rounded-sm shadow-[0_0_2px_rgba(0,0,0,0.15)] dark:shadow-[0_0_2px_rgba(255,255,255,0.10)]",
+				"rounded-basalt-xs after:rounded-basalt-xs shadow-basalt-control",
 				className,
 			)}
 		>
-			<AvatarImage src={avatarUrl} alt={username ?? `User ${uid}`} className="rounded-sm" />
-			<AvatarFallback className="text-sm rounded-sm bg-basalt-muted p-0 overflow-hidden">
+			<AvatarImage src={avatarUrl} alt={username ?? `User ${uid}`} className="rounded-basalt-xs" />
+			<AvatarFallback className="text-sm rounded-basalt-xs bg-basalt-muted p-0 overflow-hidden">
 				<img src={FALLBACK_URL} alt="" className="h-full w-full object-cover" />
 			</AvatarFallback>
 		</Avatar>
@@ -90,15 +90,17 @@ export function ForumAvatar({
 	return (
 		<Avatar
 			className={cn(
-				"rounded-sm",
+				"rounded-basalt-xs",
 				size === "sm" ? "h-6 w-6" : "",
 				sizeClass,
-				shadow && "shadow-[0_0_2px_rgba(0,0,0,0.1)] dark:shadow-[0_0_2px_rgba(255,255,255,0.10)]",
+				shadow && "shadow-basalt-control",
 				className,
 			)}
 		>
-			<AvatarImage src={avatarUrl} alt={userName} className="rounded-sm" />
-			<AvatarFallback className={cn("rounded-sm bg-basalt-muted p-0 overflow-hidden", "text-xs")}>
+			<AvatarImage src={avatarUrl} alt={userName} className="rounded-basalt-xs" />
+			<AvatarFallback
+				className={cn("rounded-basalt-xs bg-basalt-muted p-0 overflow-hidden", "text-xs")}
+			>
 				<img src={FALLBACK_URL} alt="" className="h-full w-full object-cover" />
 			</AvatarFallback>
 		</Avatar>

@@ -168,7 +168,7 @@ export function UnifiedEmojiPicker({ onSelect, disabled = false }: UnifiedEmojiP
 				>
 					<span className="shrink-0 text-xs text-basalt-muted-foreground">最近</span>
 					{recent.length ? (
-						<div className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto">
+						<div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
 							{recent.map((item) => (
 								<Button
 									key={`${item.type}:${item.value}`}

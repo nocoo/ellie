@@ -200,7 +200,7 @@ export default function ReportsPage() {
 				return link ? (
 					<Link
 						href={link}
-						className="flex items-center gap-1 text-basalt-primary hover:underline max-w-[20rem] truncate"
+						className="flex items-center gap-1 text-basalt-primary hover:underline max-w-80 truncate"
 						title={label}
 					>
 						<span className="truncate">{label}</span>
@@ -249,7 +249,7 @@ export default function ReportsPage() {
 				<div>
 					<Badge tone={reportStatusVariant(row.status)}>{STATUS_LABELS[row.status]}</Badge>
 					{row.handledAt && (
-						<div className="mt-0.5 text-[11px] text-basalt-muted-foreground">
+						<div className="mt-1 text-basalt-xs text-basalt-muted-foreground">
 							{formatDateTime(row.handledAt)}
 						</div>
 					)}
@@ -435,7 +435,7 @@ export default function ReportsPage() {
 					{detailReport && (
 						<div className={`${ADMIN_WIDE_DIALOG_BODY_CLASS} space-y-4 py-2`}>
 							{statusError && <AdminInlineMessage variant="error" text={statusError} dense />}
-							<div className="grid grid-cols-[72px_1fr] gap-x-4 gap-y-3 rounded-lg border border-basalt-border p-4 text-sm [&>span:nth-child(even)]:min-w-0 [&>span:nth-child(even)]:break-words">
+							<div className="grid grid-cols-[72px_1fr] gap-x-4 gap-y-3 rounded-basalt-md border border-basalt-border p-4 text-sm [&>span:nth-child(even)]:min-w-0 [&>span:nth-child(even)]:break-words">
 								<span className="text-basalt-muted-foreground">类型</span>
 								<span>
 									<Badge tone={reportTypeVariant(detailReport.type)}>

@@ -123,7 +123,7 @@ export function MoveDialog({
 							加载版块列表...
 						</div>
 					) : error ? (
-						<div className="space-y-3 rounded-lg bg-basalt-muted/40 p-5 text-center">
+						<div className="space-y-3 rounded-basalt-md bg-basalt-muted/40 p-5 text-center">
 							<p role="alert" className="text-sm text-basalt-danger">
 								{error}
 							</p>

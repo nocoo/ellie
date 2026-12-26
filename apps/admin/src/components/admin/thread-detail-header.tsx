@@ -136,7 +136,7 @@ export function ThreadDetailHeader({ thread, forums, onEdit, onDelete }: ThreadD
 							</div>
 						)}
 
-						<div className="flex flex-wrap gap-1.5">
+						<div className="flex flex-wrap gap-2">
 							{thread.sticky > 0 && (
 								<Badge tone={threadStickyVariant(thread.sticky)}>
 									{stickyLabel(thread.sticky)}
@@ -154,7 +154,7 @@ export function ThreadDetailHeader({ thread, forums, onEdit, onDelete }: ThreadD
 						</div>
 
 						{metaChips.length > 0 && (
-							<div className="flex flex-wrap gap-1.5">
+							<div className="flex flex-wrap gap-2">
 								{metaChips.map((chip) => (
 									<Badge key={chip.key} tone="neutral">
 										{chip.label}
@@ -170,7 +170,7 @@ export function ThreadDetailHeader({ thread, forums, onEdit, onDelete }: ThreadD
 							{ label: "推荐", value: thread.recommends, icon: ThumbsUp },
 						].map(({ label, value, icon: Icon }) => (
 							<div key={label}>
-								<dt className="flex items-center gap-1.5 text-basalt-muted-foreground">
+								<dt className="flex items-center gap-2 text-basalt-muted-foreground">
 									<Icon aria-hidden="true" className="h-3.5 w-3.5" />
 									{label}
 								</dt>

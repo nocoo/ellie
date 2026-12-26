@@ -97,7 +97,7 @@ export function UserTimeMeta({
 	return (
 		<span
 			className={cn(
-				"inline-flex min-w-0 items-center gap-1.5 text-xs leading-4 text-basalt-muted-foreground",
+				"inline-flex min-w-0 items-center gap-2 text-xs leading-4 text-basalt-muted-foreground",
 				className,
 			)}
 			data-testid={testId}

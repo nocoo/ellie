@@ -140,7 +140,7 @@ export function DashboardActivity({ activity }: { activity: ActivityData }) {
 											</span>
 											<div
 												aria-hidden="true"
-												className="mt-1.5 h-1 overflow-hidden rounded-full bg-basalt-control"
+												className="mt-2 h-1 overflow-hidden rounded-full bg-basalt-control"
 											>
 												<div
 													className="h-full rounded-full bg-basalt-primary"

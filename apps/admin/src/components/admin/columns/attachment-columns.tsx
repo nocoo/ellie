@@ -62,7 +62,7 @@ export function buildAttachmentColumns(
 					<span className="block max-w-64 truncate text-sm font-medium" title={row.filename}>
 						{row.filename}
 					</span>
-					<span className="text-[11px] text-basalt-muted-foreground">
+					<span className="text-basalt-xs text-basalt-muted-foreground">
 						#{row.id} · {row.isImage ? "图片" : "文件"}
 					</span>
 				</div>

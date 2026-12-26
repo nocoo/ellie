@@ -118,7 +118,7 @@ export function UserInfoCard({ user }: { user: UserProfileData["user"] }) {
 
 					{user.bio && (
 						<div>
-							<p className="text-xs text-basalt-muted-foreground mb-0.5">个人简介</p>
+							<p className="text-xs text-basalt-muted-foreground mb-1">个人简介</p>
 							<p className="text-sm leading-relaxed text-basalt-foreground break-words whitespace-pre-line">
 								{user.bio}
 							</p>
@@ -127,7 +127,7 @@ export function UserInfoCard({ user }: { user: UserProfileData["user"] }) {
 
 					{user.interest && (
 						<div>
-							<p className="text-xs text-basalt-muted-foreground mb-0.5">兴趣爱好</p>
+							<p className="text-xs text-basalt-muted-foreground mb-1">兴趣爱好</p>
 							<p className="text-sm leading-relaxed text-basalt-foreground break-words whitespace-pre-line">
 								{user.interest}
 							</p>

@@ -38,7 +38,7 @@ export default function AlreadyLoggedIn({ username }: AlreadyLoggedInProps) {
 	return (
 		<AuthIdCard topCenter="Since 2002">
 			<div className="mx-auto w-full max-w-sm space-y-5">
-				<div className="flex size-12 items-center justify-center rounded-2xl bg-basalt-primary/10 text-basalt-primary">
+				<div className="flex size-12 items-center justify-center rounded-basalt-lg bg-basalt-primary/10 text-basalt-primary">
 					<CircleUserRound className="size-6" aria-hidden="true" />
 				</div>
 				<div className="space-y-2">

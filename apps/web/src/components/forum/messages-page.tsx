@@ -104,7 +104,7 @@ function MessagesHeader({
 						<Icon className="size-4" aria-hidden="true" />
 						{item.label}
 						{item.value === "inbox" && unreadCount > 0 && (
-							<span className="rounded-md bg-basalt-primary/10 px-1.5 text-xs font-semibold text-basalt-primary tabular-nums">
+							<span className="rounded-basalt-sm bg-basalt-primary/10 px-2 text-xs font-semibold text-basalt-primary tabular-nums">
 								{unreadCount}
 							</span>
 						)}
@@ -180,7 +180,7 @@ function MessageRow({
 				<Link
 					href={`/messages/${message.id}`}
 					prefetch={false}
-					className="mt-1.5 block space-y-1 rounded-sm focus-visible:outline-2 focus-visible:outline-basalt-primary"
+					className="mt-2 block space-y-1 rounded-basalt-xs focus-visible:outline-2 focus-visible:outline-basalt-primary"
 				>
 					<span
 						className={cn(
@@ -197,7 +197,7 @@ function MessageRow({
 				<div className="mt-2 flex items-center gap-3 text-xs">
 					<span
 						className={cn(
-							"inline-flex items-center gap-1.5",
+							"inline-flex items-center gap-2",
 							!message.isRead && isInbox ? "text-basalt-primary" : "text-basalt-muted-foreground",
 						)}
 					>
@@ -486,7 +486,7 @@ export function MessagesPageClient({
 				isComposing={isComposing}
 			/>
 
-			<div className="overflow-hidden rounded-2xl border border-basalt-border bg-basalt-card">
+			<div className="overflow-hidden rounded-basalt-lg border border-basalt-border bg-basalt-card">
 				<MessagesHeader
 					activeBox={activeBox}
 					onBoxChange={handleBoxChange}
@@ -495,7 +495,7 @@ export function MessagesPageClient({
 				{error && (
 					<div
 						role="alert"
-						className="m-4 flex flex-wrap items-center gap-3 rounded-xl border border-basalt-danger/30 bg-basalt-danger-tint p-3 text-sm text-basalt-danger"
+						className="m-4 flex flex-wrap items-center gap-3 rounded-basalt-lg border border-basalt-danger/30 bg-basalt-danger-tint p-3 text-sm text-basalt-danger"
 					>
 						<span className="flex-1">{error}</span>
 						<Button

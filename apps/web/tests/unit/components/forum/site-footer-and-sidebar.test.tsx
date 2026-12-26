@@ -109,8 +109,8 @@ describe("PostSidebar", () => {
 			<PostSidebar author={makeAuthor()} avatarPath="/avatars/75110.png" />,
 		);
 
-		expect(html).toContain("w-[188px]");
-		expect(html).toContain("px-4 py-4");
+		expect(html).toContain("w-47");
+		expect(html).toContain("p-4");
 		expect(html).toContain("text-sm font-semibold");
 		expect(html).toContain("同济老校友");
 		expect(html).toContain("资深会员");
@@ -128,8 +128,8 @@ describe("PostSidebar", () => {
 	it("keeps identical width for anonymous posts so floor borders stay aligned", () => {
 		const html = renderToStaticMarkup(<PostSidebar author={null} avatarPath="" isAnonymous />);
 
-		expect(html).toContain("w-[188px]");
-		expect(html).toContain("px-4 py-4");
+		expect(html).toContain("w-47");
+		expect(html).toContain("p-4");
 		expect(html).toContain("匿名");
 		expect(html).not.toContain('data-testid="post-sidebar-stats"');
 	});

@@ -30,7 +30,7 @@ function FilterTab({
 			href={href}
 			aria-current={active ? "page" : undefined}
 			className={cn(
-				"relative inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+				"relative inline-flex items-center gap-2 shrink-0 whitespace-nowrap rounded-basalt-md px-3 py-2 text-sm font-medium transition-colors",
 				"hover:text-basalt-foreground",
 				active ? "bg-basalt-primary/10 text-basalt-primary" : "text-basalt-muted-foreground",
 			)}
@@ -140,7 +140,7 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 				</div>
 
 				<div className="pt-3">
-					<div className="flex items-center gap-1 mb-4 overflow-x-auto rounded-xl bg-basalt-muted/50 p-1">
+					<div className="flex items-center gap-1 mb-4 overflow-x-auto rounded-basalt-lg bg-basalt-muted/50 p-1">
 						<FilterTab href={buildLevelUrl()} active={!validLevel}>
 							全部 ({data.stats.total})
 						</FilterTab>

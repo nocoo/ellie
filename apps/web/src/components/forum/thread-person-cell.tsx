@@ -5,9 +5,9 @@ import { RelativeTime } from "./relative-time";
 import { ForumAvatar } from "./user-avatar";
 import { UserPopover } from "./user-popover";
 
-export const THREAD_COL_AUTHOR = "w-[144px]";
-export const THREAD_COL_STATS = "w-[88px]";
-export const THREAD_COL_LAST_POST = "w-[152px]";
+export const THREAD_COL_AUTHOR = "w-36";
+export const THREAD_COL_STATS = "w-22";
+export const THREAD_COL_LAST_POST = "w-38";
 
 interface ThreadPersonCellProps {
 	userId: number;
@@ -52,26 +52,26 @@ export function ThreadPersonCell({
 
 	return (
 		<div
-			className={cn("flex min-w-0 shrink-0 flex-col gap-0.5 px-2 py-2", className)}
+			className={cn("flex min-w-0 shrink-0 flex-col gap-1 px-2 py-2", className)}
 			data-testid={testId}
 		>
 			{userId > 0 ? (
 				<UserPopover
 					userId={userId}
-					triggerClassName="inline-flex min-w-0 max-w-full items-center gap-1.5 text-left text-xs font-medium leading-4 text-basalt-foreground transition-colors hover:text-basalt-primary"
+					triggerClassName="inline-flex min-w-0 max-w-full items-center gap-2 text-left text-xs font-medium leading-4 text-basalt-foreground transition-colors hover:text-basalt-primary"
 				>
 					{avatar}
 					<span className="truncate">{displayName}</span>
 				</UserPopover>
 			) : (
-				<span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs font-medium leading-4 text-basalt-muted-foreground">
+				<span className="inline-flex min-w-0 max-w-full items-center gap-2 text-xs font-medium leading-4 text-basalt-muted-foreground">
 					{avatar}
 					<span className="truncate">{displayName}</span>
 				</span>
 			)}
 			<RelativeTime
 				timestamp={timestamp}
-				className="block truncate pl-[22px] text-[11px] leading-4 text-basalt-muted-foreground"
+				className="block truncate pl-6 text-basalt-xs leading-4 text-basalt-muted-foreground"
 			/>
 		</div>
 	);

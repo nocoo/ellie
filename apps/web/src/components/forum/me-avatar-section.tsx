@@ -21,7 +21,7 @@ export function MeAvatarSection({ userId, avatarPath }: MeAvatarSectionProps) {
 	};
 
 	return (
-		<div className="flex h-full flex-col rounded-2xl border border-basalt-border bg-basalt-card p-4 sm:p-5">
+		<div className="flex h-full flex-col rounded-basalt-lg border border-basalt-border bg-basalt-card p-4 sm:p-5">
 			<div className="mb-3 flex items-center gap-2">
 				<ImagePlus className="size-4 text-basalt-primary" aria-hidden="true" />
 				<h2 id="avatar-section-heading" className="text-base font-semibold text-basalt-foreground">

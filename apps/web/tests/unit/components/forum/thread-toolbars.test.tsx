@@ -205,7 +205,7 @@ describe("ThreadPostsClient (Plan B top single-row + bottom matte card bookend)"
 
 		expect(html).toContain('data-testid="thread-toolbar-top"');
 		expect(html).toContain('data-testid="thread-toolbar-bottom"');
-		expect(html).toContain("rounded-xl border border-basalt-border bg-basalt-card");
+		expect(html).toContain("rounded-basalt-lg border border-basalt-border bg-basalt-card");
 		expect(html).toContain('href="/forums/12/2"');
 		expect(html).toContain("返回版块");
 		expect(html).not.toContain('data-testid="thread-mod-menu-trigger"');

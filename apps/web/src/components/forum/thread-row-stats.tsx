@@ -24,7 +24,7 @@ export function ThreadRowStats({
 			<div
 				data-testid="thread-row-stats-desktop"
 				className={cn(
-					"flex shrink-0 flex-col items-end justify-center gap-0.5 py-2 pl-1 pr-3 tabular-nums",
+					"flex shrink-0 flex-col items-end justify-center gap-1 py-2 pl-1 pr-3 tabular-nums",
 					THREAD_COL_STATS,
 				)}
 			>
@@ -40,7 +40,7 @@ export function ThreadRowStats({
 					{formatCompactNumber(replies)}
 				</span>
 				<span
-					className="inline-flex items-center gap-1 text-[11px] leading-4 text-basalt-muted-foreground/80"
+					className="inline-flex items-center gap-1 text-basalt-xs leading-4 text-basalt-muted-foreground/80"
 					title={`${formatNumber(views)} 次查看`}
 				>
 					<Eye className="size-3 shrink-0 opacity-65" aria-hidden="true" />
@@ -54,7 +54,7 @@ export function ThreadRowStats({
 	return (
 		<span
 			data-testid="thread-row-stats"
-			className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-xs text-basalt-muted-foreground tabular-nums"
+			className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap text-xs text-basalt-muted-foreground tabular-nums"
 		>
 			<span className="inline-flex items-center gap-1" title={`${formatNumber(replies)} 条回复`}>
 				<MessageSquare className="size-3" aria-hidden="true" />
@@ -68,7 +68,7 @@ export function ThreadRowStats({
 			</span>
 			{recommends > 0 && (
 				<span
-					className="inline-flex items-center gap-0.5 text-basalt-danger"
+					className="inline-flex items-center gap-1 text-basalt-danger"
 					title={`${formatNumber(recommends)} 次推荐`}
 				>
 					<Heart className="size-3 fill-current" aria-hidden="true" />

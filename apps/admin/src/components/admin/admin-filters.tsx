@@ -191,7 +191,7 @@ export function AdminFilters({ filters, values, onFilterChange, onClearAll }: Ad
 								value={inputVal}
 								onChange={(e) => handleSearchInputChange(filter.key, e.target.value)}
 								aria-label={filter.label}
-								className="h-8 w-full pl-8 pr-8 text-sm sm:w-[220px]"
+								className="h-8 w-full pl-8 pr-8 text-sm sm:w-55"
 							/>
 							{inputVal && (
 								<Button
@@ -253,7 +253,7 @@ export function AdminFilters({ filters, values, onFilterChange, onClearAll }: Ad
 					const minKey = rangeMinKey(filter.key);
 					const maxKey = rangeMaxKey(filter.key);
 					return (
-						<div key={filter.key} className="flex max-w-full flex-wrap items-center gap-1.5">
+						<div key={filter.key} className="flex max-w-full flex-wrap items-center gap-2">
 							<span className="text-sm text-basalt-muted-foreground">{filter.label}</span>
 							<Input
 								type="number"
@@ -262,7 +262,7 @@ export function AdminFilters({ filters, values, onFilterChange, onClearAll }: Ad
 								onChange={(e) => onFilterChange(minKey, e.target.value)}
 								placeholder={filter.minPlaceholder ?? "最小"}
 								aria-label={`${filter.label} 最小`}
-								className="h-8 w-[76px] text-sm"
+								className="h-8 w-19 text-sm"
 							/>
 							<span className="text-sm text-basalt-muted-foreground">—</span>
 							<Input
@@ -272,7 +272,7 @@ export function AdminFilters({ filters, values, onFilterChange, onClearAll }: Ad
 								onChange={(e) => onFilterChange(maxKey, e.target.value)}
 								placeholder={filter.maxPlaceholder ?? "最大"}
 								aria-label={`${filter.label} 最大`}
-								className="h-8 w-[76px] text-sm"
+								className="h-8 w-19 text-sm"
 							/>
 						</div>
 					);
@@ -282,7 +282,7 @@ export function AdminFilters({ filters, values, onFilterChange, onClearAll }: Ad
 					const minKey = rangeMinKey(filter.key);
 					const maxKey = rangeMaxKey(filter.key);
 					return (
-						<div key={filter.key} className="flex max-w-full flex-wrap items-center gap-1.5">
+						<div key={filter.key} className="flex max-w-full flex-wrap items-center gap-2">
 							<span className="w-full text-xs text-basalt-muted-foreground sm:w-auto">
 								{filter.label}
 							</span>
@@ -292,7 +292,7 @@ export function AdminFilters({ filters, values, onFilterChange, onClearAll }: Ad
 								onChange={(e) => onFilterChange(minKey, e.target.value)}
 								placeholder={filter.minPlaceholder ?? "开始日期"}
 								aria-label={`${filter.label} 开始日期`}
-								className="h-8 min-w-0 w-[132px] text-xs"
+								className="h-8 min-w-0 w-33 text-xs"
 							/>
 							<span className="text-sm text-basalt-muted-foreground">—</span>
 							<Input
@@ -301,7 +301,7 @@ export function AdminFilters({ filters, values, onFilterChange, onClearAll }: Ad
 								onChange={(e) => onFilterChange(maxKey, e.target.value)}
 								placeholder={filter.maxPlaceholder ?? "结束日期"}
 								aria-label={`${filter.label} 结束日期`}
-								className="h-8 min-w-0 w-[132px] text-xs"
+								className="h-8 min-w-0 w-33 text-xs"
 							/>
 						</div>
 					);

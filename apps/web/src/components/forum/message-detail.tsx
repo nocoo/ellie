@@ -230,7 +230,7 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 						)}
 					</div>
 				</div>
-				<div className="min-h-40 whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-4 py-5 text-[15px] leading-7 text-basalt-foreground sm:px-5">
+				<div className="min-h-40 whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-4 py-5 text-basalt-lg leading-7 text-basalt-foreground sm:px-5">
 					{message.content}
 				</div>
 			</article>

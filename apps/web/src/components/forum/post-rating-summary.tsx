@@ -217,7 +217,7 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 									className="flex items-start gap-2 py-1 border-b border-dashed border-basalt-border last:border-0"
 								>
 									<div className="min-w-0 flex-1">
-										<div className="flex items-center gap-1.5 text-xs">
+										<div className="flex items-center gap-2 text-xs">
 											<Link
 												href={`/users/${row.raterId}`}
 												prefetch={false}
@@ -227,7 +227,7 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 											</Link>
 											<span
 												className={cn(
-													"inline-flex items-center gap-0.5 font-medium",
+													"inline-flex items-center gap-1 font-medium",
 													row.score >= 0 ? "text-basalt-success" : "text-basalt-danger",
 												)}
 											>

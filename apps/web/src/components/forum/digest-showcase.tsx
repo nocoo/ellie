@@ -11,7 +11,7 @@ export function DigestShowcase({ threads }: { threads: HomeDigestTopic[] }) {
 			title="精华推荐"
 			icon={<DigestIcon level={1} />}
 			action={
-				<Button asChild size="sm" variant="outline" className="gap-1.5">
+				<Button asChild size="sm" variant="outline" className="gap-2">
 					<Link href="/digest" prefetch={false}>
 						<DigestIcon level={1} />
 						精华帖

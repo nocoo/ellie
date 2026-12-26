@@ -41,7 +41,7 @@ export function buildUserColumns(opts: BuildUserColumnsOpts): ColumnDef<User>[] 
 						<span className="block max-w-36 truncate font-medium" title={row.username}>
 							{row.username}
 						</span>
-						<span className="block text-[11px] text-basalt-muted-foreground">UID {row.id}</span>
+						<span className="block text-basalt-xs text-basalt-muted-foreground">UID {row.id}</span>
 					</span>
 				</>
 			);
@@ -73,7 +73,7 @@ export function buildUserColumns(opts: BuildUserColumnsOpts): ColumnDef<User>[] 
 		key: "email",
 		header: "邮箱",
 		cell: (row) => (
-			<div className="flex flex-wrap items-center gap-1.5">
+			<div className="flex flex-wrap items-center gap-2">
 				<span className="max-w-48 truncate" title={row.email}>
 					{row.email || "—"}
 				</span>
@@ -129,7 +129,7 @@ export function buildUserColumns(opts: BuildUserColumnsOpts): ColumnDef<User>[] 
 			<div className="text-xs tabular-nums">
 				<div>{new Date(row.regDate * 1000).toLocaleDateString()}</div>
 				{variant === "full" && (
-					<div className="mt-0.5 text-basalt-muted-foreground">
+					<div className="mt-1 text-basalt-muted-foreground">
 						{row.lastLogin ? new Date(row.lastLogin * 1000).toLocaleDateString() : "尚未登录"}
 					</div>
 				)}

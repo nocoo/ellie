@@ -268,15 +268,15 @@ export const PostEditor = forwardRef<PostEditorRef, PostEditorProps>(function Po
 		<Tabs
 			value={mode}
 			onValueChange={(value) => setMode(String(value))}
-			className="composer flex h-full min-h-0 flex-col gap-0 overflow-hidden rounded-xl border border-basalt-border bg-basalt-card transition-shadow focus-within:border-basalt-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-basalt-ring"
+			className="composer flex h-full min-h-0 flex-col gap-0 overflow-hidden rounded-basalt-lg border border-basalt-border bg-basalt-card transition-shadow focus-within:border-basalt-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-basalt-ring"
 		>
 			<div className="flex shrink-0 items-center justify-between gap-2 border-b border-basalt-border px-3 py-2">
 				<TabsList aria-label="编辑器模式" className="h-8">
-					<TabsTrigger value="write" className="gap-1.5 px-3" onClick={() => setMode("write")}>
+					<TabsTrigger value="write" className="gap-2 px-3" onClick={() => setMode("write")}>
 						<PenLine className="size-3.5" />
 						撰写
 					</TabsTrigger>
-					<TabsTrigger value="preview" className="gap-1.5 px-3" onClick={() => setMode("preview")}>
+					<TabsTrigger value="preview" className="gap-2 px-3" onClick={() => setMode("preview")}>
 						<Eye className="size-3.5" />
 						预览
 					</TabsTrigger>
@@ -390,7 +390,7 @@ export const PostEditor = forwardRef<PostEditorRef, PostEditorProps>(function Po
 			>
 				<span
 					className={cn(
-						"flex min-w-0 items-center gap-1.5",
+						"flex min-w-0 items-center gap-2",
 						draftStatus === "unavailable" && "text-basalt-danger",
 					)}
 					role="status"

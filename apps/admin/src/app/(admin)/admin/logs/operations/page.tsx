@@ -118,7 +118,7 @@ export default function AdminLogsPage() {
 			cell: (row) => (
 				<span className="whitespace-nowrap text-sm">{formatLogTime(row.createdAt)}</span>
 			),
-			className: "w-[170px]",
+			className: "w-44",
 		},
 		{
 			key: "admin",
@@ -143,7 +143,7 @@ export default function AdminLogsPage() {
 		{
 			key: "action",
 			header: "操作",
-			cell: (row) => <Code className="px-1.5 py-0.5 text-xs">{row.action}</Code>,
+			cell: (row) => <Code className="px-2 py-1 text-xs">{row.action}</Code>,
 		},
 		{
 			key: "target",

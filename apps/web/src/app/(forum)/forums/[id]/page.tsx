@@ -120,19 +120,19 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 			)}
 
 			{error && (
-				<div className="rounded-lg border border-basalt-danger/50 bg-basalt-danger-tint p-4 text-sm text-basalt-danger">
+				<div className="rounded-basalt-md border border-basalt-danger/50 bg-basalt-danger-tint p-4 text-sm text-basalt-danger">
 					{error}
 				</div>
 			)}
 
 			{isGroup && data.forum ? (
-				<div className="overflow-hidden rounded-xl border border-basalt-border bg-basalt-card">
+				<div className="overflow-hidden rounded-basalt-lg border border-basalt-border bg-basalt-card">
 					<ForumPanel forums={data.forum.children} layout="auto" />
 				</div>
 			) : (
 				<>
 					{data.forum && data.forum.children.length > 0 && (
-						<div className="overflow-hidden rounded-xl border border-basalt-border bg-basalt-card">
+						<div className="overflow-hidden rounded-basalt-lg border border-basalt-border bg-basalt-card">
 							<ForumPanel forums={data.forum.children} layout="auto" />
 						</div>
 					)}

@@ -128,7 +128,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 									未找到相关结果
 								</div>
 							) : (
-								<div className="overflow-hidden rounded-xl border border-basalt-border">
+								<div className="overflow-hidden rounded-basalt-lg border border-basalt-border">
 									<div className="border-b border-basalt-border px-4 py-3 text-xs text-basalt-muted-foreground">
 										{countLabel}{" "}
 										<strong className="font-semibold text-basalt-foreground">

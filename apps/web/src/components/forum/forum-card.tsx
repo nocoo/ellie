@@ -63,7 +63,7 @@ function InlineModeratorChip({
 	const allNames = mods.map((m) => m.name).join("、");
 	return (
 		<span
-			className={`relative z-10 inline-flex min-h-6 max-w-[168px] shrink-0 items-center gap-1 rounded-full border border-basalt-border/60 bg-basalt-muted/60 px-2 py-0.5 text-[11px] leading-4 text-basalt-muted-foreground${className ? ` ${className}` : ""}`}
+			className={`relative z-10 inline-flex min-h-6 max-w-42 shrink-0 items-center gap-1 rounded-full border border-basalt-border/60 bg-basalt-muted/60 px-2 py-1 text-basalt-xs leading-4 text-basalt-muted-foreground${className ? ` ${className}` : ""}`}
 			title={`版主：${allNames}`}
 			data-testid="forum-meta-版主"
 		>
@@ -97,7 +97,7 @@ function CompactSubForumChips({ forums }: { forums: { id: number; name: string }
 					key={sub.id}
 					href={`/forums/${sub.id}`}
 					prefetch={false}
-					className="inline-flex min-h-6 items-center rounded bg-basalt-primary/10 px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap text-basalt-primary transition-colors hover:bg-basalt-primary/15"
+					className="inline-flex min-h-6 items-center rounded bg-basalt-primary/10 px-2 py-1 text-basalt-xs font-medium leading-4 whitespace-nowrap text-basalt-primary transition-colors hover:bg-basalt-primary/15"
 				>
 					{sub.name}
 				</Link>
@@ -128,7 +128,7 @@ function LastPostPreview({ forum }: { forum: ForumTreeNode }) {
 				timestamp={forum.lastPostAt}
 				interaction="link"
 				elevated
-				nameMaxWidthClass="max-w-[140px]"
+				nameMaxWidthClass="max-w-35"
 				testId="last-post-meta"
 				nameTestId="last-poster-link"
 				dateTestId="last-post-date"
@@ -150,7 +150,7 @@ function MobileLastPostLine({ forum }: { forum: ForumTreeNode }) {
 	}
 	return (
 		<div
-			className="mt-1 flex min-w-0 items-center gap-1.5 text-xs leading-4 text-basalt-muted-foreground"
+			className="mt-1 flex min-w-0 items-center gap-2 text-xs leading-4 text-basalt-muted-foreground"
 			data-testid="mobile-last-post-row"
 		>
 			<Link
@@ -186,12 +186,12 @@ function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 			className="relative transition-colors hover:bg-basalt-accent/60 focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
 			data-testid="forum-card"
 		>
-			<div className="hidden min-h-[64px] items-center gap-x-4 px-4 py-3 sm:grid sm:grid-cols-[36px_minmax(0,1fr)_80px_92px] lg:grid-cols-[36px_minmax(0,1fr)_80px_92px_260px]">
+			<div className="hidden min-h-16 items-center gap-x-4 px-4 py-3 sm:grid sm:grid-cols-[36px_minmax(0,1fr)_80px_92px] lg:grid-cols-[36px_minmax(0,1fr)_80px_92px_260px]">
 				<div className="flex justify-center">
 					<ForumIcon lastPostAt={forum.lastPostAt} />
 				</div>
 
-				<div className="flex min-w-0 flex-col gap-0.5">
+				<div className="flex min-w-0 flex-col gap-1">
 					<div className="flex min-w-0 items-center gap-2 leading-5">
 						<Link
 							href={`/forums/${forum.id}`}
@@ -246,8 +246,8 @@ function ForumCardWide({ forum }: { forum: ForumTreeNode }) {
 				</div>
 			</div>
 
-			<div className="flex items-start gap-2.5 px-4 py-3 sm:hidden">
-				<div className="mt-0.5 shrink-0">
+			<div className="flex items-start gap-3 px-4 py-3 sm:hidden">
+				<div className="mt-1 shrink-0">
 					<ForumIcon lastPostAt={forum.lastPostAt} />
 				</div>
 				<div className="min-w-0 flex-1">
@@ -274,7 +274,7 @@ function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 
 	return (
 		<div
-			className="relative flex h-full min-h-[66px] items-center gap-2.5 px-4 py-2.5 transition-colors hover:bg-basalt-accent/60 focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
+			className="relative flex h-full min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-basalt-accent/60 focus-within:ring-2 focus-within:ring-basalt-primary/50 focus-within:ring-inset"
 			data-testid="forum-card"
 		>
 			<div className="shrink-0">
@@ -286,7 +286,7 @@ function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 					className="flex flex-nowrap items-center gap-2 leading-5 sm:grid sm:grid-cols-[minmax(0,1fr)_124px]"
 					data-testid="grid-row1"
 				>
-					<div className="flex min-w-0 items-center gap-1.5">
+					<div className="flex min-w-0 items-center gap-2">
 						<Link
 							href={`/forums/${forum.id}`}
 							prefetch={false}
@@ -299,7 +299,7 @@ function ForumCardGrid({ forum }: { forum: ForumTreeNode }) {
 						<InlineModeratorChip
 							mods={forum.moderatorList ?? []}
 							maxVisible={1}
-							className="hidden max-w-[96px] sm:inline-flex"
+							className="hidden max-w-24 sm:inline-flex"
 						/>
 					</div>
 

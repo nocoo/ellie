@@ -24,7 +24,7 @@ export function UserReportButton({ userId, isOwnProfile, isLoggedIn }: UserRepor
 			<Button
 				variant="outline"
 				size="sm"
-				className="gap-1.5"
+				className="gap-2"
 				aria-label="举报用户"
 				onClick={async () => {
 					if (await writeGatePreflight(null, "report")) return;

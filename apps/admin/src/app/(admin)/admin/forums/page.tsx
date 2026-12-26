@@ -251,7 +251,7 @@ export default function ForumsPage() {
 							<Badge tone={forumTypeVariant(node.type)}>{typeLabel(node.type)}</Badge>
 						</div>
 						<p
-							className="mt-0.5 max-w-80 truncate text-[11px] text-basalt-muted-foreground"
+							className="mt-1 max-w-80 truncate text-basalt-xs text-basalt-muted-foreground"
 							title={node.description}
 						>
 							#{node.id}
@@ -295,7 +295,7 @@ export default function ForumsPage() {
 					{node.lastThreadId > 0 && (
 						<Link
 							href={`/admin/threads/${node.lastThreadId}`}
-							className="block truncate text-[11px] text-basalt-muted-foreground hover:underline"
+							className="block truncate text-basalt-xs text-basalt-muted-foreground hover:underline"
 							title={node.lastThreadSubject}
 						>
 							{node.lastThreadSubject || `主题 #${node.lastThreadId}`}
@@ -425,15 +425,15 @@ export default function ForumsPage() {
 			</LayerCard>
 
 			<div className="flex flex-wrap items-center gap-4 text-xs text-basalt-muted-foreground">
-				<div className="flex items-center gap-1.5">
+				<div className="flex items-center gap-2">
 					<TypeIcon type="group" />
 					<span>分区 (Group)</span>
 				</div>
-				<div className="flex items-center gap-1.5">
+				<div className="flex items-center gap-2">
 					<TypeIcon type="forum" />
 					<span>版块 (Forum)</span>
 				</div>
-				<div className="flex items-center gap-1.5">
+				<div className="flex items-center gap-2">
 					<TypeIcon type="sub" />
 					<span>子版块 (Sub)</span>
 				</div>

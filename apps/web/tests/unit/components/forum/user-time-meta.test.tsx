@@ -183,7 +183,7 @@ describe("Unified [Avatar → Username → RelativeTime(hover exact)] layout acr
 		expect(html).toContain('data-testid="thread-author-meta"');
 		expect(html).toContain('data-testid="thread-last-post-meta"');
 		expect(html).toContain('data-testid="thread-row-stats-desktop"');
-		expect(html).toContain("pl-[22px]");
+		expect(html).toContain("pl-6");
 		expect(html).toContain("bg-basalt-muted/25");
 		expect(html).toContain("text-basalt-primary");
 
@@ -206,9 +206,9 @@ describe("Unified [Avatar → Username → RelativeTime(hover exact)] layout acr
 	it("DigestCard and ThreadListHeader share the same H1 4-column geometry", () => {
 		const headerHtml = renderToStaticMarkup(<ThreadListHeader />);
 		expect(headerHtml).toContain('data-testid="thread-list-header"');
-		expect(headerHtml).toContain("w-[144px]");
-		expect(headerHtml).toContain("w-[88px]");
-		expect(headerHtml).toContain("w-[152px]");
+		expect(headerHtml).toContain("w-36");
+		expect(headerHtml).toContain("w-22");
+		expect(headerHtml).toContain("w-38");
 
 		const html = renderToStaticMarkup(<DigestCard thread={makeThread()} badges={[]} />);
 		assertAvatarNameTimeOrder(html, "alice", "3年2个月前", "2023-10-05 14:23");

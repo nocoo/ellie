@@ -89,7 +89,7 @@ export function ForumHeaderClient({
 						<Link
 							prefetch={false}
 							href="/digest"
-							className="ml-auto inline-flex items-center gap-1.5 text-basalt-primary hover:underline"
+							className="ml-auto inline-flex items-center gap-2 text-basalt-primary hover:underline"
 						>
 							<Award className="size-4" aria-hidden="true" />
 							精华帖

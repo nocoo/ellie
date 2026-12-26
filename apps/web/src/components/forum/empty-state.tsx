@@ -16,7 +16,7 @@ export function ForumEmptyState({ children, className }: ForumEmptyStateProps) {
 			)}
 		>
 			<span
-				className="flex h-11 w-11 items-center justify-center rounded-2xl bg-basalt-muted"
+				className="flex h-11 w-11 items-center justify-center rounded-basalt-lg bg-basalt-muted"
 				aria-hidden="true"
 			>
 				<Inbox className="h-5 w-5" />

@@ -7,7 +7,7 @@ import { THREAD_COL_AUTHOR, THREAD_COL_LAST_POST, THREAD_COL_STATS } from "./thr
 export function ThreadListHeader() {
 	return (
 		<div
-			className="hidden sm:flex items-center border-b border-basalt-border/60 bg-basalt-card text-[11px] font-medium leading-4 text-basalt-muted-foreground/75"
+			className="hidden sm:flex items-center border-b border-basalt-border/60 bg-basalt-card text-basalt-xs font-medium leading-4 text-basalt-muted-foreground/75"
 			data-testid="thread-list-header"
 		>
 			<div className="min-w-0 flex-1 py-2 pl-4 pr-3">主题</div>

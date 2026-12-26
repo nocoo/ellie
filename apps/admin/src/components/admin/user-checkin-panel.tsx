@@ -277,7 +277,7 @@ export function UserCheckinPanel({ userId }: Props) {
 								min={0}
 								value={streakInput}
 								onChange={(e) => setStreakInput(e.target.value)}
-								className="max-w-[10rem]"
+								className="max-w-40"
 								disabled={!aggregate || streakSaving || busyDate !== null || loading}
 							/>
 							<Button

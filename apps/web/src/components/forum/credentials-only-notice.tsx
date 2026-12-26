@@ -8,7 +8,7 @@ interface CredentialsOnlyNoticeProps {
 
 export function CredentialsOnlyNotice({ feature }: CredentialsOnlyNoticeProps) {
 	return (
-		<div className="flex min-h-[400px] flex-col items-center justify-center px-4 py-12">
+		<div className="flex min-h-100 flex-col items-center justify-center px-4 py-12">
 			<div className="mx-auto max-w-md text-center">
 				<AlertCircle className="mx-auto h-12 w-12 text-basalt-muted-foreground mb-4" />
 				<h2 className="text-lg font-semibold text-basalt-foreground mb-2">需要论坛账号</h2>

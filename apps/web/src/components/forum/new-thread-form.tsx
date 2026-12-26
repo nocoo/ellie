@@ -60,7 +60,7 @@ export function NewThreadForm({
 			<BreadcrumbBar items={breadcrumbs} />
 			<div className="flex items-center justify-between gap-3 py-1">
 				<div className="flex min-w-0 items-center gap-3">
-					<div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-basalt-primary/10 text-basalt-primary">
+					<div className="flex size-10 shrink-0 items-center justify-center rounded-basalt-lg bg-basalt-primary/10 text-basalt-primary">
 						<PenLine className="size-5" aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
@@ -77,14 +77,14 @@ export function NewThreadForm({
 			</div>
 			{!canCreateThread ? (
 				<div
-					className="rounded-2xl border border-basalt-border bg-basalt-card p-6 text-sm text-basalt-muted-foreground"
+					className="rounded-basalt-lg border border-basalt-border bg-basalt-card p-6 text-sm text-basalt-muted-foreground"
 					role="status"
 				>
 					发帖功能已暂时关闭，请稍后再试。
 				</div>
 			) : (
 				<section
-					className="overflow-hidden rounded-2xl border border-basalt-border bg-basalt-card"
+					className="overflow-hidden rounded-basalt-lg border border-basalt-border bg-basalt-card"
 					aria-label="编辑主题"
 					aria-busy={busy}
 				>
@@ -128,7 +128,7 @@ export function NewThreadForm({
 					{state.error && (
 						<p
 							role="alert"
-							className="mx-5 mt-4 rounded-xl bg-basalt-danger-tint p-3 text-sm text-basalt-danger"
+							className="mx-5 mt-4 rounded-basalt-lg bg-basalt-danger-tint p-3 text-sm text-basalt-danger"
 						>
 							{state.error}
 						</p>

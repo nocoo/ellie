@@ -22,7 +22,7 @@ function TopBar({ vm }: { vm: HeaderViewModel }) {
 	const user = vm.user;
 	return (
 		<div
-			className="width-container flex h-14 items-center justify-between gap-3 sm:h-[76px]"
+			className="width-container flex h-14 items-center justify-between gap-3 sm:h-19"
 			data-testid="forum-top-bar"
 		>
 			<Link prefetch={false} href="/" className="min-w-0 shrink-0" aria-label={vm.homeLabel}>
@@ -43,7 +43,7 @@ function TopBar({ vm }: { vm: HeaderViewModel }) {
 						viewerUserId={user.uid}
 						side="bottom"
 						align="end"
-						triggerClassName="basalt-focus inline-flex min-w-0 items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-basalt-accent sm:max-w-[320px] sm:px-3 sm:py-2"
+						triggerClassName="basalt-focus inline-flex min-w-0 items-center gap-3 rounded-basalt-lg p-1 transition-colors hover:bg-basalt-accent sm:max-w-80 sm:px-3 sm:py-2"
 					>
 						<TrackedUserAvatar
 							uid={user.uid}
@@ -52,7 +52,7 @@ function TopBar({ vm }: { vm: HeaderViewModel }) {
 							size="md"
 						/>
 						<span
-							className="hidden min-w-0 space-y-0.5 text-left sm:block"
+							className="hidden min-w-0 space-y-1 text-left sm:block"
 							data-testid="forum-top-bar-user-meta"
 						>
 							<span className="flex min-w-0 items-center gap-2">
@@ -71,7 +71,7 @@ function TopBar({ vm }: { vm: HeaderViewModel }) {
 						</span>
 					</UserPopover>
 				)}
-				<div className="flex shrink-0 items-center gap-0.5">
+				<div className="flex shrink-0 items-center gap-1">
 					<div
 						className="hidden items-center sm:inline-flex"
 						data-testid="forum-top-bar-desktop-toggles"
@@ -132,7 +132,7 @@ function NavBar({ vm }: { vm: HeaderViewModel }) {
 							href={tab.href}
 							aria-current={isActive ? "page" : undefined}
 							className={cn(
-								"inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors hover:bg-basalt-accent hover:text-basalt-primary",
+								"inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-basalt-md px-3 text-sm font-medium transition-colors hover:bg-basalt-accent hover:text-basalt-primary",
 								isActive
 									? "bg-basalt-primary/10 text-basalt-primary"
 									: "text-basalt-muted-foreground",
@@ -183,10 +183,10 @@ function SearchStatsBar({ vm }: { vm: HeaderViewModel }) {
 	] as const;
 	return (
 		<div
-			className="width-container flex items-center justify-between gap-4 py-2.5"
+			className="width-container flex items-center justify-between gap-4 py-3"
 			data-testid="forum-search-stats-bar"
 		>
-			<search className="relative w-full sm:max-w-[340px]">
+			<search className="relative w-full sm:max-w-85">
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();
@@ -220,7 +220,7 @@ function SearchStatsBar({ vm }: { vm: HeaderViewModel }) {
 			</search>
 			<dl className="hidden items-center gap-4 text-xs tabular-nums md:flex lg:gap-6">
 				{stats.map(([label, value]) => (
-					<div key={label} className="flex items-baseline gap-1.5">
+					<div key={label} className="flex items-baseline gap-2">
 						<dt className="text-basalt-muted-foreground">{label}</dt>
 						<dd className="font-semibold text-basalt-foreground">
 							{value == null ? "—" : formatNumber(value)}

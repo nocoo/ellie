@@ -163,7 +163,7 @@ export function TrendTab(): React.JSX.Element {
 					options={ANALYTICS_RANGES.map((value) => ({ value, label: RANGE_LABELS[value] }))}
 				/>
 				<div className="flex items-center gap-3">
-					<span className="flex items-center gap-1.5 text-xs text-basalt-muted-foreground">
+					<span className="flex items-center gap-2 text-xs text-basalt-muted-foreground">
 						<CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
 						上海时区 · 含今日
 					</span>

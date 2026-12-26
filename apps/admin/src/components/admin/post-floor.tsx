@@ -118,7 +118,7 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 						)}
 
 						{author && (
-							<div className="flex flex-wrap md:flex-col gap-2 md:gap-0.5 text-xs text-basalt-muted-foreground mt-1">
+							<div className="flex flex-wrap md:flex-col gap-2 md:gap-1 text-xs text-basalt-muted-foreground mt-1">
 								<span>帖子: {formatNumber(author.posts)}</span>
 								<span>主题: {formatNumber(author.threads)}</span>
 								<span>注册: {new Date(author.regDate * 1000).toLocaleDateString()}</span>
@@ -133,7 +133,7 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 
 				<div className="min-w-0 flex-1 p-4">
 					<div
-						className="forum-content prose prose-sm dark:prose-invert max-w-none text-[15px] leading-7 whitespace-pre-line min-h-[80px] break-words [overflow-wrap:anywhere] [&_img]:max-w-full [&_img]:h-auto [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&>*:first-child]:mt-0"
+						className="forum-content prose prose-sm dark:prose-invert max-w-none text-basalt-lg leading-7 whitespace-pre-line min-h-20 break-words [overflow-wrap:anywhere] [&_img]:max-w-full [&_img]:h-auto [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&>*:first-child]:mt-0"
 						// biome-ignore lint/security/noDangerouslySetInnerHtml: shared forum renderer sanitizes the final HTML
 						dangerouslySetInnerHTML={{ __html: renderContent(post.content) }}
 					/>

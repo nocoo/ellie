@@ -67,7 +67,7 @@ function AttachmentViewer({
 		<AdminDialogContent
 			closeControl={false}
 			aria-describedby={undefined}
-			className="flex h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[1440px] flex-col gap-3 overflow-hidden p-3 sm:w-[calc(100vw-2rem)] md:p-5"
+			className="h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-360 overflow-hidden sm:w-[calc(100vw-2rem)]"
 			onKeyDown={(event) => {
 				if (event.altKey || event.ctrlKey || event.metaKey || isImeComposing(event.nativeEvent)) {
 					return;

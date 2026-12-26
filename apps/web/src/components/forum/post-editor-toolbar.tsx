@@ -258,7 +258,7 @@ export function PostEditorToolbar({
 		<TooltipProvider delayDuration={350}>
 			<fieldset
 				disabled={disabled}
-				className="flex min-w-0 flex-wrap items-center gap-0.5 border-b border-basalt-border bg-basalt-muted/25 p-1.5 sm:px-2"
+				className="flex min-w-0 flex-wrap items-center gap-1 border-b border-basalt-border bg-basalt-muted/25 p-2 sm:px-2"
 			>
 				<legend className="sr-only">文本格式</legend>
 				<DropdownMenu>

@@ -25,7 +25,7 @@ export function AnnouncementCard({
 
 	return (
 		<>
-			<div className="mt-3 rounded-sm border border-basalt-border bg-basalt-card/60 p-3">
+			<div className="mt-3 rounded-basalt-xs border border-basalt-border bg-basalt-card/60 p-3">
 				<div className="flex items-start justify-between gap-3">
 					<div className="flex items-center gap-2 text-sm font-medium text-basalt-foreground">
 						<Megaphone className="h-4 w-4 text-basalt-primary" />

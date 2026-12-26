@@ -94,7 +94,7 @@ function StrengthBar({ strength }: { strength: PasswordStrength }) {
 	}[strength];
 
 	return (
-		<div className="mt-1.5 space-y-1">
+		<div className="mt-2 space-y-1">
 			<div className="h-1 w-full rounded-full bg-basalt-muted">
 				<div className={`h-full rounded-full transition-all ${config.width} ${config.color}`} />
 			</div>
@@ -111,9 +111,9 @@ const GENDER_OPTIONS = [
 
 function PostingConditionsNote() {
 	return (
-		<div className="rounded-lg bg-basalt-muted/60 border border-basalt-border px-3.5 py-3 text-xs text-basalt-muted-foreground space-y-1.5">
+		<div className="rounded-basalt-md bg-basalt-muted/60 border border-basalt-border px-4 py-3 text-xs text-basalt-muted-foreground space-y-2">
 			<p className="font-medium text-basalt-foreground/80">新用户须知</p>
-			<ul className="list-disc list-inside space-y-0.5 leading-relaxed">
+			<ul className="list-disc list-inside space-y-1 leading-relaxed">
 				<li>注册后需完成邮箱验证方可发帖</li>
 				<li>请设置头像以获得完整的社区体验</li>
 				<li>新账号受站点反滥用规则约束</li>
@@ -601,7 +601,7 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 				</legend>
 				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{educationFields}</div>
 			</fieldset>
-			<details className="group rounded-xl border border-basalt-border bg-basalt-muted/20 p-4">
+			<details className="group rounded-basalt-lg border border-basalt-border bg-basalt-muted/20 p-4">
 				<summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium">
 					个人信息（选填）
 					<ChevronDown

@@ -12,12 +12,12 @@ const HOME_SHOWCASE_LIMIT = 5;
 
 export function HomeShowcaseItem({ item }: { item: HomeShowcaseItemViewModel }) {
 	return (
-		<div className="space-y-1 py-2.5" data-testid="home-showcase-item">
+		<div className="space-y-1 py-3" data-testid="home-showcase-item">
 			<div className="flex items-center gap-2 leading-5">
 				{item.digest > 0 ? (
 					<DigestIcon level={item.digest} />
 				) : (
-					<span className="inline-flex shrink-0 rounded bg-basalt-primary/10 px-1 py-0.5 text-basalt-primary">
+					<span className="inline-flex shrink-0 rounded bg-basalt-primary/10 px-1 py-1 text-basalt-primary">
 						<MessagesSquare className="size-3" aria-hidden="true" />
 					</span>
 				)}

@@ -114,7 +114,7 @@ function AnalyticsPageInner(): React.JSX.Element {
 		<div className="space-y-5">
 			<PageHeader
 				title={
-					<span className="flex items-center gap-2.5">
+					<span className="flex items-center gap-3">
 						<BarChart3
 							className="h-6 w-6 text-basalt-primary"
 							aria-hidden="true"

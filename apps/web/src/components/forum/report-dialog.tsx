@@ -284,7 +284,7 @@ export function ReportDialog({
 					{step.permission === "passed" && !CAP_CONFIGURED && (
 						<div
 							role="alert"
-							className="flex items-center gap-2 p-3 rounded-lg bg-basalt-danger-tint text-basalt-danger text-sm"
+							className="flex items-center gap-2 p-3 rounded-basalt-md bg-basalt-danger-tint text-basalt-danger text-sm"
 						>
 							<AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
 							<span>人机验证服务未就绪，暂时无法举报，请稍后再试或联系管理员。</span>
@@ -355,7 +355,7 @@ export function ReportDialog({
 					{success && (
 						<div
 							role="status"
-							className="flex items-center gap-2 p-3 rounded-lg bg-basalt-success/15 dark:bg-basalt-success/20 text-basalt-success text-sm"
+							className="flex items-center gap-2 p-3 rounded-basalt-md bg-basalt-success/15 dark:bg-basalt-success/20 text-basalt-success text-sm"
 						>
 							<CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
 							<span>举报提交成功，感谢您的反馈</span>
@@ -365,7 +365,7 @@ export function ReportDialog({
 					{error && (
 						<div
 							role="alert"
-							className="flex items-center gap-2 p-3 rounded-lg bg-basalt-danger-tint text-basalt-danger text-sm"
+							className="flex items-center gap-2 p-3 rounded-basalt-md bg-basalt-danger-tint text-basalt-danger text-sm"
 						>
 							<AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
 							<span>{error}</span>

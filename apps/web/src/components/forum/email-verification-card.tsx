@@ -507,7 +507,7 @@ function EmailVerificationForm({
 				)}
 
 				{isVerified ? (
-					<output className="flex items-center gap-2 rounded-md bg-basalt-success/10 p-3 text-sm text-basalt-success">
+					<output className="flex items-center gap-2 rounded-basalt-sm bg-basalt-success/10 p-3 text-sm text-basalt-success">
 						<CircleCheck className="size-4" aria-hidden="true" />
 						<span>邮箱验证成功</span>
 					</output>

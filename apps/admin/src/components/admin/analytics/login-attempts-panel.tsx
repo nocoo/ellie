@@ -223,7 +223,7 @@ export function LoginAttemptsPanel() {
 													<IpLookupInline ip={row.ip} />
 												</TableCell>
 												<TableCell
-													className="max-w-[200px] truncate py-2 pr-3 text-xs text-basalt-muted-foreground"
+													className="max-w-50 truncate py-2 pr-3 text-xs text-basalt-muted-foreground"
 													title={row.userAgent}
 												>
 													{row.userAgent || "—"}
