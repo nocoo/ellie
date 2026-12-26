@@ -150,7 +150,7 @@ function RecalcCard({ config }: { config: CardConfig }) {
 							<p className="text-xs text-basalt-muted-foreground">{config.processedSemantics}</p>
 						)}
 						{snapshot.status === "failed" && snapshot.error && (
-							<p className="text-xs text-basalt-destructive">计算失败：{snapshot.error}</p>
+							<p className="text-xs text-basalt-danger">计算失败：{snapshot.error}</p>
 						)}
 					</div>
 				) : (
@@ -159,7 +159,7 @@ function RecalcCard({ config }: { config: CardConfig }) {
 					</p>
 				)}
 
-				{error && <p className="text-xs text-basalt-destructive">请求错误：{error}</p>}
+				{error && <p className="text-xs text-basalt-danger">请求错误：{error}</p>}
 
 				<div className="mt-auto flex items-center justify-between gap-2">
 					{showPrimary ? (

@@ -74,7 +74,7 @@ export function ThreadItem({ item, postsPerPage, returnTo }: ThreadItemProps) {
 					{digestSrc && <DigestIcon level={thread.digest} />}
 					{thread.recommends > 0 && (
 						<span
-							className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-basalt-destructive tabular-nums"
+							className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-basalt-danger tabular-nums"
 							title={`${formatNumber(thread.recommends)} 次推荐`}
 						>
 							<Heart className="size-3 fill-current" aria-hidden="true" />

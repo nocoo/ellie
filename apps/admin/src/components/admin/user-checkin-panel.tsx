@@ -247,7 +247,7 @@ export function UserCheckinPanel({ userId }: Props) {
 												title={`${date}${checked ? "（已签到）" : ""}`}
 												aria-label={`${date} 签到`}
 												data-testid={`checkin-day-${date}`}
-												className={`h-10 flex-col gap-0 p-1 text-[10px] ${checked ? "border-basalt-primary/40 bg-basalt-primary/10 text-basalt-primary" : ""} ${isToday ? "ring-1 ring-basalt-primary" : ""}`}
+												className={`h-10 flex-col gap-0 p-1 text-basalt-xs ${checked ? "text-basalt-primary" : ""} ${isToday ? "outline-2 -outline-offset-2 outline-basalt-primary" : ""}`}
 												variant={checked ? "secondary" : "outline"}
 												size="sm"
 												aria-pressed={checked}

@@ -361,7 +361,7 @@ export const PostEditor = forwardRef<PostEditorRef, PostEditorProps>(function Po
 			{uploadError && (
 				<div
 					role="alert"
-					className="flex shrink-0 items-center gap-2 border-t border-basalt-destructive/20 bg-basalt-destructive/5 px-3 py-2 text-xs text-basalt-destructive"
+					className="flex shrink-0 items-center gap-2 border-t border-basalt-danger/20 bg-basalt-danger-tint px-3 py-2 text-xs text-basalt-danger"
 				>
 					<span className="flex-1">{uploadError}</span>
 					{retryFiles.length > 0 && (
@@ -391,7 +391,7 @@ export const PostEditor = forwardRef<PostEditorRef, PostEditorProps>(function Po
 				<span
 					className={cn(
 						"flex min-w-0 items-center gap-1.5",
-						draftStatus === "unavailable" && "text-basalt-destructive",
+						draftStatus === "unavailable" && "text-basalt-danger",
 					)}
 					role="status"
 				>
@@ -412,7 +412,7 @@ export const PostEditor = forwardRef<PostEditorRef, PostEditorProps>(function Po
 				<span
 					className={cn(
 						"ml-auto whitespace-nowrap tabular-nums",
-						count >= maxLength && "text-basalt-destructive",
+						count >= maxLength && "text-basalt-danger",
 					)}
 				>
 					{minLength > 0 && count < minLength && <span className="mr-2">至少 {minLength} 字</span>}

@@ -48,15 +48,15 @@ export function ProfileHero({ user }: ProfileHeroProps) {
 
 	return (
 		<>
-			<LayerCard padding="none" className="rounded-2xl border-t-2 border-t-primary py-5">
-				<LayerCard.Body className="px-5">
-					<div className="flex flex-wrap items-center gap-4 sm:gap-5">
+			<LayerCard>
+				<LayerCard.Body>
+					<div className="flex flex-wrap items-center gap-4 sm:gap-6">
 						<TrackedUserAvatar
 							uid={user.id}
 							username={user.username}
 							avatarPath={user.avatarPath}
 							size="lg"
-							className="size-16 rounded-xl after:rounded-xl sm:size-20 [&_img]:rounded-xl"
+							className="size-16 rounded-basalt-lg after:rounded-basalt-lg sm:size-20 [&_img]:rounded-basalt-lg"
 						/>
 						<div className="min-w-0 flex-1">
 							<div className="flex items-center gap-2 flex-wrap">
@@ -65,14 +65,14 @@ export function ProfileHero({ user }: ProfileHeroProps) {
 								</h1>
 								<Badge {...getUserRoleBadgeProps(user.role)}>{formatUserRole(user.role)}</Badge>
 							</div>
-							<div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-basalt-muted-foreground">
+							<div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-basalt-muted-foreground">
 								<span className="tabular-nums">UID: {user.id}</span>
-								<span className="inline-flex items-center gap-1.5">
+								<span className="inline-flex items-center gap-1">
 									<CalendarDays className="size-3.5" aria-hidden="true" />
 									注册于 {formatRelativeTime(user.regDate)}
 								</span>
 								{user.campus && (
-									<span className="inline-flex items-center gap-1.5">
+									<span className="inline-flex items-center gap-1">
 										<MapPin className="size-3.5" aria-hidden="true" />
 										{user.campus}
 									</span>
@@ -81,12 +81,7 @@ export function ProfileHero({ user }: ProfileHeroProps) {
 						</div>
 						<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
 							{isOwnProfile && (
-								<Button
-									variant="outline"
-									size="sm"
-									className="gap-1.5"
-									onClick={() => setEditOpen(true)}
-								>
+								<Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
 									<Pencil className="h-3.5 w-3.5" aria-hidden="true" />
 									编辑资料
 								</Button>

@@ -70,10 +70,10 @@ function SortableRow({ item, onUpdate, onDelete }: SortableRowProps) {
 
 	return (
 		<LayerCard
-			padding="none"
+			padding="sm"
 			ref={setNodeRef}
 			style={style}
-			className="grid grid-cols-[24px_minmax(0,1fr)_32px] items-center gap-2 p-3 sm:grid-cols-[24px_minmax(100px,1fr)_minmax(160px,2fr)_32px]"
+			className="grid grid-cols-[24px_minmax(0,1fr)_32px] items-center gap-2 sm:grid-cols-[24px_minmax(100px,1fr)_minmax(160px,2fr)_32px]"
 		>
 			<Button
 				type="button"
@@ -87,7 +87,7 @@ function SortableRow({ item, onUpdate, onDelete }: SortableRowProps) {
 				<GripVertical className="h-4 w-4" />
 			</Button>
 			<div className="min-w-0 space-y-1">
-				<Label htmlFor={`${item.id}-label`} className="text-[11px] text-basalt-muted-foreground">
+				<Label htmlFor={`${item.id}-label`} className="text-basalt-xs text-basalt-muted-foreground">
 					显示名称
 				</Label>
 				<Input
@@ -96,11 +96,12 @@ function SortableRow({ item, onUpdate, onDelete }: SortableRowProps) {
 					value={item.label}
 					placeholder="显示名称"
 					onChange={(e) => onUpdate(item.id, "label", e.target.value)}
-					className="h-8 min-w-0"
+					size="sm"
+					className="min-w-0"
 				/>
 			</div>
 			<div className="col-start-2 row-start-2 min-w-0 space-y-1 sm:col-start-auto sm:row-start-auto">
-				<Label htmlFor={`${item.id}-url`} className="text-[11px] text-basalt-muted-foreground">
+				<Label htmlFor={`${item.id}-url`} className="text-basalt-xs text-basalt-muted-foreground">
 					链接地址
 				</Label>
 				<Input
@@ -109,7 +110,8 @@ function SortableRow({ item, onUpdate, onDelete }: SortableRowProps) {
 					value={item.url}
 					placeholder="链接地址"
 					onChange={(e) => onUpdate(item.id, "url", e.target.value)}
-					className="h-8 min-w-0 font-mono text-xs"
+					size="sm"
+					className="min-w-0 font-mono text-xs"
 				/>
 			</div>
 			<Button
@@ -118,7 +120,7 @@ function SortableRow({ item, onUpdate, onDelete }: SortableRowProps) {
 				size="icon"
 				onClick={() => onDelete(item.id)}
 				aria-label={`删除链接 ${item.label || "未命名"}`}
-				className="col-start-3 row-start-1 h-8 w-8 shrink-0 text-basalt-muted-foreground hover:text-basalt-destructive sm:col-start-auto sm:row-start-auto"
+				className="col-start-3 row-start-1 h-8 w-8 shrink-0 text-basalt-muted-foreground hover:text-basalt-danger sm:col-start-auto sm:row-start-auto"
 			>
 				<Trash2 className="h-4 w-4" />
 			</Button>

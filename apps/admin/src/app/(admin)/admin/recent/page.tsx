@@ -104,7 +104,7 @@ function TrashIconButton({ onClick, label }: { onClick: () => void; label: strin
 		<Button
 			variant="ghost"
 			size="icon"
-			className="h-8 w-8 text-basalt-destructive hover:text-basalt-destructive"
+			className="h-8 w-8 text-basalt-danger hover:text-basalt-danger"
 			aria-label={label}
 			title={label}
 			onClick={onClick}

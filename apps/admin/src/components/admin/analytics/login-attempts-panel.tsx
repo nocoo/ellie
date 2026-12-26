@@ -96,7 +96,7 @@ export function LoginAttemptsPanel() {
 					今日登录尝试
 				</h2>
 				{kpiError && (
-					<p role="alert" className="text-sm text-basalt-destructive">
+					<p role="alert" className="text-sm text-basalt-danger">
 						KPI 加载失败：{kpiError}
 					</p>
 				)}
@@ -172,9 +172,7 @@ export function LoginAttemptsPanel() {
 					</div>
 				</LayerCard.Header>
 				<LayerCard.Well>
-					{listError && (
-						<p className="text-sm text-basalt-destructive">明细加载失败：{listError}</p>
-					)}
+					{listError && <p className="text-sm text-basalt-danger">明细加载失败：{listError}</p>}
 					{list && list.rows.length === 0 && (
 						<p className="text-sm text-basalt-muted-foreground">该筛选条件下暂无记录。</p>
 					)}

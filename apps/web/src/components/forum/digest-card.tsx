@@ -20,7 +20,7 @@ function getDigestBorderClass(digest: number): string {
 		case 3:
 			return "border-l-forum-accent";
 		case 2:
-			return "border-l-primary";
+			return "border-l-basalt-primary";
 		default:
 			return "border-l-success";
 	}
@@ -87,7 +87,7 @@ export function DigestCard({ thread, badges }: DigestCardProps) {
 					</Link>
 					{thread.recommends > 0 && (
 						<span
-							className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-basalt-destructive tabular-nums"
+							className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-basalt-danger tabular-nums"
 							title={`${formatNumber(thread.recommends)} 次推荐`}
 						>
 							<Heart className="size-3 fill-current" aria-hidden="true" />

@@ -88,7 +88,7 @@ export function UserModActions({
 					variant="ghost"
 					size="sm"
 					onClick={() => void mod.fetchUserStatus()}
-					className="text-basalt-destructive"
+					className="text-basalt-danger"
 				>
 					{mod.statusError}，重试
 				</Button>

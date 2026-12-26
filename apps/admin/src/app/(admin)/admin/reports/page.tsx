@@ -324,7 +324,7 @@ export default function ReportsPage() {
 						)}
 						<DropdownMenuItem
 							onClick={() => confirmDelete([row.id])}
-							className="text-basalt-destructive"
+							className="text-basalt-danger"
 						>
 							<Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />
 							删除

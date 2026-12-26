@@ -70,7 +70,7 @@ export function AdminConfirmDialog({
 						{variant === "destructive" ? (
 							<TriangleAlert
 								aria-hidden="true"
-								className="mt-0.5 h-4 w-4 shrink-0 text-basalt-destructive"
+								className="mt-0.5 h-4 w-4 shrink-0 text-basalt-danger"
 							/>
 						) : (
 							<CircleCheck

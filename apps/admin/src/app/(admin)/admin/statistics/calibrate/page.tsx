@@ -224,7 +224,7 @@ export default function StatsCalibratePage() {
 			/>
 
 			<LayerCard padding="none" className="overflow-hidden">
-				<LayerCard.Header className="flex-col items-stretch gap-2 p-4">
+				<LayerCard.Header divided className="flex-col items-stretch gap-2">
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<div className="flex flex-wrap items-center gap-2">
 							<h2 className="text-base font-medium">计数器校准</h2>
@@ -270,7 +270,7 @@ export default function StatsCalibratePage() {
 						真实值 = 表内记录数 + 历史偏移；偏差 = 真实值 − 存储值；应用偏移会同步累加入历史偏移。
 					</p>
 				</LayerCard.Header>
-				<LayerCard.Well className="p-0">
+				<div>
 					{error && <AdminInlineMessage variant="error" text={error} />}
 					{success && <AdminInlineMessage variant="success" text={success} />}
 
@@ -280,18 +280,15 @@ export default function StatsCalibratePage() {
 						// biome-ignore lint/a11y/noNoninteractiveTabindex: this scroll region needs keyboard access
 						tabIndex={0}
 					>
-						<Table
-							aria-label="计数器比对"
-							className="whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2"
-						>
+						<Table aria-label="计数器比对" className="whitespace-nowrap">
 							<TableHeader>
 								<TableRow>
-									<TableHead className="w-[180px]">计数器</TableHead>
+									<TableHead className="w-44">计数器</TableHead>
 									<TableHead className="text-right">存储值</TableHead>
 									<TableHead className="text-right">历史偏移</TableHead>
 									<TableHead className="text-right">真实值</TableHead>
 									<TableHead className="text-right">偏差</TableHead>
-									<TableHead className="text-right w-[120px]">调整偏移</TableHead>
+									<TableHead className="text-right w-32">调整偏移</TableHead>
 									<TableHead className="text-right">最终值</TableHead>
 								</TableRow>
 							</TableHeader>
@@ -351,7 +348,8 @@ export default function StatsCalibratePage() {
 												<Input
 													type="number"
 													aria-label={`${COUNTER_LABELS[row.key] ?? row.key}调整偏移`}
-													className="h-8 w-[100px] text-right tabular-nums ml-auto"
+													size="sm"
+													className="w-24 text-right tabular-nums ml-auto"
 													value={offset}
 													onChange={(e) => {
 														const val = Number.parseInt(e.target.value, 10) || 0;
@@ -402,7 +400,7 @@ export default function StatsCalibratePage() {
 							同步真实值
 						</Button>
 					</div>
-				</LayerCard.Well>
+				</div>
 			</LayerCard>
 
 			<LayerCard padding="sm">

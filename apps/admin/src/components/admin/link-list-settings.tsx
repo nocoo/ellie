@@ -89,7 +89,7 @@ export function LinkListSettings({
 
 			{message && <AdminInlineMessage variant={message.type} text={message.text} />}
 
-			<LayerCard padding="none" className="p-4">
+			<LayerCard padding="md">
 				<NavLinksEditor settingKey={settingKey} value={currentValue} onChange={handleChange} />
 			</LayerCard>
 			<AdminSaveBar dirty={dirty} saving={saving} onReset={handleReset} onSave={handleSave} />

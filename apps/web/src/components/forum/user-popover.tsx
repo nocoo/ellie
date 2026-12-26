@@ -133,7 +133,7 @@ export function UserPopover({
 			<PopoverContent
 				side={side}
 				align={align}
-				className="w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-basalt-border bg-basalt-card p-0 shadow-xl"
+				className="w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto p-0"
 			>
 				{loading && <PopoverLoading />}
 
@@ -150,7 +150,7 @@ export function UserPopover({
 							onClose={() => setOpen(false)}
 						/>
 
-						<div className="grid grid-cols-4 gap-px bg-basalt-border/50 mx-4 rounded-lg overflow-hidden">
+						<div className="grid grid-cols-4 gap-px bg-basalt-border/50 mx-4 rounded-basalt-md overflow-hidden">
 							<StatItem label="主题" value={formatNumber(user.threads)} />
 							<StatItem label="回复" value={formatNumber(user.posts)} />
 							<StatItem label="积分" value={formatNumber(user.credits)} />
@@ -239,7 +239,7 @@ export function UserPopover({
 								variant="ghost"
 								size="sm"
 								onClick={() => void mod.fetchUserStatus()}
-								className="mx-4 mb-3 text-basalt-destructive"
+								className="mx-4 mb-3 text-basalt-danger"
 							>
 								{mod.statusError}，重试
 							</Button>
@@ -326,11 +326,11 @@ function UserHeader({
 			<div className="relative px-4 pt-4 pb-3">
 				<div className="flex items-start gap-3">
 					<Link prefetch={false} href={`/users/${user.id}`} onClick={onClose}>
-						<div className="bg-basalt-card p-1 rounded-lg shadow-md ring-1 ring-basalt-border/50">
+						<div className="bg-basalt-card p-1 rounded-basalt-md shadow-basalt-control ring-1 ring-basalt-border/50">
 							<UserAvatar
 								src={getAvatarUrl(user.avatarPath)}
 								alt={user.username}
-								className="h-16 w-16 rounded-md"
+								className="h-16 w-16 rounded-basalt-sm"
 							/>
 						</div>
 					</Link>
@@ -358,7 +358,7 @@ function UserHeader({
 						</div>
 
 						{user.groupTitle && (
-							<div className="flex items-center gap-1.5 mt-1">
+							<div className="flex items-center gap-2 mt-1">
 								<span
 									className="text-xs font-medium"
 									style={user.groupColor ? { color: user.groupColor } : undefined}
@@ -374,7 +374,7 @@ function UserHeader({
 						)}
 
 						{user.customTitle && (
-							<p className="text-xs text-basalt-muted-foreground italic mt-0.5 truncate">
+							<p className="text-xs text-basalt-muted-foreground italic mt-1 truncate">
 								{user.customTitle}
 							</p>
 						)}
@@ -397,13 +397,9 @@ function UserStatusBadges({
 	if (!userIsMuted && !userIsBanned) return null;
 	return (
 		<div className="mt-1">
-			{userIsBanned && (
-				<Badge tone="danger" className="text-xs">
-					已封禁
-				</Badge>
-			)}
+			{userIsBanned && <Badge tone="danger">已封禁</Badge>}
 			{userIsMuted && !userIsBanned && (
-				<Badge variant="outline" className="text-xs text-forum-accent border-forum-accent">
+				<Badge tone="warning" variant="outline">
 					已禁言
 				</Badge>
 			)}

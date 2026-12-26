@@ -304,7 +304,7 @@ export function PostRatingDialog({
 							aria-describedby={scoreInput !== "" && !scoreValid ? scoreErrorId : undefined}
 						/>
 						{scoreInput !== "" && !scoreValid && (
-							<p id={scoreErrorId} className="text-xs text-basalt-destructive">
+							<p id={scoreErrorId} className="text-xs text-basalt-danger">
 								请输入 ±{bounds.min}..±{bounds.max} 范围内的非零整数
 							</p>
 						)}
@@ -341,7 +341,7 @@ export function PostRatingDialog({
 							className={cn(
 								"flex items-center justify-between gap-3 text-xs",
 								reasonTrimmed.length > RATING_REASON_MAX_LENGTH
-									? "text-basalt-destructive"
+									? "text-basalt-danger"
 									: "text-basalt-muted-foreground",
 							)}
 						>
@@ -365,7 +365,7 @@ export function PostRatingDialog({
 					{error && (
 						<div
 							role="alert"
-							className="rounded-lg bg-basalt-destructive/10 text-basalt-destructive text-sm p-2.5"
+							className="rounded-lg bg-basalt-danger-tint text-basalt-danger text-sm p-2.5"
 						>
 							{error}
 						</div>

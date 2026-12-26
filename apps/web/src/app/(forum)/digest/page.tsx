@@ -84,7 +84,7 @@ export default async function DigestPage({ searchParams }: DigestPageProps) {
 		return (
 			<LayerCard padding="none">
 				<div className="text-center py-4">
-					<p className="text-sm text-basalt-destructive">{error ?? "加载出错"}</p>
+					<p className="text-sm text-basalt-danger">{error ?? "加载出错"}</p>
 					<Link
 						prefetch={false}
 						href="/"

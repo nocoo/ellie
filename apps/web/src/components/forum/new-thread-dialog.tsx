@@ -99,7 +99,7 @@ export function NewThreadDialog({
 						/>
 					)}
 
-					<div className="px-5 pt-4">
+					<div className="pt-4">
 						<div className="relative">
 							<Input
 								type="text"
@@ -117,7 +117,7 @@ export function NewThreadDialog({
 							</span>
 						</div>
 						{validation.subjectError && (
-							<p className="mt-1.5 text-xs text-basalt-destructive">{validation.subjectError}</p>
+							<p className="mt-2 text-xs text-basalt-danger">{validation.subjectError}</p>
 						)}
 					</div>
 				</>

@@ -3,7 +3,6 @@
 import { Button, DialogClose, DialogContent } from "@nocoo/basalt";
 import { X } from "@nocoo/basalt/icons";
 import { type ComponentProps, useRef } from "react";
-import { twMerge } from "tailwind-merge";
 
 type AdminDialogContentProps = ComponentProps<typeof DialogContent> & {
 	closeControl?: boolean;
@@ -24,7 +23,7 @@ export function AdminDialogContent({
 		<DialogContent
 			showCloseButton={false}
 			{...props}
-			className={twMerge("grid gap-4", className)}
+			className={className}
 			onOpenAutoFocus={(event) => {
 				const active =
 					document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -44,8 +43,8 @@ export function AdminDialogContent({
 				<DialogClose asChild>
 					<Button
 						variant="ghost"
-						size="icon"
-						className="absolute right-3 top-3 h-8 w-8"
+						size="icon-sm"
+						className="absolute right-4 top-4"
 						aria-label="关闭弹窗"
 						disabled={closeDisabled}
 					>

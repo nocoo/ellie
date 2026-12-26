@@ -466,7 +466,7 @@ export function UserEditDialog({
 			form.status === 0
 				? "text-basalt-primary"
 				: form.status === -1
-					? "text-basalt-destructive"
+					? "text-basalt-danger"
 					: "text-basalt-muted-foreground",
 		[form.status],
 	);
@@ -476,26 +476,26 @@ export function UserEditDialog({
 			<AdminDialogContent
 				className={cn(
 					"w-[calc(100vw-2rem)] sm:w-[640px] lg:w-[860px] sm:max-w-[860px]",
-					"max-h-[85vh] overflow-hidden flex flex-col gap-0 rounded-xl p-0",
+					"max-h-[85vh] overflow-hidden",
 				)}
 				closeControl={false}
 			>
-				<DialogHeader className="shrink-0 px-5 pt-5 pb-4 border-b border-basalt-border/50">
+				<DialogHeader className="shrink-0 pb-4 border-b border-basalt-border/50">
 					<div className="flex items-center justify-between">
 						<div className="flex items-center gap-3">
-							<div className="flex h-10 w-10 items-center justify-center rounded-lg bg-basalt-primary/10">
+							<div className="flex h-10 w-10 items-center justify-center rounded-basalt-md bg-basalt-primary/10">
 								<UserIcon className="h-5 w-5 text-basalt-primary" />
 							</div>
 							<div>
 								<DialogTitle className="text-lg">编辑用户</DialogTitle>
-								<DialogDescription className="text-xs mt-0.5">
+								<DialogDescription className="text-xs mt-1">
 									{user ? `UID: ${user.id}` : "用户信息"}
 								</DialogDescription>
 							</div>
 						</div>
 						<Button
 							variant="ghost"
-							size="icon"
+							size="icon-sm"
 							onClick={() => onOpenChange(false)}
 							disabled={loading}
 							className="text-basalt-muted-foreground hover:text-basalt-foreground"
@@ -508,7 +508,7 @@ export function UserEditDialog({
 
 				<nav
 					aria-label="用户资料分区"
-					className="flex shrink-0 flex-wrap gap-1 border-b border-basalt-border/50 px-4 py-2"
+					className="flex shrink-0 flex-wrap gap-1 border-b border-basalt-border/50 pb-2"
 				>
 					{NAV_SECTIONS.map(({ id, label, icon: Icon }) => (
 						<Button
@@ -516,7 +516,6 @@ export function UserEditDialog({
 							type="button"
 							variant="ghost"
 							size="sm"
-							className="h-7 gap-1.5 px-2 text-xs"
 							aria-controls={`user-edit-${id}`}
 							onClick={() =>
 								document.getElementById(`user-edit-${id}`)?.scrollIntoView({ block: "start" })
@@ -528,9 +527,9 @@ export function UserEditDialog({
 					))}
 				</nav>
 
-				{error && <AdminInlineMessage variant="error" text={error} className="mx-5 mt-4" />}
+				{error && <AdminInlineMessage variant="error" text={error} />}
 
-				<div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-6">
+				<div className="min-h-0 flex-1 overflow-y-auto -m-1 p-1 space-y-6">
 					<SchemaSection section={IDENTITY_SECTION} form={form} loading={loading} setField={set} />
 
 					<SectionRule id="user-edit-permissions" title="权限设置" className="scroll-mt-4">
@@ -596,13 +595,13 @@ export function UserEditDialog({
 							<div className="grid gap-4 lg:grid-cols-2 text-sm">
 								<div className="grid gap-1 min-w-0">
 									<Label className="text-basalt-muted-foreground">清除时间</Label>
-									<LayerCard padding="none" className="px-3 py-2 font-mono">
+									<LayerCard padding="sm" className="font-mono">
 										{user.purgedAt}
 									</LayerCard>
 								</div>
 								<div className="grid gap-1 min-w-0">
 									<Label className="text-basalt-muted-foreground">操作管理员 ID</Label>
-									<LayerCard padding="none" className="px-3 py-2 font-mono">
+									<LayerCard padding="sm" className="font-mono">
 										{user.purgedBy ?? 0}
 									</LayerCard>
 								</div>
@@ -611,7 +610,7 @@ export function UserEditDialog({
 					)}
 				</div>
 
-				<div className="shrink-0 px-5 py-3 border-t border-basalt-border/50">
+				<div className="shrink-0 pt-4 border-t border-basalt-border/50">
 					<div className="flex items-center justify-end gap-2">
 						<Button variant="ghost" onClick={() => onOpenChange(false)} disabled={loading}>
 							取消

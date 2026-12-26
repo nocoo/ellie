@@ -220,7 +220,7 @@ function MessageRow({
 			<Button
 				variant="ghost"
 				size="icon"
-				className="shrink-0 self-center text-basalt-muted-foreground hover:text-basalt-destructive"
+				className="shrink-0 self-center text-basalt-muted-foreground hover:text-basalt-danger"
 				onClick={() => onDelete(message.id)}
 				title="删除"
 				aria-label="删除站内信"
@@ -495,7 +495,7 @@ export function MessagesPageClient({
 				{error && (
 					<div
 						role="alert"
-						className="m-4 flex flex-wrap items-center gap-3 rounded-xl border border-basalt-destructive/30 bg-basalt-destructive/5 p-3 text-sm text-basalt-destructive"
+						className="m-4 flex flex-wrap items-center gap-3 rounded-xl border border-basalt-danger/30 bg-basalt-danger-tint p-3 text-sm text-basalt-danger"
 					>
 						<span className="flex-1">{error}</span>
 						<Button

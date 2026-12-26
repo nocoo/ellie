@@ -40,7 +40,6 @@ import {
 import { type Editor, useEditorState } from "@tiptap/react";
 import { type FormEvent, type ReactNode, useCallback, useId, useState } from "react";
 import { UnifiedEmojiPicker } from "@/components/forum/unified-emoji-picker";
-import { cn } from "@/lib/utils";
 import { emojiTokenToInsertion } from "@/viewmodels/forum/post-editor";
 import { sanitizeUrl } from "@/viewmodels/forum/url-sanitize";
 
@@ -64,13 +63,13 @@ function Tool({
 			<TooltipTrigger asChild>
 				<Button
 					type="button"
-					variant="ghost"
+					variant={active ? "secondary" : "ghost"}
 					size="icon-sm"
 					onClick={onClick}
 					aria-label={title}
 					aria-pressed={active}
 					disabled={disabled}
-					className={cn("composer-tool", active && "bg-basalt-primary/10 text-basalt-primary")}
+					className="composer-tool"
 				>
 					{children}
 				</Button>
@@ -156,13 +155,11 @@ function LinkPopover({ editor, disabled }: { editor: Editor; disabled: boolean }
 						<Button
 							type="button"
 							aria-label="插入链接"
+							aria-pressed={isLinkActive}
 							disabled={disabled}
-							variant="ghost"
+							variant={isLinkActive ? "secondary" : "ghost"}
 							size="icon-sm"
-							className={cn(
-								"composer-tool",
-								isLinkActive && "bg-basalt-primary/10 text-basalt-primary",
-							)}
+							className="composer-tool"
 						>
 							<LinkIcon className="h-4 w-4" />
 						</Button>
@@ -197,7 +194,7 @@ function LinkPopover({ editor, disabled }: { editor: Editor; disabled: boolean }
 						onChange={(e) => setText(e.target.value)}
 					/>
 					{error && (
-						<p role="alert" className="text-xs text-basalt-destructive">
+						<p role="alert" className="text-xs text-basalt-danger">
 							{error}
 						</p>
 					)}

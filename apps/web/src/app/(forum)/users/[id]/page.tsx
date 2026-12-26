@@ -42,7 +42,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 		return (
 			<LayerCard padding="none">
 				<div className="text-center py-4">
-					<p className="text-sm text-basalt-destructive">无效的用户 ID</p>
+					<p className="text-sm text-basalt-danger">无效的用户 ID</p>
 					<Link
 						prefetch={false}
 						href="/"
@@ -74,7 +74,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 		return (
 			<LayerCard padding="none">
 				<div className="text-center py-4">
-					<p className="text-sm text-basalt-destructive">{error ?? "用户不存在"}</p>
+					<p className="text-sm text-basalt-danger">{error ?? "用户不存在"}</p>
 					<Link
 						prefetch={false}
 						href="/"
@@ -154,7 +154,7 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 
 			<UserInfoCard user={data.user} />
 
-			<LayerCard padding="none" className="rounded-2xl">
+			<LayerCard padding="none">
 				<div className="border-b">
 					<nav aria-label="用户内容分类" className="flex flex-wrap items-center gap-1">
 						{PROFILE_TABS.map((t) => {

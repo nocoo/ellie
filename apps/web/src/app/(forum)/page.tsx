@@ -57,7 +57,7 @@ export default async function ForumHomePage() {
 				</Button>
 			</nav>
 			{error && (
-				<div className="rounded-lg border border-basalt-destructive/50 bg-basalt-destructive/10 p-4 text-sm text-basalt-destructive">
+				<div className="rounded-lg border border-basalt-danger/50 bg-basalt-danger-tint p-4 text-sm text-basalt-danger">
 					{error}
 				</div>
 			)}

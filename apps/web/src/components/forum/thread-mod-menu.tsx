@@ -313,7 +313,7 @@ export function ThreadModMenu({
 							<DropdownMenuItem
 								onClick={handleDeleteClick}
 								disabled={loading}
-								className="text-basalt-destructive focus:text-basalt-destructive"
+								className="text-basalt-danger focus:text-basalt-danger"
 							>
 								<Trash2 className="size-3.5" aria-hidden="true" />
 								<span>删除主题</span>

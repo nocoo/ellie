@@ -13,11 +13,11 @@ export function EmailVerificationBanner({ self }: EmailVerificationBannerProps) 
 	return (
 		<output
 			aria-live="polite"
-			className="mb-3 flex flex-col gap-2 rounded-md border border-amber-300/60 bg-amber-50 p-3 text-amber-900 text-sm sm:flex-row sm:items-center sm:justify-between dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-100"
+			className="mb-3 flex flex-col gap-2 rounded-basalt-md border border-basalt-warning/40 bg-basalt-warning-tint p-3 text-basalt-warning text-sm sm:flex-row sm:items-center sm:justify-between"
 		>
-			<div className="flex flex-col gap-0.5">
+			<div className="flex flex-col gap-1">
 				<span className="font-medium">{vm.title}</span>
-				<span className="text-amber-900/80 dark:text-amber-100/80">{vm.body}</span>
+				<span className="text-basalt-warning/85">{vm.body}</span>
 			</div>
 			<Link
 				prefetch={false}

@@ -22,16 +22,16 @@ interface PostSidebarProps {
 }
 
 const SIDEBAR_SHELL_CLASS =
-	"w-[188px] shrink-0 bg-forum-sidebar-bg/70 border-r border-basalt-border px-4 py-4 flex flex-col items-center";
+	"w-48 shrink-0 bg-forum-sidebar-bg/70 border-r border-basalt-border p-4 flex flex-col items-center";
 
 function SidebarStatCell({ label, value }: { label: string; value: number }) {
 	const exact = formatNumber(value);
 	return (
-		<div className="px-1 space-y-0.5" title={`${label} ${exact}`}>
+		<div className="px-1 space-y-1" title={`${label} ${exact}`}>
 			<div className="truncate text-xs font-semibold leading-4 text-basalt-foreground tabular-nums">
 				{formatCompactNumber(value)}
 			</div>
-			<div className="text-[11px] leading-4 text-basalt-muted-foreground">{label}</div>
+			<div className="text-basalt-xs leading-4 text-basalt-muted-foreground">{label}</div>
 		</div>
 	);
 }
@@ -52,8 +52,12 @@ export function PostSidebar({
 				>
 					匿名
 				</span>
-				<div className="mt-2.5 overflow-hidden rounded-xl border border-basalt-border/80 bg-basalt-card p-1 shadow-xs">
-					<img src={FALLBACK_URL} alt="匿名" className="block size-20 rounded-lg object-cover" />
+				<div className="mt-3 overflow-hidden rounded-basalt-lg border border-basalt-border/80 bg-basalt-card p-1 shadow-basalt-control">
+					<img
+						src={FALLBACK_URL}
+						alt="匿名"
+						className="block size-20 rounded-basalt-md object-cover"
+					/>
 				</div>
 			</div>
 		);
@@ -100,20 +104,20 @@ export function PostSidebar({
 					align="start"
 					triggerClassName="min-w-0 max-w-full"
 				>
-					<div className="mt-2.5 overflow-hidden rounded-xl border border-basalt-border/80 bg-basalt-card p-1 shadow-xs cursor-pointer">
+					<div className="mt-3 overflow-hidden rounded-basalt-lg border border-basalt-border/80 bg-basalt-card p-1 shadow-basalt-control cursor-pointer">
 						<UserAvatar
 							src={getAvatarUrl(avatarPath)}
 							alt={author.username}
-							className="block size-20 rounded-lg object-cover"
+							className="block size-20 rounded-basalt-md object-cover"
 						/>
 					</div>
 				</UserPopover>
 			) : (
-				<div className="mt-2.5 overflow-hidden rounded-xl border border-basalt-border/80 bg-basalt-card p-1 shadow-xs">
+				<div className="mt-3 overflow-hidden rounded-basalt-lg border border-basalt-border/80 bg-basalt-card p-1 shadow-basalt-control">
 					<UserAvatar
 						src={getAvatarUrl(avatarPath)}
 						alt="默认头像"
-						className="block size-20 rounded-lg object-cover"
+						className="block size-20 rounded-basalt-md object-cover"
 					/>
 				</div>
 			)}
@@ -139,7 +143,7 @@ export function PostSidebar({
 					)}
 					{checkinDays && (
 						<div
-							className="truncate text-[11px] leading-4 text-basalt-muted-foreground"
+							className="truncate text-basalt-xs leading-4 text-basalt-muted-foreground"
 							title={checkinDays}
 							data-testid="post-sidebar-checkin-days"
 						>
@@ -148,7 +152,7 @@ export function PostSidebar({
 					)}
 					{author.campus && (
 						<div
-							className="truncate text-[11px] leading-4 text-basalt-muted-foreground"
+							className="truncate text-basalt-xs leading-4 text-basalt-muted-foreground"
 							title={author.campus}
 						>
 							{author.campus}
@@ -156,7 +160,7 @@ export function PostSidebar({
 					)}
 					{author.customTitle && (
 						<div
-							className="truncate text-[11px] italic leading-4 text-basalt-muted-foreground"
+							className="truncate text-basalt-xs italic leading-4 text-basalt-muted-foreground"
 							title={author.customTitle}
 						>
 							{author.customTitle}
@@ -167,7 +171,7 @@ export function PostSidebar({
 
 			{author && (
 				<div
-					className="mt-3.5 grid w-full grid-cols-3 divide-x divide-basalt-border/60 border-y border-basalt-border/60 py-2 text-center"
+					className="mt-4 grid w-full grid-cols-3 divide-x divide-basalt-border/60 border-y border-basalt-border/60 py-2 text-center"
 					data-testid="post-sidebar-stats"
 				>
 					<SidebarStatCell label="主题" value={author.threads} />
@@ -177,7 +181,7 @@ export function PostSidebar({
 			)}
 
 			{author && (
-				<dl className="mt-3 w-full space-y-1.5 text-[11px] leading-4 text-basalt-muted-foreground">
+				<dl className="mt-3 w-full space-y-2 text-basalt-xs leading-4 text-basalt-muted-foreground">
 					<div className="flex items-center justify-between gap-2">
 						<dt className="shrink-0">UID</dt>
 						<dd className="min-w-0 truncate tabular-nums">
@@ -217,7 +221,7 @@ export function PostSidebar({
 			)}
 
 			{author && (
-				<div className="mt-3.5 w-full border-t border-basalt-border/50 pt-3">
+				<div className="mt-4 w-full border-t border-basalt-border/50 pt-3">
 					<PostSidebarMessageButton userId={author.id} username={author.username} />
 				</div>
 			)}

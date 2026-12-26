@@ -90,7 +90,7 @@ export function DashboardActivity({ activity }: { activity: ActivityData }) {
 						</span>
 					</div>
 					{!activity.threads || !activity.posts ? (
-						<p role="status" className="text-xs text-basalt-destructive">
+						<p role="status" className="text-xs text-basalt-danger">
 							部分趋势暂不可用，缺失数据不计为零。
 						</p>
 					) : null}

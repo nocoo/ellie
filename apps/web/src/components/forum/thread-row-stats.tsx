@@ -68,7 +68,7 @@ export function ThreadRowStats({
 			</span>
 			{recommends > 0 && (
 				<span
-					className="inline-flex items-center gap-0.5 text-basalt-destructive"
+					className="inline-flex items-center gap-0.5 text-basalt-danger"
 					title={`${formatNumber(recommends)} 次推荐`}
 				>
 					<Heart className="size-3 fill-current" aria-hidden="true" />

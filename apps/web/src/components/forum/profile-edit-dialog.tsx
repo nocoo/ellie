@@ -80,7 +80,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent className="max-h-[min(90dvh,var(--dialog-max-height))] flex flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+			<DialogContent className="max-h-[min(90dvh,var(--dialog-max-height))] overflow-hidden sm:max-w-3xl">
 				<DialogHeroHeader
 					icon={<UserIcon className="h-5 w-5 text-basalt-primary" />}
 					title="编辑个人资料"
@@ -91,7 +91,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 
 				{state.error && <DialogErrorBanner message={state.error} />}
 
-				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 space-y-6">
+				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain -m-1 p-1 space-y-6">
 					<div className="space-y-4">
 						<SectionHeading>头像</SectionHeading>
 						<AvatarUpload
@@ -314,7 +314,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 					</div>
 				</div>
 
-				<div className="shrink-0 px-5 py-4 border-t border-basalt-border bg-basalt-muted/20">
+				<div className="shrink-0 pt-4 border-t border-basalt-border">
 					<div className="flex items-center justify-end gap-2">
 						<Button
 							variant="ghost"

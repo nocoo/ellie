@@ -242,7 +242,7 @@ export default function CensorWordsPage() {
 							<Pencil className="mr-2 h-4 w-4" />
 							编辑
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={() => handleDelete(row)} className="text-basalt-destructive">
+						<DropdownMenuItem onClick={() => handleDelete(row)} className="text-basalt-danger">
 							<Trash2 className="mr-2 h-4 w-4" />
 							删除
 						</DropdownMenuItem>
@@ -328,7 +328,7 @@ export default function CensorWordsPage() {
 				onClear={() => setSelectedIds(new Set())}
 			/>
 
-			<LayerCard padding="none" className="p-4">
+			<LayerCard padding="md">
 				<h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-basalt-foreground">
 					<FlaskConical aria-hidden="true" className="h-4 w-4 text-basalt-primary" />
 					内容测试
@@ -352,12 +352,12 @@ export default function CensorWordsPage() {
 						</Button>
 					</div>
 					{!testResult && (
-						<div className="flex items-center rounded-lg border border-dashed border-basalt-border p-4 text-sm text-basalt-muted-foreground">
+						<div className="flex items-center rounded-basalt-md border border-dashed border-basalt-border p-4 text-sm text-basalt-muted-foreground">
 							输入内容并测试后，这里显示过滤结果与命中词语。
 						</div>
 					)}
 					{testResult && (
-						<LayerCard padding="none" className="min-w-0 space-y-2 break-words p-4 text-sm">
+						<LayerCard padding="md" className="min-w-0 space-y-2 break-words text-sm">
 							<p className="mb-1">
 								<span className="font-medium">过滤结果:</span> {testResult.censored}
 							</p>

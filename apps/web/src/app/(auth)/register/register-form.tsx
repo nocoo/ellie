@@ -76,7 +76,7 @@ function usernameStatusColor(status: UsernameStatus): string {
 		case "taken":
 		case "banned":
 		case "invalid":
-			return "text-basalt-destructive";
+			return "text-basalt-danger";
 		case "checking":
 			return "text-basalt-muted-foreground";
 		default:
@@ -88,7 +88,7 @@ function StrengthBar({ strength }: { strength: PasswordStrength }) {
 	if (strength === "none") return null;
 
 	const config = {
-		weak: { width: "w-1/3", color: "bg-basalt-destructive", label: "弱" },
+		weak: { width: "w-1/3", color: "bg-basalt-danger-solid", label: "弱" },
 		medium: { width: "w-2/3", color: "bg-forum-accent", label: "中" },
 		strong: { width: "w-full", color: "bg-basalt-success", label: "强" },
 	}[strength];
@@ -288,7 +288,7 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 					className="h-11 min-w-0 text-base"
 				/>
 				{usernameError && username.trim() && (
-					<p className="text-xs text-basalt-destructive">{usernameError}</p>
+					<p className="text-xs text-basalt-danger">{usernameError}</p>
 				)}
 				{!usernameError && usernameStatusText(usernameStatus) && (
 					<p className={`text-xs ${usernameStatusColor(usernameStatus)}`}>
@@ -328,9 +328,7 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 					autoComplete="new-password"
 					className="h-11 min-w-0 text-base"
 				/>
-				{passwordMismatch && (
-					<p className="text-xs text-basalt-destructive">两次输入的密码不一致</p>
-				)}
+				{passwordMismatch && <p className="text-xs text-basalt-danger">两次输入的密码不一致</p>}
 			</div>
 
 			<div className="space-y-2">
@@ -347,7 +345,7 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 					autoComplete="email"
 					className="h-11 min-w-0 text-base"
 				/>
-				{emailError && <p className="text-xs text-basalt-destructive">{emailError}</p>}
+				{emailError && <p className="text-xs text-basalt-danger">{emailError}</p>}
 			</div>
 
 			<div className="space-y-2 sm:col-span-2">
@@ -385,7 +383,7 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 					/>
 				</div>
 				{birthdayError && (birthYear || birthMonth || birthDay) && (
-					<p className="text-xs text-basalt-destructive">{birthdayError}</p>
+					<p className="text-xs text-basalt-danger">{birthdayError}</p>
 				)}
 			</div>
 		</>
@@ -538,7 +536,7 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 					className="h-11 min-w-0 text-base"
 					inputMode="numeric"
 				/>
-				{qqError && <p className="text-xs text-basalt-destructive">{qqError}</p>}
+				{qqError && <p className="text-xs text-basalt-danger">{qqError}</p>}
 			</div>
 
 			<div className="space-y-2">
@@ -554,7 +552,7 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 					disabled={loading}
 					className="h-11 min-w-0 text-base"
 				/>
-				{siteError && <p className="text-xs text-basalt-destructive">{siteError}</p>}
+				{siteError && <p className="text-xs text-basalt-danger">{siteError}</p>}
 			</div>
 			<div className="space-y-2 sm:col-span-2">
 				<Label htmlFor="reg-signature" className="text-sm">

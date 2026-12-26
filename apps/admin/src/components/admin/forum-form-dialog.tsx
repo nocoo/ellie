@@ -142,18 +142,18 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 				size="xl"
 				aria-describedby={undefined}
 				closeDisabled={loading}
-				className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0"
+				className="max-h-[85vh] overflow-hidden"
 			>
-				<DialogHeader className="shrink-0 border-b border-basalt-border/50 px-5 py-4 pr-12">
+				<DialogHeader className="shrink-0 border-b border-basalt-border/50 pb-4">
 					<DialogTitle className="flex items-center gap-2 text-base">
 						<Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-basalt-primary" />
 						{mode === "create" ? "创建版块" : "编辑版块"}
 					</DialogTitle>
 				</DialogHeader>
 
-				{error && <AdminInlineMessage variant="error" text={error} dense className="mx-5 mt-3" />}
+				{error && <AdminInlineMessage variant="error" text={error} dense />}
 
-				<div className="min-h-0 overflow-y-auto px-5 py-4">
+				<div className="min-h-0 flex-1 overflow-y-auto -m-1 p-1">
 					<fieldset disabled={loading} className="grid min-w-0 gap-4 sm:grid-cols-2">
 						<SegmentControl
 							disabled={loading}
@@ -268,7 +268,7 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 					</fieldset>
 				</div>
 
-				<DialogFooter className="m-0 shrink-0 border-t border-basalt-border/50 px-5 py-3">
+				<DialogFooter className="shrink-0 border-t border-basalt-border/50 pt-4">
 					<Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
 						取消
 					</Button>

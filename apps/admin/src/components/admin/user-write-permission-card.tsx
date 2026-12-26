@@ -43,7 +43,7 @@ const STATUS_ICON: Record<CheckStatus, typeof Check> = {
 
 const STATUS_ICON_CLASS: Record<CheckStatus, string> = {
 	pass: "text-basalt-primary",
-	fail: "text-basalt-destructive",
+	fail: "text-basalt-danger",
 	skip: "text-basalt-muted-foreground",
 	info: "text-basalt-info",
 };
@@ -93,7 +93,7 @@ export function UserWritePermissionCard({ user }: UserWritePermissionCardProps) 
 									? "text-xs text-basalt-muted-foreground"
 									: result.canWrite
 										? "text-xs text-basalt-primary"
-										: "text-xs text-basalt-destructive"
+										: "text-xs text-basalt-danger"
 							}
 							data-testid="write-permission-conclusion"
 						>

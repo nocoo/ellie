@@ -24,7 +24,7 @@ export function ThreadReportButton({ threadId, authorId, currentUserId }: Thread
 			<Button
 				variant="outline"
 				size="sm"
-				className="h-8 gap-1.5 px-2.5 text-xs text-basalt-muted-foreground hover:border-basalt-destructive/40 hover:text-basalt-destructive"
+				className="text-basalt-muted-foreground hover:text-basalt-danger"
 				aria-label="举报主题"
 				onClick={async () => {
 					if (await writeGatePreflight(null, "report")) return;

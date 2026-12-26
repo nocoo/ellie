@@ -67,7 +67,7 @@ export function WriteGateDialogMount() {
 				{onboardingSteps.length > 0 && (
 					<ol
 						aria-label="发帖前的引导步骤"
-						className="flex items-start gap-2 rounded-xl bg-basalt-muted/40 px-3 py-4 text-xs"
+						className="flex items-start gap-2 rounded-basalt-lg bg-basalt-muted/40 px-3 py-4 text-xs"
 					>
 						{onboardingSteps.map((step, idx) => (
 							<li
@@ -79,8 +79,9 @@ export function WriteGateDialogMount() {
 								<span
 									aria-hidden="true"
 									className={cn(
-										"flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-medium",
-										step.status === "done" && "border-green-600 bg-green-600 text-white",
+										"flex h-6 w-6 items-center justify-center rounded-full border text-basalt-xs font-medium",
+										step.status === "done" &&
+											"border-basalt-success-solid bg-basalt-success-solid text-basalt-success-solid-foreground",
 										step.status === "current" &&
 											"border-basalt-primary bg-basalt-primary text-basalt-primary-foreground",
 										step.status === "pending" &&
@@ -92,7 +93,7 @@ export function WriteGateDialogMount() {
 								<span
 									className={cn(
 										"leading-tight",
-										step.status === "done" && "text-green-600",
+										step.status === "done" && "text-basalt-success",
 										step.status === "current" && "font-medium text-basalt-foreground",
 										step.status === "pending" && "text-basalt-muted-foreground",
 									)}

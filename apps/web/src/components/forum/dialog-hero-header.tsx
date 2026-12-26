@@ -29,11 +29,11 @@ export function DialogHeroHeader({
 	className,
 }: DialogHeroHeaderProps) {
 	return (
-		<DialogHeader className={cn("border-b border-basalt-border px-5 py-4", className)}>
+		<DialogHeader className={cn("border-b border-basalt-border pb-4", className)}>
 			<div className="flex items-start justify-between gap-3">
 				<div className="flex items-center gap-3 min-w-0">
 					<div
-						className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-basalt-primary/10"
+						className="flex size-10 shrink-0 items-center justify-center rounded-basalt-lg bg-basalt-primary/10"
 						aria-hidden="true"
 					>
 						{icon}

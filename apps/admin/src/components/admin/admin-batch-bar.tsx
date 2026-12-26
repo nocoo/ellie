@@ -32,8 +32,8 @@ export function AdminBatchBar({
 			aria-label="批量操作"
 		>
 			<LayerCard
-				padding="none"
-				className="flex flex-wrap items-center justify-center gap-3 px-4 py-2.5 shadow-basalt-card [&>*]:shrink-0"
+				padding="sm"
+				className="flex flex-wrap items-center justify-center gap-3 [&>*]:shrink-0"
 			>
 				<span className="text-sm font-medium text-basalt-foreground">{selectedCount} 已选</span>
 				<Separator orientation="vertical" className="h-4" />
@@ -52,10 +52,10 @@ export function AdminBatchBar({
 					type="button"
 					disabled={disabled}
 					onClick={onClear}
-					className="ml-1 h-7 w-7"
+					className="ml-1"
 					aria-label="清除选择"
 					variant="ghost"
-					size="icon"
+					size="icon-sm"
 				>
 					<X className="h-4 w-4" />
 				</Button>

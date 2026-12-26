@@ -99,7 +99,7 @@ export function AnnouncementEditDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent className="max-h-[min(90dvh,var(--dialog-max-height))] flex flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+			<DialogContent className="max-h-[min(90dvh,var(--dialog-max-height))] overflow-hidden sm:max-w-4xl">
 				<DialogHeroHeader
 					icon={<Megaphone className="h-5 w-5 text-basalt-primary" />}
 					title="编辑版块公告"
@@ -110,7 +110,7 @@ export function AnnouncementEditDialog({
 
 				{error && <DialogErrorBanner message={error} />}
 
-				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain grid gap-5 px-5 py-5 sm:grid-cols-2">
+				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain -m-1 p-1 grid gap-4 sm:grid-cols-2">
 					<div className="min-w-0 flex flex-col gap-2">
 						<label
 							htmlFor="announcement-textarea"
@@ -130,7 +130,7 @@ export function AnnouncementEditDialog({
 						<p
 							className={cn(
 								"text-xs",
-								overBudget ? "text-basalt-destructive" : "text-basalt-muted-foreground",
+								overBudget ? "text-basalt-danger" : "text-basalt-muted-foreground",
 							)}
 						>
 							约 {byteLength} / {ANNOUNCEMENT_SOFT_LIMIT} 字节，过长时请精简内容
@@ -142,7 +142,7 @@ export function AnnouncementEditDialog({
 							<Eye className="h-4 w-4 text-basalt-primary" />
 							预览
 						</div>
-						<div className="min-h-56 flex-1 overflow-hidden break-words rounded-lg border border-basalt-border bg-basalt-card px-4 py-3 text-sm text-basalt-foreground">
+						<div className="min-h-56 flex-1 overflow-hidden break-words rounded-basalt-md border border-basalt-border bg-basalt-card px-4 py-3 text-sm text-basalt-foreground">
 							{draft.trim() === "" ? (
 								<span className="text-basalt-muted-foreground italic">（无内容）</span>
 							) : (
@@ -155,7 +155,7 @@ export function AnnouncementEditDialog({
 					</div>
 				</div>
 
-				<div className="shrink-0 px-5 py-4 border-t border-basalt-border bg-basalt-muted/20">
+				<div className="shrink-0 pt-4 border-t border-basalt-border">
 					<div className="flex items-center justify-end gap-2">
 						<Button variant="ghost" onClick={() => handleOpenChange(false)} disabled={submitting}>
 							取消

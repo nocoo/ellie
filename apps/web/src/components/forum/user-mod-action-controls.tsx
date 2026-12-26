@@ -63,7 +63,7 @@ export function UserModActionDialog({
 							"text-sm px-3 py-2 rounded-md",
 							message.type === "success"
 								? "bg-basalt-success/15 text-basalt-success dark:bg-basalt-success/20"
-								: "bg-basalt-destructive/15 text-basalt-destructive dark:bg-basalt-destructive/20",
+								: "bg-basalt-danger-tint text-basalt-danger",
 						)}
 					>
 						{message.text}
@@ -122,13 +122,13 @@ export function UserModActionDropdown({
 						解除封禁
 					</DropdownMenuItem>
 				) : (
-					<DropdownMenuItem className="text-basalt-destructive" onClick={() => onAction("ban")}>
+					<DropdownMenuItem className="text-basalt-danger" onClick={() => onAction("ban")}>
 						<Ban className="h-4 w-4" />
 						封禁用户
 					</DropdownMenuItem>
 				)}
 				{!userIsBanned && (
-					<DropdownMenuItem className="text-basalt-destructive" onClick={() => onAction("nuke")}>
+					<DropdownMenuItem className="text-basalt-danger" onClick={() => onAction("nuke")}>
 						<Trash2 className="h-4 w-4" />
 						封禁并删除内容
 					</DropdownMenuItem>

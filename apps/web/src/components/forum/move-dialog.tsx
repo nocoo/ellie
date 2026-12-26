@@ -124,7 +124,7 @@ export function MoveDialog({
 						</div>
 					) : error ? (
 						<div className="space-y-3 rounded-lg bg-basalt-muted/40 p-5 text-center">
-							<p role="alert" className="text-sm text-basalt-destructive">
+							<p role="alert" className="text-sm text-basalt-danger">
 								{error}
 							</p>
 							<Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>

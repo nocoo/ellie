@@ -206,8 +206,8 @@ export default function ThreadDetailPage() {
 					返回主题列表
 				</Button>
 				<LayerCard
-					padding="none"
-					className="overflow-x-auto p-8 text-center text-basalt-muted-foreground"
+					padding="xl"
+					className="overflow-x-auto text-center text-basalt-muted-foreground"
 				>
 					{error}
 				</LayerCard>
@@ -256,7 +256,7 @@ export default function ThreadDetailPage() {
 			</div>
 
 			{pagination.pages > 1 && (
-				<LayerCard padding="none" className="p-1 overflow-x-auto">
+				<LayerCard padding="none" className="overflow-x-auto">
 					<AdminPagination pagination={paginationInfo} onPageChange={handlePageChange} />
 				</LayerCard>
 			)}

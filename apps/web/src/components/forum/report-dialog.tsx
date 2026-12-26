@@ -240,7 +240,7 @@ export function ReportDialog({
 			return <CheckCircle2 className="h-4 w-4 text-basalt-success" aria-hidden="true" />;
 		}
 		if (state === "failed") {
-			return <AlertCircle className="h-4 w-4 text-basalt-destructive" aria-hidden="true" />;
+			return <AlertCircle className="h-4 w-4 text-basalt-danger" aria-hidden="true" />;
 		}
 		return <CircleDot className="h-4 w-4 text-basalt-muted-foreground" aria-hidden="true" />;
 	};
@@ -256,7 +256,7 @@ export function ReportDialog({
 			<DialogContent className="flex flex-col overflow-hidden sm:max-w-lg" aria-busy={submitting}>
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
-						<Flag className="h-5 w-5 text-basalt-destructive" aria-hidden="true" />
+						<Flag className="h-5 w-5 text-basalt-danger" aria-hidden="true" />
 						{copy.title}
 					</DialogTitle>
 					<DialogDescription>请完成以下步骤提交举报</DialogDescription>
@@ -275,7 +275,7 @@ export function ReportDialog({
 							<p className="text-sm text-basalt-success pl-6">{copy.permissionPassed}</p>
 						)}
 						{step.permission === "failed" && (
-							<p className="text-sm text-basalt-destructive pl-6">{step.permissionError}</p>
+							<p className="text-sm text-basalt-danger pl-6">{step.permissionError}</p>
 						)}
 					</div>
 
@@ -284,7 +284,7 @@ export function ReportDialog({
 					{step.permission === "passed" && !CAP_CONFIGURED && (
 						<div
 							role="alert"
-							className="flex items-center gap-2 p-3 rounded-lg bg-basalt-destructive/10 text-basalt-destructive text-sm"
+							className="flex items-center gap-2 p-3 rounded-lg bg-basalt-danger-tint text-basalt-danger text-sm"
 						>
 							<AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
 							<span>人机验证服务未就绪，暂时无法举报，请稍后再试或联系管理员。</span>
@@ -365,7 +365,7 @@ export function ReportDialog({
 					{error && (
 						<div
 							role="alert"
-							className="flex items-center gap-2 p-3 rounded-lg bg-basalt-destructive/10 text-basalt-destructive text-sm"
+							className="flex items-center gap-2 p-3 rounded-lg bg-basalt-danger-tint text-basalt-danger text-sm"
 						>
 							<AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
 							<span>{error}</span>

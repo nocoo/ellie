@@ -68,16 +68,16 @@ export function EmailVerificationCard({
 
 	if (mode.kind === "verified") {
 		return (
-			<LayerCard padding="none" className="h-full rounded-2xl">
+			<LayerCard className="h-full">
 				<LayerCard.Header>
 					<h2 className="flex items-center gap-2">
 						<MailCheck className="size-4 text-basalt-primary" aria-hidden="true" />
 						邮箱验证
 					</h2>
 				</LayerCard.Header>
-				<LayerCard.Body className="flex flex-1 flex-col justify-center px-4">
-					<div className="flex flex-wrap items-center gap-3 rounded-xl border border-basalt-success/20 bg-basalt-success/5 p-4 text-sm">
-						<span className="inline-flex items-center justify-center gap-1.5 rounded-full bg-basalt-success/15 px-2 py-1 text-basalt-success text-xs dark:bg-basalt-success/20">
+				<LayerCard.Body className="flex flex-1 flex-col justify-center">
+					<div className="flex flex-wrap items-center gap-3 rounded-basalt-lg border border-basalt-success/20 bg-basalt-success/5 p-4 text-sm">
+						<span className="inline-flex items-center justify-center gap-1 rounded-full bg-basalt-success/15 px-2 py-1 text-basalt-success text-xs dark:bg-basalt-success/20">
 							<CircleCheck className="size-3.5" aria-hidden="true" />
 							已验证
 						</span>
@@ -353,18 +353,18 @@ function EmailVerificationForm({
 	const codeExpired = showCodeInput && codeExpiryLeft === 0;
 
 	return (
-		<LayerCard padding="none" className="h-full rounded-2xl">
+		<LayerCard className="h-full">
 			<LayerCard.Header>
 				<h2 className="flex items-center gap-2">
 					<Mail className="size-4 text-basalt-primary" aria-hidden="true" />
 					{isUnbound ? "绑定并验证邮箱" : "验证邮箱"}
 				</h2>
 			</LayerCard.Header>
-			<LayerCard.Body className="flex flex-col gap-4 px-4 [&_input]:h-10">
+			<LayerCard.Body className="flex flex-col gap-4">
 				{isConfigError && (
 					<div
 						role="alert"
-						className="rounded-md border border-basalt-destructive/40 bg-basalt-destructive/5 p-3 text-basalt-destructive text-sm"
+						className="rounded-basalt-md border border-basalt-danger/40 bg-basalt-danger-tint p-3 text-basalt-danger text-sm"
 					>
 						{configErrorReason}
 					</div>
@@ -501,7 +501,7 @@ function EmailVerificationForm({
 				)}
 
 				{inlineError && (
-					<div role="alert" className="text-basalt-destructive text-sm">
+					<div role="alert" className="text-basalt-danger text-sm">
 						{inlineError}
 					</div>
 				)}

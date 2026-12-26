@@ -148,7 +148,7 @@ function UserAutocomplete({
 
 			<Combobox.Portal container={portalContainer}>
 				<Combobox.Positioner sideOffset={6} className="z-50">
-					<Combobox.Popup className="basalt-focus max-h-64 w-(--anchor-width) overflow-y-auto rounded-xl border border-basalt-border bg-basalt-popover p-1 shadow-lg">
+					<Combobox.Popup className="basalt-focus max-h-64 w-(--anchor-width) overflow-y-auto rounded-basalt-lg bg-basalt-popover p-1 shadow-basalt-floating ring-1 ring-basalt-border">
 						<Combobox.Empty className="px-3 py-3 text-sm text-basalt-muted-foreground">
 							{searchError ? (
 								<div role="alert" className="flex items-center justify-between gap-2">
@@ -174,7 +174,7 @@ function UserAutocomplete({
 								<Combobox.Item
 									key={user.id}
 									value={user}
-									className="basalt-focus basalt-focus-inset flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm data-highlighted:bg-basalt-accent data-highlighted:text-basalt-accent-foreground"
+									className="basalt-focus basalt-focus-inset flex w-full cursor-pointer items-center gap-2 rounded-basalt-md px-3 py-2 text-left text-sm data-highlighted:bg-basalt-accent data-highlighted:text-basalt-accent-foreground"
 								>
 									<User
 										className="h-4 w-4 shrink-0 text-basalt-muted-foreground"
@@ -308,7 +308,7 @@ export function ComposeMessageDialog({
 						<div
 							id={formErrorId}
 							role="alert"
-							className="flex items-center gap-2 rounded border border-basalt-destructive/50 bg-basalt-destructive/10 p-2 text-sm text-basalt-destructive"
+							className="flex items-center gap-2 rounded border border-basalt-danger/50 bg-basalt-danger-tint p-2 text-sm text-basalt-danger"
 						>
 							<AlertCircle className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
 							<span>{error}</span>

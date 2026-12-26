@@ -83,11 +83,11 @@ function StatusBadge({ status }: { status: number }) {
 function TypeIcon({ type }: { type: string }) {
 	switch (type) {
 		case "group":
-			return <Layers className="h-4 w-4 text-amber-500" />;
+			return <Layers className="h-4 w-4 text-basalt-warning" />;
 		case "forum":
-			return <FolderOpen className="h-4 w-4 text-blue-500" />;
+			return <FolderOpen className="h-4 w-4 text-basalt-info" />;
 		case "sub":
-			return <GitBranch className="h-4 w-4 text-emerald-500" />;
+			return <GitBranch className="h-4 w-4 text-basalt-success" />;
 		default:
 			return <SquareStack className="h-4 w-4 text-basalt-muted-foreground" />;
 	}
@@ -347,10 +347,7 @@ export default function ForumsPage() {
 						{node.threads === 0 && !rawData.some((f) => f.parentId === node.id) && (
 							<>
 								<Separator className="my-1" />
-								<DropdownMenuItem
-									onClick={() => handleDelete(node)}
-									className="text-basalt-destructive"
-								>
+								<DropdownMenuItem onClick={() => handleDelete(node)} className="text-basalt-danger">
 									<Trash2 className="mr-2 h-4 w-4" />
 									删除
 								</DropdownMenuItem>

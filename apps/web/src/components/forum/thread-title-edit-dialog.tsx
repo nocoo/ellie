@@ -118,7 +118,7 @@ export function ThreadTitleEditDialog({
 						</span>
 					</div>
 					{error && (
-						<p className="rounded-md bg-basalt-destructive/10 px-3 py-2 text-xs text-basalt-destructive">
+						<p className="rounded-md bg-basalt-danger-tint px-3 py-2 text-xs text-basalt-danger">
 							{error}
 						</p>
 					)}

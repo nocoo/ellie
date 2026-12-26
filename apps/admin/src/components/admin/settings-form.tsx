@@ -144,7 +144,7 @@ function SettingsFormShell({
 						<a
 							key={group.id}
 							href={`#${group.id}`}
-							className="rounded-md px-3 py-2 text-sm text-basalt-muted-foreground transition-colors hover:bg-basalt-accent hover:text-basalt-foreground"
+							className="rounded-basalt-md px-3 py-2 text-sm text-basalt-muted-foreground transition-colors hover:bg-basalt-accent hover:text-basalt-foreground"
 						>
 							{group.title}
 						</a>
@@ -154,12 +154,7 @@ function SettingsFormShell({
 					{groups.map((group) => {
 						const Icon = group.icon;
 						return (
-							<LayerCard
-								padding="none"
-								key={group.id}
-								id={group.id}
-								className="scroll-mt-4 p-4 md:p-5"
-							>
+							<LayerCard padding="md" key={group.id} id={group.id} className="scroll-mt-4">
 								<div className="mb-4 flex items-start justify-between gap-3 border-b border-basalt-border pb-3">
 									<div>
 										<h2 className="flex items-center gap-2 text-sm font-semibold">
@@ -209,9 +204,9 @@ function FieldInput({
 	if (field.inputType === "switch") {
 		return (
 			<LayerCard
-				padding="none"
+				padding="sm"
 				className={cn(
-					"flex flex-row-reverse items-start gap-3 p-3 transition-colors",
+					"flex flex-row-reverse items-start gap-3 transition-colors",
 					!cardFields && "sm:col-span-2",
 					disabled && "opacity-50",
 				)}
@@ -221,7 +216,7 @@ function FieldInput({
 					checked={value === "true"}
 					onCheckedChange={(checked) => onChange(field.key, checked ? "true" : "false")}
 					disabled={disabled}
-					className="mt-0.5"
+					className="mt-1"
 				/>
 				<div className="flex-1 space-y-1">
 					<Label
@@ -238,7 +233,7 @@ function FieldInput({
 
 	if (field.inputType === "textarea") {
 		return (
-			<div className="space-y-1.5 sm:col-span-2">
+			<div className="space-y-2 sm:col-span-2">
 				<Label htmlFor={field.key}>{field.label}</Label>
 				<Textarea
 					id={field.key}
@@ -255,9 +250,9 @@ function FieldInput({
 	if (cardFields && field.inputType === "number") {
 		return (
 			<LayerCard
-				padding="none"
+				padding="sm"
 				className={cn(
-					"flex flex-wrap items-center gap-3 p-3 transition-colors",
+					"flex flex-wrap items-center gap-3 transition-colors",
 					disabled && "opacity-50",
 				)}
 			>
@@ -276,7 +271,8 @@ function FieldInput({
 						onChange={(e) => onChange(field.key, e.target.value)}
 						min={field.min ?? 0}
 						disabled={disabled}
-						className="h-8 w-20 text-center"
+						size="sm"
+						className="w-20 text-center"
 					/>
 					{field.suffix && (
 						<span className="text-sm text-basalt-muted-foreground">{field.suffix}</span>
@@ -289,7 +285,7 @@ function FieldInput({
 	const htmlType =
 		field.inputType === "number" ? "number" : field.inputType === "url" ? "url" : "text";
 	const body = (
-		<div className={cardFields ? "space-y-2" : "space-y-1.5"}>
+		<div className="space-y-2">
 			<Label htmlFor={field.key} className={cardFields ? "font-medium" : undefined}>
 				{field.label}
 			</Label>
@@ -307,7 +303,7 @@ function FieldInput({
 	);
 
 	return cardFields ? (
-		<LayerCard padding="none" className={cn("p-4", disabled && "opacity-50")}>
+		<LayerCard padding="md" className={cn(disabled && "opacity-50")}>
 			{body}
 		</LayerCard>
 	) : (

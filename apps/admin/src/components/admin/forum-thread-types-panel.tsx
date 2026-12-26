@@ -236,7 +236,7 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 
 	if (forumId === null) {
 		return (
-			<LayerCard padding="none" className="p-3 text-xs text-basalt-muted-foreground">
+			<LayerCard padding="sm" className="text-xs text-basalt-muted-foreground">
 				主题分类需要在版块创建后才能配置。
 			</LayerCard>
 		);
@@ -292,9 +292,9 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 										const inputId = `${flagIdPrefix}-${key}`;
 										return (
 											<LayerCard
-												padding="none"
+												padding="sm"
 												key={key}
-												className="flex items-center justify-between px-3 py-2 text-sm"
+												className="flex items-center justify-between text-sm"
 											>
 												<Label htmlFor={inputId}>{configFlagLabel(key)}</Label>
 												<Checkbox
@@ -343,7 +343,7 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 									</div>
 
 									{creating && (
-										<LayerCard padding="none" className="p-3">
+										<LayerCard padding="sm">
 											<ThreadTypeInlineForm
 												mode="create"
 												onSubmit={handleCreate}
@@ -353,7 +353,7 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 									)}
 
 									{readyData.types.length === 0 && !creating ? (
-										<LayerCard padding="none" className="p-3 text-xs text-basalt-muted-foreground">
+										<LayerCard padding="sm" className="text-xs text-basalt-muted-foreground">
 											暂无主题分类。点击"新建分类"添加第一项。
 										</LayerCard>
 									) : (
@@ -538,7 +538,7 @@ function ThreadTypeRow({
 					<Button
 						size="icon"
 						variant="ghost"
-						className="h-7 w-7 text-basalt-destructive"
+						className="h-7 w-7 text-basalt-danger"
 						onClick={onDelete}
 						disabled={busy}
 						aria-label="删除"

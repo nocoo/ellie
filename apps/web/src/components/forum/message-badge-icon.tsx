@@ -75,7 +75,7 @@ export function MessageBadgeIcon() {
 				{unreadCount > 0 && (
 					<span
 						className={cn(
-							"absolute -top-0.5 -right-0.5 flex items-center justify-center rounded-full bg-basalt-destructive text-basalt-destructive-foreground text-xs font-medium leading-none",
+							"absolute -top-0.5 -right-0.5 flex items-center justify-center rounded-full bg-basalt-danger-solid text-basalt-danger-solid-foreground text-xs font-medium leading-none",
 							unreadCount > 99 ? "h-4 min-w-5 px-1" : "h-4 w-4",
 						)}
 						data-testid="message-badge-count"

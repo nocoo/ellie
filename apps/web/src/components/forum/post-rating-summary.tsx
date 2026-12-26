@@ -189,7 +189,7 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 						</div>
 					)}
 					{detail.error && (
-						<div role="alert" className="space-y-2 text-xs text-basalt-destructive">
+						<div role="alert" className="space-y-2 text-xs text-basalt-danger">
 							<p>{detail.error}</p>
 							<Button
 								variant="outline"
@@ -202,7 +202,7 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 						</div>
 					)}
 					{revokeError && (
-						<p role="alert" className="text-xs text-basalt-destructive">
+						<p role="alert" className="text-xs text-basalt-danger">
 							{revokeError}
 						</p>
 					)}
@@ -228,7 +228,7 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 											<span
 												className={cn(
 													"inline-flex items-center gap-0.5 font-medium",
-													row.score >= 0 ? "text-basalt-success" : "text-basalt-destructive",
+													row.score >= 0 ? "text-basalt-success" : "text-basalt-danger",
 												)}
 											>
 												{row.dimension === "credits" ? (

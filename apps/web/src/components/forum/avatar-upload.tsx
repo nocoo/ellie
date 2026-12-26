@@ -122,7 +122,7 @@ export function AvatarUpload({
 				onDragLeave={handleDragLeave}
 				aria-label="头像上传拖放区"
 				className={cn(
-					"relative rounded-lg border-2 border-dashed p-4 transition-colors",
+					"relative rounded-basalt-md border-2 border-dashed p-4 transition-colors",
 					isDragging
 						? "border-basalt-primary bg-basalt-primary/5"
 						: "border-basalt-muted-foreground/25",
@@ -134,7 +134,7 @@ export function AvatarUpload({
 						<UserAvatar
 							src={previewUrl}
 							alt="头像预览"
-							className="h-20 w-20 rounded-full object-cover border-2 border-basalt-background shadow-sm"
+							className="h-20 w-20 rounded-full object-cover border-2 border-basalt-background shadow-basalt-control"
 						/>
 						{isUploading && (
 							<div className="absolute inset-0 flex items-center justify-center rounded-full bg-basalt-background/70">
@@ -144,7 +144,7 @@ export function AvatarUpload({
 					</div>
 
 					<div className="text-center">
-						<div className="flex items-center justify-center gap-1.5 text-sm text-basalt-muted-foreground">
+						<div className="flex items-center justify-center gap-2 text-sm text-basalt-muted-foreground">
 							<Upload className="h-4 w-4" />
 							<span>拖拽图片到此处，或点击上传</span>
 						</div>
@@ -164,7 +164,7 @@ export function AvatarUpload({
 				/>
 			</section>
 
-			{error && <p className="text-sm text-basalt-destructive text-center">{error}</p>}
+			{error && <p className="text-sm text-basalt-danger text-center">{error}</p>}
 		</div>
 	);
 }

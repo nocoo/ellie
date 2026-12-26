@@ -108,7 +108,7 @@ export function NewThreadForm({
 						<p
 							className={
 								validation.subjectError
-									? "text-xs text-basalt-destructive"
+									? "text-xs text-basalt-danger"
 									: "text-xs text-basalt-muted-foreground"
 							}
 						>
@@ -128,7 +128,7 @@ export function NewThreadForm({
 					{state.error && (
 						<p
 							role="alert"
-							className="mx-5 mt-4 rounded-xl bg-basalt-destructive/10 p-3 text-sm text-basalt-destructive"
+							className="mx-5 mt-4 rounded-xl bg-basalt-danger-tint p-3 text-sm text-basalt-danger"
 						>
 							{state.error}
 						</p>

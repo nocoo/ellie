@@ -114,7 +114,7 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 		return (
 			<LayerCard padding="none">
 				<div className="text-center py-4">
-					<p className="text-sm text-basalt-destructive">无效的主题 ID</p>
+					<p className="text-sm text-basalt-danger">无效的主题 ID</p>
 					<Link
 						prefetch={false}
 						href="/"
@@ -159,7 +159,7 @@ export default async function ThreadDetailPage({ params, searchParams }: ThreadD
 		return (
 			<LayerCard padding="none">
 				<div className="text-center py-4">
-					<p className="text-sm text-basalt-destructive">{error ?? "主题不存在"}</p>
+					<p className="text-sm text-basalt-danger">{error ?? "主题不存在"}</p>
 					<Link
 						prefetch={false}
 						href="/"

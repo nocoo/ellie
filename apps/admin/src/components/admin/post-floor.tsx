@@ -70,7 +70,7 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 						</DropdownMenuItem>
 						<DropdownMenuItem
 							onClick={() => onDelete(post)}
-							className="text-basalt-destructive"
+							className="text-basalt-danger"
 							disabled={post.isFirst}
 						>
 							<Trash2 className="mr-2 h-4 w-4" />

@@ -204,7 +204,7 @@ function AttachmentViewer({
 						<Button
 							key={image.src}
 							variant="ghost"
-							className={`h-14 w-14 shrink-0 overflow-hidden p-0 ${i === currentIndex ? "ring-2 ring-basalt-primary" : ""}`}
+							className={`h-14 w-14 shrink-0 overflow-hidden p-0 ${i === currentIndex ? "outline-2 -outline-offset-2 outline-basalt-primary" : ""}`}
 							aria-label={`查看第 ${i + 1} 张图片`}
 							aria-pressed={i === currentIndex}
 							onClick={() => select(i)}

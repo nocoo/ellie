@@ -23,7 +23,7 @@ export function AdminPagination({ pagination, onPageChange }: AdminPaginationPro
 			pageSize={limit}
 			totalCount={total}
 			onPageChange={onPageChange}
-			className="border-t border-basalt-border/60 px-3 py-2.5"
+			className="border-t border-basalt-border/60 px-3 py-3"
 			formatRange={({ start, end, totalCount }) =>
 				totalCount === 0 ? "0 / 共 0 条" : `${start}–${end} / 共 ${formatNumber(totalCount)} 条`
 			}

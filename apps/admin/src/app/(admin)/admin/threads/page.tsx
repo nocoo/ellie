@@ -377,7 +377,7 @@ function ThreadsPageInner() {
 						<Button
 							variant="ghost"
 							size="icon"
-							className="h-8 w-8 text-basalt-destructive hover:text-basalt-destructive focus-visible:text-basalt-destructive"
+							className="h-8 w-8 text-basalt-danger hover:text-basalt-danger focus-visible:text-basalt-danger"
 							aria-label={`删除主题「${subject}」`}
 							title={`删除主题「${subject}」`}
 							onClick={() => handleDelete(row)}

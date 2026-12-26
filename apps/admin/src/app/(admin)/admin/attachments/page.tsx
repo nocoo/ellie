@@ -11,7 +11,6 @@ import {
 	LayerCard,
 	SegmentControl,
 } from "@nocoo/basalt";
-import { Empty } from "@nocoo/basalt/components/empty";
 import { Loader } from "@nocoo/basalt/components/loader";
 import { PageHeader } from "@nocoo/basalt/components/page-header";
 import {
@@ -91,9 +90,10 @@ function AttachmentGridItem({
 	return (
 		<LayerCard
 			padding="none"
+			outlined={selected}
 			className={cn(
-				"group relative overflow-hidden transition-all",
-				selected && "ring-2 ring-basalt-primary",
+				"group relative overflow-hidden",
+				selected && "outline-2 -outline-offset-2 outline-basalt-primary",
 			)}
 		>
 			<div className="absolute top-2 left-2 z-10">
@@ -107,7 +107,7 @@ function AttachmentGridItem({
 			{imageUrl ? (
 				<Button
 					variant="ghost"
-					className="relative aspect-[4/3] h-auto w-full overflow-hidden rounded-none p-0"
+					className="relative aspect-[4/3] h-auto w-full overflow-hidden p-0"
 					aria-label={`预览 ${attachment.filename}`}
 					onClick={onPreview}
 				>
@@ -117,7 +117,7 @@ function AttachmentGridItem({
 						className="h-full w-full object-cover transition-transform group-hover:scale-105"
 						loading="lazy"
 					/>
-					<span className="absolute inset-0 flex items-center justify-center bg-black/30 text-sm font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+					<span className="absolute inset-0 flex items-center justify-center bg-basalt-scrim text-sm font-medium text-basalt-primary-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
 						点击预览
 					</span>
 				</Button>
@@ -127,7 +127,7 @@ function AttachmentGridItem({
 				</div>
 			)}
 
-			<div className="p-2.5 space-y-1.5">
+			<div className="p-3 space-y-2">
 				<p className="text-sm font-medium truncate" title={attachment.filename}>
 					{attachment.filename}
 				</p>
@@ -141,7 +141,7 @@ function AttachmentGridItem({
 						#T{attachment.threadId}
 					</Link>
 				</div>
-				<div className="flex items-center justify-between gap-2 text-[11px] text-basalt-muted-foreground">
+				<div className="flex items-center justify-between gap-2 text-basalt-xs text-basalt-muted-foreground">
 					<span className="flex items-center gap-1">
 						<Download aria-hidden="true" className="h-3 w-3" />
 						{attachment.downloads ?? 0}
@@ -180,7 +180,7 @@ function AttachmentGridItem({
 							<Download className="h-4 w-4 mr-2" />
 							下载
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={onDelete} className="text-basalt-destructive">
+						<DropdownMenuItem onClick={onDelete} className="text-basalt-danger">
 							<Trash2 className="h-4 w-4 mr-2" />
 							删除
 						</DropdownMenuItem>
@@ -359,7 +359,7 @@ export default function AttachmentsPage() {
 					<Button
 						variant="ghost"
 						size="icon"
-						className="h-8 w-8 text-basalt-destructive"
+						className="h-8 w-8 text-basalt-danger"
 						aria-label={`删除 ${row.filename}`}
 						onClick={() => handleDelete(row)}
 					>
@@ -464,20 +464,20 @@ export default function AttachmentsPage() {
 						</span>
 					</LayerCard.Header>
 				)}
-				<LayerCard.Well className="overflow-x-auto p-0">
-					{loading && (
-						<div role="status" className="flex items-center justify-center gap-2 py-12">
-							<Loader size={16} showLabel={false} showElapsed={false} />
-							<span className="text-sm text-basalt-muted-foreground">加载中...</span>
-						</div>
-					)}
+				{loading && (
+					<div role="status" className="flex items-center justify-center gap-2 py-12">
+						<Loader size={16} showLabel={false} showElapsed={false} />
+						<span className="text-sm text-basalt-muted-foreground">加载中...</span>
+					</div>
+				)}
 
-					{!loading && data.length === 0 && (
-						<Empty title="暂无附件" icon={<ImageIcon aria-hidden="true" />} className="py-12" />
-					)}
+				{!loading && data.length === 0 && (
+					<LayerCard.Empty title="暂无附件" icon={<ImageIcon aria-hidden="true" />} />
+				)}
 
-					{!loading && data.length > 0 && viewMode === "grid" && (
-						<div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+				{!loading && data.length > 0 && viewMode === "grid" && (
+					<LayerCard.Body>
+						<div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
 							{data.map((attachment) => (
 								<AttachmentGridItem
 									key={attachment.id}
@@ -489,9 +489,11 @@ export default function AttachmentsPage() {
 								/>
 							))}
 						</div>
-					)}
+					</LayerCard.Body>
+				)}
 
-					{!loading && data.length > 0 && viewMode === "list" && (
+				{!loading && data.length > 0 && viewMode === "list" && (
+					<div className="overflow-x-auto">
 						<AdminDataTable
 							label="附件列表"
 							columns={columns}
@@ -501,8 +503,8 @@ export default function AttachmentsPage() {
 							selectedIds={selectedIds}
 							onSelectionChange={setSelectedIds}
 						/>
-					)}
-				</LayerCard.Well>
+					</div>
+				)}
 				<LayerCard.Footer>
 					<AdminPagination pagination={pagination} onPageChange={handlePageChange} />
 				</LayerCard.Footer>

@@ -46,7 +46,7 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 		return (
 			<LayerCard padding="none">
 				<div className="text-center py-4">
-					<p className="text-sm text-basalt-destructive">无效的版块 ID</p>
+					<p className="text-sm text-basalt-danger">无效的版块 ID</p>
 					<Link
 						prefetch={false}
 						href="/"
@@ -120,7 +120,7 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 			)}
 
 			{error && (
-				<div className="rounded-lg border border-basalt-destructive/50 bg-basalt-destructive/10 p-4 text-sm text-basalt-destructive">
+				<div className="rounded-lg border border-basalt-danger/50 bg-basalt-danger-tint p-4 text-sm text-basalt-danger">
 					{error}
 				</div>
 			)}
@@ -169,7 +169,7 @@ export default async function ForumThreadsPage({ params }: ForumThreadsPageProps
 						/>
 					</div>
 
-					<LayerCard padding="none" className="py-0">
+					<LayerCard padding="none">
 						<div className="p-0">
 							{data.items.length === 0 ? (
 								<div className="py-8 text-center text-sm text-basalt-muted-foreground">

@@ -19,8 +19,7 @@ export function EditorDialogFrame({
 			<DialogContent
 				className={cn(
 					"sm:w-[min(90vw,var(--dialog-max-width))] sm:max-w-4xl",
-					"h-[90dvh] max-h-[min(90dvh,var(--dialog-max-height))] overflow-hidden flex flex-col gap-0",
-					"rounded-2xl p-0",
+					"h-[90dvh] max-h-[min(90dvh,var(--dialog-max-height))] overflow-hidden",
 				)}
 			>
 				{children}
@@ -67,13 +66,13 @@ export function EditorDialogShell({
 				if (!busy) onOpenChange(next);
 			}}
 		>
-			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+			<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
 				<div className="shrink-0">{header}</div>
 
-				<div className="flex min-h-96 flex-1 flex-col px-5 py-4">{children}</div>
+				<div className="flex min-h-96 flex-1 flex-col">{children}</div>
 			</div>
 
-			<div className="shrink-0 border-t border-basalt-border bg-basalt-muted/20 px-5 py-3">
+			<div className="shrink-0 border-t border-basalt-border pt-4">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<p className="hidden text-xs text-basalt-muted-foreground sm:block">{footerHint}</p>
 					<div className="ml-auto flex items-center justify-end gap-2">

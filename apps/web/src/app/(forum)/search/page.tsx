@@ -45,7 +45,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 		return (
 			<LayerCard padding="none">
 				<div className="text-center py-4">
-					<p className="text-sm text-basalt-destructive">{error ?? "搜索出错"}</p>
+					<p className="text-sm text-basalt-danger">{error ?? "搜索出错"}</p>
 					<Link
 						prefetch={false}
 						href="/"

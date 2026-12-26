@@ -8,8 +8,8 @@ export function MaintenancePage({ message }: MaintenancePageProps) {
 	return (
 		<div className="min-h-screen flex items-center justify-center bg-basalt-background">
 			<div className="text-center max-w-md mx-auto px-4">
-				<div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-yellow-100 dark:bg-yellow-900/30 mb-8">
-					<AlertTriangle className="w-10 h-10 text-yellow-600 dark:text-yellow-500" />
+				<div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-basalt-warning-tint mb-8">
+					<AlertTriangle className="w-10 h-10 text-basalt-warning" />
 				</div>
 				<h1 className="text-3xl font-bold text-basalt-foreground mb-4">系统维护中</h1>
 				<p className="text-basalt-muted-foreground text-lg mb-8">

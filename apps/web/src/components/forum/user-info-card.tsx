@@ -44,8 +44,8 @@ export function UserInfoCard({ user }: { user: UserProfileData["user"] }) {
 	}
 
 	return (
-		<LayerCard padding="none" className="rounded-2xl">
-			<LayerCard.Header className="border-b">
+		<LayerCard>
+			<LayerCard.Header divided>
 				<h2 className="flex items-center gap-2 text-sm font-semibold text-basalt-foreground">
 					<UserRound className="size-4 text-basalt-primary" aria-hidden="true" />
 					个人信息

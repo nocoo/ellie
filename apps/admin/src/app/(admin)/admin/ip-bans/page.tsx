@@ -250,7 +250,7 @@ export default function IpBansPage() {
 							<Pencil className="mr-2 h-4 w-4" />
 							编辑
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={() => handleDelete(row)} className="text-basalt-destructive">
+						<DropdownMenuItem onClick={() => handleDelete(row)} className="text-basalt-danger">
 							<Trash2 className="mr-2 h-4 w-4" />
 							删除
 						</DropdownMenuItem>

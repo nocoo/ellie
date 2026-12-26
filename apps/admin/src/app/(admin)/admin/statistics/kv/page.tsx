@@ -342,8 +342,8 @@ export default function AdminKvMonitorPage() {
 						暂无匹配的 KV 家族记录。
 					</div>
 				) : (
-					<LayerCard.Well className="p-0 overflow-x-auto">
-						<Table className="whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2">
+					<div className="overflow-x-auto rounded-basalt-md border border-basalt-border">
+						<Table className="whitespace-nowrap">
 							<TableHeader>
 								<TableRow>
 									<TableHead>家族</TableHead>
@@ -366,7 +366,7 @@ export default function AdminKvMonitorPage() {
 												</div>
 											</TableCell>
 											<TableCell className="text-xs">
-												<div className="flex items-center gap-1.5">
+												<div className="flex items-center gap-2">
 													<Badge variant="outline">{row.category}</Badge>
 													{tier && <Badge variant="outline">{tier}</Badge>}
 												</div>
@@ -408,7 +408,7 @@ export default function AdminKvMonitorPage() {
 															})
 														}
 													>
-														<RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+														<RefreshCw className="mr-1 h-3.5 w-3.5" />
 														切换版本失效
 													</Button>
 												) : (
@@ -422,7 +422,7 @@ export default function AdminKvMonitorPage() {
 								})}
 							</TableBody>
 						</Table>
-					</LayerCard.Well>
+					</div>
 				)}
 			</LayerCard>
 

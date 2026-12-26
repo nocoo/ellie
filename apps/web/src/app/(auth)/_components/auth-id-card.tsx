@@ -18,11 +18,11 @@ interface AuthIdCardProps {
 export function AuthIdCard({ topCenter, children }: AuthIdCardProps) {
 	return (
 		<div className="relative flex min-h-dvh flex-col bg-basalt-background">
-			<div className="flex items-center justify-end gap-0.5 px-4 pt-3 sm:px-6">
+			<div className="flex items-center justify-end gap-1 px-4 pt-3 sm:px-6">
 				<ThemeToggle />
 			</div>
 			<main className="flex flex-1 items-center justify-center px-4 pb-8 pt-3 sm:px-6 sm:pb-12">
-				<div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-basalt-border bg-basalt-card shadow-sm lg:grid-cols-[0.8fr_1.2fr]">
+				<div className="grid w-full max-w-5xl overflow-hidden rounded-basalt-xl border border-basalt-border bg-basalt-card shadow-basalt-card lg:grid-cols-[0.8fr_1.2fr]">
 					<div className="relative flex flex-col overflow-hidden bg-[#123a56] p-6 text-white sm:p-8 lg:p-10">
 						<div className="relative z-10 flex items-center justify-between gap-4">
 							<Link prefetch={false} href="/" aria-label="同济网论坛首页">
@@ -31,7 +31,7 @@ export function AuthIdCard({ topCenter, children }: AuthIdCardProps) {
 							<span className="text-xs tracking-wide text-white/65">{topCenter}</span>
 						</div>
 						<div className="relative z-10 hidden flex-1 flex-col justify-center py-16 lg:flex">
-							<div className="mb-6 flex size-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10">
+							<div className="mb-6 flex size-12 items-center justify-center rounded-basalt-lg border border-white/20 bg-basalt-primary-foreground/10">
 								<GraduationCap className="size-6" aria-hidden="true" />
 							</div>
 							<p className="text-3xl font-semibold leading-snug tracking-tight">
@@ -58,9 +58,9 @@ export function AuthIdCard({ topCenter, children }: AuthIdCardProps) {
 							aria-hidden="true"
 						/>
 					</div>
-					<div className="flex min-w-0 flex-col justify-center p-5 sm:p-8 lg:p-10">
+					<div className="flex min-w-0 flex-col justify-center p-6 sm:p-8 lg:p-10">
 						{children}
-						<p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-basalt-muted-foreground">
+						<p className="mt-6 flex items-center justify-center gap-2 text-xs text-basalt-muted-foreground">
 							<ShieldCheck className="size-3.5" aria-hidden="true" />
 							请使用自己的账号登录
 						</p>
@@ -80,9 +80,9 @@ export function AuthErrorBanner({ message }: { message: string }) {
 	return (
 		<div
 			role="alert"
-			className="flex items-start gap-2 rounded-xl border border-basalt-destructive/20 bg-basalt-destructive/5 px-3 py-3 text-sm leading-relaxed text-basalt-destructive"
+			className="flex items-start gap-2 rounded-basalt-lg border border-basalt-danger/20 bg-basalt-danger-tint px-3 py-3 text-sm leading-relaxed text-basalt-danger"
 		>
-			<TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			<TriangleAlert className="mt-1 size-4 shrink-0" aria-hidden="true" />
 			<span>{message}</span>
 		</div>
 	);

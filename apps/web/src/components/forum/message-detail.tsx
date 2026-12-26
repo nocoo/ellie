@@ -130,7 +130,7 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 	if (error) {
 		return (
 			<div className="py-12 text-center" role="alert">
-				<p className="text-sm text-basalt-destructive">{error}</p>
+				<p className="text-sm text-basalt-danger">{error}</p>
 				<div className="mt-4 flex justify-center gap-2">
 					<Button variant="outline" size="sm" onClick={() => void loadMessage()}>
 						重试
@@ -172,20 +172,20 @@ export function MessageDetailClient({ messageId, breadcrumbs }: MessageDetailCli
 							回复
 						</Button>
 						<Button
-							variant="outline"
+							variant="ghost"
 							size="icon"
 							onClick={() => setDeleteOpen(true)}
 							disabled={isDeleting}
 							aria-busy={isDeleting}
 							aria-label="删除站内信"
-							className="text-basalt-destructive hover:text-basalt-destructive"
+							className="text-basalt-danger hover:text-basalt-danger"
 						>
 							<Trash2 className="size-4" aria-hidden="true" />
 						</Button>
 					</>
 				}
 			/>
-			<article className="overflow-hidden rounded-2xl border border-basalt-border bg-basalt-card">
+			<article className="overflow-hidden rounded-basalt-lg border border-basalt-border bg-basalt-card">
 				<div className="flex min-w-0 items-center gap-3 border-b border-basalt-border px-4 py-4 sm:px-5">
 					{message.senderId > 0 ? (
 						<Link prefetch={false} href={`/users/${message.senderId}`} className="shrink-0">

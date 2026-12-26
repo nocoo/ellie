@@ -191,7 +191,7 @@ export function TrendTab(): React.JSX.Element {
 				</LayerCard.Header>
 				<LayerCard.Well className="flex-1">
 					{trendError && (
-						<p role="alert" className="text-sm text-basalt-destructive">
+						<p role="alert" className="text-sm text-basalt-danger">
 							趋势加载失败：{trendError}
 						</p>
 					)}
@@ -222,7 +222,7 @@ export function TrendTab(): React.JSX.Element {
 					</LayerCard.Header>
 					<LayerCard.Well className="flex-1 space-y-3">
 						{forumDistError && (
-							<p role="alert" className="text-sm text-basalt-destructive">
+							<p role="alert" className="text-sm text-basalt-danger">
 								分布加载失败：{forumDistError}
 							</p>
 						)}
@@ -297,7 +297,7 @@ export function TrendTab(): React.JSX.Element {
 					</LayerCard.Header>
 					<LayerCard.Well className="flex-1">
 						{checkinError && (
-							<p role="alert" className="text-sm text-basalt-destructive">
+							<p role="alert" className="text-sm text-basalt-danger">
 								签到加载失败：{checkinError}
 							</p>
 						)}

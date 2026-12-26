@@ -116,7 +116,7 @@ function CommentDialog({ open, onOpenChange, postId, onSuccess }: CommentDialogP
 						</div>
 					</div>
 					{error && (
-						<p id={errorId} role="alert" className="text-sm text-basalt-destructive">
+						<p id={errorId} role="alert" className="text-sm text-basalt-danger">
 							{error}
 						</p>
 					)}

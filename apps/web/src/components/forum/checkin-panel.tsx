@@ -129,7 +129,7 @@ export function CheckinPanel({ initial }: CheckinPanelProps) {
 				description="每天 04:00 — 23:00（北京时间），记录心情，领取签到奖励。"
 				actions={
 					level && (
-						<Badge variant="outline" className="gap-1.5 py-1.5">
+						<Badge variant="outline">
 							<Award className="size-4 text-basalt-primary" aria-hidden="true" />
 							LV.{level.level} {level.label}
 						</Badge>
@@ -139,7 +139,7 @@ export function CheckinPanel({ initial }: CheckinPanelProps) {
 				<dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
 					{stats.map(({ label, value, icon: Icon }) => (
 						<div key={label} className="min-w-0">
-							<dt className="flex items-center gap-1.5 text-xs text-basalt-muted-foreground">
+							<dt className="flex items-center gap-1 text-xs text-basalt-muted-foreground">
 								<Icon className="size-3.5" aria-hidden="true" />
 								{label}
 							</dt>
@@ -150,8 +150,8 @@ export function CheckinPanel({ initial }: CheckinPanelProps) {
 					))}
 				</dl>
 			</ForumPageHeader>
-			<LayerCard padding="none" className="rounded-2xl">
-				<LayerCard.Body className="p-4 sm:px-5">
+			<LayerCard>
+				<LayerCard.Body>
 					{status.checkedInToday ? (
 						<div className="flex flex-col items-center gap-4 py-6 text-center">
 							{checkin?.mood && (
