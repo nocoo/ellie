@@ -382,8 +382,7 @@ export default function AttachmentsPage() {
 				description="图片与文件资源、存储体积和下载使用情况"
 				actions={
 					<SegmentControl
-						legend="视图"
-						className="[&>legend]:sr-only"
+						aria-label="视图"
 						value={viewMode}
 						onValueChange={(value) => setViewMode(value as "grid" | "list")}
 						options={[

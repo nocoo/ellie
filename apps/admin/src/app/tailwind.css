@@ -67,11 +67,3 @@
 		display: none;
 	}
 }
-
-/* Use the forum's content styles with the admin theme tokens. */
-.forum-content {
-	--muted: var(--basalt-muted);
-	--muted-foreground: var(--basalt-muted-foreground);
-	--primary: var(--basalt-primary);
-	--radius: var(--basalt-radius);
-}

@@ -158,6 +158,8 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 						<SegmentControl
 							disabled={loading}
 							legend="类型"
+							appearance="surface"
+							fullWidth
 							className="sm:col-span-2"
 							value={type}
 							onValueChange={(value) => setType(value as ForumType)}

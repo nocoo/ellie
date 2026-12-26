@@ -257,13 +257,14 @@ cap-widget::part(label) {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	*,
-	*::before,
-	*::after {
-		animation-duration: 0.01ms !important;
-		animation-iteration-count: 1 !important;
-		transition-duration: 0.01ms !important;
-		scroll-behavior: auto !important;
+	html:has([data-home-sections]) {
+		scroll-behavior: auto;
+	}
+	.composer-tool {
+		transition: none;
+	}
+	.composer-preview {
+		animation: none;
 	}
 }
 
