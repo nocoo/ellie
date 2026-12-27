@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.7] - 2026-12-27
+
+### Changed
+
+- Compile `ellie-web` and `ellie-admin` Docker images as Bun 1.5 AOT binaries (`--compile --aot --trim`) running on `distroless/cc-debian12:nonroot` (with minimal externalized `sharp` runtime + `MALLOC_ARENA_MAX=2` + lazy `sharp.cache(false); sharp.concurrency(1)`) and `distroless/base-debian12:nonroot` respectively.
+- Add `scripts/container-main.ts` (`--healthcheck`, `--verify-statistics`, `--version`) and update `.github/workflows/pipeline.yml` remote verification probes to invoke `/app/ellie` directly.
+- Set `images: { unoptimized: true, maximumDiskCacheSize: 0 }` in `apps/web/next.config.ts` and `apps/admin/next.config.ts` to close `/_next/image` and prevent read-only nonroot cache `mkdir` rejections.
+- Upgrade Next.js to 16.5.3, `@nocoo/basalt` to 3.10.0, `cf` to 1.2.0, `nocoo/base-ci` to `v2026.29`, and normalize Basalt UI primitives across forum and admin apps.
+
 ## [1.15.6] - 2026-12-20
 
 ### Changed
