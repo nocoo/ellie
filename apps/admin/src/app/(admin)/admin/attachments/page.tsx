@@ -27,7 +27,7 @@ import {
 } from "@nocoo/basalt/icons";
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { twMerge as cn } from "tailwind-merge";
+import { cn } from "@/lib/utils";
 import { AdminBatchBar, type BatchAction } from "@/components/admin/admin-batch-bar";
 import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
 import { AdminDataTable, type ColumnDef } from "@/components/admin/admin-data-table";

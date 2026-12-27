@@ -18,7 +18,7 @@ import {
 } from "@nocoo/basalt/icons";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { twMerge as cn } from "tailwind-merge";
+import { cn } from "@/lib/utils";
 import { AdminInlineMessage } from "@/components/admin/admin-inline-message";
 import { AdminSaveBar } from "@/components/admin/admin-save-bar";
 import {

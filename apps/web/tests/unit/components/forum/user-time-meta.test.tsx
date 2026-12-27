@@ -184,6 +184,7 @@ describe("Unified [Avatar → Username → RelativeTime(hover exact)] layout acr
 		expect(html).toContain('data-testid="thread-last-post-meta"');
 		expect(html).toContain('data-testid="thread-row-stats-desktop"');
 		expect(html).toContain("pl-6");
+		expect(html).toContain("pl-6 text-basalt-xs leading-4 text-basalt-muted-foreground");
 		expect(html).toContain("bg-basalt-muted/25");
 		expect(html).toContain("text-basalt-primary");
 

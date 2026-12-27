@@ -1,6 +1,6 @@
 import { CodeBlock, CodeHighlighted } from "@nocoo/basalt/components/code";
 import type React from "react";
-import { twMerge as cn } from "tailwind-merge";
+import { cn } from "@/lib/utils";
 
 export interface JsonCodeBlockProps {
 	value: unknown;

@@ -17,8 +17,6 @@
 	--color-dz-nav-text: hsl(var(--dz-nav-text));
 	--color-dz-topbar-bg: hsl(var(--dz-topbar-bg));
 	--color-dz-reminder-text: hsl(var(--dz-reminder-text));
-	--font-size-2xs: 0.6875rem;
-	--font-size-2xs--line-height: 1rem;
 }
 
 :root {

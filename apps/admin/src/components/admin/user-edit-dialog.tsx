@@ -32,7 +32,7 @@ import {
 	X,
 } from "@nocoo/basalt/icons";
 import { useCallback, useEffect, useMemo, useReducer } from "react";
-import { twMerge as cn } from "tailwind-merge";
+import { cn } from "@/lib/utils";
 import { AdminDialogContent } from "@/components/admin/admin-dialog-content";
 import type { User, UserUpdate } from "@/viewmodels/admin/users";
 import { AdminInlineMessage } from "./admin-inline-message";

@@ -12,7 +12,7 @@ import {
 	TableRow,
 } from "@nocoo/basalt/components/table";
 import { useCallback, useMemo } from "react";
-import { twMerge } from "tailwind-merge";
+import { cn } from "@/lib/utils";
 
 export interface ColumnDef<T> {
 	key: string;
@@ -105,7 +105,7 @@ export function AdminDataTable<T>({
 							</TableHead>
 						)}
 						{columns.map((col) => (
-							<TableHead key={col.key} scope="col" className={twMerge("px-3 py-2", col.className)}>
+							<TableHead key={col.key} scope="col" className={cn("px-3 py-2", col.className)}>
 								{col.header}
 							</TableHead>
 						))}
@@ -127,10 +127,7 @@ export function AdminDataTable<T>({
 									</TableCell>
 								)}
 								{columns.map((col) => (
-									<TableCell
-										key={col.key}
-										className={twMerge("px-3 py-2 align-middle", col.className)}
-									>
+									<TableCell key={col.key} className={cn("px-3 py-2 align-middle", col.className)}>
 										{col.cell(row)}
 									</TableCell>
 								))}
