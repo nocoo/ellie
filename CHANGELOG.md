@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.8] - 2026-12-27
+
+### Fixed
+
+- Register `@nocoo/basalt` theme tokens (`text`, `spacing`, `radius`, `shadow`, `leading`, `font`) in `tailwind-merge` across `apps/web` and `apps/admin` so `cn()` no longer strips `text-basalt-xs` (and other Basalt font-size classes) when merged alongside Basalt text-color utilities.
+
 ## [1.15.7] - 2026-12-27
 
 ### Changed
