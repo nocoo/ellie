@@ -22,6 +22,11 @@ const nextConfig: NextConfig = {
 	output: "standalone",
 	reactStrictMode: true,
 	allowedDevOrigins: ["ellie-admin.dev.hexly.ai"],
+	images: {
+		unoptimized: true,
+		// Prevent ImageOptimizerCache from creating .next/cache on read-only nonroot containers.
+		maximumDiskCacheSize: 0,
+	},
 	async headers() {
 		return [
 			{

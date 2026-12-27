@@ -20,7 +20,8 @@ apps/*/AGENTS.md
 packages/cli-rs
 .githooks
 .cloudflare
-scripts
+scripts/*
+!scripts/container-main.ts
 assets
 logo.png
 apps/*/tests

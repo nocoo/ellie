@@ -8,7 +8,17 @@ import { ForumApiError } from "@/lib/forum-api";
 import { getWorkerJwt } from "@/lib/forum-auth";
 import { forumApiErrorToProxyResponse, isEmailNotVerifiedPayload } from "@/lib/proxy-error";
 
-const sharp: typeof import("sharp").default = require("sharp");
+let sharpModule: typeof import("sharp").default | undefined;
+
+function getSharp(): typeof import("sharp").default {
+	if (!sharpModule) {
+		const mod: typeof import("sharp").default = require("sharp");
+		mod.cache(false);
+		mod.concurrency(1);
+		sharpModule = mod;
+	}
+	return sharpModule;
+}
 
 function getWorkerUrl(): string {
 	const url = process.env.WORKER_API_URL;
@@ -44,7 +54,9 @@ async function compressAvatar(formData: FormData): Promise<Response | null> {
 	}
 
 	try {
-		const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 40_000_000 });
+		const image = getSharp()(Buffer.from(await file.arrayBuffer()), {
+			limitInputPixels: 40_000_000,
+		});
 		const { format } = await image.metadata();
 		if (format !== "jpeg" && format !== "png") throw new Error("Unsupported avatar format");
 

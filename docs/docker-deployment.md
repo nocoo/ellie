@@ -33,8 +33,8 @@ docker build --build-arg APP=admin -t ellie-admin .
 Three stages:
 
 1. **deps** — `bun install --frozen-lockfile` (workspace-aware)
-2. **builder** — `bun run build:forum` or `bun run build:admin`, with placeholder env vars only for libs that read env at module-init (next-auth)
-3. **runner** — copies `.next/standalone` + `static` + `public`, runs `bun apps/<app>/server.js`
+2. **builder** — `bun run build:forum` or `bun run build:admin` (with placeholder env vars only for libs that read env at module-init), then `bun build --compile --aot --trim` into `/out/ellie` (with externalized minimal `sharp` runtime tree for `web`)
+3. **runner** — `distroless/cc-debian12:nonroot` for `web` (`/app/ellie` + external `sharp` + `MALLOC_ARENA_MAX=2`) or `distroless/base-debian12:nonroot` for `admin` (single `/app/ellie` binary), entrypoint `["/app/ellie"]` (supports `--healthcheck`, `--verify-statistics`, `--version`)
 
 **Real secrets are never baked into the image** — injected at runtime via container environment.
 

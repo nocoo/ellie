@@ -38,13 +38,9 @@ const nextConfig: NextConfig = {
 	allowedDevOrigins: ["ellie.dev.hexly.ai"],
 
 	images: {
-		remotePatterns: [
-			{
-				protocol: "https",
-				hostname: "t.no.mt",
-				pathname: "/static/image/**",
-			},
-		],
+		unoptimized: true,
+		// Prevent ImageOptimizerCache from creating .next/cache on read-only nonroot containers.
+		maximumDiskCacheSize: 0,
 	},
 
 	async headers() {

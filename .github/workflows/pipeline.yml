@@ -86,8 +86,7 @@ jobs:
       deploy-directory: /opt/ellie
       remote-verify-command: |
         for i in 1 2 3 4 5 6 7 8 9 10; do
-          if docker exec ellie-web bun -e \
-            'fetch("http://127.0.0.1:7031/api/live").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))' 2>/dev/null; then
+          if docker exec ellie-web /app/ellie --healthcheck 2>/dev/null; then
             echo "✅ web responding on :7031"
             break
           fi
@@ -95,19 +94,10 @@ jobs:
           sleep 3
           if [ "$i" = "10" ]; then echo "❌ web failed to come up"; docker logs --tail 80 ellie-web; exit 1; fi
         done
-        docker exec ellie-web bun -e '
-          const origin = process.env.WORKER_API_URL;
-          const key = process.env.WEB_STATISTICS_WRITE_KEY;
-          if (!origin || !key) throw new Error("Daily statistics transport is not configured");
-          const r = await fetch(new URL("/api/internal/statistics/snapshot", origin), {
-            headers: {"X-Ellie-Statistics-Key": key}, signal: AbortSignal.timeout(10000)
-          });
-          if (!r.ok || !(await r.json()).data) throw new Error("Daily statistics snapshot is unavailable");
-          console.log("Daily statistics snapshot verified");'
+        docker exec ellie-web /app/ellie --verify-statistics
         # Health check — admin
         for i in 1 2 3 4 5 6 7 8 9 10; do
-          if docker exec ellie-admin bun -e \
-            'fetch("http://127.0.0.1:7032/api/live").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))' 2>/dev/null; then
+          if docker exec ellie-admin /app/ellie --healthcheck 2>/dev/null; then
             echo "✅ admin responding on :7032"
             break
           fi

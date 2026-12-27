@@ -35,4 +35,8 @@ describe("admin nextConfig security headers", () => {
 			vi.unstubAllEnvs();
 		}
 	});
+
+	it("disables Next.js image optimization to close /_next/image", () => {
+		expect(nextConfig.images).toEqual({ unoptimized: true, maximumDiskCacheSize: 0 });
+	});
 });
