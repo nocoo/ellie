@@ -4,7 +4,9 @@ import worker from "../../src/index";
 import { createMockCtx, createMockDb, createMockKV, createMockR2, makeEnv } from "../helpers";
 
 function frozenEnv() {
-	const { db, calls } = createMockDb();
+	const { db, calls } = createMockDb({
+		firstResults: { "SELECT 1 AS ok": { ok: 1 } },
+	});
 	const kv = createMockKV();
 	const r2 = createMockR2();
 	return {
@@ -70,7 +72,7 @@ describe("deployment freeze", () => {
 				)
 			).status,
 		).toBe(200);
-		expect(calls.every((call) => call.sql === "SELECT 1 AS probe")).toBe(true);
+		expect(calls.every((call) => call.sql === "SELECT 1 AS ok")).toBe(true);
 		expect(kv.put).not.toHaveBeenCalled();
 		expect(ctx.waitUntil).not.toHaveBeenCalled();
 	});

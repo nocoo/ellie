@@ -18,18 +18,19 @@ describe("live handler", () => {
 	describe("when D1 is healthy", () => {
 		const healthyDb = {
 			prepare: vi.fn(() => ({
-				first: vi.fn(() => Promise.resolve({ probe: 1 })),
+				first: vi.fn(() => Promise.resolve({ ok: 1 })),
 			})),
 		} as unknown as D1Database;
 
 		const env = { ...baseEnv, DB: healthyDb };
 
-		it("should return 200 with status ok", async () => {
+		it("should return 200 with status ok and checks.db ok", async () => {
 			const response = await live(makeRequest(), env);
 
 			expect(response.status).toBe(200);
 			const data = await response.json();
 			expect(data.status).toBe("ok");
+			expect(data.checks).toEqual({ db: "ok" });
 			expect(data.version).toBe(VERSION);
 			expect(data.version).toMatch(/^\d+\.\d+\.\d+$/);
 		});
@@ -38,7 +39,7 @@ describe("live handler", () => {
 			const response = await live(makeRequest(), env);
 			const data = await response.json();
 
-			expect(data.database.connected).toBe(true);
+			expect(data.database).toEqual({ connected: true });
 		});
 
 		it("should attest test mode only for a test Worker", async () => {
@@ -75,16 +76,13 @@ describe("live handler", () => {
 			expect(typeof data.uptime).toBe("number");
 		});
 
-		it("should return Cache-Control: no-store", async () => {
+		it("should return system1-live response headers", async () => {
 			const response = await live(makeRequest(), env);
 
+			expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
 			expect(response.headers.get("Cache-Control")).toBe("no-store");
-		});
-
-		it("should return Content-Type: application/json", async () => {
-			const response = await live(makeRequest(), env);
-
-			expect(response.headers.get("Content-Type")).toBe("application/json");
+			expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+			expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
 		});
 
 		it("should include CORS headers", async () => {
@@ -116,14 +114,14 @@ describe("live handler", () => {
 			expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
 		});
 
-		it("should probe D1 with SELECT 1", async () => {
-			const firstSpy = vi.fn(() => Promise.resolve({ probe: 1 }));
+		it("should probe D1 with SELECT 1 AS ok", async () => {
+			const firstSpy = vi.fn(() => Promise.resolve({ ok: 1 }));
 			const prepareSpy = vi.fn(() => ({ first: firstSpy }));
 			const db = { prepare: prepareSpy } as unknown as D1Database;
 
 			await live(makeRequest(), { ...baseEnv, DB: db });
 
-			expect(prepareSpy).toHaveBeenCalledWith("SELECT 1 AS probe");
+			expect(prepareSpy).toHaveBeenCalledWith("SELECT 1 AS ok");
 			expect(firstSpy).toHaveBeenCalled();
 		});
 	});
@@ -137,74 +135,122 @@ describe("live handler", () => {
 
 		const env = { ...baseEnv, DB: brokenDb };
 
-		it("should return 503 with status error", async () => {
-			const response = await live(makeRequest(), env);
+		it("should return 503 with status down and checks.db error without leaking raw error", async () => {
+			const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const response = await live(makeRequest(), env);
 
-			expect(response.status).toBe(503);
-			const data = await response.json();
-			expect(data.status).toBe("error");
+				expect(response.status).toBe(503);
+				const data = await response.json();
+				expect(data.status).toBe("down");
+				expect(data.checks).toEqual({ db: "error" });
+				expect(data.database).toEqual({ connected: false });
+				expect(JSON.stringify(data)).not.toContain("D1 connection failed");
+				expect(JSON.stringify(data)).not.toContain('"ok"');
+				expect(errSpy).toHaveBeenCalledWith("live_check_db_failed", "D1 connection failed");
+			} finally {
+				errSpy.mockRestore();
+			}
 		});
 
-		it("should include database.connected false with error", async () => {
-			const response = await live(makeRequest(), env);
-			const data = await response.json();
+		it("should return 503 when DB binding is missing", async () => {
+			const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const response = await live(makeRequest(), {
+					...baseEnv,
+					DB: undefined as unknown as D1Database,
+				});
 
-			expect(data.database.connected).toBe(false);
-			expect(data.database.error).toContain("D1 connection failed");
+				expect(response.status).toBe(503);
+				const data = await response.json();
+				expect(data.status).toBe("down");
+				expect(data.checks).toEqual({ db: "error" });
+				expect(data.database).toEqual({ connected: false });
+				expect(errSpy).toHaveBeenCalledWith("live_check_missing_binding", "DB");
+			} finally {
+				errSpy.mockRestore();
+			}
 		});
 
-		it("should NOT contain 'ok' anywhere in error response body (monitor safety)", async () => {
-			const response = await live(makeRequest(), env);
-			const text = await response.text();
+		it("should return 503 when D1 returns unexpected probe row", async () => {
+			const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const badRowDb = {
+					prepare: vi.fn(() => ({
+						first: vi.fn(() => Promise.resolve({ ok: 0 })),
+					})),
+				} as unknown as D1Database;
+				const response = await live(makeRequest(), { ...baseEnv, DB: badRowDb });
 
-			const parsed = JSON.parse(text);
-			expect(parsed.status).toBe("error");
-
-			const bodyWithoutStatus = { ...parsed };
-			bodyWithoutStatus.status = undefined;
-			const remainingText = JSON.stringify(bodyWithoutStatus);
-			expect(remainingText).not.toContain('"ok"');
+				expect(response.status).toBe(503);
+				const data = await response.json();
+				expect(data.status).toBe("down");
+				expect(data.checks).toEqual({ db: "error" });
+			} finally {
+				errSpy.mockRestore();
+			}
 		});
 
-		it("should strip 'ok' from error messages that contain it", async () => {
-			const dbWithOkInError = {
-				prepare: vi.fn(() => ({
-					first: vi.fn(() => Promise.reject(new Error("connection ok but data broken"))),
-				})),
-			} as unknown as D1Database;
+		it("should return 503 when D1 probe exceeds deadline", async () => {
+			const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const hangingDb = {
+					prepare: vi.fn(() => ({
+						first: vi.fn(() => new Promise(() => {})),
+					})),
+				} as unknown as D1Database;
+				const response = await live(makeRequest(), { ...baseEnv, DB: hangingDb }, 20);
 
-			const response = await live(makeRequest(), {
-				...baseEnv,
-				DB: dbWithOkInError,
-			});
-			const data = await response.json();
-
-			expect(data.database.error).not.toMatch(/\bok\b/i);
-			expect(data.database.error).toContain("***");
+				expect(response.status).toBe(503);
+				const data = await response.json();
+				expect(data.status).toBe("down");
+				expect(data.checks).toEqual({ db: "error" });
+				expect(errSpy).toHaveBeenCalledWith("live_check_db_failed", "live check timeout");
+			} finally {
+				errSpy.mockRestore();
+			}
 		});
 
-		it("should still return Cache-Control: no-store on error", async () => {
-			const response = await live(makeRequest(), env);
+		it("should still return system1-live headers on error", async () => {
+			const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const response = await live(makeRequest(), env);
 
-			expect(response.headers.get("Cache-Control")).toBe("no-store");
+				expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+				expect(response.headers.get("Cache-Control")).toBe("no-store");
+				expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+				expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+			} finally {
+				errSpy.mockRestore();
+			}
 		});
 
 		it("should still include CORS headers on error", async () => {
-			const response = await live(makeRequest(), env);
+			const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const response = await live(makeRequest(), env);
 
-			expect(response.headers.get("Access-Control-Allow-Methods")).toBe(
-				"GET, POST, PATCH, DELETE, OPTIONS",
-			);
+				expect(response.headers.get("Access-Control-Allow-Methods")).toBe(
+					"GET, POST, PATCH, DELETE, OPTIONS",
+				);
+			} finally {
+				errSpy.mockRestore();
+			}
 		});
 
 		it("should set Access-Control-Allow-Origin on error for allowed origin", async () => {
-			const req = new Request("https://example.com/api/live", {
-				headers: { Origin: "http://localhost:3000" },
-			});
-			const response = await live(req, env);
+			const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const req = new Request("https://example.com/api/live", {
+					headers: { Origin: "http://localhost:3000" },
+				});
+				const response = await live(req, env);
 
-			expect(response.status).toBe(503);
-			expect(response.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:3000");
+				expect(response.status).toBe(503);
+				expect(response.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:3000");
+			} finally {
+				errSpy.mockRestore();
+			}
 		});
 	});
 
@@ -218,13 +264,19 @@ describe("live handler", () => {
 		const env = { ...baseEnv, DB: dbWithStringError };
 
 		it("should handle non-Error throws gracefully", async () => {
-			const response = await live(makeRequest(), env);
+			const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const response = await live(makeRequest(), env);
 
-			expect(response.status).toBe(503);
-			const data = await response.json();
-			expect(data.status).toBe("error");
-			expect(data.database.connected).toBe(false);
-			expect(data.database.error).toContain("string error");
+				expect(response.status).toBe(503);
+				const data = await response.json();
+				expect(data.status).toBe("down");
+				expect(data.checks).toEqual({ db: "error" });
+				expect(data.database).toEqual({ connected: false });
+				expect(errSpy).toHaveBeenCalledWith("live_check_db_failed", "string error");
+			} finally {
+				errSpy.mockRestore();
+			}
 		});
 	});
 });

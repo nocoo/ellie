@@ -122,6 +122,9 @@ export class CapMemoryStore {
 	}
 
 	private execFirst(sql: string, params: unknown[]): unknown {
+		if (sql.trim() === "SELECT 1 AS ok") {
+			return { ok: 1 };
+		}
 		if (sql.includes("DELETE FROM cap_tokens")) {
 			const token = String(params[0] ?? "");
 			const now = Number(params[1] ?? 0);

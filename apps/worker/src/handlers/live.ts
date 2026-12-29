@@ -3,43 +3,57 @@ import type { Env } from "../lib/env";
 import { corsHeaders } from "../middleware/cors";
 
 const bootedAt = Date.now();
+export const LIVE_TIMEOUT_MS = 2_000;
 
-/**
- * GET /api/live - Health check endpoint.
- *
- * Probes core dependencies (D1) and returns system status.
- * - Not protected by auth
- * - Not cached (Cache-Control: no-store)
- * - Lightweight — only runs `SELECT 1` against D1
- * - Error responses never contain "ok" (prevents keyword monitor false positives)
- */
-export async function live(request: Request, env: Env): Promise<Response> {
+async function withDeadline<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		return await Promise.race([
+			promise,
+			new Promise<never>((_, reject) => {
+				timer = setTimeout(() => reject(new Error("live check timeout")), timeoutMs);
+			}),
+		]);
+	} finally {
+		if (timer !== undefined) clearTimeout(timer);
+	}
+}
+
+export async function live(
+	request: Request,
+	env: Env,
+	timeoutMs: number = LIVE_TIMEOUT_MS,
+): Promise<Response> {
 	const origin = request.headers.get("Origin") ?? undefined;
 	const timestamp = new Date().toISOString();
 	const uptime = Math.round((Date.now() - bootedAt) / 1000);
-	let database: { connected: boolean; error?: string } = { connected: false };
+	let healthy = false;
 
-	try {
-		await env.DB.prepare("SELECT 1 AS probe").first();
-		database = { connected: true };
-	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
-		// Strip any accidental "ok" from error messages to prevent monitor false positives
-		database = {
-			connected: false,
-			error: message.replace(/\bok\b/gi, "***"),
-		};
+	if (!env.DB) {
+		console.error("live_check_missing_binding", "DB");
+	} else {
+		try {
+			const row = await withDeadline(
+				env.DB.prepare("SELECT 1 AS ok").first<{ ok?: number }>(),
+				timeoutMs,
+			);
+			if (row?.ok !== 1) {
+				throw new Error("unexpected probe row");
+			}
+			healthy = true;
+		} catch (err) {
+			console.error("live_check_db_failed", err instanceof Error ? err.message : String(err));
+		}
 	}
 
-	const healthy = database.connected;
-
 	const body = {
-		status: healthy ? "ok" : "error",
+		status: healthy ? "ok" : "down",
 		version: VERSION,
 		component: "ellie-worker",
+		checks: { db: healthy ? "ok" : "error" },
 		timestamp,
 		uptime,
-		database,
+		database: { connected: healthy },
 		...(env.ENVIRONMENT === "test" ? { environment: "test" } : {}),
 	};
 
@@ -47,8 +61,10 @@ export async function live(request: Request, env: Env): Promise<Response> {
 		status: healthy ? 200 : 503,
 		headers: {
 			...corsHeaders(origin),
-			"Content-Type": "application/json",
+			"Content-Type": "application/json; charset=utf-8",
 			"Cache-Control": "no-store",
+			"X-Content-Type-Options": "nosniff",
+			"X-Robots-Tag": "noindex",
 		},
 	});
 }

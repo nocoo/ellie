@@ -14,6 +14,14 @@ export async function GET() {
 			timestamp,
 			uptime,
 		},
-		{ status: 200, headers: { "Cache-Control": "no-store" } },
+		{
+			status: 200,
+			headers: {
+				"Content-Type": "application/json; charset=utf-8",
+				"Cache-Control": "no-store",
+				"X-Content-Type-Options": "nosniff",
+				"X-Robots-Tag": "noindex",
+			},
+		},
 	);
 }

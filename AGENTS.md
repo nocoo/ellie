@@ -20,6 +20,7 @@ Nested `apps/web/AGENTS.md` and `apps/admin/AGENTS.md` hold Next.js-generated ru
 - **Boundary tests**: Test SQL generation and authorization at both the Next.js proxy and Worker boundaries.
 - **Shanghai dates**: Use `Intl.DateTimeFormat.formatToParts()` with explicit UTC arithmetic for Shanghai date boundaries; never locale-string round trips.
 - **Release & CD**: `main` push or `deploy=true` runs `quality` -> `deploy-worker` -> Docker `deploy`; sync versions ([docs](docs/26-agent-development.md)).
+- **Health probes (`system1-live`)**: `/api/live` on `apps/worker` (D1 `SELECT 1 AS ok` with 2,000 ms deadline, `!env.DB` -> 503 `down`) and `apps/web` / `apps/admin` (process-up without Worker chaining) emit `application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `X-Robots-Tag: noindex`.
 - **Clean commit units**: Wait for `.githooks/pre-commit` (`core.hooksPath .githooks`) to finish and confirm clean `git status` before starting the next edit. L2 stays in `.githooks/pre-push` and CI `L3`.
 - **Local-only test isolation**: Tests use local SQLite/KV/R2 with per-run state, markers, and guarded cleanup; remote `-test` resources are decommissioned.
 

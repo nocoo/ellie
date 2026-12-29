@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.10] - 2026-12-29
+
+### Fixed
+
+- Align `/api/live` across `apps/worker`, `apps/web`, and `apps/admin` with `system1-live`: emit `application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `X-Robots-Tag: noindex`; probe D1 with `SELECT 1 AS ok` under a 2,000 ms deadline, return `503` `status: "down"` with `checks: { db }` and `console.error` on missing binding or probe failure without leaking raw errors.
+
 ## [1.15.9] - 2026-12-29
 
 ### Changed
