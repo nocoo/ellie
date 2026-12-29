@@ -1,4 +1,4 @@
-import { buttonVariants } from "@nocoo/basalt/components/button";
+import { Button } from "@nocoo/basalt/components/button";
 import Link from "next/link";
 import type { SelfForumUser } from "@/lib/forum-self";
 import { pickEmailVerificationBannerVm } from "@/viewmodels/forum/email-verification-banner";
@@ -19,17 +19,11 @@ export function EmailVerificationBanner({ self }: EmailVerificationBannerProps) 
 				<span className="font-medium">{vm.title}</span>
 				<span className="text-basalt-warning/85">{vm.body}</span>
 			</div>
-			<Link
-				prefetch={false}
-				href={vm.ctaHref}
-				className={buttonVariants({
-					variant: "default",
-					size: "sm",
-					className: "self-start sm:self-auto",
-				})}
-			>
-				{vm.ctaLabel}
-			</Link>
+			<Button asChild variant="default" size="sm" className="self-start sm:self-auto">
+				<Link prefetch={false} href={vm.ctaHref}>
+					{vm.ctaLabel}
+				</Link>
+			</Button>
 		</output>
 	);
 }
