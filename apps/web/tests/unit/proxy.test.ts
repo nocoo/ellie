@@ -45,6 +45,7 @@ function makeMockNextRequest(path: string, headers?: Headers) {
 describe("route predicates", () => {
 	it.each<[string, boolean]>([
 		["/default-avatar.gif", true],
+		["/robots.txt", true],
 		["/login", true],
 		["/register", true],
 		["/api/auth/signin", true],
@@ -88,6 +89,7 @@ describe("resolveProxyAction", () => {
 
 	it.each<[string, ReturnType<typeof forumSession> | null, boolean | undefined, string]>([
 		["/default-avatar.gif", null, true, "next"],
+		["/robots.txt", null, true, "next"],
 		["/login", null, undefined, "next"],
 		["/api/auth/signin", null, undefined, "next"],
 		["/", null, undefined, "next"],

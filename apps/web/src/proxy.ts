@@ -8,7 +8,7 @@ import { THREAD_LOCATION_HEADER, threadLocationFromUrl } from "@/lib/thread-loca
 import { createTtlCache } from "@/lib/ttl-cache";
 
 function isAlwaysPublicRoute(pathname: string): boolean {
-	if (pathname === "/default-avatar.gif") return true;
+	if (pathname === "/default-avatar.gif" || pathname === "/robots.txt") return true;
 	if (pathname === "/login" || pathname === "/register") return true;
 	if (pathname.startsWith("/api/auth")) return true;
 	return false;
@@ -190,6 +190,6 @@ export const config = {
 	matcher: [
 		"/forums/:path*",
 		"/threads/:path*",
-		"/((?!_next/static|_next/image|favicon.ico|.*\\.png$|.*\\.ico$|.*\\.svg$|api/(?!auth)).*)",
+		"/((?!_next/static|_next/image|favicon.ico|robots\\.txt$|.*\\.png$|.*\\.ico$|.*\\.svg$|api/(?!auth)).*)",
 	],
 };

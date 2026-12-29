@@ -21,6 +21,7 @@ describe("auth page generateMetadata fail-soft", () => {
 		const { generateMetadata } = await import("@/app/(auth)/login/page");
 		const meta = await generateMetadata();
 		expect(meta.title).toBe("登录 - 同济网论坛");
+		expect(meta.robots).toEqual({ index: false, follow: false });
 	});
 
 	it("register: returns fallback title when fetchPublicSettings throws", async () => {
@@ -28,5 +29,6 @@ describe("auth page generateMetadata fail-soft", () => {
 		const { generateMetadata } = await import("@/app/(auth)/register/page");
 		const meta = await generateMetadata();
 		expect(meta.title).toBe("注册新账号 - 同济网论坛");
+		expect(meta.robots).toEqual({ index: false, follow: false });
 	});
 });

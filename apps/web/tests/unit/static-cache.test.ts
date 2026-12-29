@@ -7,10 +7,16 @@ vi.mock("@/auth", () => ({ auth: vi.fn() }));
 
 describe("static cache boundary", () => {
 	it("bypasses authentication only for static assets", () => {
-		for (const url of ["/_next/static/chunks/app.js", "/favicon.ico"]) {
+		for (const url of ["/_next/static/chunks/app.js", "/favicon.ico", "/robots.txt"]) {
 			expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(false);
 		}
-		for (const url of ["/fouc.js", "/fouc.js/private", "/threads/42", "/me"]) {
+		for (const url of [
+			"/fouc.js",
+			"/fouc.js/private",
+			"/robots.txt/private",
+			"/threads/42",
+			"/me",
+		]) {
 			expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
 		}
 	});
