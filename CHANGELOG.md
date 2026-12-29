@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.9] - 2026-12-29
+
+### Changed
+
+- Defer `@cap.js/widget` loading and mounting on `/login` and `/register` until user focus, input/autofill, or click, eliminating cold-load `/api/v1/cap/challenge` Worker and D1 writes from crawlers.
+- Scope `<SessionProvider>` and Traks analytics script (`t.js`) to `(forum)` routes so `/login` and `/register` no longer trigger anonymous `/api/auth/session` requests or analytics hits.
+
+### Added
+
+- Add static `apps/web/public/robots.txt` (`Disallow: /`), exempt `/robots.txt` in `apps/web/src/proxy.ts` to avoid 307 redirects to `/login`, and emit `noindex, nofollow` robots metadata on `/login` and `/register`.
+
+### Fixed
+
+- Replace Server Component `buttonVariants()` calls in `EmailVerificationBanner` and `CredentialsOnlyNotice` with `<Button asChild>` to fix production SSR errors.
+
 ## [1.15.8] - 2026-12-27
 
 ### Fixed
