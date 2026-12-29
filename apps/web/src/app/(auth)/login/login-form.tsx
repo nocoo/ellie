@@ -36,6 +36,7 @@ function LoginFormInner() {
 	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
 	const [capToken, setCapToken] = useState("");
+	const [capActive, setCapActive] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [redirecting, setRedirecting] = useState(false);
 	const [error, setError] = useState<string | null>(loginErrorMessage(errorFromUrl));
@@ -48,6 +49,7 @@ function LoginFormInner() {
 	const submittingRef = useRef(false);
 
 	const capConfigured = Boolean(CAP_API_ENDPOINT);
+	const shouldMountCap = capActive || username.length > 0 || password.length > 0;
 	const canSubmit = canSubmitLogin(username, password) && capConfigured && Boolean(capToken);
 	const busy = loading || redirecting;
 
@@ -105,7 +107,11 @@ function LoginFormInner() {
 					</p>
 				</div>
 
-				<form onSubmit={handleSubmit} className="space-y-4">
+				<form
+					onSubmit={handleSubmit}
+					onFocusCapture={() => setCapActive(true)}
+					className="space-y-4"
+				>
 					{error && <AuthErrorBanner message={error} />}
 
 					<div className="space-y-2">
@@ -148,6 +154,8 @@ function LoginFormInner() {
 						<div className="w-full">
 							<CapWidget
 								apiEndpoint={CAP_API_ENDPOINT}
+								active={shouldMountCap}
+								onActivate={() => setCapActive(true)}
 								onSolve={setCapToken}
 								onError={() => setCapToken("")}
 							/>

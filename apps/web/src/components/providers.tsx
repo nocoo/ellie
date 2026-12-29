@@ -3,7 +3,6 @@
 import { LinkProvider, ThemeProvider, TooltipProvider } from "@nocoo/basalt";
 import { AccentProvider } from "@nocoo/basalt/providers/accent";
 import Link from "next/link";
-import { SessionProvider } from "next-auth/react";
 import type { ReactNode } from "react";
 import { EmailVerificationDialogMount } from "@/components/forum/email-verification-dialog";
 import { ForumToastProvider } from "@/components/forum/forum-toast";
@@ -20,15 +19,13 @@ export function Providers({ children }: { children: ReactNode }) {
 			<AccentProvider defaultAccent="primary" persist={false} paletteOverrides={ELLIE_PALETTE}>
 				<LinkProvider render={Link}>
 					<TooltipProvider>
-						<SessionProvider>
-							<AvatarProvider>
-								<ForumToastProvider>
-									{children}
-									<EmailVerificationDialogMount />
-									<WriteGateDialogMount />
-								</ForumToastProvider>
-							</AvatarProvider>
-						</SessionProvider>
+						<AvatarProvider>
+							<ForumToastProvider>
+								{children}
+								<EmailVerificationDialogMount />
+								<WriteGateDialogMount />
+							</ForumToastProvider>
+						</AvatarProvider>
 					</TooltipProvider>
 				</LinkProvider>
 			</AccentProvider>

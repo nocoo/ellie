@@ -138,6 +138,7 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 	const [email, setEmail] = useState("");
 	const [capToken, setCapToken] = useState("");
 	const [widgetKey, setWidgetKey] = useState(0);
+	const [capActive, setCapActive] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const submittingRef = useRef(false);
 	const [error, setError] = useState<string | null>(null);
@@ -162,6 +163,8 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 	const [signature, setSignature] = useState(REGISTER_PROFILE_DEFAULTS.signature);
 
 	const capConfigured = Boolean(CAP_API_ENDPOINT);
+	const shouldMountCap =
+		capActive || username.length > 0 || password.length > 0 || email.length > 0;
 	const formState = {
 		username,
 		password,
@@ -576,6 +579,8 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 			<CapWidget
 				key={widgetKey}
 				apiEndpoint={CAP_API_ENDPOINT}
+				active={shouldMountCap}
+				onActivate={() => setCapActive(true)}
 				onSolve={setCapToken}
 				onError={resetCap}
 			/>
@@ -585,7 +590,12 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 	);
 
 	const form = (
-		<form onSubmit={handleSubmit} className="space-y-5" aria-busy={loading}>
+		<form
+			onSubmit={handleSubmit}
+			onFocusCapture={() => setCapActive(true)}
+			className="space-y-5"
+			aria-busy={loading}
+		>
 			{error && <AuthErrorBanner message={error} />}
 			<fieldset className="min-w-0">
 				<legend className="mb-3 flex items-center gap-2 text-sm font-semibold">

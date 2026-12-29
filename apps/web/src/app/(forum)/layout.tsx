@@ -1,6 +1,7 @@
 import type { PublicUser } from "@ellie/types";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Script from "next/script";
 import type { ReactNode } from "react";
 import { EmailVerificationBanner } from "@/components/forum/email-verification-banner";
 import { ForumLayoutShell } from "@/components/forum/forum-layout";
@@ -118,11 +119,23 @@ export default async function ForumLayout({ children }: { children: ReactNode })
 	const footerVm = buildGlobalFooterViewModel(settings);
 
 	return (
-		<ForumLayoutShell headerVm={headerVm} footerVm={footerVm}>
-			<SessionGuard />
-			<EmailVerificationBanner self={self} />
-			{children}
-		</ForumLayoutShell>
+		<>
+			<Script id="traks-stub" strategy="afterInteractive">
+				{
+					"window.traks=window.traks||function(){(window.traks.q=window.traks.q||[]).push(arguments)}"
+				}
+			</Script>
+			<Script
+				src="https://track-collect.nocoo.cloud/t.js"
+				data-site="pb_live_tn8ddj6al5j2m6xhgg2c5vkc"
+				strategy="afterInteractive"
+			/>
+			<ForumLayoutShell headerVm={headerVm} footerVm={footerVm}>
+				<SessionGuard />
+				<EmailVerificationBanner self={self} />
+				{children}
+			</ForumLayoutShell>
+		</>
 	);
 }
 

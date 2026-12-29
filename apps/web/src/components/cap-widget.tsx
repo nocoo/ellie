@@ -25,16 +25,34 @@ const CAP_SHADOW_SKIN = `
 }
 `;
 
+interface CapWidgetElement extends HTMLElement {
+	solve?: () => Promise<unknown>;
+}
+
 interface CapWidgetProps {
 	apiEndpoint: string;
 	onSolve?: (token: string) => void;
 	onError?: (message: string) => void;
 	className?: string;
+	/** Defer importing and mounting `@cap.js/widget` until activated (prevents cold-load challenge prefetch). */
+	active?: boolean;
+	onActivate?: () => void;
 }
 
-export function CapWidget({ apiEndpoint, onSolve, onError, className }: CapWidgetProps) {
-	const widgetRef = useRef<HTMLElement>(null);
+export function CapWidget({
+	apiEndpoint,
+	onSolve,
+	onError,
+	className,
+	active = true,
+	onActivate,
+}: CapWidgetProps) {
+	const widgetRef = useRef<CapWidgetElement>(null);
+	const [selfActive, setSelfActive] = useState(false);
 	const [mounted, setMounted] = useState(false);
+	const autoSolveRef = useRef(false);
+
+	const isActive = active || selfActive;
 
 	const onSolveRef = useRef(onSolve);
 	const onErrorRef = useRef(onError);
@@ -46,8 +64,15 @@ export function CapWidget({ apiEndpoint, onSolve, onError, className }: CapWidge
 	}, [onError]);
 
 	useEffect(() => {
-		import("@cap.js/widget").then(() => setMounted(true));
-	}, []);
+		if (!isActive || mounted) return;
+		let cancelled = false;
+		import("@cap.js/widget").then(() => {
+			if (!cancelled) setMounted(true);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [isActive, mounted]);
 
 	useEffect(() => {
 		if (!mounted) return;
@@ -76,7 +101,13 @@ export function CapWidget({ apiEndpoint, onSolve, onError, className }: CapWidge
 			root.appendChild(style);
 		};
 		applySkin();
-		const frame = requestAnimationFrame(applySkin);
+		const frame = requestAnimationFrame(() => {
+			applySkin();
+			if (autoSolveRef.current) {
+				autoSolveRef.current = false;
+				void widget.solve?.();
+			}
+		});
 
 		return () => {
 			cancelAnimationFrame(frame);
@@ -84,6 +115,29 @@ export function CapWidget({ apiEndpoint, onSolve, onError, className }: CapWidge
 			widget.removeEventListener("error", handleError);
 		};
 	}, [mounted]);
+
+	if (!isActive) {
+		return (
+			<button
+				type="button"
+				onClick={() => {
+					autoSolveRef.current = true;
+					setSelfActive(true);
+					onActivate?.();
+				}}
+				className={cn(
+					"flex h-11 w-full cursor-pointer items-center gap-2 rounded-basalt-lg px-2.5 text-left text-sm font-medium text-basalt-foreground transition-colors hover:bg-basalt-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-basalt-ring",
+					className,
+				)}
+			>
+				<span
+					aria-hidden="true"
+					className="size-[18px] shrink-0 rounded-[4px] border border-basalt-border bg-basalt-muted"
+				/>
+				<span>点击验证</span>
+			</button>
+		);
+	}
 
 	if (!mounted) {
 		return <div className={cn("h-11 w-full", className)} />;
