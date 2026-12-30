@@ -84,7 +84,7 @@
 	},
 	"dependencies": {
 		"@base-ui/react": "1.10.0",
-		"@cap.js/widget": "0.1.69",
+		"@cap.js/widget": "0.1.71",
 		"@cloudflare/workers-types": "5.20261217.1",
 		"tailwind-merge": "3.7.3"
 	},
