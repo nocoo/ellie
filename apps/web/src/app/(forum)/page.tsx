@@ -49,7 +49,7 @@ export default async function ForumHomePage() {
 						</a>
 					))}
 				</div>
-				<Button asChild className="shrink-0">
+				<Button asChild>
 					<Link href="/checkin" prefetch={false}>
 						<CalendarCheck className="size-4" aria-hidden="true" />
 						每日签到
@@ -62,7 +62,7 @@ export default async function ForumHomePage() {
 				</div>
 			)}
 
-			<div className="grid gap-4 lg:grid-cols-2">
+			<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
 				<DigestShowcase threads={digestThreads} />
 				<RecentShowcase threads={home.value?.recent ?? []} />
 			</div>

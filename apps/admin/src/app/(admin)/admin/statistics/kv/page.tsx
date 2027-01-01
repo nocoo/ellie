@@ -429,7 +429,7 @@ export default function AdminKvMonitorPage() {
 			<SectionRule title="按精确键删除单条业务缓存" />
 
 			<LayerCard padding="sm" className="space-y-3">
-				<div className="grid gap-3 md:grid-cols-[240px_1fr_auto]">
+				<div className="grid grid-cols-1 gap-3 md:grid-cols-[240px_1fr_auto]">
 					<Select value={deleteFamily} onValueChange={setDeleteFamily}>
 						<SelectTrigger aria-label="选择目标缓存家族" className="w-full">
 							<SelectValue placeholder="选择目标缓存家族" />

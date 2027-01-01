@@ -244,7 +244,7 @@ export default function AdminLogsPage() {
 				/>
 
 				<div className="flex flex-wrap items-end gap-3 border-t border-basalt-border pt-3">
-					<div className="grid gap-1">
+					<div className="grid grid-cols-1 gap-1">
 						<Label htmlFor="filter-action" className="text-xs text-basalt-muted-foreground">
 							操作代码（精确匹配）
 						</Label>
@@ -270,7 +270,7 @@ export default function AdminLogsPage() {
 							)}
 						</form>
 					</div>
-					<div className="grid gap-1">
+					<div className="grid grid-cols-1 gap-1">
 						<Label htmlFor="filter-admin-id" className="text-xs text-basalt-muted-foreground">
 							管理员 ID
 						</Label>
@@ -284,7 +284,7 @@ export default function AdminLogsPage() {
 							className="h-8 w-28"
 						/>
 					</div>
-					<div className="grid gap-1">
+					<div className="grid grid-cols-1 gap-1">
 						<Label htmlFor="filter-target-id" className="text-xs text-basalt-muted-foreground">
 							目标 ID
 						</Label>
@@ -298,7 +298,7 @@ export default function AdminLogsPage() {
 							className="h-8 w-28"
 						/>
 					</div>
-					<div className="grid gap-1">
+					<div className="grid grid-cols-1 gap-1">
 						<Label htmlFor="filter-start-date" className="text-xs text-basalt-muted-foreground">
 							起始日期
 						</Label>
@@ -310,7 +310,7 @@ export default function AdminLogsPage() {
 							className="h-8 w-40"
 						/>
 					</div>
-					<div className="grid gap-1">
+					<div className="grid grid-cols-1 gap-1">
 						<Label htmlFor="filter-end-date" className="text-xs text-basalt-muted-foreground">
 							结束日期
 						</Label>
@@ -325,7 +325,7 @@ export default function AdminLogsPage() {
 				</div>
 			</LayerCard>
 
-			<LayerCard padding="none" className="overflow-hidden">
+			<LayerCard padding="none">
 				<AdminDataTable
 					label="操作日志列表"
 					columns={columns}

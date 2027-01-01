@@ -55,8 +55,13 @@
 	* {
 		@apply border-basalt-border;
 	}
+	html,
+	body,
+	#root {
+		min-height: 100%;
+	}
 	html {
-		@apply bg-basalt-background;
+		background-color: hsl(var(--basalt-background));
 		color-scheme: light;
 	}
 	html:has([data-home-sections]) {

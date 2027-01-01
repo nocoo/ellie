@@ -72,7 +72,7 @@ export function ForumMergeDialog({
 			<AdminDialogContent
 				size="lg"
 				closeDisabled={loading}
-				className="max-h-[85vh] overflow-hidden"
+				className="max-h-[85dvh] overflow-hidden"
 			>
 				<DialogHeader className="shrink-0 border-b border-basalt-border/50 pb-4">
 					<DialogTitle className="flex items-center gap-2 text-base">
@@ -87,8 +87,8 @@ export function ForumMergeDialog({
 				{error && <AdminInlineMessage variant="error" text={error} dense />}
 
 				<div className="min-h-0 flex-1 overflow-y-auto -m-1 p-1">
-					<fieldset disabled={loading} className="grid min-w-0 gap-4">
-						<div className="grid gap-2">
+					<fieldset disabled={loading} className="grid grid-cols-1 min-w-0 gap-4">
+						<div className="grid grid-cols-1 gap-2 min-w-0">
 							<Label htmlFor="merge-source">来源版块</Label>
 							<Input
 								id="merge-source"
@@ -97,7 +97,7 @@ export function ForumMergeDialog({
 							/>
 						</div>
 
-						<div className="grid gap-2">
+						<div className="grid grid-cols-1 gap-2 min-w-0">
 							<Label htmlFor="merge-target">目标版块</Label>
 							<Select
 								disabled={loading}

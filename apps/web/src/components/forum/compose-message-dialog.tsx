@@ -303,7 +303,7 @@ export function ComposeMessageDialog({
 					<DialogDescription>与社区成员一对一交流，已发送的消息可在发件箱查看。</DialogDescription>
 				</DialogHeader>
 
-				<div className="min-h-0 overflow-y-auto overscroll-contain grid gap-4 py-2">
+				<div className="min-h-0 overflow-y-auto overscroll-contain grid grid-cols-1 gap-4 py-2">
 					{error && (
 						<div
 							id={formErrorId}
@@ -315,7 +315,7 @@ export function ComposeMessageDialog({
 						</div>
 					)}
 
-					<div className="grid gap-2">
+					<div className="grid grid-cols-1 gap-2 min-w-0">
 						<Label htmlFor="recipient">收信人</Label>
 						<UserAutocomplete
 							value={recipientQuery}
@@ -329,7 +329,7 @@ export function ComposeMessageDialog({
 						/>
 					</div>
 
-					<div className="grid gap-2">
+					<div className="grid grid-cols-1 gap-2 min-w-0">
 						<Label htmlFor="subject">
 							主题 <span className="text-basalt-muted-foreground">(可选)</span>
 						</Label>
@@ -344,7 +344,7 @@ export function ComposeMessageDialog({
 						/>
 					</div>
 
-					<div className="grid gap-2">
+					<div className="grid grid-cols-1 gap-2 min-w-0">
 						<Label htmlFor="content">内容</Label>
 						<Textarea
 							id="content"

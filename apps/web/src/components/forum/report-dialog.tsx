@@ -328,7 +328,7 @@ export function ReportDialog({
 										key={reason}
 										type="button"
 										variant="outline"
-										className="h-auto w-full justify-start gap-3 py-2 text-left font-normal"
+										className="h-auto w-full shrink justify-start gap-3 py-2 text-left font-normal whitespace-normal"
 										onClick={() => handleReasonSelect(reason)}
 										disabled={submitting || success}
 										aria-pressed={step.reason === reason}

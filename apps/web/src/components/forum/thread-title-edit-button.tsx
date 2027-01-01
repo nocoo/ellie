@@ -20,7 +20,7 @@ export function ThreadTitleEditButton({ threadId, currentSubject }: ThreadTitleE
 				size="icon-sm"
 				aria-label="编辑主题标题"
 				title="编辑标题"
-				className="hidden sm:inline-flex shrink-0 text-basalt-muted-foreground hover:text-basalt-primary"
+				className="hidden sm:inline-flex text-basalt-muted-foreground hover:text-basalt-primary"
 				onClick={() => setOpen(true)}
 			>
 				<Pencil className="h-4 w-4" />

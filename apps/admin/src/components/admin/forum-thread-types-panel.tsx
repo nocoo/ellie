@@ -250,7 +250,7 @@ export function ForumThreadTypesPanel({ forumId, resetKey = 0 }: ForumThreadType
 				<CollapsibleTrigger asChild>
 					<Button
 						type="button"
-						className="h-auto w-full justify-between gap-3 px-3 py-2 text-left"
+						className="h-auto w-full shrink justify-between gap-3 px-3 py-2 text-left whitespace-normal"
 						variant="ghost"
 						size="sm"
 					>
@@ -594,7 +594,7 @@ function ThreadTypeInlineForm(props: ThreadTypeInlineFormProps) {
 	return (
 		<div>
 			<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-				<div className="grid gap-1 text-xs">
+				<div className="grid grid-cols-1 gap-1 min-w-0 text-xs">
 					<Label htmlFor={`${uid}-name`} className="text-basalt-muted-foreground">
 						名称
 					</Label>
@@ -606,7 +606,7 @@ function ThreadTypeInlineForm(props: ThreadTypeInlineFormProps) {
 						placeholder="分类名"
 					/>
 				</div>
-				<div className="grid gap-1 text-xs">
+				<div className="grid grid-cols-1 gap-1 min-w-0 text-xs">
 					<Label htmlFor={`${uid}-order`} className="text-basalt-muted-foreground">
 						排序
 					</Label>
@@ -618,7 +618,7 @@ function ThreadTypeInlineForm(props: ThreadTypeInlineFormProps) {
 						min={0}
 					/>
 				</div>
-				<div className="grid gap-1 text-xs sm:col-span-2">
+				<div className="grid grid-cols-1 gap-1 min-w-0 text-xs sm:col-span-2">
 					<Label htmlFor={`${uid}-icon`} className="text-basalt-muted-foreground">
 						图标 (URL 或 emoji，可空)
 					</Label>

@@ -443,7 +443,7 @@ function ThreadsPageInner() {
 
 			{pageMessage && <AdminInlineMessage variant={pageMessage.type} text={pageMessage.text} />}
 
-			<LayerCard padding="none" className="overflow-hidden">
+			<LayerCard padding="none">
 				<AdminDataTable
 					label="主题列表"
 					columns={columns}

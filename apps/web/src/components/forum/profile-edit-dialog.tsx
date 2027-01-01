@@ -105,8 +105,8 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 					<div className="space-y-4">
 						<SectionHeading>基本信息</SectionHeading>
 
-						<div className="grid gap-4 sm:grid-cols-2">
-							<div className="grid gap-2">
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-gender">性别</Label>
 								<Select
 									value={String(state.form.gender)}
@@ -126,7 +126,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 								</Select>
 							</div>
 
-							<div className="grid gap-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label>生日</Label>
 								<div className="grid grid-cols-3 gap-2">
 									<Input
@@ -168,7 +168,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 						<SectionHeading>居住地</SectionHeading>
 
 						<div className="grid grid-cols-2 gap-4">
-							<div className="grid gap-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-province">省份</Label>
 								<Input
 									id="edit-province"
@@ -179,7 +179,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 									disabled={state.submitting}
 								/>
 							</div>
-							<div className="grid gap-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-city">城市</Label>
 								<Input
 									id="edit-city"
@@ -196,8 +196,8 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 					<div className="space-y-4">
 						<SectionHeading>教育经历</SectionHeading>
 
-						<div className="grid gap-4 sm:grid-cols-2">
-							<div className="grid gap-2">
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-school">身份类型</Label>
 								<Select
 									value={state.form.graduateSchool}
@@ -216,7 +216,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 									</SelectContent>
 								</Select>
 							</div>
-							<div className="grid gap-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-campus">校区</Label>
 								<Select
 									value={state.form.campus}
@@ -241,8 +241,8 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 					<div className="space-y-4">
 						<SectionHeading>联系方式</SectionHeading>
 
-						<div className="grid gap-4 sm:grid-cols-2">
-							<div className="grid gap-2">
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-qq">QQ</Label>
 								<Input
 									id="edit-qq"
@@ -253,7 +253,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 									disabled={state.submitting}
 								/>
 							</div>
-							<div className="grid gap-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-site">个人网站</Label>
 								<Input
 									id="edit-site"
@@ -270,8 +270,8 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 					<div className="space-y-4">
 						<SectionHeading>个人简介</SectionHeading>
 
-						<div className="grid gap-4 sm:grid-cols-2">
-							<div className="grid gap-2">
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-bio">简介</Label>
 								<Textarea
 									id="edit-bio"
@@ -284,7 +284,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 									className="resize-none"
 								/>
 							</div>
-							<div className="grid gap-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-interest">兴趣爱好</Label>
 								<Textarea
 									id="edit-interest"
@@ -297,7 +297,7 @@ export function ProfileEditDialog({ open, onOpenChange, user }: ProfileEditDialo
 									className="resize-none"
 								/>
 							</div>
-							<div className="grid gap-2 sm:col-span-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0 sm:col-span-2">
 								<Label htmlFor="edit-signature">个性签名</Label>
 								<Textarea
 									id="edit-signature"

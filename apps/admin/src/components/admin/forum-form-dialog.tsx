@@ -142,7 +142,7 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 				size="xl"
 				aria-describedby={undefined}
 				closeDisabled={loading}
-				className="max-h-[85vh] overflow-hidden"
+				className="max-h-[85dvh] overflow-hidden"
 			>
 				<DialogHeader className="shrink-0 border-b border-basalt-border/50 pb-4">
 					<DialogTitle className="flex items-center gap-2 text-base">
@@ -154,7 +154,7 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 				{error && <AdminInlineMessage variant="error" text={error} dense />}
 
 				<div className="min-h-0 flex-1 overflow-y-auto -m-1 p-1">
-					<fieldset disabled={loading} className="grid min-w-0 gap-4 sm:grid-cols-2">
+					<fieldset disabled={loading} className="grid grid-cols-1 min-w-0 gap-4 sm:grid-cols-2">
 						<SegmentControl
 							disabled={loading}
 							legend="类型"
@@ -167,7 +167,7 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 						/>
 
 						{type !== "group" && validParents.length > 0 && (
-							<div className="grid gap-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor={`${idPrefix}-parent`}>
 									上级{type === "forum" ? "分区" : "版块"}
 								</Label>
@@ -193,7 +193,7 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 							</div>
 						)}
 
-						<div className="grid gap-2 sm:col-span-2">
+						<div className="grid grid-cols-1 gap-2 min-w-0 sm:col-span-2">
 							<Label htmlFor={`${idPrefix}-name`}>名称</Label>
 							<Input
 								id={`${idPrefix}-name`}
@@ -204,7 +204,7 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 							/>
 						</div>
 
-						<div className="grid gap-2 sm:col-span-2">
+						<div className="grid grid-cols-1 gap-2 min-w-0 sm:col-span-2">
 							<Label htmlFor={`${idPrefix}-description`}>描述</Label>
 							<Textarea
 								id={`${idPrefix}-description`}
@@ -216,7 +216,7 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 							/>
 						</div>
 
-						<div className="grid gap-2">
+						<div className="grid grid-cols-1 gap-2 min-w-0">
 							<Label htmlFor={`${idPrefix}-icon`}>图标</Label>
 							<Input
 								id={`${idPrefix}-icon`}
@@ -228,7 +228,7 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 						</div>
 
 						<div className="grid grid-cols-2 gap-4">
-							<div className="grid gap-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor={`${idPrefix}-order`}>排序</Label>
 								<Input
 									id={`${idPrefix}-order`}
@@ -239,7 +239,7 @@ export function ForumFormDialog(props: ForumFormDialogProps) {
 								/>
 							</div>
 
-							<div className="grid gap-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor={`${idPrefix}-status`}>状态</Label>
 								<Select
 									disabled={loading}

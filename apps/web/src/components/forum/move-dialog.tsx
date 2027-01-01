@@ -82,7 +82,7 @@ export function MoveDialog({
 						disabled={!canSelect || loading}
 						aria-pressed={canSelect && selected === node.id}
 						className={cn(
-							"h-auto w-full justify-start text-left font-normal",
+							"h-auto w-full shrink justify-start text-left font-normal whitespace-normal",
 							isCurrent && "bg-basalt-muted",
 						)}
 						style={{ paddingLeft: `${depth * 16 + 12}px` }}

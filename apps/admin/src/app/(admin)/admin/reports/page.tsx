@@ -392,7 +392,7 @@ export default function ReportsPage() {
 				onClearAll={handleClearFilters}
 			/>
 
-			<LayerCard padding="none" className="overflow-hidden">
+			<LayerCard padding="none">
 				<AdminDataTable
 					label="举报管理列表"
 					columns={columns}

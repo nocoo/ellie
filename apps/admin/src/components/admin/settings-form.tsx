@@ -138,7 +138,7 @@ function SettingsFormShell({
 
 			{message && <AdminInlineMessage variant={message.type} text={message.text} />}
 
-			<div className="grid items-start gap-4 xl:grid-cols-[200px_minmax(0,1fr)]">
+			<div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[200px_minmax(0,1fr)]">
 				<nav aria-label="设置分组" className="flex flex-wrap gap-1 xl:sticky xl:top-0 xl:flex-col">
 					{groups.map((group) => (
 						<a
@@ -349,7 +349,7 @@ export function SettingsForm({ initialSettings }: { initialSettings: SettingsDet
 			description="配置站点全局参数，更改将在保存后立即生效"
 			groups={GENERAL_GROUPS}
 			initialValues={toGeneralFormValues(initialSettings)}
-			gridClassName="grid gap-x-5 gap-y-4 sm:grid-cols-2"
+			gridClassName="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2"
 		/>
 	);
 }
@@ -362,7 +362,7 @@ export function FeatureSettingsForm({ initialSettings }: { initialSettings: Sett
 			description="控制站点功能开关和访问限制，更改将在保存后立即生效"
 			groups={FEATURE_UNIFIED_GROUPS}
 			initialValues={toFeatureFormValues(initialSettings)}
-			gridClassName="grid gap-3 lg:grid-cols-2"
+			gridClassName="grid grid-cols-1 gap-3 lg:grid-cols-2"
 			cardFields
 			isFieldDisabled={(groupId, field, values) =>
 				groupId === "posting" &&

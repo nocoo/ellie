@@ -28,7 +28,7 @@ export function AdminBatchBar({
 
 	return (
 		<section
-			className="fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2"
+			className="fixed bottom-[calc(var(--basalt-space-6)+var(--basalt-safe-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem-var(--basalt-safe-left)-var(--basalt-safe-right))] -translate-x-1/2"
 			aria-label="批量操作"
 		>
 			<LayerCard

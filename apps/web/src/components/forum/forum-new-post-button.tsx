@@ -34,7 +34,7 @@ export function ForumNewPostButton({
 				size="sm"
 				onClick={handleClick}
 				data-testid="forum-new-post-button"
-				className="hidden shrink-0 sm:inline-flex"
+				className="hidden sm:inline-flex"
 			>
 				<PenLine className="size-4" aria-hidden="true" />
 				发表新帖

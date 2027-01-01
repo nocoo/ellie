@@ -45,7 +45,7 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 	const { author } = post;
 
 	return (
-		<LayerCard padding="none" className="overflow-hidden">
+		<LayerCard padding="none">
 			<div className="flex items-center justify-between border-b border-basalt-border/50 px-4 py-2">
 				<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-basalt-muted-foreground">
 					<span className="font-mono font-medium text-basalt-foreground">#{post.position}</span>
@@ -58,7 +58,7 @@ export function PostFloor({ post, onEdit, onDelete }: PostFloorProps) {
 							variant="ghost"
 							size="icon"
 							aria-label={`打开第 ${post.position} 楼操作菜单`}
-							className="h-7 w-7 shrink-0"
+							className="h-7 w-7"
 						>
 							<MoreHorizontal className="h-4 w-4" />
 						</Button>

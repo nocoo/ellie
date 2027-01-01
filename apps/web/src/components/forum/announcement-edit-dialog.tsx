@@ -110,7 +110,7 @@ export function AnnouncementEditDialog({
 
 				{error && <DialogErrorBanner message={error} />}
 
-				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain -m-1 p-1 grid gap-4 sm:grid-cols-2">
+				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain -m-1 p-1 grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<div className="min-w-0 flex flex-col gap-2">
 						<label
 							htmlFor="announcement-textarea"

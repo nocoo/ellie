@@ -80,7 +80,7 @@ export function HomeShowcase({
 }) {
 	return (
 		<LayerCard padding="none" className="min-w-0">
-			<LayerCard.Header className="flex flex-row items-center justify-between min-h-7">
+			<LayerCard.Header className="min-h-7">
 				<div className="flex items-center gap-2">
 					{icon}
 					<h2 className="text-base">{title}</h2>

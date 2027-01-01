@@ -45,7 +45,7 @@ export default async function MePage() {
 					</Button>
 				}
 			/>
-			<div className="grid items-stretch gap-4 lg:grid-cols-2">
+			<div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
 				<section
 					id="email"
 					aria-labelledby="email-section-heading"

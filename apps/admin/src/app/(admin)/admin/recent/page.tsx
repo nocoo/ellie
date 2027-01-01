@@ -390,7 +390,7 @@ function RecentPageInner() {
 				)}
 
 				<TabsContent value={activeTab}>
-					<LayerCard padding="none" className="overflow-hidden">
+					<LayerCard padding="none">
 						<AdminDataTable
 							columns={columns}
 							data={data as { id: number }[]}

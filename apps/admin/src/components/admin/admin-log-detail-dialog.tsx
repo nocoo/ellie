@@ -51,7 +51,7 @@ export function AdminLogDetailDialog({ open, onOpenChange, log }: AdminLogDetail
 				</DialogHeader>
 
 				{log && (
-					<div className={`${ADMIN_WIDE_DIALOG_BODY_CLASS} grid gap-3 py-2 text-sm`}>
+					<div className={`${ADMIN_WIDE_DIALOG_BODY_CLASS} grid grid-cols-1 gap-3 py-2 text-sm`}>
 						<DescriptionList columns={2}>
 							<DescriptionList.Item term="ID">{log.id}</DescriptionList.Item>
 							<DescriptionList.Item term="时间">
@@ -95,7 +95,7 @@ export function AdminLogDetailDialog({ open, onOpenChange, log }: AdminLogDetail
 							</DescriptionList.Item>
 						</DescriptionList>
 
-						<div className="grid gap-2">
+						<div className="grid grid-cols-1 gap-2 min-w-0">
 							<span className="text-xs font-medium uppercase tracking-wider text-basalt-muted-foreground">
 								详细记录
 								{parsed && !parsed.ok && (

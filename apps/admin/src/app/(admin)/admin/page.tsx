@@ -87,7 +87,7 @@ export default async function DashboardPage() {
 			{error && <AdminInlineMessage variant="error" text={error} />}
 			{stats && (
 				<section aria-label="累计计数" className="space-y-2">
-					<div className="grid gap-3 sm:grid-cols-3">
+					<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
 						<StatCard label="累计用户" value={stats.users.total ?? "—"} icon={Users} />
 						<StatCard label="累计主题" value={stats.threads.total ?? "—"} icon={FileText} />
 						<StatCard label="累计帖子" value={stats.posts.total ?? "—"} icon={MessageSquare} />

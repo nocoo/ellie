@@ -178,7 +178,11 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 						<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
 					</Button>
 				</PopoverTrigger>
-				<PopoverContent className="w-80 max-h-96 overflow-auto" align="end" side="top">
+				<PopoverContent
+					className="w-80 max-w-[calc(100vw-2rem)] max-h-96 overflow-auto"
+					align="end"
+					side="top"
+				>
 					{detail.loading && (
 						<div
 							className="flex items-center gap-2 text-xs text-basalt-muted-foreground"
@@ -256,7 +260,7 @@ export function PostRatingSummary({ postId, aggregate }: PostRatingSummaryProps)
 										<Button
 											variant="ghost"
 											size="sm"
-											className="h-7 px-2 shrink-0"
+											className="h-7 px-2"
 											disabled={revokingId !== null}
 											aria-busy={revokingId === row.id}
 											onClick={() => void handleRevoke(row)}

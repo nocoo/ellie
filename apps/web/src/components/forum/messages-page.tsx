@@ -220,7 +220,7 @@ function MessageRow({
 			<Button
 				variant="ghost"
 				size="icon"
-				className="shrink-0 self-center text-basalt-muted-foreground hover:text-basalt-danger"
+				className="self-center text-basalt-muted-foreground hover:text-basalt-danger"
 				onClick={() => onDelete(message.id)}
 				title="删除"
 				aria-label="删除站内信"

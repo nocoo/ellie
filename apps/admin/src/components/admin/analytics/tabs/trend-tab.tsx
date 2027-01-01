@@ -174,7 +174,7 @@ export function TrendTab(): React.JSX.Element {
 				</div>
 			</div>
 			<LayerCard className="min-w-0">
-				<LayerCard.Header className="flex flex-wrap items-center justify-between gap-3">
+				<LayerCard.Header className="gap-3">
 					<h2 className="flex items-center gap-2 text-sm font-semibold">
 						<ChartNoAxesCombined className="h-4 w-4 text-basalt-primary" aria-hidden="true" />
 						趋势曲线
@@ -207,9 +207,9 @@ export function TrendTab(): React.JSX.Element {
 					{trend && <TrendChart series={trend.series} valueLabel={METRIC_LABELS[trend.metric]} />}
 				</LayerCard.Well>
 			</LayerCard>
-			<div className="grid gap-4 xl:grid-cols-2">
+			<div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
 				<LayerCard className="min-w-0">
-					<LayerCard.Header className="flex flex-wrap items-center justify-between gap-2">
+					<LayerCard.Header>
 						<h2 className="flex items-center gap-2 text-sm font-semibold">
 							<MessagesSquare className="h-4 w-4 text-basalt-primary" aria-hidden="true" />
 							{RANGE_LABELS[range]} 各版块发帖分布
@@ -239,7 +239,11 @@ export function TrendTab(): React.JSX.Element {
 								</p>
 								<Collapsible>
 									<CollapsibleTrigger asChild>
-										<Button size="sm" variant="ghost" className="w-full justify-between">
+										<Button
+											size="sm"
+											variant="ghost"
+											className="w-full shrink justify-between whitespace-normal"
+										>
 											<span className="flex items-center gap-2">
 												<ListFilter className="h-3.5 w-3.5" aria-hidden="true" />
 												已统计版块明细与占比

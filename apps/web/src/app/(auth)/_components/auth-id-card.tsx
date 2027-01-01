@@ -22,7 +22,7 @@ export function AuthIdCard({ topCenter, children }: AuthIdCardProps) {
 				<ThemeToggle />
 			</div>
 			<main className="flex flex-1 items-center justify-center px-4 pb-8 pt-3 sm:px-6 sm:pb-12">
-				<div className="grid w-full max-w-5xl overflow-hidden rounded-basalt-xl border border-basalt-border bg-basalt-card shadow-basalt-card lg:grid-cols-[0.8fr_1.2fr]">
+				<div className="grid grid-cols-1 w-full max-w-5xl overflow-hidden rounded-basalt-xl border border-basalt-border bg-basalt-card shadow-basalt-card lg:grid-cols-[0.8fr_1.2fr]">
 					<div className="relative flex flex-col overflow-hidden bg-[#123a56] p-6 text-white sm:p-8 lg:p-10">
 						<div className="relative z-10 flex items-center justify-between gap-4">
 							<Link prefetch={false} href="/" aria-label="同济网论坛首页">

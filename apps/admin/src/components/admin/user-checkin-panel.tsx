@@ -205,8 +205,8 @@ export function UserCheckinPanel({ userId }: Props) {
 			<LayerCard.Well className="space-y-4">
 				{message && <AdminInlineMessage variant={message.type} text={message.text} />}
 
-				<div className="grid gap-6 lg:grid-cols-4 lg:gap-4">
-					<div className="space-y-4 lg:col-span-3">
+				<div className="grid grid-cols-1 gap-6 lg:grid-cols-4 lg:gap-4">
+					<div className="min-w-0 space-y-4 lg:col-span-3">
 						<dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
 							{[
 								{ label: "累计天数", value: aggregate?.totalDays ?? 0 },

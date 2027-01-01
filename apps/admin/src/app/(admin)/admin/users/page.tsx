@@ -331,7 +331,7 @@ export default function UsersPage() {
 					);
 				})()}
 
-			<LayerCard padding="none" className="overflow-hidden">
+			<LayerCard padding="none">
 				<AdminDataTable
 					label="用户列表"
 					columns={columns}
