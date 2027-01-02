@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.15.11] - 2027-01-02
+
+### Changed
+
+- Upgrade `@nocoo/basalt` to `^3.10.5` across `apps/web` and `apps/admin`, align root viewport `viewportFit: "cover"` / light-dark `themeColor` / L0 background tokens, migrate `apps/admin` shell to default `layout="responsive"`, CSS `hidden md:flex` + persistent `<SidebarDrawer>`, and direct `<ContentIsland>`, and clean up redundant button/card overrides.
+
+### Fixed
+
+- Add `--basalt-safe-bottom` / `--basalt-safe-left` / `--basalt-safe-right` offsets to `AdminBatchBar`, convert `h-screen` / `vh` utilities to `dvh`, enforce `grid-cols-1` + `min-w-0` across all responsive and single-column grids (`admin` + `web`), rework mobile `nav-links-editor` row layout, preserve wrapping on multi-line full-width buttons, and constrain 320px dialog/popover widths and scroll focus-ring clearance.
+
 ## [1.15.10] - 2026-12-29
 
 ### Fixed
