@@ -53,7 +53,7 @@ export function DialogHeroHeader({
 						size="icon-sm"
 						onClick={onClose}
 						disabled={closeDisabled}
-						className="text-basalt-muted-foreground hover:text-basalt-foreground shrink-0"
+						className="text-basalt-muted-foreground hover:text-basalt-foreground"
 					>
 						<span className="sr-only">关闭</span>
 						<X className="h-4 w-4" />

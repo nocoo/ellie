@@ -131,7 +131,7 @@ function AnalyticsPageInner(): React.JSX.Element {
 					<AdminInlineMessage variant="error" text={`今日 KPI 加载失败：${overviewError}`} />
 				)}
 				{overview && (
-					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 						<StatCard label="今日新注册" value={overview.today.newUsers} icon={Users} />
 						<StatCard label="今日新主题" value={overview.today.newThreads} icon={FileText} />
 						<StatCard

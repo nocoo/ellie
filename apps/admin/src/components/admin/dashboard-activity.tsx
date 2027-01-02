@@ -55,7 +55,7 @@ export function DashboardActivity({ activity }: { activity: ActivityData }) {
 			/>
 
 			<LayerCard className="min-w-0">
-				<LayerCard.Header className="flex flex-wrap items-center justify-between gap-2">
+				<LayerCard.Header>
 					<h2 className="flex items-center gap-2 text-sm font-semibold">
 						<ChartNoAxesCombined className="h-4 w-4 text-basalt-primary" aria-hidden="true" />
 						内容增长
@@ -112,9 +112,9 @@ export function DashboardActivity({ activity }: { activity: ActivityData }) {
 				</LayerCard.Well>
 			</LayerCard>
 
-			<div className="grid gap-4 lg:grid-cols-2">
+			<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
 				<LayerCard className="min-w-0">
-					<LayerCard.Header className="flex items-center justify-between gap-2">
+					<LayerCard.Header>
 						<h2 className="flex items-center gap-2 text-sm font-semibold">
 							<MessagesSquare className="h-4 w-4 text-basalt-primary" aria-hidden="true" />
 							版块活跃度
@@ -168,8 +168,8 @@ export function DashboardActivity({ activity }: { activity: ActivityData }) {
 						</p>
 					</LayerCard.Well>
 				</LayerCard>
-				<LayerCard>
-					<LayerCard.Header className="flex items-center justify-between gap-2">
+				<LayerCard className="min-w-0">
+					<LayerCard.Header>
 						<h2 className="flex items-center gap-2 text-sm font-semibold">
 							<LogIn className="h-4 w-4 text-basalt-primary" aria-hidden="true" />
 							认证活动

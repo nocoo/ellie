@@ -64,7 +64,7 @@ export function UserWritePermissionCard({ user }: UserWritePermissionCardProps) 
 	}, [result]);
 
 	return (
-		<LayerCard padding="sm">
+		<LayerCard padding="sm" className="min-w-0">
 			<LayerCard.Header>
 				<h2 className="flex items-center gap-2 text-sm font-medium">
 					<ShieldCheck aria-hidden="true" className="h-4 w-4 text-basalt-primary" />

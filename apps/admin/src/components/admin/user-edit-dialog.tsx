@@ -314,8 +314,8 @@ const LOWER_SECTIONS: readonly FormSectionDef[] = [
 
 const GRID_COLS: Record<1 | 2 | 3, string> = {
 	1: "grid gap-4 grid-cols-1",
-	2: "grid gap-4 lg:grid-cols-2",
-	3: "grid gap-4 lg:grid-cols-3",
+	2: "grid grid-cols-1 gap-4 lg:grid-cols-2",
+	3: "grid grid-cols-1 gap-4 lg:grid-cols-3",
 };
 
 function NumberInputField({
@@ -334,7 +334,7 @@ function NumberInputField({
 	hint?: string;
 }) {
 	return (
-		<div className="grid gap-2 min-w-0">
+		<div className="grid grid-cols-1 gap-2 min-w-0">
 			<Label htmlFor={id} className="flex items-center justify-between gap-2">
 				<span>{label}</span>
 				{hint && <span className="text-xs text-basalt-muted-foreground">{hint}</span>}
@@ -403,7 +403,7 @@ function SchemaSection({
 					}
 					if (item.kind === "string") {
 						return (
-							<div key={item.field} className="grid gap-2 min-w-0">
+							<div key={item.field} className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor={`edit-${item.field}`}>{item.label}</Label>
 								<Input
 									id={`edit-${item.field}`}
@@ -420,7 +420,7 @@ function SchemaSection({
 				})}
 			</div>
 			{section.textareas?.map((ta) => (
-				<div key={ta.field} className="grid gap-2 min-w-0">
+				<div key={ta.field} className="grid grid-cols-1 gap-2 min-w-0">
 					<Label htmlFor={`edit-${ta.field}`}>{ta.label}</Label>
 					<Textarea
 						id={`edit-${ta.field}`}
@@ -476,7 +476,7 @@ export function UserEditDialog({
 			<AdminDialogContent
 				className={cn(
 					"w-[calc(100vw-2rem)] sm:w-[640px] lg:w-[860px] sm:max-w-[860px]",
-					"max-h-[85vh] overflow-hidden",
+					"max-h-[85dvh] overflow-hidden",
 				)}
 				closeControl={false}
 			>
@@ -533,8 +533,8 @@ export function UserEditDialog({
 					<SchemaSection section={IDENTITY_SECTION} form={form} loading={loading} setField={set} />
 
 					<SectionRule id="user-edit-permissions" title="权限设置" className="scroll-mt-4">
-						<div className="grid gap-4 lg:grid-cols-2">
-							<div className="grid gap-2 min-w-0">
+						<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-status" className="flex items-center justify-between">
 									<span>账号状态</span>
 									<span className={cn("text-xs", statusColor)}>
@@ -558,7 +558,7 @@ export function UserEditDialog({
 									</SelectContent>
 								</Select>
 							</div>
-							<div className="grid gap-2 min-w-0">
+							<div className="grid grid-cols-1 gap-2 min-w-0">
 								<Label htmlFor="edit-role">用户角色</Label>
 								<Select
 									disabled={loading}
@@ -592,14 +592,14 @@ export function UserEditDialog({
 
 					{user && (user.purgedAt ?? 0) > 0 && (
 						<SectionRule title="清除记录" className="text-basalt-muted-foreground">
-							<div className="grid gap-4 lg:grid-cols-2 text-sm">
-								<div className="grid gap-1 min-w-0">
+							<div className="grid grid-cols-1 gap-4 lg:grid-cols-2 text-sm">
+								<div className="grid grid-cols-1 gap-1 min-w-0">
 									<Label className="text-basalt-muted-foreground">清除时间</Label>
 									<LayerCard padding="sm" className="font-mono">
 										{user.purgedAt}
 									</LayerCard>
 								</div>
-								<div className="grid gap-1 min-w-0">
+								<div className="grid grid-cols-1 gap-1 min-w-0">
 									<Label className="text-basalt-muted-foreground">操作管理员 ID</Label>
 									<LayerCard padding="sm" className="font-mono">
 										{user.purgedBy ?? 0}

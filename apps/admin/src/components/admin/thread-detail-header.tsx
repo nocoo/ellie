@@ -71,7 +71,7 @@ export function ThreadDetailHeader({ thread, forums, onEdit, onDelete }: ThreadD
 				}
 			/>
 			<LayerCard padding="sm">
-				<div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+				<div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
 					<div className="space-y-2 min-w-0">
 						{/* Forum breadcrumb — root-first, current forum is the tail.
 					    Last segment is non-linked so it reads as the "you are

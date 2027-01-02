@@ -223,7 +223,7 @@ export default function StatsCalibratePage() {
 				]}
 			/>
 
-			<LayerCard padding="none" className="overflow-hidden">
+			<LayerCard padding="none">
 				<LayerCard.Header divided className="flex-col items-stretch gap-2">
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<div className="flex flex-wrap items-center gap-2">
@@ -404,7 +404,7 @@ export default function StatsCalibratePage() {
 			</LayerCard>
 
 			<LayerCard padding="sm">
-				<div className="grid gap-4 text-xs text-basalt-muted-foreground md:grid-cols-3">
+				<div className="grid grid-cols-1 gap-4 text-xs text-basalt-muted-foreground md:grid-cols-3">
 					<p>
 						<strong className="mb-1 block text-basalt-foreground">运行统计</strong>
 						按当前记录重新计数，用于比对，建议在低峰期执行。

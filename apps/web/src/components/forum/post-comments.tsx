@@ -274,7 +274,7 @@ export function PostComments({
 						>
 							{comment.authorName}
 						</Link>
-						<span className="text-forum-text break-all">{comment.content}</span>
+						<span className="min-w-0 text-forum-text break-all">{comment.content}</span>
 						<span
 							className="text-xs text-basalt-muted-foreground flex-shrink-0 ml-auto"
 							data-testid="post-comment-time"

@@ -407,7 +407,7 @@ export default function ForumsPage() {
 
 			{pageMessage && <AdminInlineMessage variant={pageMessage.type} text={pageMessage.text} />}
 
-			<LayerCard padding="none" className="overflow-hidden">
+			<LayerCard padding="none">
 				<AdminDataTable
 					label="版块层级列表"
 					columns={columns}

@@ -220,7 +220,7 @@ export default function StatisticsPage() {
 				description="按需重算社区数据。任务分批推进，进度保留 24 小时，重新打开页面后可继续。"
 			/>
 
-			<div className="grid gap-4 lg:grid-cols-2">
+			<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
 				{CARDS.map((card) => (
 					<RecalcCard key={card.kind} config={card} />
 				))}
@@ -230,7 +230,7 @@ export default function StatisticsPage() {
 				<LayerCard.Header>
 					<h2 className="text-base font-medium">说明</h2>
 				</LayerCard.Header>
-				<LayerCard.Well className="grid gap-4 text-xs text-basalt-muted-foreground md:grid-cols-3">
+				<LayerCard.Well className="grid grid-cols-1 gap-4 text-xs text-basalt-muted-foreground md:grid-cols-3">
 					<p>
 						<strong className="mb-1 block text-basalt-foreground">进度保留</strong>
 						页面打开时自动推进。关闭页面会暂停，24

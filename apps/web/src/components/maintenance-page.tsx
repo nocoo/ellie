@@ -6,7 +6,7 @@ interface MaintenancePageProps {
 
 export function MaintenancePage({ message }: MaintenancePageProps) {
 	return (
-		<div className="min-h-screen flex items-center justify-center bg-basalt-background">
+		<div className="min-h-dvh flex items-center justify-center bg-basalt-background">
 			<div className="text-center max-w-md mx-auto px-4">
 				<div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-basalt-warning-tint mb-8">
 					<AlertTriangle className="w-10 h-10 text-basalt-warning" />

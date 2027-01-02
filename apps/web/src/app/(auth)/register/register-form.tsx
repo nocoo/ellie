@@ -624,7 +624,7 @@ function RegisterFormCore({ variant, onSuccess, onPendingChange }: RegisterFormC
 			<PostingConditionsNote />
 			<div className="flex flex-col gap-3 border-t border-basalt-border pt-4 sm:flex-row sm:items-center">
 				{captchaField}
-				<Button type="submit" disabled={!canSubmit || loading} className="h-11 shrink-0 sm:flex-1">
+				<Button type="submit" disabled={!canSubmit || loading} className="h-11 sm:flex-1">
 					<UserRoundPlus className="size-4" aria-hidden="true" />
 					{loading ? "注册中..." : "创建账号"}
 				</Button>
@@ -661,7 +661,7 @@ export default function RegisterForm() {
 	return (
 		<Suspense
 			fallback={
-				<div className="flex min-h-screen items-center justify-center">
+				<div className="flex min-h-dvh items-center justify-center">
 					<p className="text-basalt-muted-foreground">加载中…</p>
 				</div>
 			}

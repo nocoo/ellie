@@ -81,7 +81,7 @@ export function IpBanCreateDialog({
 				size="lg"
 				aria-describedby={undefined}
 				closeDisabled={loading}
-				className="max-h-[85vh] overflow-hidden"
+				className="max-h-[85dvh] overflow-hidden"
 			>
 				<DialogHeader className="shrink-0 border-b border-basalt-border/50 pb-4">
 					<DialogTitle className="flex items-center gap-2 text-base">
@@ -92,8 +92,8 @@ export function IpBanCreateDialog({
 
 				{error && <AdminInlineMessage variant="error" text={error} dense />}
 				<div className="min-h-0 flex-1 overflow-y-auto -m-1 p-1">
-					<fieldset disabled={loading} className="grid min-w-0 gap-4">
-						<div className="grid gap-2">
+					<fieldset disabled={loading} className="grid grid-cols-1 min-w-0 gap-4">
+						<div className="grid grid-cols-1 gap-2 min-w-0">
 							<Label htmlFor="ipban-ip">IP / 范围</Label>
 							<Input
 								id="ipban-ip"
@@ -111,7 +111,7 @@ export function IpBanCreateDialog({
 							)}
 						</div>
 
-						<div className="grid gap-2">
+						<div className="grid grid-cols-1 gap-2 min-w-0">
 							<Label htmlFor="ipban-reason">原因</Label>
 							<Textarea
 								id="ipban-reason"
@@ -122,7 +122,7 @@ export function IpBanCreateDialog({
 							/>
 						</div>
 
-						<div className="grid gap-2">
+						<div className="grid grid-cols-1 gap-2 min-w-0">
 							<Label htmlFor="ipban-expires">过期时间</Label>
 							<Input
 								id="ipban-expires"

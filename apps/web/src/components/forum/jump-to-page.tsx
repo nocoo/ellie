@@ -54,7 +54,7 @@ export function JumpToPage({ page, pages, basePath, extraParams }: JumpToPagePro
 					aria-label={`${page} / ${pages} 页，点击快速跳页`}
 					title="点击快速跳页"
 					data-testid="jump-to-page-trigger"
-					className="shrink-0 tabular-nums text-basalt-muted-foreground"
+					className="tabular-nums text-basalt-muted-foreground"
 				>
 					<span>
 						{page} / {pages} 页

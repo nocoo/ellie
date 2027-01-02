@@ -61,7 +61,7 @@ export function UnifiedEmojiPicker({ onSelect, disabled = false }: UnifiedEmojiP
 							variant="ghost"
 							size="icon-sm"
 							aria-label="插入表情"
-							className="shrink-0 text-basalt-muted-foreground hover:text-basalt-foreground"
+							className="text-basalt-muted-foreground hover:text-basalt-foreground"
 						>
 							<Smile className="h-4 w-4" />
 						</Button>
@@ -174,7 +174,7 @@ export function UnifiedEmojiPicker({ onSelect, disabled = false }: UnifiedEmojiP
 									key={`${item.type}:${item.value}`}
 									variant="ghost"
 									size="icon-sm"
-									className="shrink-0 text-lg"
+									className="text-lg"
 									title={item.value}
 									onClick={() => select(item)}
 								>

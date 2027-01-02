@@ -77,7 +77,7 @@ function SortableRow({ item, onUpdate, onDelete }: SortableRowProps) {
 		>
 			<Button
 				type="button"
-				className="h-8 w-6 shrink-0 cursor-grab touch-none"
+				className="h-8 w-6 cursor-grab touch-none"
 				{...attributes}
 				{...listeners}
 				variant="ghost"
@@ -120,7 +120,7 @@ function SortableRow({ item, onUpdate, onDelete }: SortableRowProps) {
 				size="icon"
 				onClick={() => onDelete(item.id)}
 				aria-label={`删除链接 ${item.label || "未命名"}`}
-				className="col-start-3 row-start-1 h-8 w-8 shrink-0 text-basalt-muted-foreground hover:text-basalt-danger sm:col-start-auto sm:row-start-auto"
+				className="col-start-3 row-start-1 h-8 w-8 text-basalt-muted-foreground hover:text-basalt-danger sm:col-start-auto sm:row-start-auto"
 			>
 				<Trash2 className="h-4 w-4" />
 			</Button>

@@ -327,7 +327,7 @@ export default function IpBansPage() {
 					<Button
 						variant="outline"
 						size="sm"
-						className="h-8 shrink-0"
+						className="h-8"
 						onClick={handleCheckIp}
 						disabled={checkLoading || !checkIpValue.trim()}
 					>
@@ -362,7 +362,7 @@ export default function IpBansPage() {
 				onClearAll={handleClearFilters}
 			/>
 
-			<LayerCard padding="none" className="overflow-hidden">
+			<LayerCard padding="none">
 				<AdminDataTable
 					label="IP 封禁列表"
 					columns={columns}

@@ -306,7 +306,7 @@ export default function CensorWordsPage() {
 				onClearAll={handleClearFilters}
 			/>
 
-			<LayerCard padding="none" className="overflow-hidden">
+			<LayerCard padding="none">
 				<AdminDataTable
 					label="敏感词列表"
 					columns={columns}
@@ -336,7 +336,7 @@ export default function CensorWordsPage() {
 				<p className="mb-3 text-sm text-basalt-muted-foreground">
 					测试内容将如何被当前敏感词列表过滤。
 				</p>
-				<div className="grid gap-4 lg:grid-cols-2">
+				<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
 					<div className="flex min-w-0 flex-col gap-3">
 						<Textarea
 							className="min-h-28 flex-1"

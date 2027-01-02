@@ -36,7 +36,7 @@ export const ADMIN_WIDE_DIALOG_CONTENT_CLASS =
  * Inner body wrapper className for wide admin detail dialogs.
  * - `min-w-0`: allow flex/grid children to shrink below their intrinsic
  *   width so long values don't push the dialog out.
- * - `max-h-[80vh] overflow-y-auto`: keep the dialog within the viewport
+ * - `max-h-[80dvh] overflow-y-auto`: keep the dialog within the viewport
  *   even when content is long; leaves room for header/footer.
  */
-export const ADMIN_WIDE_DIALOG_BODY_CLASS = "min-h-0 min-w-0 max-h-[80vh] overflow-y-auto";
+export const ADMIN_WIDE_DIALOG_BODY_CLASS = "min-h-0 min-w-0 max-h-[80dvh] overflow-y-auto";

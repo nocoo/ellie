@@ -378,8 +378,10 @@ export function UserDetailPanel({
 				]}
 			/>
 
-			<div className={`grid gap-4 md:grid-cols-2 ${tombstoned ? "" : "xl:grid-cols-3"}`}>
-				<LayerCard padding="sm">
+			<div
+				className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${tombstoned ? "" : "xl:grid-cols-3"}`}
+			>
+				<LayerCard padding="sm" className="min-w-0">
 					<LayerCard.Header>
 						<h2 className="flex items-center gap-2 text-sm font-medium">
 							<UserRound aria-hidden="true" className="h-4 w-4 text-basalt-primary" />
@@ -401,7 +403,7 @@ export function UserDetailPanel({
 					</LayerCard.Well>
 				</LayerCard>
 
-				<LayerCard padding="sm">
+				<LayerCard padding="sm" className="min-w-0">
 					<LayerCard.Header>
 						<h2 className="flex items-center gap-2 text-sm font-medium">
 							<Globe aria-hidden="true" className="h-4 w-4 text-basalt-primary" />

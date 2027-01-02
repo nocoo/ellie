@@ -92,7 +92,7 @@ function AttachmentGridItem({
 			padding="none"
 			outlined={selected}
 			className={cn(
-				"group relative overflow-hidden",
+				"group relative",
 				selected && "outline-2 -outline-offset-2 outline-basalt-primary",
 			)}
 		>
@@ -445,7 +445,7 @@ export default function AttachmentsPage() {
 				onClearAll={handleClearFilters}
 			/>
 
-			<LayerCard padding="none" className="overflow-hidden">
+			<LayerCard padding="none">
 				{!loading && viewMode === "grid" && data.length > 0 && (
 					<LayerCard.Header className="items-center justify-start gap-3">
 						<Checkbox

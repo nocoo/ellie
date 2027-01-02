@@ -137,7 +137,7 @@ export function LoginAttemptsPanel() {
 			</section>
 
 			<LayerCard>
-				<LayerCard.Header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+				<LayerCard.Header className="flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<h2 className="flex items-center gap-2 text-sm font-semibold">
 						<ListChecks className="h-4 w-4 text-basalt-primary" aria-hidden="true" />
 						登录明细

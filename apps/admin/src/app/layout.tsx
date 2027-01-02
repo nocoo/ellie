@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./tailwind.css";
 import { DM_Sans, Inter } from "next/font/google";
@@ -15,6 +15,16 @@ export const metadata: Metadata = {
 		default: "Ellie Admin",
 	},
 	description: "Ellie Admin Console",
+};
+
+export const viewport: Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	viewportFit: "cover",
+	themeColor: [
+		{ media: "(prefers-color-scheme: light)", color: "#f2f2f2" },
+		{ media: "(prefers-color-scheme: dark)", color: "#131313" },
+	],
 };
 
 const foucPreventionScript = `(function(){var t;try{t=localStorage.getItem("theme")}catch(e){}var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.classList.toggle("light",!d);r.dataset.mode=d?"dark":"light";})();`;
